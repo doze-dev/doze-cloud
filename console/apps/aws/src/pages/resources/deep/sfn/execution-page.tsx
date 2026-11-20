@@ -12,8 +12,8 @@ import { StatusDot } from "@doze/ui/components/app/status-dot";
 import { Button } from "@doze/ui/components/ui/button";
 import { Skeleton } from "@doze/ui/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@doze/ui/components/ui/tabs";
-import { deepCall, useDeepRead } from "../../../api/deep";
-import { CodeBlock, ReadWith, Section, pretty, when } from "../parts";
+import { callOp, deepKey, machineOf, on, useOpRead } from "../api";
+import { at, Card, CodeBlock, Made, pretty } from "../parts";
 import { StartDialog, StopDialog } from "./dialogs";
 import { statusOf } from "./executions-tab";
 import { parseDefinition } from "./graph";
@@ -31,7 +31,7 @@ async function history(arn: string, signal: AbortSignal): Promise<HistoryEvent[]
   const out: HistoryEvent[] = [];
   let token: string | undefined;
   for (let i = 0; i < PAGES; i++) {
-    const p = await deepCall<{ events?: HistoryEvent[]; nextToken?: string }>("stepfunctions", "GetExecutionHistory", { executionArn: arn, maxResults: 1000, ...(token ? { nextToken: token } : {}) }, signal);
+    const p = await callOp<{ events?: HistoryEvent[]; nextToken?: string }>(on.machine(machineOf(arn)), "GetExecutionHistory", { executionArn: arn, maxResults: 1000, ...(token ? { nextToken: token } : {}) }, signal);
     out.push(...(p.events ?? []));
     token = p.nextToken;
     if (!token) break;
@@ -41,18 +41,18 @@ async function history(arn: string, signal: AbortSignal): Promise<HistoryEvent[]
 
 /** The sentence under the title. */
 export function executionSentence(e: Execution, machine: string, current: string | null, last: string | null): string {
-  const started = `Started ${when(e.startDate)} on ${machine}.`;
+  const started = `Started ${at(e.startDate)} on ${machine}.`;
   switch (e.status) {
     case "RUNNING":
       return `${started} ${current ? `It is running ${current}.` : "It is running."}`;
     case "SUCCEEDED":
-      return `${started} It succeeded at ${when(e.stopDate)}.`;
+      return `${started} It succeeded at ${at(e.stopDate)}.`;
     case "FAILED":
       return `${started} It failed${last ? ` at ${last}` : ""}${e.error ? ` with ${e.error}` : ""}.`;
     case "TIMED_OUT":
       return `${started} It timed out${last ? ` at ${last}` : ""}.`;
     case "ABORTED":
-      return `${started} It was stopped${last ? ` at ${last}` : ""}, at ${when(e.stopDate)}.`;
+      return `${started} It was stopped${last ? ` at ${last}` : ""}, at ${at(e.stopDate)}.`;
     default:
       return `${started} Its status is ${e.status}.`;
   }
@@ -60,14 +60,14 @@ export function executionSentence(e: Execution, machine: string, current: string
 
 export function ExecutionPage({ arn }: { arn: string }) {
   const qc = useQueryClient();
-  const exec = useDeepRead<Execution>("stepfunctions", "DescribeExecution", { executionArn: arn });
-  const machine = useDeepRead<{ definition?: string; name?: string; stateMachineArn?: string }>("stepfunctions", "DescribeStateMachineForExecution", { executionArn: arn });
-  const events = useQuery({ queryKey: ["deep", "stepfunctions", "history", arn], queryFn: ({ signal }) => history(arn, signal), retry: false, staleTime: Number.POSITIVE_INFINITY });
+  const exec = useOpRead<Execution>(on.machine(machineOf(arn)), "DescribeExecution", { executionArn: arn });
+  const machine = useOpRead<{ definition?: string; name?: string; stateMachineArn?: string }>(on.machine(machineOf(arn)), "DescribeStateMachineForExecution", { executionArn: arn });
+  const events = useQuery({ queryKey: deepKey(on.machine(machineOf(arn)), "history", arn), queryFn: ({ signal }) => history(arn, signal), retry: false, staleTime: Number.POSITIVE_INFINITY });
   const [selected, setSelected] = useState<string | undefined>();
   const [view, setView] = useState("graph");
   const [dialog, setDialog] = useState<"start" | "stop" | null>(null);
   const [opened, setOpened] = useState(0);
-  const refresh = useCallback(() => void qc.invalidateQueries({ queryKey: ["deep", "stepfunctions"] }), [qc]);
+  const refresh = useCallback(() => void qc.invalidateQueries({ queryKey: deepKey(on.machine(machineOf(arn))) }), [qc, arn]);
   const e = exec.data;
   const run = useMemo(() => (e && events.data ? readRun(events.data, e.status) : undefined), [e, events.data]);
   const definition = useMemo(() => (machine.data?.definition ? parseDefinition(machine.data.definition) : null), [machine.data]);
@@ -122,33 +122,33 @@ export function ExecutionPage({ arn }: { arn: string }) {
               ))}
             </TabsList>
             <TabsContent value="graph" className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
-              <Section title="Graph" lede={definition ? "The definition this execution ran. Choose a state to see what it took and gave." : undefined} testId="graph-card">
+              <Card title="Graph" lede={definition ? "The definition this execution ran. Choose a state to see what it took and gave." : undefined} testId="graph-card">
                 {machine.error ? <ErrorBlock what="The definition could not be read" error={machine.error} /> : !definition || !events.data ? <Skeleton className="h-72 rounded-[12px]" /> : <GraphView definition={definition} run={run} selected={shownStep} onSelect={setSelected} />}
                 <Legend />
-              </Section>
+              </Card>
               <StepDetails step={shownStep ? run?.steps.get(shownStep) : undefined} name={shownStep} events={events.data ?? []} />
             </TabsContent>
             <TabsContent value="events">
-              <Section title="Event history" lede="Every event of the execution, the newest first. Open one for its details." testId="execution-events">
+              <Card title="Event history" lede="Every event of the execution, the newest first. Open one for its details." testId="execution-events">
                 {events.error ? <ErrorBlock what="The history could not be read" error={events.error} /> : !events.data ? <Skeleton className="h-72 rounded-[12px]" /> : <EventsTable events={events.data} />}
-              </Section>
+              </Card>
             </TabsContent>
             <TabsContent value="io" className="grid gap-6 lg:grid-cols-2">
-              <Section title="Input" testId="execution-input"><CodeBlock text={pretty(e.input) || "None."} /></Section>
-              <Section title="Output" testId="execution-output"><CodeBlock text={e.output ? pretty(e.output) : e.status === "RUNNING" ? "Not yet: it is running." : "None."} /></Section>
+              <Card title="Input" testId="execution-input"><CodeBlock text={pretty(e.input) || "None."} /></Card>
+              <Card title="Output" testId="execution-output"><CodeBlock text={e.output ? pretty(e.output) : e.status === "RUNNING" ? "Not yet: it is running." : "None."} /></Card>
             </TabsContent>
           </Tabs>
-          <Section title="Details" testId="execution-details">
+          <Card title="Details" testId="execution-details">
             <dl className="grid grid-cols-[minmax(9rem,13rem)_minmax(0,1fr)] [&>div:last-child>*]:border-b-0">
-              {[["Execution ARN", <span key="a" className="font-mono text-[13px] break-all">{e.executionArn}</span>], ["Started", when(e.startDate)], ["Stopped", when(e.stopDate)], ["State machine", <span key="m" className="font-mono text-[13px] break-all">{e.stateMachineArn}</span>]].map(([k, v]) => (
+              {[["Execution ARN", <span key="a" className="font-mono text-[13px] break-all">{e.executionArn}</span>], ["Started", at(e.startDate)], ["Stopped", at(e.stopDate)], ["State machine", <span key="m" className="font-mono text-[13px] break-all">{e.stateMachineArn}</span>]].map(([k, v]) => (
                 <div key={String(k)} className="contents">
                   <dt className="border-b py-3 pr-4 text-[13.5px] text-muted-foreground">{k}</dt>
                   <dd className="border-b py-3 text-[13.5px] text-bright">{v}</dd>
                 </div>
               ))}
             </dl>
-            <ReadWith ops={["DescribeExecution", "DescribeStateMachineForExecution", "GetExecutionHistory"]} />
-          </Section>
+            <Made className="mt-3" ops={["DescribeExecution", "DescribeStateMachineForExecution", "GetExecutionHistory"]} />
+          </Card>
           <StartDialog key={`s${opened}`} machine={e.stateMachineArn} name={machineName} input={e.input ? pretty(e.input) : "{}"} open={dialog === "start"} onOpenChange={(o) => !o && setDialog(null)} />
           <StopDialog key={`x${opened}`} arn={e.executionArn} name={e.name} open={dialog === "stop"} onOpenChange={(o) => !o && setDialog(null)} />
         </div>

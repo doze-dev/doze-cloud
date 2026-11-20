@@ -4,7 +4,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 import { StatusDot } from "@doze/ui/components/app/status-dot";
 import { cn } from "@doze/ui/lib/utils";
-import { CodeBlock, Section, pretty, when } from "../parts";
+import { at, Card, CodeBlock, pretty } from "../parts";
 import { failureOf, type HistoryEvent, STATUS, type Step } from "./history";
 
 /** An event's details: the members of its `…EventDetails`, as JSON (inputs and outputs that are JSON read as such). */
@@ -31,18 +31,18 @@ export function StepDetails({ step, name, events }: { step?: Step; name?: string
   const [view, setView] = useState<"input" | "output" | "events">("input");
   if (!name) {
     return (
-      <Section title="State details" lede="Choose a state in the graph to see what it took, what it gave and why it failed." testId="step-details" />
+      <Card title="State details" lede="Choose a state in the graph to see what it took, what it gave and why it failed." testId="step-details" />
     );
   }
   if (!step) {
     return (
-      <Section title={<span>State details: <span className="font-mono">{name}</span></span>} lede="This execution has not entered this state." testId="step-details" />
+      <Card title={<span>State details: <span className="font-mono">{name}</span></span>} lede="This execution has not entered this state." testId="step-details" />
     );
   }
   const s = STATUS[step.status] ?? { word: step.status, tone: "idle" as const };
   const own = events.filter((e) => step.events.includes(e.id));
   return (
-    <Section title={<span>State details: <span className="font-mono">{name}</span></span>} actions={<StatusDot tone={s.tone}>{s.word}</StatusDot>} testId="step-details">
+    <Card title={<span>State details: <span className="font-mono">{name}</span></span>} actions={<StatusDot tone={s.tone}>{s.word}</StatusDot>} testId="step-details">
       {step.error && (
         <div className="mb-4 rounded-[10px] border border-bad/40 bg-bad/5 px-4 py-3 text-[13px]" data-testid="step-error">
           <b className="font-semibold text-bright">{step.error}</b>
@@ -68,7 +68,7 @@ export function StepDetails({ step, name, events }: { step?: Step; name?: string
           ))}
         </ul>
       )}
-    </Section>
+    </Card>
   );
 }
 
@@ -91,7 +91,7 @@ function EventRow({ e, start }: { e: HistoryEvent; start: number }) {
         <td className="py-2.5 pr-4 text-right font-mono text-[12.5px] text-muted-foreground tabular-nums">{e.id}</td>
         <td className={cn("py-2.5 pr-4 font-mono text-[13px] font-medium", failed ? "text-bad" : e.type.endsWith("Succeeded") ? "text-good" : "text-bright")}>{e.type}</td>
         <td className="py-2.5 pr-4 font-mono text-[13px]">{name ?? <span className="text-muted-foreground">–</span>}</td>
-        <td className="py-2.5 pr-4 text-[13px] tabular-nums">{when(e.timestamp)}</td>
+        <td className="py-2.5 pr-4 text-[13px] tabular-nums">{at(e.timestamp)}</td>
         <td className="py-2.5 pr-4 text-right font-mono text-[12.5px] text-muted-foreground tabular-nums">{Number.isNaN(ms) ? "" : `+${Math.max(0, ms - start)} ms`}</td>
       </tr>
       {open && (

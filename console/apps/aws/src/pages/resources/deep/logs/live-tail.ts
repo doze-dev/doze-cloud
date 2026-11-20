@@ -1,56 +1,17 @@
-// The deep pages' queries (crates/aws-console/src/api/deep.rs): one operation of a service, its request written as the
-// service's model has it, made through the bus as the caller `console` (Live shows it). Nothing here polls: a read is made when
-// its page opens and when the person refreshes it; a Live Tail is the service's own stream, open while the page asks for it.
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+// A log group's Live Tail (crates/aws-console/src/api/deep.rs, `GET …/groups/<group>/tail`): the service's own stream, open
+// while the page asks for it, carried as server-sent events. The group is the address's; the page asks only for streams and a
+// pattern. Nothing here polls.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { client } from "./client";
-import type { Invoked } from "./types/Invoked";
+import { client } from "../../../../api/client";
+import { RESOURCE_PATHS } from "../../../../api/resources";
 
 const enc = encodeURIComponent;
 
-export const DEEP_PATHS = {
-  call: (service: string, operation: string) => `/api/v1/deep/${enc(service)}/${enc(operation)}`,
-  tail: (group: string, streams: string[], pattern: string) => {
-    const q = [`group=${enc(group)}`, ...streams.map((s) => `stream=${enc(s)}`), pattern.trim() ? `pattern=${enc(pattern)}` : ""].filter(Boolean).join("&");
-    return `/api/v1/deep/logs/tail?${q}`;
-  },
+/** The address of a Live Tail of `group`. */
+export const tailPath = (group: string, streams: string[], pattern: string) => {
+  const q = [...streams.map((s) => `stream=${enc(s)}`), pattern.trim() ? `pattern=${enc(pattern)}` : ""].filter(Boolean).join("&");
+  return `${RESOURCE_PATHS.one("logs", "groups", group)}/tail${q ? `?${q}` : ""}`;
 };
-
-const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
-
-/** Calls `operation` of `service` with `body` once (the page's own request). */
-export function deepCall<T>(service: string, operation: string, body: unknown, signal?: AbortSignal): Promise<T> {
-  return client.api<T>(DEEP_PATHS.call(service, operation), post(body), signal);
-}
-
-/** A read, made when the page opens (and again on Refresh). `body` is part of the key: a new request is a new read. */
-export function useDeepRead<T>(service: string, operation: string, body: unknown, enabled = true) {
-  return useQuery({
-    queryKey: ["deep", service, operation, body],
-    queryFn: ({ signal }) => deepCall<T>(service, operation, body, signal),
-    enabled,
-    retry: false,
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-}
-
-/** A change. Done, the reads of the same service are stale and read again. */
-export function useDeepWrite<T>(service: string, operation: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: unknown) => deepCall<T>(service, operation, body),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["deep", service] });
-      void qc.invalidateQueries({ queryKey: ["resources", "one", service] });
-    },
-  });
-}
-
-/** `Invoke`, synchronous: the payload as text, the answer with the log tail decoded. */
-export function useInvoke() {
-  return useMutation({ mutationFn: (req: { FunctionName: string; Payload: string; LogType: "Tail" | "None"; Qualifier?: string }) => deepCall<Invoked>("lambda", "Invoke", req) });
-}
-
 /** One event of a Live Tail session, as CloudWatch Logs sends it (`sessionResults`). */
 export type TailEvent = { logStreamName?: string; logGroupIdentifier?: string; message?: string; timestamp?: number; ingestionTime?: number };
 
@@ -73,7 +34,7 @@ export function useLiveTail(group: string, streams: string[], pattern: string) {
     const ac = new AbortController();
     client
       .streamEvents(
-        DEEP_PATHS.tail(asked.current.group, asked.current.streams, asked.current.pattern),
+        tailPath(asked.current.group, asked.current.streams, asked.current.pattern),
         (e) => {
           // An event read after the session was let go (Stop, or the page left) is not shown.
           if (ac.signal.aborted) return;

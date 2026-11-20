@@ -8,7 +8,7 @@ import { Button } from "@doze/ui/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@doze/ui/components/ui/dialog";
 import { Input } from "@doze/ui/components/ui/input";
 import { Label } from "@doze/ui/components/ui/label";
-import { useDeepWrite } from "../../../api/deep";
+import { machineOf, on, useOp } from "../api";
 import { Refused } from "../parts";
 
 /** A name StartExecution takes: 1 to 80 characters, none of the ones AWS refuses (whitespace, brackets, wildcards, punctuation it reserves). */
@@ -17,7 +17,7 @@ export const NAME = /^[^\s<>{}[\]?*"#%\\^|~`$&,;:/]{1,80}$/;
 export function StartDialog({ machine, name, open, onOpenChange, input: first = "{}" }: { machine: string; name: string; open: boolean; onOpenChange: (o: boolean) => void; input?: string }) {
   const [run, setRun] = useState("");
   const [input, setInput] = useState(first);
-  const start = useDeepWrite<{ executionArn: string; startDate: number }>("stepfunctions", "StartExecution");
+  const start = useOp<{ executionArn: string; startDate: number }>(on.machine(name), "StartExecution");
   const navigate = useNavigate();
   const check = checkJson(input, "invalid");
   const named = run.trim() === "" || NAME.test(run.trim());
@@ -53,7 +53,7 @@ export function StartDialog({ machine, name, open, onOpenChange, input: first = 
             <p className={named ? "text-[12.5px] text-muted-foreground" : "text-[12.5px] text-bad"}>Leave it empty for a generated name. Up to 80 characters, no spaces, brackets or wildcards; unique among the machine's executions.</p>
           </div>
           <JsonEditor label="Input" value={input} onChange={setInput} empty="invalid" rows={8} testId="start-input" help="The JSON the first state receives. Send {} when there is none. Up to 256 KiB." />
-          <Refused error={start.error} op="StartExecution" />
+          <Refused error={start.error} operation="StartExecution" testId="write-error" />
           <DialogFooter>
             <Button type="button" variant="outline" className="bg-card" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={!check.ok || !named || start.isPending} data-testid="start-submit">{start.isPending ? "Starting…" : "Start execution"}</Button>
@@ -66,7 +66,7 @@ export function StartDialog({ machine, name, open, onOpenChange, input: first = 
 
 export function StopDialog({ arn, name, open, onOpenChange }: { arn: string; name: string; open: boolean; onOpenChange: (o: boolean) => void }) {
   const [cause, setCause] = useState("");
-  const stop = useDeepWrite<{ stopDate: number }>("stepfunctions", "StopExecution");
+  const stop = useOp<{ stopDate: number }>(on.machine(machineOf(arn)), "StopExecution");
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (stop.isPending) return;
@@ -91,7 +91,7 @@ export function StopDialog({ arn, name, open, onOpenChange }: { arn: string; nam
             </Label>
             <Input id="stop-cause" value={cause} onChange={(e) => setCause(e.target.value)} placeholder="e.g. stopped by hand" className="bg-card" />
           </div>
-          <Refused error={stop.error} op="StopExecution" />
+          <Refused error={stop.error} operation="StopExecution" testId="write-error" />
           <DialogFooter>
             <Button type="button" variant="outline" className="bg-card" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" variant="destructive" disabled={stop.isPending} data-testid="stop-submit">{stop.isPending ? "Stopping…" : "Stop execution"}</Button>

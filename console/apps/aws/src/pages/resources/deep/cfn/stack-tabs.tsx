@@ -5,9 +5,9 @@ import { CopyButton } from "@doze/ui/components/app/copy-button";
 import { type DataColumn, DataTable } from "@doze/ui/components/app/data-table";
 import { StatusDot, type Tone } from "@doze/ui/components/app/status-dot";
 import { Button } from "@doze/ui/components/ui/button";
-import { useDeepRead } from "../../../api/deep";
-import type { ResourceDetail } from "../../../api/types/ResourceDetail";
-import { CodeBlock, Loaded, ReadWith, Section, pretty, when } from "../parts";
+import { on, useOpRead } from "../api";
+import type { ResourceDetail } from "../../../../api/types/ResourceDetail";
+import { at, Card, CodeBlock, Loaded, Made, pretty } from "../parts";
 
 /** How a CloudFormation status is coloured: failed red, in progress blue, a rollback or a deletion amber, done green. */
 export function stackTone(status: string): Tone {
@@ -34,14 +34,14 @@ export function stackSentence(name: string, status: string, why: string, created
 export function StackSentence({ d }: { d: ResourceDetail }) {
   const value = (label: string) => d.fields.find((f) => f.label === label)?.value ?? null;
   const status = value("Status") ?? "";
-  const at = (label: string) => {
+  const time = (label: string) => {
     const v = value(label);
-    return v ? when(/^\d+(\.\d+)?$/.test(v) ? Number(v) : v) : null;
+    return v ? at(v) : null;
   };
   return (
     <div className="mb-6 flex flex-wrap items-start gap-3 rounded-[14px] border bg-card px-6 py-5" data-testid="stack-sentence">
       <StatusDot tone={stackTone(status)} className="mt-0.5">{status || "Unknown"}</StatusDot>
-      <p className="min-w-0 flex-1 text-[14.5px] leading-[22px] text-foreground">{stackSentence(d.name, status, value("Why") ?? "", at("Created"), at("Updated"))}</p>
+      <p className="min-w-0 flex-1 text-[14.5px] leading-[22px] text-foreground">{stackSentence(d.name, status, value("Why") ?? "", time("Created"), time("Updated"))}</p>
     </div>
   );
 }
@@ -49,7 +49,7 @@ export function StackSentence({ d }: { d: ResourceDetail }) {
 type StackEvent = { EventId: string; Timestamp: number | string; LogicalResourceId?: string; ResourceType?: string; ResourceStatus?: string; ResourceStatusReason?: string; PhysicalResourceId?: string };
 
 const EVENT_COLUMNS: DataColumn<StackEvent>[] = [
-  { id: "t", header: "Time (UTC)", size: 210, accessorFn: (r) => String(r.Timestamp), cell: (c) => <span className="text-[13px] tabular-nums">{when(c.row.original.Timestamp)}</span> },
+  { id: "t", header: "Time (UTC)", size: 210, accessorFn: (r) => String(r.Timestamp), cell: (c) => <span className="text-[13px] tabular-nums">{at(c.row.original.Timestamp)}</span> },
   {
     id: "l",
     header: "Logical ID",
@@ -69,9 +69,9 @@ const EVENT_COLUMNS: DataColumn<StackEvent>[] = [
 export function StackEvents({ name }: { name: string }) {
   const [tokens, setTokens] = useState<string[]>([]);
   const token = tokens[tokens.length - 1];
-  const q = useDeepRead<{ StackEvents?: StackEvent[]; NextToken?: string }>("cloudformation", "DescribeStackEvents", { StackName: name, ...(token ? { NextToken: token } : {}) });
+  const q = useOpRead<{ StackEvents?: StackEvent[]; NextToken?: string }>(on.stack(name), "DescribeStackEvents", { StackName: name, ...(token ? { NextToken: token } : {}) });
   return (
-    <Section title="Events" lede="Everything that happened to the stack and its resources, newest first, as CloudFormation wrote it." testId="stack-events">
+    <Card title="Events" lede="Everything that happened to the stack and its resources, newest first, as CloudFormation wrote it." testId="stack-events">
       <Loaded q={q} what="The stack's events">
         {(p) => (
           <>
@@ -83,18 +83,18 @@ export function StackEvents({ name }: { name: string }) {
           </>
         )}
       </Loaded>
-      <ReadWith ops={["DescribeStackEvents"]} />
-    </Section>
+      <Made className="mt-3" ops={["DescribeStackEvents"]} />
+    </Card>
   );
 }
 
 export function StackTemplate({ name }: { name: string }) {
   const [wrap, setWrap] = useState(false);
-  const q = useDeepRead<{ TemplateBody?: string; StagesAvailable?: string[] }>("cloudformation", "GetTemplate", { StackName: name, TemplateStage: "Original" });
+  const q = useOpRead<{ TemplateBody?: string; StagesAvailable?: string[] }>(on.stack(name), "GetTemplate", { StackName: name, TemplateStage: "Original" });
   const body = q.data?.TemplateBody ?? "";
   const json = body.trim().startsWith("{");
   return (
-    <Section
+    <Card
       title="Template"
       lede={`The template the stack was last deployed with, as it was sent${json ? " (JSON, indented here)" : ""}. Read only.`}
       actions={
@@ -110,8 +110,8 @@ export function StackTemplate({ name }: { name: string }) {
       <Loaded q={q} what="The template">
         {() => <CodeBlock text={json ? pretty(body) : body} wrap={wrap} testId="template-body" max="max-h-[640px]" />}
       </Loaded>
-      <ReadWith ops={["GetTemplate"]} more={q.data?.StagesAvailable && q.data.StagesAvailable.length > 1 ? `Stages: ${q.data.StagesAvailable.join(", ")}; this is Original.` : undefined} />
-    </Section>
+      <Made className="mt-3" ops={["GetTemplate"]} more={q.data?.StagesAvailable && q.data.StagesAvailable.length > 1 ? `Stages: ${q.data.StagesAvailable.join(", ")}; this is Original.` : undefined} />
+    </Card>
   );
 }
 
@@ -121,18 +121,18 @@ const SET_COLUMNS: DataColumn<ChangeSet>[] = [
   { id: "n", header: "Name", size: 220, accessorKey: "ChangeSetName", meta: { mono: true }, cell: (c) => <span className="font-mono text-[13px] font-medium text-bright">{c.row.original.ChangeSetName}</span> },
   { id: "s", header: "Status", size: 190, accessorFn: (r) => r.Status ?? "", cell: (c) => <StatusDot tone={stackTone(c.row.original.Status ?? "")}>{c.row.original.Status}</StatusDot> },
   { id: "e", header: "Execution status", size: 170, accessorFn: (r) => r.ExecutionStatus ?? "", meta: { mono: true }, cell: (c) => <span className="font-mono text-[13px]">{c.row.original.ExecutionStatus ?? "–"}</span> },
-  { id: "t", header: "Created (UTC)", size: 210, accessorFn: (r) => String(r.CreationTime ?? ""), cell: (c) => when(c.row.original.CreationTime) },
+  { id: "t", header: "Created (UTC)", size: 210, accessorFn: (r) => String(r.CreationTime ?? ""), cell: (c) => at(c.row.original.CreationTime) },
   { id: "r", header: "Status reason", accessorFn: (r) => r.StatusReason ?? "", cell: (c) => c.row.original.StatusReason || <span className="text-muted-foreground">–</span> },
 ];
 
 export function StackChangeSets({ name }: { name: string }) {
-  const q = useDeepRead<{ Summaries?: ChangeSet[] }>("cloudformation", "ListChangeSets", { StackName: name });
+  const q = useOpRead<{ Summaries?: ChangeSet[] }>(on.stack(name), "ListChangeSets", { StackName: name });
   return (
-    <Section title="Change sets" lede="A change set previews what an update would do to the stack's resources; nothing changes until one is executed (aws cloudformation execute-change-set)." testId="stack-changesets">
+    <Card title="Change sets" lede="A change set previews what an update would do to the stack's resources; nothing changes until one is executed (aws cloudformation execute-change-set)." testId="stack-changesets">
       <Loaded q={q} what="The change sets">
         {(p) => ((p.Summaries ?? []).length === 0 ? <p className="rounded-[12px] border border-dashed px-5 py-4 text-[13.5px] text-muted-foreground" data-testid="changesets-none">None. Make one with aws cloudformation create-change-set.</p> : <DataTable aria-label="Change sets" data={p.Summaries ?? []} columns={SET_COLUMNS} rowId={(r) => r.ChangeSetId ?? r.ChangeSetName} maxHeight={420} />)}
       </Loaded>
-      <ReadWith ops={["ListChangeSets"]} />
-    </Section>
+      <Made className="mt-3" ops={["ListChangeSets"]} />
+    </Card>
   );
 }

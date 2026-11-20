@@ -8,8 +8,8 @@ import { UtcDateTimePicker } from "@doze/ui/components/app/utc-datetime-picker";
 import { Button } from "@doze/ui/components/ui/button";
 import { Label } from "@doze/ui/components/ui/label";
 import { Switch } from "@doze/ui/components/ui/switch";
-import { useDeepRead } from "../../../api/deep";
-import { Loaded, ReadWith } from "../parts";
+import { on, useOpRead } from "../api";
+import { Loaded, Made } from "../parts";
 import { EventList, type LogEvent } from "./events";
 
 type Page = { events?: LogEvent[]; nextForwardToken?: string; nextBackwardToken?: string };
@@ -38,7 +38,7 @@ export function StreamPage({ group, stream }: { group: string; stream: string })
   const [at, setAt] = useState<At>({ from: "end" });
   const [wrap, setWrap] = useState(true);
   const [jump, setJump] = useState<number | null>(null);
-  const q = useDeepRead<Page>("logs", "GetLogEvents", requestOf(group, stream, at), group !== "");
+  const q = useOpRead<Page>(on.group(group), "GetLogEvents", requestOf(group, stream, at), group !== "");
   const { refetch } = q;
   const refresh = useCallback(() => void refetch(), [refetch]);
   const page = q.data;
@@ -104,7 +104,7 @@ export function StreamPage({ group, stream }: { group: string; stream: string })
               <Button variant="outline" size="sm" className="bg-card" disabled={!page?.nextForwardToken || !!noNewer} onClick={() => page?.nextForwardToken && setAt({ from: "token", token: page.nextForwardToken, way: "newer" })} data-testid="stream-newer">Newer <ChevronRightIcon /></Button>
             </div>
           </div>
-          <ReadWith ops={["GetLogEvents"]} more="A message that is JSON opens with the arrow beside it." />
+          <Made className="mt-3" ops={["GetLogEvents"]} more="A message that is JSON opens with the arrow beside it." />
         </div>
       )}
     </>

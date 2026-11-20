@@ -10,8 +10,8 @@ import { Input } from "@doze/ui/components/ui/input";
 import { Label } from "@doze/ui/components/ui/label";
 import { Switch } from "@doze/ui/components/ui/switch";
 import { plural } from "@doze/ui/lib/format";
-import { TAIL_KEPT, useLiveTail } from "../../../api/deep";
-import { ReadWith, Section } from "../parts";
+import { TAIL_KEPT, useLiveTail } from "./live-tail";
+import { Card, Made } from "../parts";
 import { EventList } from "./events";
 
 export function GroupTail({ group }: { group: string }) {
@@ -27,7 +27,7 @@ export function GroupTail({ group }: { group: string }) {
   };
   const status = tail.state.status;
   return (
-    <Section
+    <Card
       title="Live Tail"
       lede="Events as the group takes them, while this tab is open. CloudWatch Logs sends an update a second; the newest is at the top."
       actions={
@@ -78,7 +78,7 @@ export function GroupTail({ group }: { group: string }) {
         </div>
       </div>
       <EventList events={tail.events} group={group} wrap={wrap} withStream empty={tail.on ? "The session is open; events show here as they come." : "Start a session to see events as they come."} testId="tail-events" />
-      <ReadWith ops={["StartLiveTail"]} more="One session per open tab; doze-aws allows 15 at once in a region, as AWS does." />
-    </Section>
+      <Made className="mt-3" ops={["StartLiveTail"]} more="One session per open tab; doze-aws allows 15 at once in a region, as AWS does." />
+    </Card>
   );
 }

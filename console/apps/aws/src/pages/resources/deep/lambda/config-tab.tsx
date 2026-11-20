@@ -9,8 +9,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@doze/ui/components/ui/input";
 import { Label } from "@doze/ui/components/ui/label";
 import { Textarea } from "@doze/ui/components/ui/textarea";
-import { useDeepRead, useDeepWrite } from "../../../api/deep";
-import { Loaded, ReadWith, Refused, Section, when } from "../parts";
+import { on, useOp, useOpRead } from "../api";
+import { at, Card, Loaded, Made, Refused } from "../parts";
 
 export type FunctionConfiguration = { FunctionName: string; Description?: string; MemorySize?: number; Timeout?: number; Runtime?: string; Handler?: string; Role?: string; EphemeralStorage?: { Size?: number }; Environment?: { Variables?: Record<string, string> }; LastModified?: string; State?: string; LastUpdateStatus?: string };
 
@@ -41,7 +41,7 @@ function Row({ k, v }: { k: React.ReactNode; v: React.ReactNode }) {
 
 function GeneralDialog({ c, open, onOpenChange }: { c: FunctionConfiguration; open: boolean; onOpenChange: (o: boolean) => void }) {
   const [form, setForm] = useState({ description: c.Description ?? "", memory: String(c.MemorySize ?? 128), timeout: String(c.Timeout ?? 3) });
-  const save = useDeepWrite<FunctionConfiguration>("lambda", "UpdateFunctionConfiguration");
+  const save = useOp<FunctionConfiguration>(on.fn(c.FunctionName), "UpdateFunctionConfiguration");
   const change = generalChange(c, form);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,7 +79,7 @@ function GeneralDialog({ c, open, onOpenChange }: { c: FunctionConfiguration; op
           <p className="border-l-2 border-input pl-3.5 text-[13px] leading-5 text-foreground">
             Saved with <span className="font-mono">UpdateFunctionConfiguration</span>; settings you did not change are left out.
           </p>
-          <Refused error={save.error} op="UpdateFunctionConfiguration" />
+          <Refused error={save.error} operation="UpdateFunctionConfiguration" testId="write-error" />
           <DialogFooter>
             <Button type="button" variant="outline" className="bg-card" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={!change || Object.keys(change).length === 0 || save.isPending} data-testid="config-save">{save.isPending ? "Saving…" : "Save"}</Button>
@@ -92,7 +92,7 @@ function GeneralDialog({ c, open, onOpenChange }: { c: FunctionConfiguration; op
 
 function EnvDialog({ c, open, onOpenChange }: { c: FunctionConfiguration; open: boolean; onOpenChange: (o: boolean) => void }) {
   const [rows, setRows] = useState<[string, string][]>(() => Object.entries(c.Environment?.Variables ?? {}));
-  const save = useDeepWrite<FunctionConfiguration>("lambda", "UpdateFunctionConfiguration");
+  const save = useOp<FunctionConfiguration>(on.fn(c.FunctionName), "UpdateFunctionConfiguration");
   const keys = rows.map(([k]) => k);
   const bad = rows.some(([k]) => !ENV_KEY.test(k)) || new Set(keys).size !== keys.length;
   const size = rows.reduce((s, [k, v]) => s + k.length + v.length, 0);
@@ -133,7 +133,7 @@ function EnvDialog({ c, open, onOpenChange }: { c: FunctionConfiguration; open: 
           <p className="border-l-2 border-input pl-3.5 text-[13px] leading-5 text-foreground">
             Saved with <span className="font-mono">UpdateFunctionConfiguration</span>: the whole map is replaced, so every variable kept is sent again.
           </p>
-          <Refused error={save.error} op="UpdateFunctionConfiguration" />
+          <Refused error={save.error} operation="UpdateFunctionConfiguration" testId="write-error" />
           <DialogFooter>
             <Button type="button" variant="outline" className="bg-card" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={bad || size > 4096 || save.isPending} data-testid="env-save">{save.isPending ? "Saving…" : "Save"}</Button>
@@ -145,7 +145,7 @@ function EnvDialog({ c, open, onOpenChange }: { c: FunctionConfiguration; open: 
 }
 
 export function FunctionConfig({ name }: { name: string }) {
-  const q = useDeepRead<FunctionConfiguration>("lambda", "GetFunctionConfiguration", { FunctionName: name });
+  const q = useOpRead<FunctionConfiguration>(on.fn(name), "GetFunctionConfiguration", { FunctionName: name });
   const [editing, setEditing] = useState<"general" | "env" | null>(null);
   // A dialog opened again starts from what is saved: a new key each time it opens.
   const [opened, setOpened] = useState(0);
@@ -159,7 +159,7 @@ export function FunctionConfig({ name }: { name: string }) {
         const vars = Object.entries(c.Environment?.Variables ?? {});
         return (
           <div className="grid gap-6" data-testid="lambda-config">
-            <Section title="General configuration" lede={`How ${c.FunctionName} runs. Last modified ${when(c.LastModified)}.`} actions={<Button variant="outline" size="sm" className="bg-card" onClick={() => edit("general")} data-testid="config-edit"><PencilIcon /> Edit</Button>}>
+            <Card title="General configuration" lede={`How ${c.FunctionName} runs. Last modified ${at(c.LastModified)}.`} actions={<Button variant="outline" size="sm" className="bg-card" onClick={() => edit("general")} data-testid="config-edit"><PencilIcon /> Edit</Button>}>
               <dl className="grid max-w-[760px] grid-cols-[minmax(9rem,13rem)_minmax(0,1fr)] [&>div:last-child>*]:border-b-0">
                 <Row k="Description" v={c.Description || <span className="text-muted-foreground">None</span>} />
                 <Row k="Memory" v={<span data-testid="cfg-memory-value">{c.MemorySize} MB</span>} />
@@ -169,8 +169,8 @@ export function FunctionConfig({ name }: { name: string }) {
                 <Row k="Handler" v={<span className="font-mono">{c.Handler ?? "–"}</span>} />
                 <Row k="State" v={`${c.State ?? "–"}${c.LastUpdateStatus ? `, last update ${c.LastUpdateStatus}` : ""}`} />
               </dl>
-            </Section>
-            <Section title="Environment variables" lede="Key-value pairs the function's process reads from its environment." actions={<Button variant="outline" size="sm" className="bg-card" onClick={() => edit("env")} data-testid="env-edit"><PencilIcon /> Edit</Button>}>
+            </Card>
+            <Card title="Environment variables" lede="Key-value pairs the function's process reads from its environment." actions={<Button variant="outline" size="sm" className="bg-card" onClick={() => edit("env")} data-testid="env-edit"><PencilIcon /> Edit</Button>}>
               {vars.length === 0 ? (
                 <p className="rounded-[12px] border border-dashed px-5 py-4 text-[13.5px] text-muted-foreground" data-testid="env-none">None.</p>
               ) : (
@@ -178,8 +178,8 @@ export function FunctionConfig({ name }: { name: string }) {
                   {vars.map(([k, v]) => <Row key={k} k={<span className="font-mono text-foreground">{k}</span>} v={<span className="font-mono">{v}</span>} />)}
                 </dl>
               )}
-            </Section>
-            <ReadWith ops={["GetFunctionConfiguration"]} />
+            </Card>
+            <Made className="mt-3" ops={["GetFunctionConfiguration"]} />
             <GeneralDialog key={`g${opened}`} c={c} open={editing === "general"} onOpenChange={(o) => !o && setEditing(null)} />
             <EnvDialog key={`e${opened}`} c={c} open={editing === "env"} onOpenChange={(o) => !o && setEditing(null)} />
           </div>

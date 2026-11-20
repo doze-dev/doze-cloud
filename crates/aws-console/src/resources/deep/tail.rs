@@ -11,36 +11,49 @@ use std::convert::Infallible;
 use aws_wire::rest::Download;
 use axum::response::sse::Event;
 use futures_util::stream::{self, Stream};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use tokio::sync::OwnedSemaphorePermit;
 use tokio_util::sync::CancellationToken;
 
 use super::frames::{Message, Reader};
 
-/// What the page asks a session for.
+/// What the page asks a session for (its log group is the address's, set by the descriptor's binding).
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Ask {
-    /// The log group's name.
-    pub group: String,
     /// Streams of the group to keep to (none: all of them).
     pub streams: Vec<String>,
     /// A filter pattern (empty: every event).
     pub pattern: String,
 }
 
-/// The `StartLiveTail` request for `ask`, in `region` of `account` (the model takes a group by its ARN).
+/// What a tail's address asks for: `stream` any number of times, `pattern` at most once; each with its escapes.
 #[must_use]
-pub fn request(ask: &Ask, (account, region): (&str, &str)) -> Value {
-    let mut body = json!({
-        "logGroupIdentifiers": [format!("arn:aws:logs:{region}:{account}:log-group:{}", ask.group)],
-    });
+pub fn ask_of(query: Option<&str>, decode: impl Fn(&str) -> String) -> Ask {
+    let mut ask = Ask::default();
+    for (key, value) in query
+        .unwrap_or("")
+        .split('&')
+        .filter_map(|p| p.split_once('='))
+    {
+        let value = decode(value);
+        match key {
+            "stream" if !value.is_empty() => ask.streams.push(value),
+            "pattern" => ask.pattern = value,
+            _ => {}
+        }
+    }
+    ask
+}
+
+/// The page's part of the `StartLiveTail` request for `ask` (the group, by its ARN, is bound over it).
+#[must_use]
+pub fn input(ask: &Ask) -> Map<String, Value> {
+    let mut body = Map::new();
     if !ask.streams.is_empty() {
-        body.as_object_mut()
-            .map(|o| o.insert("logStreamNames".into(), json!(ask.streams)));
+        body.insert("logStreamNames".into(), json!(ask.streams));
     }
     if !ask.pattern.trim().is_empty() {
-        body.as_object_mut()
-            .map(|o| o.insert("logEventFilterPattern".into(), json!(ask.pattern)));
+        body.insert("logEventFilterPattern".into(), json!(ask.pattern));
     }
     body
 }
@@ -132,33 +145,24 @@ pub fn events(
 mod tests {
     use aws_wire::eventstream::{event, exception};
 
-    use super::{Ask, event_of, request};
-    use crate::deep::frames::Reader;
+    use super::{Ask, ask_of, event_of, input};
+    use crate::resources::deep::frames::Reader;
 
     #[test]
-    fn a_group_is_asked_for_by_its_arn_with_its_streams_and_pattern() {
-        let ask = Ask {
-            group: "/app/api".into(),
-            streams: vec!["web-1".into()],
-            pattern: "ERROR".into(),
-        };
-        let body = request(&ask, ("111122223333", "eu-west-1"));
-        assert_eq!(
-            body["logGroupIdentifiers"][0],
-            "arn:aws:logs:eu-west-1:111122223333:log-group:/app/api"
+    fn a_tail_asks_for_its_streams_and_pattern_and_never_its_group() {
+        let unescape = |v: &str| v.replace("%20", " ").replace("%3F", "?");
+        let ask = ask_of(
+            Some("group=other&stream=web-1&stream=web%202&pattern=%3FERROR%20%3FWARN&x=1"),
+            unescape,
         );
-        assert_eq!(body["logStreamNames"][0], "web-1");
-        assert_eq!(body["logEventFilterPattern"], "ERROR");
-        let bare = request(
-            &Ask {
-                group: "g".into(),
-                ..Ask::default()
-            },
-            ("1", "r"),
-        );
-        assert!(
-            bare.get("logStreamNames").is_none() && bare.get("logEventFilterPattern").is_none()
-        );
+        assert_eq!(ask.streams, ["web-1", "web 2"]);
+        assert_eq!(ask.pattern, "?ERROR ?WARN");
+        let body = input(&ask);
+        assert_eq!(body["logStreamNames"][1], "web 2");
+        assert_eq!(body["logEventFilterPattern"], "?ERROR ?WARN");
+        assert!(body.get("logGroupIdentifiers").is_none());
+        assert!(input(&Ask::default()).is_empty());
+        assert_eq!(ask_of(None, unescape), Ask::default());
     }
 
     #[test]

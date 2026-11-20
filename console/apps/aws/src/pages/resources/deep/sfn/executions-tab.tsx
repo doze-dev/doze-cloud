@@ -6,8 +6,8 @@ import { type DataColumn, DataTable } from "@doze/ui/components/app/data-table";
 import { StatusDot } from "@doze/ui/components/app/status-dot";
 import { Button } from "@doze/ui/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@doze/ui/components/ui/select";
-import { useDeepRead } from "../../../api/deep";
-import { Loaded, ReadWith, Section, when } from "../parts";
+import { on, useOpRead } from "../api";
+import { at, Card, Loaded, Made } from "../parts";
 import { StartDialog } from "./dialogs";
 import { STATUS } from "./history";
 
@@ -18,8 +18,8 @@ export const statusOf = (s: string) => STATUS[s] ?? { word: s, tone: "idle" as c
 const COLUMNS: DataColumn<ExecutionItem>[] = [
   { id: "n", header: "Name", accessorKey: "name", meta: { mono: true }, cell: (c) => <Link to="/resources/$service/$kind/$name" params={{ service: "stepfunctions", kind: "executions", name: c.row.original.executionArn }} search={{}} className="rounded-sm font-mono text-[13px] text-link hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none" data-testid="execution-link">{c.row.original.name}</Link> },
   { id: "s", header: "Status", size: 150, accessorKey: "status", cell: (c) => { const s = statusOf(c.row.original.status); return <StatusDot tone={s.tone}>{s.word}</StatusDot>; } },
-  { id: "a", header: "Started (UTC)", size: 220, accessorFn: (r) => String(r.startDate), cell: (c) => when(c.row.original.startDate) },
-  { id: "b", header: "Stopped (UTC)", size: 220, accessorFn: (r) => String(r.stopDate ?? ""), cell: (c) => when(c.row.original.stopDate) },
+  { id: "a", header: "Started (UTC)", size: 220, accessorFn: (r) => String(r.startDate), cell: (c) => at(c.row.original.startDate) },
+  { id: "b", header: "Stopped (UTC)", size: 220, accessorFn: (r) => String(r.stopDate ?? ""), cell: (c) => at(c.row.original.stopDate) },
 ];
 
 const FILTERS = ["ALL", "RUNNING", "SUCCEEDED", "FAILED", "TIMED_OUT", "ABORTED"];
@@ -30,9 +30,9 @@ export function MachineExecutions({ arn, name }: { arn: string; name: string }) 
   const [filter, setFilter] = useState("ALL");
   const [tokens, setTokens] = useState<string[]>([]);
   const token = tokens[tokens.length - 1];
-  const q = useDeepRead<{ executions?: ExecutionItem[]; nextToken?: string }>("stepfunctions", "ListExecutions", { stateMachineArn: arn, maxResults: 50, ...(filter !== "ALL" ? { statusFilter: filter } : {}), ...(token ? { nextToken: token } : {}) });
+  const q = useOpRead<{ executions?: ExecutionItem[]; nextToken?: string }>(on.machine(name), "ListExecutions", { stateMachineArn: arn, maxResults: 50, ...(filter !== "ALL" ? { statusFilter: filter } : {}), ...(token ? { nextToken: token } : {}) });
   return (
-    <Section
+    <Card
       title="Executions"
       lede="Each run of the machine, the newest first. Open one for its graph, its events, its input and output."
       actions={
@@ -59,8 +59,8 @@ export function MachineExecutions({ arn, name }: { arn: string; name: string }) 
           </>
         )}
       </Loaded>
-      <ReadWith ops={["ListExecutions"]} />
+      <Made className="mt-3" ops={["ListExecutions"]} />
       <StartDialog key={opened} machine={arn} name={name} open={starting} onOpenChange={setStarting} />
-    </Section>
+    </Card>
   );
 }

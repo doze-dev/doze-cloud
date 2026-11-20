@@ -8,8 +8,8 @@ import { Label } from "@doze/ui/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@doze/ui/components/ui/select";
 import { Switch } from "@doze/ui/components/ui/switch";
 import { plural } from "@doze/ui/lib/format";
-import { deepCall } from "../../../api/deep";
-import { ReadWith, Refused, Section } from "../parts";
+import { callOp, on } from "../api";
+import { Card, Made, Refused } from "../parts";
 import { EventList, type LogEvent } from "./events";
 
 /** The ranges a search covers, back from now. */
@@ -45,7 +45,7 @@ export function GroupSearch({ group }: { group: string }) {
     setBusy(true);
     setError(null);
     try {
-      const p = await deepCall<{ events?: LogEvent[]; nextToken?: string; searchedLogStreams?: unknown[] }>("logs", "FilterLogEvents", req);
+      const p = await callOp<{ events?: LogEvent[]; nextToken?: string; searchedLogStreams?: unknown[] }>(on.group(group), "FilterLogEvents", req);
       setFound((old) => ({ events: [...(more && old ? old.events : []), ...(p.events ?? [])], next: p.nextToken, searched: p.searchedLogStreams?.length ?? 0 }));
     } catch (e) {
       setError(e);
@@ -64,7 +64,7 @@ export function GroupSearch({ group }: { group: string }) {
   const rangeLabel = RANGES.find((r) => r.id === range)?.label.toLowerCase() ?? "";
   return (
     <div className="grid gap-6">
-      <Section title="Search log group" lede="Every stream of the group, for events a filter pattern matches. The first page comes back; ask for more while the answer says there is more." testId="group-search">
+      <Card title="Search log group" lede="Every stream of the group, for events a filter pattern matches. The first page comes back; ask for more while the answer says there is more." testId="group-search">
         <form onSubmit={search} className="flex flex-wrap items-end gap-3">
           <div className="grid min-w-[18rem] flex-1 gap-1.5">
             <Label htmlFor="search-pattern">Filter pattern</Label>
@@ -91,7 +91,7 @@ export function GroupSearch({ group }: { group: string }) {
         </form>
         <p className="mt-2 text-[12.5px] text-muted-foreground">An empty pattern matches every event. The pattern is CloudWatch Logs' filter syntax, not free text: see the examples below.</p>
         <div className="mt-4">
-          <Refused error={error} op="FilterLogEvents" />
+          <Refused error={error} operation="FilterLogEvents" testId="write-error" />
         </div>
         {found && (
           <div className="mt-5 grid gap-3" data-testid="search-results">
@@ -115,9 +115,9 @@ export function GroupSearch({ group }: { group: string }) {
             )}
           </div>
         )}
-        <ReadWith ops={["FilterLogEvents"]} />
-      </Section>
-      <Section title="Filter pattern examples" lede="What a pattern matches. Terms are case-sensitive." testId="search-examples">
+        <Made className="mt-3" ops={["FilterLogEvents"]} />
+      </Card>
+      <Card title="Filter pattern examples" lede="What a pattern matches. Terms are case-sensitive." testId="search-examples">
         <dl className="grid max-w-[760px] grid-cols-[minmax(10rem,16rem)_minmax(0,1fr)] [&>div:last-child>*]:border-b-0">
           {EXAMPLES.map(([p, words]) => (
             <div key={p} className="contents">
@@ -130,7 +130,7 @@ export function GroupSearch({ group }: { group: string }) {
             </div>
           ))}
         </dl>
-      </Section>
+      </Card>
     </div>
   );
 }

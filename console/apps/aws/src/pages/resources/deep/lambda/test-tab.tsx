@@ -7,9 +7,9 @@ import { StatusDot } from "@doze/ui/components/app/status-dot";
 import { Button } from "@doze/ui/components/ui/button";
 import { Label } from "@doze/ui/components/ui/label";
 import { Switch } from "@doze/ui/components/ui/switch";
-import { useInvoke } from "../../../api/deep";
-import type { Invoked } from "../../../api/types/Invoked";
-import { CodeBlock, ReadWith, Refused, Section, pretty } from "../parts";
+import { on, useOp } from "../api";
+import type { Invoked } from "../../../../api/types/Invoked";
+import { Card, CodeBlock, Made, pretty, Refused } from "../parts";
 import { reportOf } from "./report";
 
 /** The most a page sends: the console takes a request body of at most 1 MiB (Lambda itself takes 6 MB). */
@@ -69,16 +69,16 @@ function Result({ r }: { r: Invoked }) {
 export function FunctionTest({ name }: { name: string }) {
   const [event, setEvent] = useState('{\n  "key": "value"\n}');
   const [tail, setTail] = useState(true);
-  const invoke = useInvoke();
+  const invoke = useOp<Invoked, { Payload: string; LogType: "Tail" | "None" }>(on.fn(name), "Invoke", { keep: true });
   const check = checkJson(event);
   const big = new TextEncoder().encode(event).length > MOST;
   const run = (e: React.FormEvent) => {
     e.preventDefault();
     if (!check.ok || big || invoke.isPending) return;
-    invoke.mutate({ FunctionName: name, Payload: event.trim() === "" ? "" : event, LogType: tail ? "Tail" : "None" });
+    invoke.mutate({ Payload: event.trim() === "" ? "" : event, LogType: tail ? "Tail" : "None" });
   };
   return (
-    <Section title="Test event" lede="Lambda runs the function synchronously with this event and shows what it answered. The event is not saved: it lasts as long as this page." testId="lambda-test">
+    <Card title="Test event" lede="Lambda runs the function synchronously with this event and shows what it answered. The event is not saved: it lasts as long as this page." testId="lambda-test">
       <form onSubmit={run} className="grid gap-5">
         <JsonEditor label="Event JSON" value={event} onChange={setEvent} rows={10} testId="invoke-event" help={big ? undefined : "An empty event is sent as no payload. The console sends up to 1 MiB; Lambda itself takes up to 6 MB."} />
         {big && <p className="text-[12.5px] text-bad">The event is over the 1 MiB the console sends.</p>}
@@ -94,11 +94,11 @@ export function FunctionTest({ name }: { name: string }) {
           </Button>
         </div>
       </form>
-      <ReadWith ops={["Invoke"]} more={<>InvocationType <span className="font-mono">RequestResponse</span>.</>} />
+      <Made className="mt-3" ops={["Invoke"]} more={<>InvocationType <span className="font-mono">RequestResponse</span>.</>} />
       <div className="mt-4">
-        <Refused error={invoke.error} op="Invoke" />
+        <Refused error={invoke.error} operation="Invoke" testId="write-error" />
       </div>
       {invoke.data && !invoke.isPending && <Result r={invoke.data} />}
-    </Section>
+    </Card>
   );
 }
