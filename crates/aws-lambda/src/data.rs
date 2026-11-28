@@ -165,10 +165,9 @@ impl Core {
         }
         // The rows are on disk first: a crash now leaves code nothing points at, which `unused` and the next delete sweep. The code is
         // removed and the file compacted off the event loop, a job each on the blocking pool: all the code of a region can be large.
-        let removed =
-            tokio::task::spawn_blocking(move || files.iter().map(|p| remove(p)).sum::<u64>())
-                .await
-                .map_err(|e| format!("could not remove the code: {e}"))?;
+        let removed = doze_runtime::heavy(move || files.iter().map(|p| remove(p)).sum::<u64>())
+            .await
+            .map_err(|e| format!("could not remove the code: {e}"))?;
         done.freed = removed + self.compact().await?;
         Ok((done, names))
     }

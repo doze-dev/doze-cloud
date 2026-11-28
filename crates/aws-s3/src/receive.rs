@@ -80,7 +80,8 @@ pub(crate) struct Batcher {
     /// Where the next batch is written.
     pub(crate) at: u64,
     sums: Option<Sums>,
-    running: Option<tokio::task::JoinHandle<std::io::Result<Sums>>>,
+    /// A task of its own, so the batch starts now (once it has a heavy turn) while the next one arrives.
+    running: Option<tokio::task::JoinHandle<Result<std::io::Result<Sums>, tokio::task::JoinError>>>,
     pieces: Vec<Bytes>,
     gathered: usize,
 }
@@ -113,6 +114,7 @@ impl Batcher {
             let sums = job
                 .await
                 .map_err(|e| ApiError::internal(e.to_string()))?
+                .map_err(|e| ApiError::internal(e.to_string()))?
                 .map_err(|e| read_failed(&e))?;
             self.sums = Some(sums);
         }
@@ -131,7 +133,7 @@ impl Batcher {
         let (file, at, len) = (Arc::clone(&self.file), self.at, self.gathered);
         self.at += len as u64;
         self.gathered = 0;
-        self.running = Some(tokio::task::spawn_blocking(move || {
+        self.running = Some(tokio::spawn(doze_runtime::heavy(move || {
             for p in &pieces {
                 sums.update(p);
             }
@@ -140,7 +142,7 @@ impl Batcher {
                 _ => file.write_all_at(&pieces.concat(), at)?,
             }
             Ok(sums)
-        }));
+        })));
         Ok(())
     }
 

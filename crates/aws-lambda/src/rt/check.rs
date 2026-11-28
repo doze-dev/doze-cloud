@@ -55,7 +55,7 @@ impl Inner {
         let command = rs.config.get("Command").is_some_and(|c| !c.is_null());
         let (root, it) = (rs.root.clone(), self.rt.interpreters().clone());
         // On a blocking thread: a Java package's jars are each read whole to look inside them.
-        let why = tokio::task::spawn_blocking(move || check(&runtime, &root, command, &it))
+        let why = doze_runtime::heavy(move || check(&runtime, &root, command, &it))
             .await
             .ok()
             .flatten();

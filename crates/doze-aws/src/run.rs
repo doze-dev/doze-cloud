@@ -10,8 +10,11 @@ use crate::instance::{self, Instance, endpoint_of};
 use crate::services::Svc;
 use crate::style::{Stream, Style};
 
-/// The most threads file work (a download's reads, a service opening its database) runs on at once; more waits its turn.
+/// The most threads file work (a download's reads, a service opening its database) runs on at once; more waits its turn. The heavy
+/// jobs (RSA keys and operations, Lambda packages, S3 copies and upload batches, compactions) take at most
+/// [`doze_runtime::HEAVY_TURNS`] of them, so open, close and short jobs always have the rest.
 const BLOCKING_THREADS: usize = 8;
+const _: () = assert!(doze_runtime::HEAVY_TURNS < BLOCKING_THREADS);
 /// How long an idle blocking thread is kept for the next piece of work before it ends.
 const BLOCKING_KEEP_ALIVE: std::time::Duration = std::time::Duration::from_secs(2);
 /// The most descriptors asked for. macOS refuses a soft limit above 10240 whatever the hard limit says; `rlimit` lowers the ask.

@@ -128,12 +128,12 @@ pub(crate) fn make_rsa(bits: usize) -> Option<Made> {
 
 /// Runs `job` on a blocking thread.
 pub(crate) async fn run_job(job: Job) -> Option<Made> {
-    tokio::task::spawn_blocking(job).await.ok().flatten()
+    doze_runtime::heavy(job).await.ok().flatten()
 }
 
 /// Makes the deferred answer on a blocking thread.
 pub(crate) async fn run_deferred(run: Box<dyn FnOnce() -> Reply + Send>) -> Reply {
-    tokio::task::spawn_blocking(run)
+    doze_runtime::heavy(run)
         .await
         .unwrap_or_else(|e| Err(ApiError::internal(format!("the answer was not made: {e}"))))
 }

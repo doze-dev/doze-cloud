@@ -89,7 +89,7 @@ enum Package {
 async fn unpack(base: &Path, package: Package) -> Result<Code, ApiError> {
     let id = aws_seal::uuid_v4().ok_or_else(|| ApiError::internal("no randomness"))?;
     let dir = base.join("code").join(&id);
-    let (sha256, size) = tokio::task::spawn_blocking(move || {
+    let (sha256, size) = doze_runtime::heavy(move || {
         let bytes = match package {
             Package::Inline(text) => {
                 base64::decode(&text).ok_or_else(|| invalid("Could not decode the ZipFile."))?
@@ -218,7 +218,7 @@ fn empty_later(trash: PathBuf) {
         }
     };
     match tokio::runtime::Handle::try_current() {
-        Ok(runtime) => drop(runtime.spawn_blocking(empty)),
+        Ok(runtime) => drop(runtime.spawn(doze_runtime::heavy(empty))),
         Err(_) => empty(),
     }
 }

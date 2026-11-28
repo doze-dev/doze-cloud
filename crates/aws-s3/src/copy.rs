@@ -49,7 +49,7 @@ pub(crate) async fn copy_blob(
     slices: Vec<Slice>,
     want: Vec<Algo>,
 ) -> Result<Staged, ApiError> {
-    tokio::task::spawn_blocking(move || {
+    doze_runtime::heavy(move || {
         let mut staging = blobs.begin().map_err(io_failed)?;
         let done = match copy_into(&mut staging, &slices, &want) {
             Ok(done) => done,

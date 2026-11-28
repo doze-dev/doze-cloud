@@ -248,10 +248,7 @@ impl Core {
             let Ok(turn) = turns.acquire_owned().await else {
                 return;
             };
-            if tokio::task::spawn_blocking(move || job.execute())
-                .await
-                .is_err()
-            {
+            if doze_runtime::heavy(move || job.execute()).await.is_err() {
                 // WHY: a run that panicked leaves its query Running; nothing else waits on it.
             }
             drop(turn);
