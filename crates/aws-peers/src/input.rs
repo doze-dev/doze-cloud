@@ -62,21 +62,27 @@ impl<'a> In<'a> {
         }
     }
 
-    /// A structure's member by its JSON name, or a map's value by its key.
+    /// A structure's member by its JSON name, or a map's value by its key. If the tree holds a name twice, the last one wins, as
+    /// [`aws_schema::view::View::get`] (what the handlers read) takes it: authorization must judge the value the handler acts on.
+    /// The decoder refuses a repeated member or key, so this only matters for a tree built some other way.
     #[must_use]
     pub fn get(&self, key: &str) -> Option<Self> {
         match (self.kind, self.val) {
-            (K_MAP, _) => self.pairs().find(|(k, _)| *k == key).map(|(_, v)| v),
+            (K_MAP, _) => self
+                .pairs()
+                .filter(|(k, _)| *k == key)
+                .last()
+                .map(|(_, v)| v),
             (_, Val::Obj(first)) => {
-                let mut at = first;
+                let (mut at, mut found) = (first, None);
                 while at != NIL {
                     let n = self.arena.node(at)?;
                     if self.tables.member(n.member).is_some_and(|m| m.wire == key) {
-                        return Some(self.at(n.val, n.member));
+                        found = Some(self.at(n.val, n.member));
                     }
                     at = n.next;
                 }
-                None
+                found
             }
             _ => None,
         }
@@ -195,6 +201,39 @@ mod tests {
             arena,
             root,
         }
+    }
+
+    /// The decoder refuses a repeated member; a tree that holds one anyway (the lenient reader keeps both) reads as the handler's
+    /// view reads it, the last one, so authorization never judges a value the handler does not act on.
+    #[test]
+    fn a_name_held_twice_reads_as_the_handler_reads_it() {
+        use aws_model_sqs::keys::SendMessageRequest as S;
+        use aws_schema::view::View;
+        let tables = &aws_model_sqs::tables::TABLES;
+        let body = r#"{"QueueUrl":"allowed","QueueUrl":"secret","MessageBody":"x","MessageAttributes":{"a":{"DataType":"String","StringValue":"1"},"a":{"DataType":"String","StringValue":"2"}}}"#;
+        let op = tables.find_op("SendMessage").unwrap();
+        let shape = tables.op(op).unwrap().input.unwrap();
+        let pats = Patterns::new(tables);
+        let mut arena = Arena::new();
+        assert!(matches!(
+            decode(tables, &pats, shape, body, &mut arena),
+            Err(aws_schema::json::Violation::Repeated { .. })
+        ));
+        arena.clear();
+        let root =
+            aws_schema::json::decode_lenient(tables, &pats, shape, body, &mut arena).unwrap();
+        let mut c = call(
+            tables,
+            "SendMessage",
+            r#"{"QueueUrl":"u","MessageBody":"x"}"#,
+        );
+        (c.body, c.arena, c.root) = (body.to_owned(), arena, root);
+        let input = In::of(tables, &c);
+        let view = View::<S>::root(&c.arena, &c.body, c.root).unwrap();
+        assert_eq!(input.text("QueueUrl"), view.get(S::QUEUE_URL));
+        assert_eq!(input.text("QueueUrl"), Some("secret"));
+        let attr = input.get("MessageAttributes").unwrap().get("a").unwrap();
+        assert_eq!(attr.text("StringValue"), Some("2"));
     }
 
     #[test]

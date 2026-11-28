@@ -50,6 +50,12 @@ pub enum Violation {
     Union {
         shape: u32,
     },
+    /// A structure's member, or a map's key, sent twice in one object. JSON leaves a repeated name's meaning open, and a reader
+    /// that took the first (an authz check) and one that took the last (the handler) would act on different values, so the
+    /// request is refused before either reads it. A service's own answer (`decode_lenient`) is not checked.
+    Repeated {
+        member: u32,
+    },
     Table,
 }
 

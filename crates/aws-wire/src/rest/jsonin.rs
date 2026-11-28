@@ -37,7 +37,7 @@ pub fn to_json(tables: &Tables, shape: u32, p: &Parts<'_>) -> Result<Value, Read
             .iter()
             .any(|(_, m)| m.bind == 6 && matches!(m.kind, K_STRUCT | K_UNION));
     let body = if wants_object && !is_blank(p.body) {
-        match serde_json::from_slice::<Value>(p.body) {
+        match strict(p.body) {
             Ok(Value::Object(map)) => Some(map),
             _ => return Err(ReadError::MalformedJson),
         }
@@ -71,6 +71,73 @@ pub fn to_json(tables: &Tables, shape: u32, p: &Parts<'_>) -> Result<Value, Read
         }
     }
     Ok(Value::Object(out))
+}
+
+/// The body as JSON, refusing an object (at any depth) that names a member twice. `serde_json::Value` would keep the last silently;
+/// the awsJson decoder refuses a repeated member (`Violation::Repeated`), and a restJson body is held to the same rule, answered as
+/// the service answers any body it cannot read (Lambda: 400 `InvalidRequestContentException`). What AWS answers for a repeated member
+/// is not recorded.
+fn strict(body: &[u8]) -> Result<Value, serde_json::Error> {
+    use serde::de::DeserializeSeed;
+    let mut de = serde_json::Deserializer::from_slice(body);
+    let v = Strict.deserialize(&mut de)?;
+    de.end()?;
+    Ok(v)
+}
+
+/// A `serde_json::Value`, but a repeated member name is an error.
+struct Strict;
+
+impl<'de> serde::de::DeserializeSeed<'de> for Strict {
+    type Value = Value;
+    fn deserialize<D: serde::Deserializer<'de>>(self, d: D) -> Result<Value, D::Error> {
+        d.deserialize_any(self)
+    }
+}
+
+impl<'de> serde::de::Visitor<'de> for Strict {
+    type Value = Value;
+    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("a JSON value")
+    }
+    fn visit_unit<E>(self) -> Result<Value, E> {
+        Ok(Value::Null)
+    }
+    fn visit_bool<E>(self, b: bool) -> Result<Value, E> {
+        Ok(Value::Bool(b))
+    }
+    fn visit_i64<E>(self, n: i64) -> Result<Value, E> {
+        Ok(Value::from(n))
+    }
+    fn visit_u64<E>(self, n: u64) -> Result<Value, E> {
+        Ok(Value::from(n))
+    }
+    fn visit_f64<E>(self, n: f64) -> Result<Value, E> {
+        Ok(serde_json::Number::from_f64(n).map_or(Value::Null, Value::Number))
+    }
+    fn visit_str<E>(self, s: &str) -> Result<Value, E> {
+        Ok(Value::String(s.to_owned()))
+    }
+    fn visit_string<E>(self, s: String) -> Result<Value, E> {
+        Ok(Value::String(s))
+    }
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
+        let mut out = Vec::new();
+        while let Some(v) = seq.next_element_seed(Strict)? {
+            out.push(v);
+        }
+        Ok(Value::Array(out))
+    }
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
+        let mut out = Map::new();
+        while let Some(k) = map.next_key::<String>()? {
+            let v = map.next_value_seed(Strict)?;
+            if out.insert(k, v).is_some() {
+                return Err(serde::de::Error::custom("a member is named twice"));
+            }
+        }
+        Ok(Value::Object(out))
+    }
 }
 
 fn is_blank(body: &[u8]) -> bool {
@@ -145,6 +212,41 @@ mod tests {
         assert_eq!(
             to_json(&TABLES, input("CreateAlias"), &bad),
             Err(ReadError::MalformedJson)
+        );
+    }
+
+    /// A body that names a member twice, at the top or nested, is malformed, as the awsJson decoder holds it; the same values
+    /// once each read as before.
+    #[test]
+    fn a_member_named_twice_is_malformed() {
+        let labels = [(member_of("CreateAlias", "FunctionName"), "f".to_owned())];
+        let headers = HeaderMap::new();
+        let p = |body: &'static [u8]| Parts {
+            labels: &labels,
+            query: &[],
+            headers: &headers,
+            body,
+        };
+        let input = input("CreateAlias");
+        for body in [
+            &b"{\"Name\":\"live\",\"Name\":\"other\",\"FunctionVersion\":\"1\"}"[..],
+            b"{\"Name\":\"live\",\"FunctionVersion\":\"1\",\"RoutingConfig\":{\"AdditionalVersionWeights\":{\"2\":0.1,\"2\":0.9}}}",
+        ] {
+            let got = to_json(&TABLES, input, &p(body));
+            assert_eq!(got, Err(ReadError::MalformedJson), "{}", String::from_utf8_lossy(body));
+        }
+        let v = to_json(
+            &TABLES,
+            input,
+            &p(b"{\"Name\":\"live\",\"FunctionVersion\":\"1\",\"Description\":null,\"RoutingConfig\":{\"AdditionalVersionWeights\":{\"2\":0.1,\"3\":-1,\"4\":18446744073709551615}}}"),
+        )
+        .unwrap();
+        assert_eq!(v["Name"], "live");
+        assert_eq!(v["Description"], Value::Null);
+        assert_eq!(v["RoutingConfig"]["AdditionalVersionWeights"]["3"], -1);
+        assert_eq!(
+            v["RoutingConfig"]["AdditionalVersionWeights"]["4"],
+            u64::MAX
         );
     }
 
