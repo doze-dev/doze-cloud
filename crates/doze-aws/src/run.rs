@@ -40,7 +40,8 @@ pub(crate) fn main(cfg: &Config, started: Instant) -> i32 {
         .init();
     // A flush on macOS is fsync(2), not F_FULLFSYNC, as doze-kafka's is: it keeps a write through a crash of doze-aws or of macOS,
     // and does not empty the drive's cache for every program on the machine once per durable write (weight.md, "Workstream 2").
-    doze_fs::fs::full_flush(false);
+    // `--full-fsync` asks for F_FULLFSYNC, so an acknowledged write survives a power cut too (docs/port/aws/durability.md).
+    doze_fs::fs::full_flush(cfg.switch("full-fsync"));
     raise_open_files();
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()

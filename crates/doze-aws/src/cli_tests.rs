@@ -92,6 +92,19 @@ fn a_switch_given_is_true_and_the_account_has_its_go_spelling() {
 }
 
 #[test]
+fn full_fsync_is_a_switch_and_off_unless_asked() {
+    let (_, m) = parse(&["--full-fsync"]).unwrap();
+    let (g, _) = given(&m, None);
+    assert_eq!(g["full-fsync"].0, ["true"]);
+    let (_, m) = parse(&[]).unwrap();
+    let (g, _) = given(&m, None);
+    assert!(
+        !g.contains_key("full-fsync"),
+        "off unless asked: macOS flushes with fsync(2)"
+    );
+}
+
+#[test]
 fn the_lab_flag_is_on_alone_and_takes_its_word_with_an_equals_sign() {
     let say = |args: &[&str]| {
         let (_, m) = parse(args).unwrap();

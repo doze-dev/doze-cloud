@@ -29,6 +29,14 @@ pub(crate) const KEYS: &[Key] = &[
         SERVER,
     ),
     key(
+        "full-fsync",
+        Kind::Switch,
+        "false",
+        "",
+        "macOS: flush each durable write out of the drive's cache too (F_FULLFSYNC), so an answer also survives a power cut; slower",
+        SERVER,
+    ),
+    key(
         "data-warn-gb",
         Kind::Count(0),
         "1",
