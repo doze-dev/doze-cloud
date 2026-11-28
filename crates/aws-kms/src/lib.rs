@@ -16,9 +16,11 @@ mod find;
 mod grants;
 mod import;
 mod keys;
+mod making;
 mod managed;
 mod model;
 mod multi;
+mod offload;
 mod policy;
 mod rotation;
 mod rsa_keys;
@@ -48,6 +50,11 @@ const HOME_REGION: &str = "us-east-1";
 pub struct Kms {
     /// One actor per region: a queue, parameter, secret or key belongs to the region that made it.
     actors: Keyed<Core>,
+    /// The keys whose first material a call is making now.
+    making: making::Making,
+    /// How many jobs were run off the actor (for tests).
+    #[cfg(test)]
+    jobs_run: std::sync::atomic::AtomicUsize,
 }
 
 impl Kms {
@@ -56,41 +63,83 @@ impl Kms {
     pub fn new(ctx: Arc<Ctx>) -> Self {
         Self {
             actors: Keyed::new("kms", ctx, HOME_REGION),
+            making: making::Making::default(),
+            #[cfg(test)]
+            jobs_run: std::sync::atomic::AtomicUsize::new(0),
         }
     }
 
-    /// Sends the call to the actor of the region it was signed for.
-    async fn call_actor(&self, call: Call) -> Result<Answer, String> {
-        let actor = self
-            .actors
-            .actor(&call.caller.region)
-            .map_err(|e| e.to_string())?;
-        actor
-            .call(crate::core::Ask::Call(Box::new(call)))
-            .await
-            .map_err(|e| e.to_string())
-    }
-
-    /// Asks the actor, and holds the answer until what it changed is on disk.
-    async fn ask(&self, call: Call) -> Reply {
-        let mut answer = match self.call_actor(call).await {
-            Ok(answer) => answer,
-            Err(e) => Answer {
-                reply: Err(ApiError::internal(e.to_string())),
-                durable: None,
-                fanout: None,
-            },
+    /// Sends the call to the actor of `region`.
+    async fn call_actor(&self, region: &str, ask: crate::core::Ask) -> Answer {
+        let actor = match self.actors.actor(region) {
+            Ok(actor) => actor,
+            Err(e) => return Answer::of(Err(ApiError::internal(e.to_string()))),
         };
-        if let Some(saved) = answer.durable.take()
-            && let Err(e) = saved.await
-        {
-            answer.reply = Err(ApiError::internal(format!("could not save: {e}")));
-            return answer.reply;
+        actor
+            .call(ask)
+            .await
+            .unwrap_or_else(|e| Answer::of(Err(ApiError::internal(e.to_string()))))
+    }
+
+    /// Asks the actor, and holds the answer until what it changed is on disk. Work the call leaves for off the event loop is done
+    /// here, outside the actor (`offload.rs`): a job, after which the call is asked again with what it made, or the answer itself.
+    async fn ask(&self, call: Call) -> Reply {
+        use crate::core::Ask;
+        use crate::offload::Next;
+        let region = call.caller.region.clone();
+        let mut ask = Ask::Call(Box::new(call));
+        // While this call makes a key's first material: held until the actor has it (`making.rs`).
+        let mut leading = None;
+        // A call asks for one job at most; a second asking that wants another (its key changed in between) is given one more go.
+        for _ in 0..3 {
+            let mut answer = self.call_actor(&region, ask).await;
+            if let Some(saved) = answer.durable.take()
+                && let Err(e) = saved.await
+            {
+                return Err(ApiError::internal(format!("could not save: {e}")));
+            }
+            drop(leading.take());
+            match answer.next.take() {
+                Some(Next::Again(job, call, once)) => {
+                    if let Some(id) = once {
+                        match self.making.role(&region, id) {
+                            making::Role::Wait(turn) => {
+                                // Another call is making this key's material: asked again once it is in, it is found there.
+                                making::wait(turn).await;
+                                ask = Ask::Call(call);
+                                continue;
+                            }
+                            making::Role::Lead(lead) => leading = Some(lead),
+                        }
+                    }
+                    #[cfg(test)]
+                    self.jobs_run
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let made = offload::run_job(job)
+                        .await
+                        .ok_or_else(keys::no_randomness)?;
+                    ask = Ask::Again(call, made);
+                }
+                Some(Next::Answer(deferred)) => {
+                    let reply = offload::run_deferred(deferred.run).await;
+                    if reply.is_ok()
+                        && let Some((id, used)) = deferred.used
+                    {
+                        drop(self.call_actor(&region, Ask::Used(id, used)).await);
+                    }
+                    return reply;
+                }
+                None => {
+                    return match answer.fanout.take() {
+                        Some(fanout) => self.spread(fanout, answer.reply).await,
+                        None => answer.reply,
+                    };
+                }
+            }
         }
-        match answer.fanout.take() {
-            Some(fanout) => self.spread(fanout, answer.reply).await,
-            None => answer.reply,
-        }
+        Err(ApiError::internal(
+            "the key material could not be made: the key kept changing",
+        ))
     }
 
     /// Sends one region's actor work from another, and waits for it to be on disk.

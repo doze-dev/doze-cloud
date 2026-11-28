@@ -214,16 +214,17 @@ async fn invocations_reach_cloudwatch_when_it_reads_and_at_once_while_an_alarm_w
     )
     .await;
     w.invoke("m", &json!({"fail": true})).await;
-    assert!(
+    // Sent by a task just after the answer, not on a timer.
+    w.eventually("sent at once", || async {
         w.lambda
             .inner
             .meter
             .slots
             .lock()
             .map(|s| s.is_empty())
-            .unwrap_or(false),
-        "sent at once"
-    );
+            .unwrap_or(false)
+    })
+    .await;
     w.stop().await;
 }
 
@@ -244,4 +245,25 @@ fn an_alias_adds_the_executed_version_and_the_ring_is_bounded() {
         m.add(&target(false), minute * 60_000, &Outcome::Throttled);
     }
     assert_eq!(m.slots.lock().map(|s| s.len()).unwrap_or(0), MAX_SLOTS);
+}
+
+/// Before: an asynchronous invocation dropped by a full queue left only a line in doze-aws's log.
+#[test]
+fn a_dropped_asynchronous_invocation_is_counted_as_async_events_dropped() {
+    let m = Meter::default();
+    let t = target(false);
+    m.add(&t, 60_000, &Outcome::Dropped);
+    m.add(&t, 61_000, &Outcome::Dropped);
+    let made = m.take("us-east-1");
+    let data = made[0].body["MetricData"].as_array().unwrap();
+    let dropped: Vec<&Value> = data
+        .iter()
+        .filter(|d| d["MetricName"] == "AsyncEventsDropped")
+        .collect();
+    assert_eq!(dropped.len(), 3, "the three dimension sets: {data:?}");
+    assert!(dropped.iter().all(|d| d["Counts"] == json!([2])));
+    assert!(
+        data.iter().all(|d| d["MetricName"] == "AsyncEventsDropped"),
+        "a drop is not an invocation"
+    );
 }

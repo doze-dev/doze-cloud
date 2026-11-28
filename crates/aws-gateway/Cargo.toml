@@ -34,5 +34,11 @@ tracing = "0.1"
 
 [dev-dependencies]
 aws-core = { path = "../aws-core" }
+aws-model-lambda = { path = "../aws-model-lambda" }
 aws-model-sqs = { path = "../aws-model-sqs" }
+# One model per protocol family for tests/repeated.rs.
+aws-model-dynamodb = { path = "../aws-model-dynamodb" }
+aws-model-kms = { path = "../aws-model-kms" }
+aws-model-secrets-manager = { path = "../aws-model-secrets-manager" }
+aws-model-sns = { path = "../aws-model-sns" }
 tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "sync", "macros", "io-util"] }

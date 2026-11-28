@@ -105,8 +105,8 @@ pub(crate) struct Execution {
     pub(crate) error: Option<String>,
     pub(crate) cause: Option<String>,
     pub(crate) trace_header: Option<String>,
-    /// The definition it runs, frozen when it started.
-    pub(crate) definition: String,
+    /// The definition it runs, frozen when it started (shared with the other executions that run it).
+    pub(crate) definition: crate::finished::Def,
     pub(crate) role_arn: String,
     pub(crate) exec: aws_asl::Exec,
     pub(crate) endpoint: String,

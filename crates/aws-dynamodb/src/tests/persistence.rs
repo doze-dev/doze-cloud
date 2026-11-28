@@ -111,3 +111,109 @@ fn a_deleted_table_takes_its_items_with_it() {
     w.table("tab", false);
     assert_eq!(w.ok("Scan", json!({"TableName": "tab"}))["Count"], 0);
 }
+
+/// A call does not wait for the one before it to be on disk: the next call reads the queued write, and the write's own answer waits
+/// for its commit; after the commit and a restart the item is there.
+#[test]
+fn a_read_sees_a_put_still_queued_and_the_put_answers_once_it_is_on_disk() {
+    let mut w = World::new();
+    w.table("tab", false);
+    let (release, held) = w.core.as_ref().unwrap().disk.hold();
+    let item = json!({"TableName": "tab", "Item": {"pk": {"S": "a"}, "v": {"S": "one"}}});
+    let (put, acks) = w.call_queued("PutItem", &item);
+    put.unwrap();
+    assert!(
+        !acks.is_empty(),
+        "the put's answer has a commit to wait for"
+    );
+    assert!(
+        w.core.as_ref().unwrap().disk.queued(),
+        "and it is still queued"
+    );
+    let key = json!({"TableName": "tab", "Key": {"pk": {"S": "a"}}});
+    let (got, none) = w.call_queued("GetItem", &key);
+    assert_eq!(got.unwrap()["Item"]["v"], json!({"S": "one"}));
+    assert!(none.is_empty(), "a read writes nothing");
+    let (scanned, _) = w.call_queued("Scan", &json!({"TableName": "tab"}));
+    assert_eq!(scanned.unwrap()["Count"], 1);
+    let (deleted, more) = w.call_queued("DeleteItem", &key);
+    deleted.unwrap();
+    let (gone, _) = w.call_queued("GetItem", &key);
+    assert!(
+        gone.unwrap().get("Item").is_none(),
+        "the queued delete is read too"
+    );
+    let (back, last) = w.call_queued("PutItem", &item);
+    back.unwrap();
+    release.send(()).unwrap();
+    held.wait().unwrap();
+    for ack in acks.into_iter().chain(more).chain(last) {
+        w.rt.block_on(ack).unwrap();
+    }
+    assert!(!w.core.as_ref().unwrap().disk.queued());
+    w.restart();
+    assert_eq!(w.ok("GetItem", key)["Item"]["v"], json!({"S": "one"}));
+}
+
+/// Before: a queued put that failed on the writer was dropped alone, and the conditional update and transaction judged against it
+/// (`attribute_exists`) still committed. After: the database fails: every write queued from the failed one on answers an error,
+/// nothing of them is on disk or read, and the next write is refused until the region is opened again.
+#[test]
+fn a_queued_write_that_fails_takes_the_writes_judged_against_it_with_it() {
+    let mut w = World::new();
+    w.table("tab", false);
+    let (release, held) = w.core.as_ref().unwrap().disk.hold();
+    w.core.as_ref().unwrap().disk.fail_next_write();
+    let x = json!({"pk": {"S": "x"}});
+    let (put, put_acks) = w.call_queued(
+        "PutItem",
+        &json!({"TableName": "tab", "Item": {"pk": {"S": "x"}, "v": {"S": "one"}}}),
+    );
+    put.unwrap();
+    let (update, update_acks) = w.call_queued(
+        "UpdateItem",
+        &json!({"TableName": "tab", "Key": x, "UpdateExpression": "SET w = :w", "ConditionExpression": "attribute_exists(pk)",
+            "ExpressionAttributeValues": {":w": {"S": "two"}}}),
+    );
+    update.expect("judged against the queued put");
+    let (txn, txn_acks) = w.call_queued(
+        "TransactWriteItems",
+        &json!({"TransactItems": [
+            {"ConditionCheck": {"TableName": "tab", "Key": x, "ConditionExpression": "attribute_exists(pk)"}},
+            {"Put": {"TableName": "tab", "Item": {"pk": {"S": "y"}}}}]}),
+    );
+    txn.expect("judged against the queued put");
+    release.send(()).unwrap();
+    held.wait().unwrap();
+    for (what, acks) in [
+        ("the put", put_acks),
+        ("the update", update_acks),
+        ("the transaction", txn_acks),
+    ] {
+        assert!(!acks.is_empty(), "{what} has a commit to wait for");
+        assert!(
+            w.rt.block_on(crate::core::durable(acks)).is_err(),
+            "{what}'s caller hears an error"
+        );
+    }
+    let get = |w: &mut World, pk: &str| {
+        w.ok(
+            "GetItem",
+            json!({"TableName": "tab", "Key": {"pk": {"S": pk}}}),
+        )
+        .get("Item")
+        .cloned()
+    };
+    assert_eq!(get(&mut w, "x"), None, "the overlay is gone");
+    assert_eq!(get(&mut w, "y"), None);
+    w.err(
+        "PutItem",
+        json!({"TableName": "tab", "Item": {"pk": {"S": "z"}}}),
+    );
+    w.restart();
+    for pk in ["x", "y", "z"] {
+        assert_eq!(get(&mut w, pk), None, "{pk} is not on disk");
+    }
+    w.put("tab", json!({"pk": {"S": "z"}}));
+    assert!(get(&mut w, "z").is_some(), "opened again, it takes writes");
+}

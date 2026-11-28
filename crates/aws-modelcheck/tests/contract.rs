@@ -29,8 +29,35 @@ fn kind(v: &Violation) -> &'static str {
         Violation::Pattern { .. } => "Pattern",
         Violation::Enum { .. } => "Enum",
         Violation::Union { .. } => "Union",
+        Violation::Repeated { .. } => "Repeated",
         _ => "Table",
     }
+}
+
+/// A member (or map key) sent twice is refused, so an authorizer and a handler can never read different values of it.
+fn repeated_cases() -> &'static [(&'static str, &'static str, Option<&'static str>)] {
+    &[
+        (
+            "a member sent twice",
+            r#"{"QueueUrl":"allowed","QueueUrl":"secret","MessageBody":"x"}"#,
+            Some("Repeated"),
+        ),
+        (
+            "a member sent twice, the second null",
+            r#"{"QueueUrl":"u","MessageBody":"x","QueueUrl":null}"#,
+            Some("Repeated"),
+        ),
+        (
+            "an unknown member sent twice is still ignored",
+            r#"{"QueueUrl":"u","MessageBody":"x","Nope":1,"Nope":2}"#,
+            None,
+        ),
+        (
+            "a map key sent twice",
+            r#"{"QueueUrl":"u","MessageBody":"x","MessageAttributes":{"a":{"DataType":"String","StringValue":"1"},"a":{"DataType":"String","StringValue":"2"}}}"#,
+            Some("Repeated"),
+        ),
+    ]
 }
 
 #[test]
@@ -85,7 +112,7 @@ fn sqs_send_message_bodies() {
             Some("Syntax"),
         ),
     ];
-    for (what, body, want) in cases {
+    for (what, body, want) in cases.iter().chain(repeated_cases()) {
         ar.clear();
         let got = decode(t, &pats, S::INDEX, body, &mut ar);
         assert_eq!(got.as_ref().err().map(kind), *want, "{what}: {got:?}");
@@ -119,6 +146,30 @@ fn dynamodb_nesting_unions_and_depth() {
         decode(t, &pats, P::INDEX, two, &mut ar),
         Err(Violation::Union { .. })
     ));
+    // A key sent twice in a map is refused, in a small map and in one large enough to be checked through a set; distinct keys
+    // in a large map pass; the lenient reader (a service's own answer) keeps both.
+    for (n, dup) in [(3, true), (40, true), (40, false)] {
+        ar.clear();
+        let mut attrs: Vec<String> = (0..n)
+            .map(|i| format!("\"k{i}\":{{\"S\":\"v\"}}"))
+            .collect();
+        if dup {
+            attrs.push("\"k1\":{\"S\":\"w\"}".to_owned());
+        }
+        let body = format!("{{\"TableName\":\"t\",\"Item\":{{{}}}}}", attrs.join(","));
+        let got = decode(t, &pats, P::INDEX, &body, &mut ar);
+        assert_eq!(
+            got.as_ref().err().map(kind),
+            dup.then_some("Repeated"),
+            "{n} {dup}"
+        );
+        ar.clear();
+        assert!(aws_schema::json::decode_lenient(t, &pats, P::INDEX, &body, &mut ar).is_ok());
+    }
+    ar.clear();
+    let twice = r#"{"TableName":"a","TableName":"b","Item":{}}"#;
+    assert!(aws_schema::json::decode_lenient(t, &pats, P::INDEX, twice, &mut ar).is_ok());
+
     // A hostile depth is refused, not recursed into.
     ar.clear();
     let deep = format!(

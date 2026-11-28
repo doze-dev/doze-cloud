@@ -26,13 +26,13 @@ pub(crate) struct Asked {
     pub(crate) config: Arc<crate::Config>,
     pub(crate) req: Request,
 }
-use crate::model::{Activity, Execution, Machine, MapRun};
+use crate::model::{Activity, Execution, Machine, MapRun, Run};
 use crate::req::{Req, not_built};
 
 pub(crate) const FILE: &str = "states.redb";
 const MACHINES: &str = "machines";
 const ACTIVITIES: &str = "activities";
-const EXECUTIONS: &str = "executions";
+pub(crate) const EXECUTIONS: &str = "executions";
 const MAP_RUNS: &str = "mapruns";
 pub(crate) const HISTORY: &str = "history";
 /// The version of every record here.
@@ -72,7 +72,17 @@ pub(crate) struct Answer {
 pub(crate) struct Core {
     pub(crate) machines: Records<Machine>,
     pub(crate) activities: Records<Activity>,
+    /// The running executions, and the finished ones until their record is committed (then they live on disk: `finished.rs`).
     pub(crate) executions: Records<Execution>,
+    /// The running executions, and each machine's finished ones by start with their summaries (kept with every `store`).
+    pub(crate) index: crate::finished::ExecIndex,
+    /// The executions that finished in this call, to let go of once their record is on disk.
+    pub(crate) finished_now: Vec<String>,
+    /// Finished executions whose record is staged, each with the mark of the database's writes ([`doze_store::pending::Pending::mark`])
+    /// that holds it: let go of at a later call once those are committed, and kept if their commit fails.
+    pub(crate) settling: Vec<(u64, String)>,
+    /// The definitions the executions run, shared.
+    pub(crate) defs: crate::finished::Defs,
     pub(crate) map_runs: Records<MapRun>,
     /// History events, a row each, keyed `<execution ARN>/<id>`.
     pub(crate) history: RowTable,
@@ -136,7 +146,7 @@ impl doze_runtime::Service for Core {
             }
             Request::Data(call) => {
                 let crate::storage::DataCall { region, ask, reply } = *call;
-                if reply.send(self.data(&region, ask)).is_err() {
+                if reply.send(self.data(&region, ask).await).is_err() {
                     // WHY: the person stopped waiting; what was asked was done all the same.
                 }
                 aws_wire::handler::empty()
@@ -176,10 +186,28 @@ impl Core {
             &[MACHINES, ACTIVITIES, EXECUTIONS, MAP_RUNS, HISTORY],
         )?;
         let read = db.read()?;
+        // Only the running executions are held; the finished ones leave a summary.
+        let mut index = crate::finished::ExecIndex::default();
+        let executions = Records::load_where(
+            EXECUTIONS,
+            "execution",
+            VERSION,
+            &read,
+            |arn, e: &Execution, len| {
+                if e.status == Run::Running {
+                    return true;
+                }
+                let mut s = crate::finished::Summary::of(e);
+                s.bytes = len as u64;
+                index.put_finished(arn.to_owned(), s);
+                false
+            },
+        )?;
         let tables = Tables {
             machines: Records::load(MACHINES, "state machine", VERSION, &read)?,
             activities: Records::load(ACTIVITIES, "activity", VERSION, &read)?,
-            executions: Records::load(EXECUTIONS, "execution", VERSION, &read)?,
+            executions,
+            index,
             map_runs: Records::load(MAP_RUNS, "map run", VERSION, &read)?,
             history: RowTable::new(HISTORY, false),
         };
@@ -188,10 +216,28 @@ impl Core {
     }
 
     fn with(clock: Arc<dyn Clock>, t: Tables, peers: Option<Arc<Peers>>, db: Option<Db>) -> Self {
+        let mut index = t.index;
+        let mut defs = crate::finished::Defs::default();
+        let mut executions = t.executions;
+        let running: Vec<String> = executions.iter().map(|(k, _)| k.to_owned()).collect();
+        for arn in running {
+            if let Some(e) = executions.get(&arn) {
+                index.put(e);
+            }
+            // WHY: only to share the text in memory; the record is the same, so this stages nothing.
+            if let Some(e) = executions.get_mut(&arn) {
+                defs.adopt(&mut e.definition);
+            }
+        }
+        drop(executions.stage());
         Self {
+            index,
+            finished_now: Vec::new(),
+            settling: Vec::new(),
+            defs,
             machines: t.machines,
             activities: t.activities,
-            executions: t.executions,
+            executions,
             map_runs: t.map_runs,
             history: t.history,
             db,
@@ -232,8 +278,11 @@ impl Core {
         reply_json(&TABLES, &self.patterns, call.op, &value)
     }
 
-    /// Sends what the call changed to the writer; the [`Ack`] resolves when it is on disk.
+    /// Sends what the call changed to the writer; the [`Ack`] resolves when it is on disk. A finished execution lets go of its record
+    /// in memory once that record is committed (there is then a database to read it back from), at the first call after: not when
+    /// it is staged, or a failed commit would leave it neither in memory nor on disk while `ListExecutions` still lists it.
     pub(crate) fn flush(&mut self) -> Result<Option<Ack>, StoreError> {
+        self.let_go_of_settled();
         let changes = vec![
             self.machines.stage()?,
             self.activities.stage()?,
@@ -241,10 +290,42 @@ impl Core {
             self.map_runs.stage()?,
         ];
         let rows = vec![self.history.stage()];
-        Ok(self
-            .db
-            .as_ref()
-            .and_then(|db| db.submit_with_rows(changes, rows)))
+        let Some(db) = self.db.as_ref() else {
+            self.finished_now.clear();
+            return Ok(None);
+        };
+        let ack = db.submit_with_rows(changes, rows);
+        let mark = db.pending().mark();
+        self.settling
+            .extend(self.finished_now.drain(..).map(|arn| (mark, arn)));
+        Ok(ack)
+    }
+
+    /// Lets go of the finished executions whose record is committed. One changed since (a redrive) is staged again first, and
+    /// waits for that commit.
+    fn let_go_of_settled(&mut self) {
+        let Some(db) = self.db.as_ref() else {
+            return;
+        };
+        let pending = db.pending();
+        let mut again = Vec::new();
+        self.settling.retain(|(mark, arn)| {
+            if !pending.committed(*mark) {
+                return true;
+            }
+            let finished = self
+                .executions
+                .get(arn)
+                .is_some_and(|e| e.status != Run::Running);
+            if finished {
+                match self.executions.evict(arn) {
+                    Some((_, len)) => self.index.sized(arn, len),
+                    None => again.push(arn.clone()),
+                }
+            }
+            false
+        });
+        self.finished_now.extend(again);
     }
 
     async fn run(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
@@ -317,6 +398,7 @@ struct Tables {
     machines: Records<Machine>,
     activities: Records<Activity>,
     executions: Records<Execution>,
+    index: crate::finished::ExecIndex,
     map_runs: Records<MapRun>,
     history: RowTable,
 }

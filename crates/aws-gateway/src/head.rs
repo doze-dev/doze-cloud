@@ -1,7 +1,7 @@
 //! The head of a request: who is calling, its signature, its session token and endpoint, and reading (and inflating) its body.
 
 use aws_auth::claim::Claim;
-use aws_auth::{AuthError, Endpoint, begin};
+use aws_auth::{AuthError, Endpoint, begin_claimed};
 use aws_wire::ApiError;
 use aws_wire::service::Caller;
 use bytes::Bytes;
@@ -75,15 +75,19 @@ pub(crate) fn endpoint_of(parts: &Parts) -> String {
         .get(http::header::HOST)
         .and_then(|h| h.to_str().ok())
         .unwrap_or("localhost");
-    format!("http://{host}")
+    // One allocation of the right size; `format!` would grow it as it wrote.
+    let mut endpoint = String::with_capacity(7 + host.len());
+    endpoint.push_str("http://");
+    endpoint.push_str(host);
+    endpoint
 }
 
-/// Checks the head of the request in `Verify` mode; `None` in `Trust` mode.
-pub(crate) async fn authenticate(
+/// Checks the head of the request in `Verify` mode, from the claim already read from it (not read again); `None` in `Trust` mode.
+pub(crate) async fn authenticate<'c>(
     shared: &Shared,
-    parts: &Parts,
-    signing_name: &str,
-) -> Result<Option<aws_auth::Pending>, AuthError> {
+    claim: &'c Claim,
+) -> Result<Option<aws_auth::Pending<'c>>, AuthError> {
+    let signing_name = claim.service.as_str();
     let Auth::Verify(creds) = &shared.config.auth else {
         return Ok(None);
     };
@@ -97,9 +101,8 @@ pub(crate) async fn authenticate(
     };
     let now = SystemClock.now_ms() / 1000;
     // A key the fixed credentials do not hold may be one IAM issued: ask its source, which is only woken for keys that look issued.
-    let claim = aws_auth::claim::Claim::parse(parts)?;
     let mut extra = None;
-    if let (Some(claim), Some(source)) = (&claim, &shared.config.credential_source)
+    if let Some(source) = &shared.config.credential_source
         && aws_auth::Credentials::lookup(creds.as_ref(), &claim.access_key_id, |c| c.is_none())
     {
         extra = source
@@ -111,7 +114,7 @@ pub(crate) async fn authenticate(
         fixed: creds.as_ref(),
         extra: extra.as_ref().map(|(id, c)| (id.as_str(), c)),
     };
-    begin(parts, now, endpoint, &with).map(Some)
+    begin_claimed(claim, now, endpoint, &with).map(Some)
 }
 
 pub(crate) async fn read_body(body: Incoming, limit: usize) -> Result<Bytes, ApiError> {

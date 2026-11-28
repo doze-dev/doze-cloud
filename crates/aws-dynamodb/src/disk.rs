@@ -6,6 +6,9 @@
 use std::path::Path;
 
 use doze_fs::fs::{Fs, RealFs};
+use std::sync::Arc;
+
+use doze_store::pending::{Change, Overlaid, Span};
 use doze_store::records::Changes;
 use doze_store::{Ack, GroupCommit, Op, Store, StoreError};
 use redb::{ReadableDatabase, TableDefinition};
@@ -23,15 +26,21 @@ pub(crate) const EXTRAS: &str = "extras";
 
 type Def = TableDefinition<'static, &'static [u8], &'static [u8]>;
 
-fn def(space: Space) -> Def {
+pub(crate) fn def(space: Space) -> Def {
     TableDefinition::new(space.table_name())
 }
 
 /// The file and its writer.
 #[derive(Debug)]
 pub(crate) struct Disk {
-    store: Store,
+    /// `None` only while [`Disk::compact_off_loop`] has it on a blocking thread (the actor waits then), or after the runtime stopped
+    /// during one.
+    store: Option<Store>,
     writer: GroupCommit,
+    /// How many writes were handed to the writer: a count made at one value is still exact while it holds.
+    writes: std::sync::atomic::AtomicU64,
+    /// Counts of entries and bytes under a prefix, made at the write count beside each (`sizes.rs`).
+    pub(crate) counted: std::collections::HashMap<(Space, Vec<u8>), (u64, crate::sizes::Count)>,
 }
 
 /// Everything one call changes, applied in one transaction.
@@ -42,6 +51,46 @@ pub(crate) struct Writes {
     pub(crate) dels: Vec<(Space, Vec<u8>)>,
     /// Every entry from the first key up to (not including) the second.
     pub(crate) ranges: Vec<(Space, Vec<u8>, Vec<u8>)>,
+    /// Work done inside the transaction itself, after the rest, on the writer's thread: a copy of many entries (a backup, a
+    /// restore) that would otherwise be read and staged on the event loop.
+    pub(crate) ops: Vec<TxnOp>,
+}
+
+/// Work done inside a write transaction: it reads what the transaction sees (every write before it) and writes into it.
+pub(crate) struct TxnOp(pub(crate) Op);
+
+impl std::fmt::Debug for TxnOp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TxnOp")
+    }
+}
+
+/// The writes of [`Writes`] a read can see while they are queued: all but the work inside the transaction ([`Writes::ops`]), which is
+/// why a call with such work waits for its commit ([`crate::core::Core::save`]).
+struct Queued {
+    meta: Vec<Changes>,
+    puts: Vec<(Space, Vec<u8>, Vec<u8>)>,
+    dels: Vec<(Space, Vec<u8>)>,
+    ranges: Vec<(Space, Vec<u8>, Vec<u8>)>,
+}
+
+impl Overlaid for Queued {
+    /// In the order [`Disk::submit`] applies them.
+    fn changes(&self, table: &str, f: &mut dyn FnMut(Change<'_>)) {
+        for c in &self.meta {
+            c.seen(table, f);
+        }
+        let ours = |space: &Space| space.table_name() == table;
+        for (_, lo, hi) in self.ranges.iter().filter(|(s, ..)| ours(s)) {
+            f(Change::DeleteRange(lo, hi));
+        }
+        for (_, key) in self.dels.iter().filter(|(s, _)| ours(s)) {
+            f(Change::Delete(key));
+        }
+        for (_, key, value) in self.puts.iter().filter(|(s, ..)| ours(s)) {
+            f(Change::Put(key, value));
+        }
+    }
 }
 
 impl Writes {
@@ -50,6 +99,7 @@ impl Writes {
             && self.puts.is_empty()
             && self.dels.is_empty()
             && self.ranges.is_empty()
+            && self.ops.is_empty()
     }
 
     pub(crate) fn put(&mut self, space: Space, key: Vec<u8>, value: Vec<u8>) {
@@ -102,22 +152,31 @@ impl Disk {
             txn.commit()?;
         }
         let writer = GroupCommit::start(store.clone())?;
-        Ok(Self { store, writer })
+        Ok(Self {
+            store: Some(store),
+            writer,
+            writes: std::sync::atomic::AtomicU64::new(0),
+            counted: std::collections::HashMap::new(),
+        })
     }
 
     /// The table records, as the rows of the `tables` table.
     pub(crate) fn read(&self) -> Result<redb::ReadTransaction, StoreError> {
-        Ok(self.store.begin_read()?)
+        Ok(self.store()?.begin_read()?)
     }
 
-    /// The value filed under `key`.
+    /// The value filed under `key`, or left there by a write still queued.
     pub(crate) fn get(&self, space: Space, key: &[u8]) -> Result<Option<Vec<u8>>, StoreError> {
-        let txn = self.store.begin_read()?;
+        if let Some(queued) = self.writer.pending().view().get(space.table_name(), key) {
+            return Ok(queued);
+        }
+        let txn = self.store()?.begin_read()?;
         let table = txn.open_table(def(space))?;
         Ok(table.get(key)?.map(|v| v.value().to_vec()))
     }
 
-    /// Calls `each` with the entries from `lo` up to (not including) `hi`, in order or in reverse, until it says stop.
+    /// Calls `each` with the entries from `lo` up to (not including) `hi`, in order or in reverse, until it says stop: those of the
+    /// file with the queued writes laid over them.
     pub(crate) fn scan(
         &self,
         space: Space,
@@ -129,9 +188,30 @@ impl Disk {
         if lo >= hi {
             return Ok(());
         }
-        let txn = self.store.begin_read()?;
+        // Taken before the read begins (doze_store::pending says why).
+        let view = self.writer.pending().view();
+        let txn = self.store()?.begin_read()?;
         let table = txn.open_table(def(space))?;
         let range = table.range::<&[u8]>(lo..hi)?;
+        if !view.is_empty() {
+            let rows: Box<dyn Iterator<Item = _>> = if reverse {
+                Box::new(range.rev())
+            } else {
+                Box::new(range)
+            };
+            let span = Span {
+                table: space.table_name(),
+                lo,
+                hi,
+                reverse,
+            };
+            return Ok(view.merge(
+                span,
+                rows,
+                |(k, v)| (k.value(), v.value()),
+                |k, v| each(k, v) == Flow::Continue,
+            )?);
+        }
         if reverse {
             for row in range.rev() {
                 let (k, v) = row?;
@@ -150,11 +230,30 @@ impl Disk {
         Ok(())
     }
 
-    /// Queues the writes. The [`Ack`] resolves when they are on disk; `None` when there is nothing to write.
+    /// Queues the writes. The [`Ack`] resolves when they are on disk, and until then [`Disk::get`] and [`Disk::scan`] see them (all
+    /// but the work inside the transaction, [`Writes::ops`]); `None` when there is nothing to write.
+    ///
+    /// All or nothing: the op below may fail part way (a put after others, a restore's item), and it is submitted seen, so a failure
+    /// aborts its whole batch and fails the database (`doze_store::group`): nothing it wrote is kept, and every write queued after
+    /// it, which was judged against it, answers an error too.
     pub(crate) fn submit(&self, writes: Writes) -> Option<Ack> {
         if writes.is_empty() {
             return None;
         }
+        let Writes {
+            meta,
+            puts,
+            dels,
+            ranges,
+            ops,
+        } = writes;
+        let writes = Arc::new(Queued {
+            meta,
+            puts,
+            dels,
+            ranges,
+        });
+        let seen = Arc::clone(&writes);
         let op: Op = Box::new(move |txn| {
             for c in &writes.meta {
                 c.apply(txn)?;
@@ -170,18 +269,60 @@ impl Disk {
                 txn.open_table(def(*space))?
                     .insert(key.as_slice(), value.as_slice())?;
             }
+            for TxnOp(op) in ops {
+                op(txn)?;
+            }
             Ok(())
         });
-        Some(self.writer.submit(op))
+        self.writes
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Some(self.writer.submit_seen(op, seen))
     }
 
-    /// The entries from `lo` up to (not including) `hi`, and the bytes their keys and values hold.
+    /// Holds the writer until the sender is sent to or dropped: what is submitted meanwhile stays queued (for tests).
+    #[cfg(test)]
+    pub(crate) fn hold(&self) -> (std::sync::mpsc::Sender<()>, Ack) {
+        let (release, wait) = std::sync::mpsc::channel::<()>();
+        let (started, running) = std::sync::mpsc::channel::<()>();
+        let ack = self.writer.submit(Box::new(move |_| {
+            started.send(()).ok();
+            wait.recv().ok();
+            Ok(())
+        }));
+        running.recv().ok();
+        (release, ack)
+    }
+
+    /// Makes the next write fail on the writer (for tests of the failure path).
+    #[cfg(test)]
+    pub(crate) fn fail_next_write(&self) {
+        self.writer.fail_next_write();
+    }
+
+    /// Whether a write is queued and not yet committed (for tests).
+    #[cfg(test)]
+    pub(crate) fn queued(&self) -> bool {
+        !self.writer.pending().is_empty()
+    }
+
+    /// Waits until every write queued so far is committed: for a read the overlay cannot reach (a count off the serving thread).
+    pub(crate) async fn settled(&self) {
+        self.writer.pending().settled().await;
+    }
+
+    /// The entries from `lo` up to (not including) `hi`, and the bytes their keys and values hold: the count made off the serving
+    /// thread when there is one since the last write (`sizes.rs`), else read here.
     pub(crate) fn measure(
         &self,
         space: Space,
         lo: &[u8],
         hi: &[u8],
     ) -> Result<(u64, u64), StoreError> {
+        if let Some(count) = self.counted(space, lo)
+            && hi == crate::keys::prefix_end(lo).as_slice()
+        {
+            return Ok(count);
+        }
         let (mut rows, mut bytes) = (0, 0);
         self.scan(space, lo, hi, false, |k, v| {
             rows += 1;
@@ -191,23 +332,43 @@ impl Disk {
         Ok((rows, bytes))
     }
 
-    /// How much of the file holds data.
-    pub(crate) fn space(&self) -> Result<doze_store::Space, StoreError> {
-        self.store.space()
+    pub(crate) fn store(&self) -> Result<&Store, StoreError> {
+        self.store.as_ref().ok_or(StoreError::Stopped)
     }
 
-    /// Gives the space deletes freed back to the disk, after the writer has finished what it was given.
-    pub(crate) fn compact(&mut self) -> Result<doze_store::Compacted, StoreError> {
-        self.writer.paused(&mut self.store, Store::compact)?
+    /// How many writes were handed to the writer so far.
+    pub(crate) fn writes(&self) -> u64 {
+        self.writes.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// How much of the file holds data, as a read sees it ([`Store::space_seen`]): it does not wait for a commit under way, which an
+    /// exact count would on the serving thread.
+    pub(crate) fn space(&self) -> Result<doze_store::Space, StoreError> {
+        self.store()?.space_seen()
+    }
+
+    /// Gives the space deletes freed back to the disk, after the writer has finished what it was given. On a thread of the blocking
+    /// pool: the region's calls wait, the rest of the server does not.
+    pub(crate) async fn compact_off_loop(&mut self) -> Result<doze_store::Compacted, StoreError> {
+        let store = self.store.take().ok_or(StoreError::Stopped)?;
+        let (store, done) = self
+            .writer
+            .paused_off_loop(store, Store::compact)
+            .await
+            .ok_or(StoreError::Stopped)?;
+        self.store = Some(store);
+        done?
     }
 
     /// Stops the writer after it has finished what it was given, gives back the space deletes left when that is worth it, and
     /// closes the database.
-    pub(crate) fn close(mut self) {
+    pub(crate) fn close(self) {
         self.writer.shutdown();
-        // WHY: one that cannot run now runs at a later close; the data is whole either way.
-        drop(self.store.compact_if_worth());
-        // WHY: every commit was flushed when it was made, so a failure to close costs only a longer start next time.
-        drop(self.store.close());
+        if let Some(mut store) = self.store {
+            // WHY: one that cannot run now runs at a later close; the data is whole either way.
+            drop(store.compact_if_worth());
+            // WHY: every commit was flushed when it was made, so a failure to close costs only a longer start next time.
+            drop(store.close());
+        }
     }
 }

@@ -14,8 +14,13 @@
 //!
 //! `ConcurrentExecutions` (AWS: "the number of function instances that are processing events"; read it by `Maximum`) is the most
 //! invocations in flight in each minute, by `FunctionName` and across the region's functions (no dimensions), sampled as each
-//! invocation begins: a minute in which none begins but one is still running has no point (memory: the dimension sets). Not built:
-//! `IteratorAge`, the async and event source mapping metrics.
+//! invocation begins: a minute in which none begins but one is still running has no point (memory: the dimension sets).
+//!
+//! `AsyncEventsDropped` (AWS's documentation, "Types of metrics for Lambda", read 2026-11-28; not a recording and not in the vendored
+//! models: events dropped without the function having run them, which AWS counts for an event too old, retries spent or no
+//! concurrency as well; read it
+//! by `Sum`) counts the asynchronous invocations accepted and then dropped because the local queue was full (`async_invoke.rs`), in the same
+//! dimension sets. Not built: `IteratorAge`, `AsyncEventsReceived`, `AsyncEventAge` and the event source mapping metrics.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -83,6 +88,8 @@ struct Slot {
     invocations: u64,
     errors: u64,
     throttles: u64,
+    /// Asynchronous invocations dropped by a full queue.
+    dropped: u64,
     durations: Vec<f64>,
     /// The most invocations in flight seen this minute.
     concurrent: u64,
@@ -106,6 +113,8 @@ pub(crate) enum Outcome {
     /// It failed before it began (the process could not start): an invocation and an error, with no duration.
     Failed,
     Throttled,
+    /// An asynchronous invocation accepted (202) and dropped because the queue was full (`async_invoke.rs`): `AsyncEventsDropped`.
+    Dropped,
 }
 
 impl Outcome {
@@ -150,6 +159,7 @@ impl Meter {
                     s.errors += 1;
                 }
                 Outcome::Throttled => s.throttles += 1,
+                Outcome::Dropped => s.dropped += 1,
             }
         }
         while slots.len() > MAX_SLOTS {
@@ -241,6 +251,9 @@ fn points(minute: i64, dims: &[(String, String)], s: &Slot) -> Vec<Value> {
     if s.throttles > 0 {
         out.push(point("Throttles", "Count", &[(1.0, s.throttles)]));
     }
+    if s.dropped > 0 {
+        out.push(point("AsyncEventsDropped", "Count", &[(1.0, s.dropped)]));
+    }
     if s.concurrent > 0 {
         #[allow(clippy::cast_precision_loss)]
         let most = s.concurrent as f64;
@@ -274,30 +287,48 @@ impl Inner {
         let Some(peers) = self.peers.clone() else {
             return;
         };
-        if !peers.watched(&t.region, NAMESPACE) {
-            return;
+        if peers.watched(&t.region, NAMESPACE) {
+            send_held(&peers, &self.meter, &t.region).await;
         }
-        for made in self.meter.take(&t.region) {
-            let caller = Caller {
-                access_key_id: "lambda".to_owned(),
-                account_id: made.account,
-                region: t.region.clone(),
-                endpoint: String::new(),
-                service: None,
-                session_token: None,
-            };
-            if let Err(e) = peers
-                .call(
-                    made.service,
-                    &caller,
-                    "monitoring",
-                    "PutMetricData",
-                    &made.body,
-                )
-                .await
-            {
-                tracing::debug!(error = %e.message, "lambda: AWS/Lambda metrics were not taken");
-            }
+    }
+
+    /// Counts an invocation that has been answered: at once, and what an alarm needs is sent by a task, so the answer does not wait
+    /// for CloudWatch.
+    pub(crate) fn count_answered(&self, t: &Target, outcome: &Outcome) {
+        self.meter.add(t, self.clock.now_ms(), outcome);
+        let Some(peers) = self.peers.clone() else {
+            return;
+        };
+        if peers.watched(&t.region, NAMESPACE) {
+            let (meter, region) = (Arc::clone(&self.meter), t.region.clone());
+            self.tasks
+                .spawn(async move { send_held(&peers, &meter, &region).await });
+        }
+    }
+}
+
+/// Sends what the meter holds for `region` to CloudWatch.
+async fn send_held(peers: &Peers, meter: &Meter, region: &str) {
+    for made in meter.take(region) {
+        let caller = Caller {
+            access_key_id: "lambda".to_owned(),
+            account_id: made.account,
+            region: region.to_owned(),
+            endpoint: String::new(),
+            service: None,
+            session_token: None,
+        };
+        if let Err(e) = peers
+            .call(
+                made.service,
+                &caller,
+                "monitoring",
+                "PutMetricData",
+                &made.body,
+            )
+            .await
+        {
+            tracing::debug!(error = %e.message, "lambda: AWS/Lambda metrics were not taken");
         }
     }
 }

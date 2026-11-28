@@ -191,7 +191,7 @@ pub(crate) fn op(core: &mut Core, op: &str, r: &Req) -> Res {
 
 /// Fills in what `GenerateClientCertificate` needs before the actor runs it.
 pub(crate) async fn prepare(call: &mut aws_wire::service::Call, now_secs: i64) {
-    let made = tokio::task::spawn_blocking(move || make(now_secs))
+    let made = doze_runtime::heavy(move || make(now_secs))
         .await
         .ok()
         .flatten();

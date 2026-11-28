@@ -126,16 +126,17 @@ impl Dynamodb {
             .actors
             .actor(region)
             .map_err(|e| ApiError::internal(e.to_string()))?;
-        let answer = actor
-            .call(Request::Sweep {
+        let (mut answer, number) = actor
+            .call_numbered(Request::Sweep {
                 table: table.to_owned(),
             })
             .await
             .map_err(|e| ApiError::internal(e.to_string()))?;
-        if answer.appended {
-            self.arrived.notify_waiters();
-        }
-        self.expiry.arm(region, &actor, answer.next_due);
+        let durable = std::mem::take(&mut answer.durable);
+        crate::core::durable(durable).await?;
+        self.tell_grown(&answer.grown);
+        self.expiry
+            .arm_ordered(region, &actor, answer.next_due, number);
         self.after(&actor, answer.work).await;
         answer
             .swept

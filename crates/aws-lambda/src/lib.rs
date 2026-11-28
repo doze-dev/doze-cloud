@@ -94,9 +94,9 @@ pub struct Config {
 pub struct Sources {
     /// SQS.
     pub sqs: Arc<aws_sqs::Sqs>,
-    /// Kinesis: [`aws_kinesis::Kinesis::appended`] says records arrived.
+    /// Kinesis: [`aws_kinesis::Kinesis::watch_stream`] says the stream got records.
     pub kinesis: Arc<aws_kinesis::Kinesis>,
-    /// DynamoDB: [`aws_dynamodb::Dynamodb::stream_arrived`] says a stream got records.
+    /// DynamoDB: [`aws_dynamodb::Dynamodb::watch_stream`] says the stream got records.
     pub dynamodb: Arc<aws_dynamodb::Dynamodb>,
 }
 
@@ -117,7 +117,9 @@ pub(crate) struct Inner {
     /// `AWS/Lambda` counts, held until CloudWatch reads them (`metrics`).
     pub(crate) meter: Arc<metrics::Meter>,
     pub(crate) rt: Runtime,
-    pub(crate) logger: rt::logs::Logger,
+    pub(crate) logger: rt::logger::Logger,
+    /// Asynchronous invocations waiting for their function (`async_invoke.rs`).
+    pub(crate) queued: async_invoke::Queue<async_invoke::Event>,
     pub(crate) roles: role::Sessions,
     pub(crate) config: Config,
     pub(crate) sources: OnceLock<Sources>,
@@ -164,7 +166,8 @@ impl Lambda {
                 config.runtime.clone(),
                 ctx.dir.clone(),
             ),
-            logger: rt::logs::Logger::default(),
+            logger: rt::logger::Logger::default(),
+            queued: async_invoke::Queue::default(),
             roles: role::Sessions::default(),
             config,
             sources: OnceLock::new(),
@@ -348,12 +351,20 @@ impl Service for Lambda {
         Operation::from_index(op).is_some_and(core::built)
     }
 
+    /// An invoke's payload reaches the function as the bytes the gateway read, never as base64 in the call's JSON (`Req::payload`).
+    fn payload_aside(&self, op: u32) -> bool {
+        matches!(
+            Operation::from_index(op),
+            Some(Operation::Invoke | Operation::InvokeWithResponseStream)
+        )
+    }
+
     /// A call from a peer (S3, SNS, EventBridge, CloudWatch invoking a function; Step Functions): the same operations, answered as
     /// the model's output.
     fn call(&self, call: Call) -> BoxFuture<'_, Reply> {
         Box::pin(async move {
             let op = call.op;
-            let reply = self.inner.run(call).await?;
+            let reply = self.inner.run(call).await?.payload_in_json(&TABLES, op);
             reply_json(&TABLES, &self.inner.patterns, op, &reply.json)
         })
     }

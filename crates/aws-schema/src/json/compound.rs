@@ -117,7 +117,36 @@ impl D<'_> {
                 value: None,
             });
         }
+        if !self.lenient && self.repeated_key(first, n) {
+            return Err(Violation::Repeated { member: mi });
+        }
         Ok(Val::Seq(first))
+    }
+
+    /// Whether a map (keys at every other node from `first`) names one key twice. A small map is compared pair by pair, with
+    /// nothing allocated; a large one through a set, so a hostile body of many keys costs linear time.
+    fn repeated_key(&self, first: u32, n: u64) -> bool {
+        let mut keys = std::iter::successors((first != NIL).then_some(first), |&k| {
+            let v = self.ar.node(k)?.next;
+            self.ar.node(v).map(|n| n.next).filter(|&x| x != NIL)
+        })
+        .filter_map(|k| self.ar.node(k))
+        .map(|k| self.text(k.val));
+        if n <= 16 {
+            let (mut seen, mut len) = ([""; 16], 0);
+            for key in keys {
+                if seen.iter().take(len).any(|s| *s == key) {
+                    return true;
+                }
+                if let Some(slot) = seen.get_mut(len) {
+                    *slot = key;
+                }
+                len += 1;
+            }
+            return false;
+        }
+        let mut seen = std::collections::HashSet::with_capacity(usize::try_from(n).unwrap_or(0));
+        keys.any(|key| !seen.insert(key))
     }
 
     pub(super) fn object(&mut self, shape: u32, depth: u32) -> R<Val> {
@@ -141,6 +170,10 @@ impl D<'_> {
                 self.expect(b':')?;
                 if let Some((mi, m)) = found {
                     let v = self.value(&m, mi, depth)?;
+                    // A structure has at most `sh.count` members in the tree, so this walk is bounded by the model, not the body.
+                    if !self.lenient && self.has_child(first, mi) {
+                        return Err(Violation::Repeated { member: mi });
+                    }
                     if !matches!(v, Val::Null) {
                         let ix = self.ar.push(Node {
                             next: NIL,
