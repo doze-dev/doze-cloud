@@ -27,4 +27,6 @@ What "committed" survives depends on the platform and on `--full-fsync`:
 It does nothing on Linux or Windows, whose flush already reaches the drive.
 
 **Not covered:** what Lambda functions print is written to CloudWatch Logs a moment after the invocation answers, as AWS's own log
-is. A crash in that moment can lose the last lines of a function's log, but never the answer itself.
+is. A crash in that moment can lose the last lines of a function's log, but never the answer itself. So `END`, `REPORT` and the last lines
+may not be in the log yet when `Invoke` returns: a test that reads a function's log right after `Invoke` must poll for them (see
+[stages/a13-lambda.md](stages/a13-lambda.md), "Logs").

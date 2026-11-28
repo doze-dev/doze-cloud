@@ -98,7 +98,9 @@ its invocation first), after the idle time (`--lambda-idle-secs`, 300 since 2026
 whole pool is full (`--lambda-max-processes`, 32 processes in all: the one idle longest makes room), and at shutdown (every task is tracked
 in `Tasks`; **the child's group is killed with `killpg` through `rustix`**, no `kill(1)` process since 2026-11-27, and a test proves
 `Tasks::is_empty()` after shutdown with a function whose grandchild holds the pipe open). Up to 8 processes serve one function version at once;
-more invocations wait. Reserved concurrency is enforced (0 throttles everything: 429 `TooManyRequestsException`); the init has its own 10 s budget
+more invocations wait. When all 32 processes are working (none idle to make room), a call that needs a new one waits up to 10 s for one to come
+free (`PLACE_WAIT`, `rt/pool.rs`) and is then refused 429 `TooManyRequestsException` (`Reason: ConcurrentInvocationLimitExceeded`): the 33rd
+caller of a busy pool waits 10 s for its 429. Reserved concurrency is enforced (0 throttles everything: 429 `TooManyRequestsException`); the init has its own 10 s budget
 that is not charged to the function's timeout. A timeout kills the process and answers `{"errorMessage":"<time> <id> Task timed out after 3.00 seconds"}`
 as a 200 with `X-Amz-Function-Error: Unhandled`; a process that exits answers `Runtime.ExitError`; one that cannot start answers
 `Runtime.LaunchError` (a 200, as a broken init is on AWS).
@@ -119,6 +121,9 @@ binary); a change to the tree (looked at again at most once a second) starts fre
 a cold start; **no `Max Memory Used`**, which nothing measures) are written to `/aws/lambda/<name>` (or the function's `LoggingConfig.LogGroup`) in a
 stream named `YYYY/MM/DD/[<version>]<32 hex>` over the peer bus (group and stream made on first write, again if deleted under a warm process);
 `LogFormat: JSON` writes the `platform.start`/`platform.report` records instead. Written at the end of an invocation, not line by line.
+Since the perf round (PR #193) `END`, `REPORT` and the lines not yet written land just after the `Invoke` answer, not before it (see
+[durability.md](../durability.md), "Not covered"), as on AWS: **a test that reads a function's log right after `Invoke` must poll** until the
+`REPORT` line is there.
 `LogType: Tail` returns the last 4 KB. Lines are echoed to doze-aws's own log unless `--lambda-quiet`. The `AWS/Lambda` CloudWatch metrics are **not
 produced** (below).
 
