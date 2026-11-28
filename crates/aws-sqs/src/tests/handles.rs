@@ -1,6 +1,6 @@
 //! Receipt handles: a delete or a change of visibility finds its message by the handle (it carries the message's place), an
-//! earlier receive's handle deletes but does not re-time (recorded, `test_an_old_receipt_handle`), and a message keeps only its
-//! latest few.
+//! earlier receive's handle deletes (recorded, `test_an_old_receipt_handle`) and re-times an in-flight message (not recorded:
+//! `test_an_old_handle_on_a_message_in_flight` asks), and a message keeps only its latest few.
 
 use super::*;
 use crate::handles::KEPT_HANDLES;
@@ -22,8 +22,10 @@ fn count(w: &mut World, url: &str) -> usize {
         .len()
 }
 
+/// The behaviour before the perf round, kept until AWS is asked: an earlier receive's handle re-times the message while it is in
+/// flight, as the latest does; once the message is deleted (by the old handle, as AWS did when recorded), either handle is refused.
 #[test]
-fn an_earlier_receives_handle_deletes_the_message_but_does_not_change_its_visibility() {
+fn an_earlier_receives_handle_changes_visibility_in_flight_and_deletes() {
     let mut w = World::new();
     let url = w.queue("q");
     w.ok(
@@ -33,11 +35,13 @@ fn an_earlier_receives_handle_deletes_the_message_but_does_not_change_its_visibi
     let old = receive(&mut w, &url, 0);
     let new = receive(&mut w, &url, 30);
     assert_ne!(old, new);
-    let (status, code, _) = w.err(
+    let visible_at = |w: &World| w.core.queues["q"].messages.first().unwrap().visible_at_ms;
+    let before = visible_at(&w);
+    w.ok(
         Operation::ChangeMessageVisibility,
-        &json!({"QueueUrl": url, "ReceiptHandle": old, "VisibilityTimeout": 1}),
+        &json!({"QueueUrl": url, "ReceiptHandle": old, "VisibilityTimeout": 600}),
     );
-    assert_eq!((status, code.as_str()), (400, "InvalidParameterValue"));
+    assert!(visible_at(&w) > before, "the old handle re-timed it");
     w.ok(
         Operation::ChangeMessageVisibility,
         &json!({"QueueUrl": url, "ReceiptHandle": new, "VisibilityTimeout": 31}),
@@ -47,6 +51,13 @@ fn an_earlier_receives_handle_deletes_the_message_but_does_not_change_its_visibi
         &json!({"QueueUrl": url, "ReceiptHandle": old}),
     );
     assert_eq!(count(&mut w, &url), 0, "AWS deleted it (recorded)");
+    for handle in [&old, &new] {
+        let (status, code, _) = w.err(
+            Operation::ChangeMessageVisibility,
+            &json!({"QueueUrl": url, "ReceiptHandle": handle, "VisibilityTimeout": 1}),
+        );
+        assert_eq!((status, code.as_str()), (400, "InvalidParameterValue"));
+    }
 }
 
 #[test]

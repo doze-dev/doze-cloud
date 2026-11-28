@@ -59,10 +59,12 @@ impl Queue {
                 "Value {handle} for parameter ReceiptHandle is invalid. Reason: Message does not exist or is not available for visibility timeout change."
             ))
         };
-        // Only the latest handle: AWS refuses an earlier receive's (recorded, `test_an_old_receipt_handle`).
+        // Any handle the message still keeps, as DeleteMessage takes. Whether AWS re-times an in-flight message by an earlier
+        // receive's handle is NOT recorded: `test_an_old_receipt_handle` asked only after that handle had deleted the message (its
+        // refusal says the message does not exist). `test_an_old_handle_on_a_message_in_flight` asks at the next recording.
         let ord = self
             .holder(handle, |m| {
-                m.handles.last().is_some_and(|h| h == handle) && m.in_flight(now_ms)
+                m.handles.iter().any(|h| h == handle) && m.in_flight(now_ms)
             })
             .ok_or_else(refused)?;
         let received_ms = self.messages.get(ord).map_or(now_ms, |m| m.received_ms);

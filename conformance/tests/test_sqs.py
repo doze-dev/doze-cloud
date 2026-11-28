@@ -640,6 +640,34 @@ def test_an_old_receipt_handle(client, names, cleanup, snapshot, eventually, nor
     snapshot.match("after", {"visible": len(sqs.receive_message(QueueUrl=url, WaitTimeSeconds=3).get("Messages", []))})
 
 
+# Written ahead of a recording (2026-11-28, perf-round review M1): UNVERIFIED until recorded against AWS.
+def test_an_old_handle_on_a_message_in_flight(client, names, cleanup, snapshot, eventually, normalizer):
+    """SQS-46, the question test_an_old_receipt_handle did not ask: that one
+    deleted the message with the old handle before trying ChangeMessageVisibility
+    with it, so its refusal is the answer for a deleted message. Here nothing is
+    deleted first: the message is received twice, is in flight under the second
+    receive (30 s), and the FIRST receive's handle asks to make it visible now.
+    Accepted, the message is visible again at once; refused, it stays hidden."""
+    import time
+    sqs = client("sqs")
+    url = make_queue(sqs, names, cleanup, Attributes={"VisibilityTimeout": "1"})
+    sqs.send_message(QueueUrl=url, MessageBody="x")
+    old = receive(sqs, eventually, url)[0]["ReceiptHandle"]
+    normalizer.name(old, "old-receipt-handle")  # a refusal quotes it back
+    time.sleep(2)
+    new = receive(sqs, eventually, url, VisibilityTimeout=30)[0]["ReceiptHandle"]
+    normalizer.name(new, "new-receipt-handle")
+    snapshot.match("handles-differ", {"differ": old != new})
+    snapshot.outcome("change-visibility-with-the-old-handle-in-flight", lambda: sqs.change_message_visibility(
+        QueueUrl=url, ReceiptHandle=old, VisibilityTimeout=0))
+    # A long poll asks every server, so one call says whether it was released.
+    visible = sqs.receive_message(QueueUrl=url, WaitTimeSeconds=2, VisibilityTimeout=30).get("Messages", [])
+    snapshot.match("after", {"visible": len(visible)})
+    # The latest handle still works either way, and the delete leaves the queue empty for cleanup.
+    latest = visible[0]["ReceiptHandle"] if visible else new
+    snapshot.outcome("delete-with-the-latest-handle", lambda: sqs.delete_message(QueueUrl=url, ReceiptHandle=latest))
+
+
 def test_redrive_policy_without_max_receive_count(client, names, cleanup, snapshot):
     """The model's RedrivePolicy documents "Default: 10" for maxReceiveCount."""
     sqs = client("sqs")
