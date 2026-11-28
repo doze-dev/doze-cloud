@@ -68,8 +68,9 @@ async fn a_waiting_receive_returns_when_a_message_arrives() {
     .await;
     let got = waiter.await.unwrap();
     assert_eq!(got["Messages"][0]["Body"], "hello");
+    // Half the 20 s: far enough from the wait it must not sit out that a slow commit of the send does not cross it.
     assert!(
-        started.elapsed() < Duration::from_secs(4),
+        started.elapsed() < Duration::from_secs(10),
         "it did not wait out the 20 s: {:?}",
         started.elapsed()
     );
@@ -231,6 +232,7 @@ async fn a_long_poll_is_answered_when_an_in_flight_message_shows() {
         json!({"QueueUrl": url, "MessageBody": "x"}),
     )
     .await;
+    let started = tokio::time::Instant::now();
     let first = run(
         &sqs,
         &patterns,
@@ -239,7 +241,6 @@ async fn a_long_poll_is_answered_when_an_in_flight_message_shows() {
     )
     .await;
     assert_eq!(first["Messages"].as_array().map(Vec::len), Some(1));
-    let started = tokio::time::Instant::now();
     let again = run(
         &sqs,
         &patterns,
@@ -247,10 +248,14 @@ async fn a_long_poll_is_answered_when_an_in_flight_message_shows() {
         json!({"QueueUrl": url, "WaitTimeSeconds": 20}),
     )
     .await;
+    // Timed from before the first receive, which hid the message for 1 s from its own start, so the message cannot show (and the
+    // poll cannot be answered with it) sooner than 1 s after `started`, however slow that receive's commit was; the 100 ms kept
+    // back covers the service's clock reading whole milliseconds of the wall clock. The other bound is far from the 20 s it would
+    // take to wait the poll out.
     assert_eq!(again["Messages"][0]["Body"], "x");
     let took = started.elapsed();
     assert!(
-        took >= Duration::from_millis(500) && took < Duration::from_secs(3),
+        took >= Duration::from_millis(900) && took < Duration::from_secs(10),
         "{took:?}"
     );
 }

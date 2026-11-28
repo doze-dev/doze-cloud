@@ -186,18 +186,17 @@ fn a_failure_is_dead_lettered_at_once_when_the_retry_room_is_full() {
         message: "slow down".into(),
         retryable: true,
     };
-    let began = std::time::Instant::now();
+    // No wait for a retry, by construction rather than a stopwatch: the stop is signalled before the call, so a wait for a retry
+    // would end the call at once with nothing dead-lettered. The message in the dead-letter queue below says it never waited.
+    sh.tasks.stopping().cancel();
     w.rt.block_on(crate::retry::carry_on(
         std::sync::Arc::clone(&sh),
         inv,
         1,
         Outcome::Failed(busy),
     ));
-    assert!(
-        began.elapsed() < std::time::Duration::from_millis(900),
-        "no wait for a retry"
-    );
     let got = w.receive(&dlq_url);
+    assert!(!got.is_empty(), "it waited for a retry instead");
     let a = &got[0]["MessageAttributes"];
     assert_eq!(
         a["EXHAUSTED_RETRY_CONDITION"]["StringValue"],

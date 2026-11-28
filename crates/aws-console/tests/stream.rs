@@ -188,14 +188,18 @@ async fn a_tail_ends_at_once_when_the_console_stops() {
     read_until(&mut s, "event: ready", Duration::from_secs(2)).await;
     let started = Instant::now();
     c.shutdown().await;
+    // A tail that did not end would hold the stop for the whole grace and then be aborted, so the stop is quicker than the grace
+    // (a timeout never fires early); and the body ends with the last chunk, which an aborted connection never writes.
     assert!(
-        started.elapsed() < Duration::from_secs(2),
+        started.elapsed() < aws_console::serve::STOP_GRACE,
         "{:?}",
         started.elapsed()
     );
     let mut rest = Vec::new();
     let ended = tokio::time::timeout(Duration::from_secs(2), s.read_to_end(&mut rest)).await;
     assert!(ended.is_ok(), "the stream did not end");
+    let rest = String::from_utf8_lossy(&rest);
+    assert!(rest.ends_with("0\r\n\r\n"), "ended, not aborted: {rest:?}");
 }
 
 #[tokio::test]
