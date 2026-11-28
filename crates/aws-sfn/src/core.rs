@@ -72,12 +72,15 @@ pub(crate) struct Answer {
 pub(crate) struct Core {
     pub(crate) machines: Records<Machine>,
     pub(crate) activities: Records<Activity>,
-    /// The running executions, and the finished ones until their record is staged (then they live on disk: `finished.rs`).
+    /// The running executions, and the finished ones until their record is committed (then they live on disk: `finished.rs`).
     pub(crate) executions: Records<Execution>,
     /// The running executions, and each machine's finished ones by start with their summaries (kept with every `store`).
     pub(crate) index: crate::finished::ExecIndex,
-    /// The executions that finished in this call, to let go of once staged.
+    /// The executions that finished in this call, to let go of once their record is on disk.
     pub(crate) finished_now: Vec<String>,
+    /// Finished executions whose record is staged, each with the mark of the database's writes ([`doze_store::pending::Pending::mark`])
+    /// that holds it: let go of at a later call once those are committed, and kept if their commit fails.
+    pub(crate) settling: Vec<(u64, String)>,
     /// The definitions the executions run, shared.
     pub(crate) defs: crate::finished::Defs,
     pub(crate) map_runs: Records<MapRun>,
@@ -230,6 +233,7 @@ impl Core {
         Self {
             index,
             finished_now: Vec::new(),
+            settling: Vec::new(),
             defs,
             machines: t.machines,
             activities: t.activities,
@@ -274,33 +278,54 @@ impl Core {
         reply_json(&TABLES, &self.patterns, call.op, &value)
     }
 
-    /// Sends what the call changed to the writer; the [`Ack`] resolves when it is on disk. The executions that finished let go of
-    /// their records in memory (with a database to read them back from).
+    /// Sends what the call changed to the writer; the [`Ack`] resolves when it is on disk. A finished execution lets go of its record
+    /// in memory once that record is committed (there is then a database to read it back from), at the first call after: not when
+    /// it is staged, or a failed commit would leave it neither in memory nor on disk while `ListExecutions` still lists it.
     pub(crate) fn flush(&mut self) -> Result<Option<Ack>, StoreError> {
+        self.let_go_of_settled();
         let changes = vec![
             self.machines.stage()?,
             self.activities.stage()?,
             self.executions.stage()?,
             self.map_runs.stage()?,
         ];
-        if self.db.is_some() {
-            for arn in std::mem::take(&mut self.finished_now) {
-                let finished = self
-                    .executions
-                    .get(&arn)
-                    .is_some_and(|e| e.status != Run::Running);
-                if finished && let Some((_, len)) = self.executions.evict(&arn) {
-                    self.index.sized(&arn, len);
+        let rows = vec![self.history.stage()];
+        let Some(db) = self.db.as_ref() else {
+            self.finished_now.clear();
+            return Ok(None);
+        };
+        let ack = db.submit_with_rows(changes, rows);
+        let mark = db.pending().mark();
+        self.settling
+            .extend(self.finished_now.drain(..).map(|arn| (mark, arn)));
+        Ok(ack)
+    }
+
+    /// Lets go of the finished executions whose record is committed. One changed since (a redrive) is staged again first, and
+    /// waits for that commit.
+    fn let_go_of_settled(&mut self) {
+        let Some(db) = self.db.as_ref() else {
+            return;
+        };
+        let pending = db.pending();
+        let mut again = Vec::new();
+        self.settling.retain(|(mark, arn)| {
+            if !pending.committed(*mark) {
+                return true;
+            }
+            let finished = self
+                .executions
+                .get(arn)
+                .is_some_and(|e| e.status != Run::Running);
+            if finished {
+                match self.executions.evict(arn) {
+                    Some((_, len)) => self.index.sized(arn, len),
+                    None => again.push(arn.clone()),
                 }
             }
-        } else {
-            self.finished_now.clear();
-        }
-        let rows = vec![self.history.stage()];
-        Ok(self
-            .db
-            .as_ref()
-            .and_then(|db| db.submit_with_rows(changes, rows)))
+            false
+        });
+        self.finished_now.extend(again);
     }
 
     async fn run(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {

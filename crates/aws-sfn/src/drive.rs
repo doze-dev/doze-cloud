@@ -289,7 +289,7 @@ impl Core {
             return;
         }
         if e.status != Run::Running {
-            // Its record leaves memory once staged (`flush`).
+            // Its record leaves memory once committed (`flush`).
             self.finished_now.push(e.arn.clone());
         }
         self.index.put(&e);

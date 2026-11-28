@@ -1,4 +1,4 @@
-//! A finished execution leaves memory once its record is staged: a describe, a list and its history read it back (while its commit is
+//! A finished execution leaves memory once its record is committed: a describe, a list and its history read it back (while its commit is
 //! still queued too), a redrive brings it back, and the executions of one machine share its definition's text.
 
 use std::sync::Arc;
@@ -86,7 +86,8 @@ async fn a_finished_execution_is_read_from_disk_listed_redriven_and_shares_its_d
             .await;
         arns.push(started["executionArn"].as_str().unwrap().to_owned());
     }
-    // A Pass then a Fail: finished within the call, and let go of at its end.
+    // A Pass then a Fail: finished within the call, and let go of at the first call after its commit.
+    b.settle().await;
     for arn in &arns {
         assert!(
             b.core.executions.get(arn).is_none(),
@@ -189,4 +190,98 @@ impl Bench {
             Err(e) => e.code.into_owned(),
         }
     }
+}
+
+impl Bench {
+    /// Waits for the queued writes, then makes a call that changes nothing: the finished executions they hold are let go of.
+    async fn settle(&mut self) {
+        self.core.db.as_ref().unwrap().pending().settled().await;
+        self.ok("ListStateMachines", json!({})).await;
+    }
+
+    async fn machine(&mut self) -> String {
+        self.ok("CreateStateMachine", json!({"name": "m", "definition": FAILS, "roleArn": "arn:aws:iam::000000000000:role/r"}))
+            .await["stateMachineArn"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+}
+
+/// Before: a finished execution left memory as soon as its record was staged, so when that commit failed it was gone from memory
+/// and from disk while ListExecutions still listed it (a describe said it does not exist). After: it is let go of only once its
+/// record is committed, so a failed commit leaves it described and listed, as it was answered.
+#[tokio::test(flavor = "current_thread")]
+async fn a_finished_execution_whose_commit_fails_is_kept_in_memory() {
+    let mut b = Bench::new();
+    let m = b.machine().await;
+    b.settle().await;
+    b.core.db.as_ref().unwrap().fail_next_write();
+    let arn = b
+        .ok(
+            "StartExecution",
+            json!({"stateMachineArn": m, "name": "lost", "input": "{}"}),
+        )
+        .await["executionArn"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    b.core.db.as_ref().unwrap().pending().settled().await;
+    assert!(b.core.db.as_ref().unwrap().pending().failure().is_some());
+    let d = b
+        .ok("DescribeExecution", json!({"executionArn": arn}))
+        .await;
+    assert_eq!(d["status"], "FAILED");
+    assert!(b.core.executions.get(&arn).is_some(), "still held");
+    let listed = b.ok("ListExecutions", json!({"stateMachineArn": m})).await;
+    assert_eq!(listed["executions"].as_array().unwrap().len(), 1);
+}
+
+/// One that commits is let go of at the first call after its commit, not before.
+#[tokio::test(flavor = "current_thread")]
+async fn a_finished_execution_is_let_go_of_after_its_commit() {
+    let mut b = Bench::new();
+    let m = b.machine().await;
+    let (release, held) = hold(&b.core);
+    let arn = b
+        .ok(
+            "StartExecution",
+            json!({"stateMachineArn": m, "name": "e", "input": "{}"}),
+        )
+        .await["executionArn"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    b.ok("ListStateMachines", json!({})).await;
+    assert!(
+        b.core.executions.get(&arn).is_some(),
+        "held while its commit is queued"
+    );
+    release.send(()).unwrap();
+    tokio::task::spawn_blocking(move || held.wait())
+        .await
+        .unwrap()
+        .unwrap();
+    b.settle().await;
+    assert!(
+        b.core.executions.get(&arn).is_none(),
+        "let go of once committed"
+    );
+    let d = b
+        .ok("DescribeExecution", json!({"executionArn": arn}))
+        .await;
+    assert_eq!(d["status"], "FAILED");
+}
+
+/// Holds the writer until the sender is sent to: what is submitted meanwhile stays queued.
+fn hold(core: &Core) -> (std::sync::mpsc::Sender<()>, doze_store::Ack) {
+    let (release, wait) = std::sync::mpsc::channel::<()>();
+    let (started, running) = std::sync::mpsc::channel::<()>();
+    let ack = core.db.as_ref().unwrap().submit_op(Box::new(move |_| {
+        started.send(()).unwrap();
+        wait.recv().unwrap();
+        Ok(())
+    }));
+    running.recv().unwrap();
+    (release, ack)
 }

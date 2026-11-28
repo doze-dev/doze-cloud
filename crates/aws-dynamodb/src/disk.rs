@@ -232,6 +232,10 @@ impl Disk {
 
     /// Queues the writes. The [`Ack`] resolves when they are on disk, and until then [`Disk::get`] and [`Disk::scan`] see them (all
     /// but the work inside the transaction, [`Writes::ops`]); `None` when there is nothing to write.
+    ///
+    /// All or nothing: the op below may fail part way (a put after others, a restore's item), and it is submitted seen, so a failure
+    /// aborts its whole batch and fails the database (`doze_store::group`): nothing it wrote is kept, and every write queued after
+    /// it, which was judged against it, answers an error too.
     pub(crate) fn submit(&self, writes: Writes) -> Option<Ack> {
         if writes.is_empty() {
             return None;
@@ -287,6 +291,12 @@ impl Disk {
         }));
         running.recv().ok();
         (release, ack)
+    }
+
+    /// Makes the next write fail on the writer (for tests of the failure path).
+    #[cfg(test)]
+    pub(crate) fn fail_next_write(&self) {
+        self.writer.fail_next_write();
     }
 
     /// Whether a write is queued and not yet committed (for tests).
