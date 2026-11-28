@@ -16,6 +16,7 @@ mod find;
 mod grants;
 mod import;
 mod keys;
+mod making;
 mod managed;
 mod model;
 mod multi;
@@ -49,6 +50,11 @@ const HOME_REGION: &str = "us-east-1";
 pub struct Kms {
     /// One actor per region: a queue, parameter, secret or key belongs to the region that made it.
     actors: Keyed<Core>,
+    /// The keys whose first material a call is making now.
+    making: making::Making,
+    /// How many jobs were run off the actor (for tests).
+    #[cfg(test)]
+    jobs_run: std::sync::atomic::AtomicUsize,
 }
 
 impl Kms {
@@ -57,6 +63,9 @@ impl Kms {
     pub fn new(ctx: Arc<Ctx>) -> Self {
         Self {
             actors: Keyed::new("kms", ctx, HOME_REGION),
+            making: making::Making::default(),
+            #[cfg(test)]
+            jobs_run: std::sync::atomic::AtomicUsize::new(0),
         }
     }
 
@@ -79,6 +88,8 @@ impl Kms {
         use crate::offload::Next;
         let region = call.caller.region.clone();
         let mut ask = Ask::Call(Box::new(call));
+        // While this call makes a key's first material: held until the actor has it (`making.rs`).
+        let mut leading = None;
         // A call asks for one job at most; a second asking that wants another (its key changed in between) is given one more go.
         for _ in 0..3 {
             let mut answer = self.call_actor(&region, ask).await;
@@ -87,8 +98,23 @@ impl Kms {
             {
                 return Err(ApiError::internal(format!("could not save: {e}")));
             }
+            drop(leading.take());
             match answer.next.take() {
-                Some(Next::Again(job, call)) => {
+                Some(Next::Again(job, call, once)) => {
+                    if let Some(id) = once {
+                        match self.making.role(&region, id) {
+                            making::Role::Wait(turn) => {
+                                // Another call is making this key's material: asked again once it is in, it is found there.
+                                making::wait(turn).await;
+                                ask = Ask::Call(call);
+                                continue;
+                            }
+                            making::Role::Lead(lead) => leading = Some(lead),
+                        }
+                    }
+                    #[cfg(test)]
+                    self.jobs_run
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let made = offload::run_job(job)
                         .await
                         .ok_or_else(keys::no_randomness)?;

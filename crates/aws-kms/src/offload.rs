@@ -62,8 +62,9 @@ impl fmt::Debug for Deferred {
 
 /// What the call leaves to be done off the loop.
 pub(crate) enum Next {
-    /// Run the job, then ask the call again with what it made.
-    Again(Job, Box<Call>),
+    /// Run the job, then ask the call again with what it made. With a key id: the job makes that key's first material, which one
+    /// call at a time makes (`making.rs`).
+    Again(Job, Box<Call>, Option<String>),
     /// Run the closure: its reply is the call's.
     Answer(Deferred),
 }
@@ -71,7 +72,7 @@ pub(crate) enum Next {
 impl fmt::Debug for Next {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Again(_, call) => write!(f, "Again({})", call.id),
+            Self::Again(_, call, _) => write!(f, "Again({})", call.id),
             Self::Answer(d) => d.fmt(f),
         }
     }
@@ -79,7 +80,8 @@ impl fmt::Debug for Next {
 
 /// What the call in hand leaves: a job to run before it is asked again, or its answer to make.
 pub(crate) enum Pending {
-    Job(Job),
+    /// A job, and the key whose first material it makes.
+    Job(Job, Option<String>),
     Answer(Deferred),
 }
 
@@ -87,7 +89,7 @@ impl Pending {
     /// What the actor hands back for it.
     pub(crate) fn next(self, call: Call) -> Next {
         match self {
-            Self::Job(job) => Next::Again(job, Box::new(call)),
+            Self::Job(job, once) => Next::Again(job, Box::new(call), once),
             Self::Answer(d) => Next::Answer(d),
         }
     }
@@ -100,6 +102,8 @@ pub(crate) struct Offload {
     pub(crate) made: Option<Made>,
     /// The job the call needs run before it can go on.
     pub(crate) job: Option<Job>,
+    /// The key whose first material the job makes.
+    pub(crate) once: Option<String>,
     /// The answer the call leaves to be made.
     pub(crate) deferred: Option<Deferred>,
 }
@@ -207,8 +211,9 @@ impl Core {
     pub(crate) fn pending(&mut self, ok: bool) -> Option<Pending> {
         self.offload.made = None;
         let deferred = self.offload.deferred.take();
+        let once = self.offload.once.take();
         if let Some(job) = self.offload.job.take() {
-            return Some(Pending::Job(job));
+            return Some(Pending::Job(job, once));
         }
         deferred.filter(|_| ok).map(Pending::Answer)
     }
@@ -219,7 +224,7 @@ impl Core {
         for _ in 0..3 {
             let reply = self.dispatch(call);
             match self.pending(reply.is_ok()) {
-                Some(Pending::Job(job)) => {
+                Some(Pending::Job(job, _)) => {
                     self.offload.made = Some(job().ok_or_else(crate::keys::no_randomness)?)
                 }
                 Some(Pending::Answer(d)) => {

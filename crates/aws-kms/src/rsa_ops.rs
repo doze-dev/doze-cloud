@@ -54,8 +54,10 @@ impl Core {
         if key.current().is_none_or(|m| !m.sealed.is_empty()) {
             return Ok(());
         }
-        // Made off the event loop: the call is asked again with it (`offload.rs`).
-        let (der, _) = self.fresh_rsa(bits)?;
+        // Made off the event loop: the call is asked again with it (`offload.rs`), and one call at a time makes it (`making.rs`).
+        let (der, _) = self
+            .fresh_rsa(bits)
+            .inspect_err(|_| self.offload.once = Some(id.clone()))?;
         let sealed = self.sealer.seal(&der).ok_or_else(no_randomness)?;
         if let Some(m) = self.keys.get_mut(&id).and_then(|k| k.materials.last_mut()) {
             m.sealed = sealed;
