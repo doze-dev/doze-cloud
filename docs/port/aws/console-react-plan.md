@@ -1,7 +1,7 @@
 # The doze-aws console in React + shadcn/ui, sharing Kafka's components, themed apart
 
 Owner decisions, 2026-11-13/14: the doze-aws console moves to **React + shadcn/ui + TanStack Router**, as doze-kafka's did
-(`docs/port/console/react-plan.md`, R0 to R5 done on main). The two consoles **share their components** but are **themed
+(the kafka console's React rebuild, done on main). The two consoles **share their components** but are **themed
 differently**: "while we can use the same components, we should be able to theme the two differently ... leave that kind of room".
 Same hard constraint as Kafka: one process, the bundle embedded in the binary, no Node at runtime, works offline.
 
