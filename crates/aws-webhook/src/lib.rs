@@ -194,7 +194,8 @@ impl Client {
     }
 }
 
-/// A connection to `host`: an address and `localhost` (its IPv4 address, then its IPv6 one) without the resolver, a name through it.
+/// A connection to `host`: an address and `localhost` (its IPv4 address, then its IPv6 one) without the resolver, a name through it,
+/// racing its IPv6 and IPv4 addresses ([`doze_runtime::connect`]): a black-holed family would otherwise take the whole timeout.
 async fn connect(host: &str, port: u16) -> std::io::Result<TcpStream> {
     if let Ok(ip) = host.parse::<IpAddr>() {
         return TcpStream::connect(SocketAddr::new(ip, port)).await;
@@ -208,7 +209,7 @@ async fn connect(host: &str, port: u16) -> std::io::Result<TcpStream> {
                 .map_err(|_| e),
         };
     }
-    TcpStream::connect((host, port)).await
+    doze_runtime::connect(host, port).await
 }
 
 static CLIENT: OnceLock<Client> = OnceLock::new();
