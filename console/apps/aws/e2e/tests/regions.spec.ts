@@ -40,10 +40,18 @@ test("Recent and Pinned are kept for each region: a queue opened in one is not a
   await page.getByTestId("region-option-eu-west-1").click();
   await page.getByRole("link", { name: queue }).click();
   await expect(page.getByTestId("rail-recent").getByTestId("rail-place")).toHaveText([queue]);
+  // Leaving the queue's page for the default region never asks for the queue there, where it is not. The console once did, every
+  // time: the region changed while the queue's page was still mounted, and whether the 400 landed before the page went was timing.
+  const askedElsewhere: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes(`/queues/${queue}`) && !r.headers()["x-console-region"]) askedElsewhere.push(r.url());
+  });
   // Back in the default region the rail has no memory of it, and in eu-west-1 it still has.
   await page.getByTestId("chip-region").click();
   await page.getByTestId("region-option-us-east-1").click();
   await expect(page.getByTestId("rail-recent").getByText(queue)).toHaveCount(0);
+  await expect(page.getByTestId("chip-region")).toHaveText(/us-east-1/);
+  expect(askedElsewhere).toEqual([]);
   await page.getByTestId("chip-region").click();
   await page.getByTestId("region-option-eu-west-1").click();
   await expect(page.getByTestId("rail-recent").getByTestId("rail-place")).toHaveText([queue]);

@@ -11,10 +11,12 @@ export const ruleName = (f: Feeder): string => (f.bus === "default" ? f.rule : `
 export function useFeeders(t: Target) {
   return useQuery({
     queryKey: ["sqs", "feeders", t.name],
-    queryFn: async (): Promise<Feeder[]> => {
-      const buses = await callOp<{ EventBuses?: { Name: string }[] }>(t, "ListEventBuses", {});
+    queryFn: async ({ signal }): Promise<Feeder[]> => {
+      // The signal reaches both calls, so the page going (a region chosen on it) ends the chain: unpassed, the second call went out
+      // after the switch and asked the new region about this region's queue.
+      const buses = await callOp<{ EventBuses?: { Name: string }[] }>(t, "ListEventBuses", {}, signal);
       const found = await Promise.all((buses.EventBuses ?? []).map(async (b) => {
-        const r = await callOp<{ RuleNames?: string[] }>(t, "ListRuleNamesByTarget", { EventBusName: b.Name });
+        const r = await callOp<{ RuleNames?: string[] }>(t, "ListRuleNamesByTarget", { EventBusName: b.Name }, signal);
         return (r.RuleNames ?? []).map((rule) => ({ bus: b.Name, rule }));
       }));
       return found.flat();

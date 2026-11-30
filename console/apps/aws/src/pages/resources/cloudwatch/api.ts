@@ -29,11 +29,12 @@ async function all<T>(k: { service: string; kind: string }, operation: string, i
 export function useAlarms(enabled = true) {
   return useQuery({
     queryKey: ["resources", "kindop", "cloudwatch", "alarms", "DescribeAlarms", "all"],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const out: Alarm[] = [];
       let token: string | undefined;
+      // The signal reaches every page: a region chosen mid-list ends it, rather than sending one region's NextToken to the next.
       for (let i = 0; i < 10; i++) {
-        const a = await callKindOp<{ MetricAlarms?: Alarm[]; CompositeAlarms?: Alarm[]; NextToken?: string }>(ALARMS, "DescribeAlarms", { AlarmTypes: ["MetricAlarm", "CompositeAlarm"], MaxRecords: 100, ...(token ? { NextToken: token } : {}) });
+        const a = await callKindOp<{ MetricAlarms?: Alarm[]; CompositeAlarms?: Alarm[]; NextToken?: string }>(ALARMS, "DescribeAlarms", { AlarmTypes: ["MetricAlarm", "CompositeAlarm"], MaxRecords: 100, ...(token ? { NextToken: token } : {}) }, signal);
         out.push(...(a.MetricAlarms ?? []), ...(a.CompositeAlarms ?? []));
         token = a.NextToken;
         if (!token) break;

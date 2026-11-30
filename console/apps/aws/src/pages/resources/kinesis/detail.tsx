@@ -39,11 +39,12 @@ export function KinesisDetail({ service, kind, name }: { service: string; kind: 
 function useOldest(name: string, shards: number) {
   return useQuery({
     queryKey: ["resources", "deep", "kinesis", "streams", name, "oldest", shards],
-    queryFn: async () => {
-      const list = await callOp<{ Shards?: { ShardId: string }[] }>(on(name), "ListShards", {});
+    queryFn: async ({ signal }) => {
+      // The signal reaches every call: a page closed mid-chain (a region chosen, say) stops here, not in the next region.
+      const list = await callOp<{ Shards?: { ShardId: string }[] }>(on(name), "ListShards", {}, signal);
       for (const sh of list.Shards ?? []) {
-        const it = await callOp<{ ShardIterator: string }>(on(name), "GetShardIterator", { ShardId: sh.ShardId, ShardIteratorType: "TRIM_HORIZON" });
-        const got = await callOp<{ Records?: KRecord[] }>(on(name), "GetRecords", { ShardIterator: it.ShardIterator, Limit: 1 });
+        const it = await callOp<{ ShardIterator: string }>(on(name), "GetShardIterator", { ShardId: sh.ShardId, ShardIteratorType: "TRIM_HORIZON" }, signal);
+        const got = await callOp<{ Records?: KRecord[] }>(on(name), "GetRecords", { ShardIterator: it.ShardIterator, Limit: 1 }, signal);
         const at = got.Records?.[0] ? arrivalMs(got.Records[0]) : null;
         if (at !== null) return { shard: sh.ShardId, at };
       }
