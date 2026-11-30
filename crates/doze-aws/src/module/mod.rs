@@ -350,6 +350,7 @@ impl Module for Aws {
                 ready: Some(Ready::Http(format!("http://{addr}/_doze/health"))),
                 hooks: vec![],
                 stop: Some(StopHow::Terminate),
+                stop_grace_ms: None,
             }],
         })
     }
