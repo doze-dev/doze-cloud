@@ -23,12 +23,13 @@ export function useHolding(name: string) {
   return useQuery({
     queryKey: ["s3", "holding", name],
     gcTime: 0,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const t = bucketOf(name);
       let objects = 0, markers = 0, bytes = 0, more = false;
       let km: string | undefined, vm: string | undefined;
+      // The signal reaches every page read: the page going (a region chosen on it) ends the count, not a read in the next region.
       for (let i = 0; i < CAP; i++) {
-        const p = await callOp<Page & { NextKeyMarker?: string; NextVersionIdMarker?: string }>(t, "ListObjectVersions", { MaxKeys: 1000, ...(km ? { KeyMarker: km, VersionIdMarker: vm } : {}) });
+        const p = await callOp<Page & { NextKeyMarker?: string; NextVersionIdMarker?: string }>(t, "ListObjectVersions", { MaxKeys: 1000, ...(km ? { KeyMarker: km, VersionIdMarker: vm } : {}) }, signal);
         objects += p.Versions?.length ?? 0;
         markers += p.DeleteMarkers?.length ?? 0;
         bytes += (p.Versions ?? []).reduce((a, v) => a + (v.Size ?? 0), 0);
