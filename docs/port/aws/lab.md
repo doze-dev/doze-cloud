@@ -1,8 +1,8 @@
 # The AWS Lab: rehearsing what production does to a client (design)
 
 The owner asked whether the AWS Lab is built well and pointed at the Kafka Lab for inspiration. It is not: today's Lab is a request builder (pick
-any operation, edit its input, send it as the console) with a "Not built yet" box where the Lab should be. The Kafka Lab (`docs/port/phase9/lab.md`,
-`docs/port/behaviours/lab.md` LAB-1 to LAB-22, `web/src/pages/lab/`) is the model: rehearsals that teach, fault rules with bounds, forced events
+any operation, edit its input, send it as the console) with a "Not built yet" box where the Lab should be. The Kafka Lab (`docs/kafka/lab.md`,
+`web/src/pages/lab/`) is the model: rehearsals that teach, fault rules with bounds, forced events
 that go through the service's own machinery, Live tags, Stop all. This file is the contract for the three parts. The owner said "do all three".
 
 Read the Kafka Lab's code for shape, **do not edit** `web/`, `crates/kafka-*` or the theme CSS. Do not copy Kafka-specific logic; write the AWS one.
