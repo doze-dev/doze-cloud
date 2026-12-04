@@ -1,6 +1,23 @@
 # doze-aws Rust port: status
 
-**2026-11-19 (latest): the backend is done.** Every service of the plan is built in Rust on main: SQS, SSM, Secrets Manager,
+**2026-12-05 (latest): built, published, and the follow-ups are closed.**
+- **Released:** the Rust doze-aws is in the registry, `module/aws` 0.3.0 to 0.3.6. 0.3.6 was tagged 2026-11-26.
+- **Merged since 0.3.6 and not yet released:**
+  - the performance round (#193; `docs/port/weight.md`, "Workstream 1" to "Review fixes B");
+  - the console's region switch (#206);
+  - outbound connections racing IPv6 and IPv4 (#208).
+- **The console:** it matches the 469 design boards after three independent audits (2026-11-26). The deviations are in `console-board-deviations.md`.
+- **The trim pass:** decided, no change (#212, closed; numbers in `docs/port/weight.md`, "Trim pass"). lld `--icf=all` would take
+  304 KB off the Linux binary, but it can fold identical read-only statics, against Rust's distinct-address guarantee. `--icf=safe`
+  saves nothing, because rustc emits no address-significance table. Hand-written sort helpers would save about 30 KB. The binary is
+  about 15.4 MB on Linux against the 20 MB line.
+- **Open:**
+  - **The next release tag** (0.3.7, with the three PRs above).
+  - **`for the larder stack` on the CloudWatch dashboards list:** it waits on a stack-name field in the module protocol's `Instance`
+    (`console-board-deviations.md`, `cloudwatch__dashboards-list`).
+  - Nothing else is planned. New services or deeper ones are the owner's call.
+
+**2026-11-19: the backend is done.** Every service of the plan is built in Rust on main: SQS, SSM, Secrets Manager,
 KMS, IAM, STS, SNS, S3, DynamoDB (and Streams), CloudWatch Logs (with Insights and Live Tail), Kinesis, CloudWatch (with metric
 math, log and composite alarms), EventBridge, Scheduler, Lambda (with durable functions), Step Functions, API Gateway (REST, HTTP,
 WebSocket) and CloudFormation. Every scenario that can run on AWS is recorded there; against those recordings doze-aws matches
