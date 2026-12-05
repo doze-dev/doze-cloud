@@ -18,8 +18,8 @@ aws-wire = { path = "../aws-wire" }
 aws-yaml = { path = "../aws-yaml" }
 sha2 = "0.11"
 aws-core = { path = "../aws-core" }
-doze-runtime = { path = "../doze-runtime" }
-doze-store = { path = "../doze-store" }
+doze-runtime = { workspace = true }
+doze-store = { workspace = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 regex-lite = "0.1"

@@ -16,9 +16,9 @@ aws-model-sqs = { path = "../aws-model-sqs" }
 aws-schema = { path = "../aws-schema" }
 aws-wire = { path = "../aws-wire" }
 aws-peers = { path = "../aws-peers" }
-doze-runtime = { path = "../doze-runtime" }
-doze-store = { path = "../doze-store" }
-doze-fs = { path = "../doze-fs" }
+doze-runtime = { workspace = true }
+doze-store = { workspace = true }
+doze-fs = { workspace = true }
 redb = "=4.5.0"
 serde = { version = "1", features = ["derive"] }
 aws-core = { path = "../aws-core" }

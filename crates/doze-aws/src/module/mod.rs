@@ -252,7 +252,7 @@ impl Module for Aws {
                  AWS_ENDPOINT_URL at the one endpoint. One process, no Docker, no JVM."
                     .into(),
             ),
-            homepage: Some("https://github.com/doze-dev/doze-rs".into()),
+            homepage: Some("https://github.com/doze-dev/doze-cloud".into()),
             source: Some("doze/aws".into()),
             example_label: Some("local".into()),
             default_version: None,

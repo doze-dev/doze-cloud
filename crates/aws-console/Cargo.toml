@@ -25,7 +25,7 @@ aws-auth = { path = "../aws-auth" }
 # A model's protocol, operations and addresses, for a call written out as a command (`api/copy.rs`).
 aws-schema = { path = "../aws-schema" }
 # The DNS-rebinding guard on the Host header, shared by every module console (fuzzed there).
-doze-hostguard = { path = "../doze-hostguard" }
+doze-hostguard = { workspace = true }
 # The HTTP server and router, as doze-kafka's console: no default features (no macros, no json, no query, no tracing, no HTTP/2).
 axum = { version = "0.8", default-features = false, features = ["tokio", "http1"] }
 # The embedded text assets are gzip; a client that does not accept gzip is sent them inflated. The gateway's own backend.
@@ -83,7 +83,7 @@ aws-scheduler = { path = "../aws-scheduler" }
 aws-sfn = { path = "../aws-sfn" }
 aws-apigateway = { path = "../aws-apigateway" }
 aws-cloudformation = { path = "../aws-cloudformation" }
-doze-runtime = { path = "../doze-runtime" }
+doze-runtime = { workspace = true }
 # `oneshot` on a Router, and the bodies of its answers.
 tower = { version = "0.5", default-features = false, features = ["util"] }
 http-body-util = "0.1"

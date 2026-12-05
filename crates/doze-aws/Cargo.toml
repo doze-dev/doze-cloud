@@ -46,15 +46,15 @@ aws-wire = { path = "../aws-wire" }
 aws-webhook = { path = "../aws-webhook" }
 aws-schema = { path = "../aws-schema" }
 aws-core = { path = "../aws-core" }
-doze-runtime = { path = "../doze-runtime" }
+doze-runtime = { workspace = true }
 # `full_flush(false)` at start: a flush on macOS is fsync(2), as doze-kafka's (docs/port/weight.md, "Workstream 2").
-doze-fs = { path = "../doze-fs" }
+doze-fs = { workspace = true }
 # The limit on open files, raised at start (doze-kafka's crate; it links only libc, already here: weight.md, "Workstream 2").
 rlimit = "0.11"
 # The module face (feature `module`).
-doze-module = { path = "../doze-module", optional = true }
+doze-module = { workspace = true, optional = true }
 # Reading the bbolt files a Go doze-aws module left, to carry them over (module/godata).
-doze-bolt = { path = "../doze-bolt", optional = true }
+doze-bolt = { workspace = true, optional = true }
 anyhow = "1"
 clap = { version = "4", features = ["derive", "env", "string"] }
 # Already in the tree (clap uses it): the nearest name to a typo in --services or doze-aws.toml.
@@ -68,11 +68,11 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 tokio = { version = "1", default-features = false, features = ["rt", "signal", "net", "time", "macros"] }
 
 [dev-dependencies]
-doze-module-test = { path = "../doze-module-test" }
-doze-module-proto = { path = "../doze-module-proto", features = ["snapshot"] }
+doze-module-test = { workspace = true }
+doze-module-proto = { workspace = true, features = ["snapshot"] }
 tempfile = "3"
 # The names front door end to end (tests/names_front_door.rs): the zone's front door in the test, doze-aws behind it.
-doze-names = { path = "../doze-names" }
+doze-names = { workspace = true }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "ring"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["tls12"] }

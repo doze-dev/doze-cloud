@@ -22,8 +22,8 @@ aws-auth = { path = "../aws-auth" }
 aws-peers = { path = "../aws-peers" }
 aws-iam-policy = { path = "../aws-iam-policy" }
 aws-webhook = { path = "../aws-webhook" }
-doze-runtime = { path = "../doze-runtime" }
-doze-store = { path = "../doze-store" }
+doze-runtime = { workspace = true }
+doze-store = { workspace = true }
 serde = { version = "1", features = ["derive"] }
 # `preserve_order`: a generated model template lists the properties in the schema's order, as AWS does (recorded 2026-11-19). The
 # doze-aws binary already links it (jlens-core, through aws-asl); naming it here keeps the crate's own build the same.

@@ -22,28 +22,16 @@ if [ "${crates[*]:-}" = "all" ] || [ "${#crates[@]}" -eq 0 ]; then
   for d in "$root"/crates/*/fuzz; do [ -f "$d/Cargo.toml" ] && crates+=("$(basename "$(dirname "$d")")"); done
 fi
 
-# The flags each target had in the hand-written list this replaced (ci.yml before 2026-12-05), by <crate>/<target>.
+# A target's libFuzzer flags, by <crate>/<target>: every aws target takes 64 KiB inputs today.
 flags() {
   case "$1" in
-    kafka-wire/*|doze-module-proto/fuzz_frame) echo "-max_len=1048576" ;;
-    kafka-auth/plain|kafka-auth/scram_*) echo "-max_len=524288" ;;
-    doze-bolt/*) echo "-max_len=131072" ;;
-    doze-engine/fuzz_glob) echo "-max_len=512 -timeout=2" ;;
-    doze-engine/fuzz_env) echo "-max_len=65536" ;;
-    doze-control/fuzz_text) echo "-max_len=256" ;;
-    doze-config/fuzz_psl) echo "-max_len=512" ;;
-    doze-fetch/*) echo "-max_len=65536 -rss_limit_mb=512" ;;
-    doze-module-temporal/*) echo "" ;;
-    doze-engine/*|doze-names/*|doze-cli/*|doze-display/*|doze-hcl/*|doze-config/*|doze-detect/*|doze-journal/*|doze-daemon/*|doze-logstore/*|kafka-auth/*|kafka-console/*|doze-hostguard/*) echo "-max_len=4096" ;;
     *) echo "-max_len=65536" ;;
   esac
 }
-# Corpora beyond corpus/<target> and seeds/<target>, relative to the fuzz folder.
+# Corpora beyond corpus/<target> and seeds/<target>, relative to the fuzz folder (none today).
 extra() {
   case "$1" in
-    doze-projects/fuzz_rawscan) echo "../tests/fixtures/updates" ;;
-    doze-control/fuzz_codec) echo "../testdata/go/live" ;;
-    doze-config/fuzz_load) echo "../testdata/oracle/files" ;;
+    *) ;;
   esac
 }
 

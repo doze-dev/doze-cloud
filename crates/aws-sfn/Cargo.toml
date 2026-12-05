@@ -18,11 +18,11 @@ aws-schema = { path = "../aws-schema" }
 aws-wire = { path = "../aws-wire" }
 aws-core = { path = "../aws-core" }
 aws-peers = { path = "../aws-peers" }
-doze-runtime = { path = "../doze-runtime" }
+doze-runtime = { workspace = true }
 # The HTTP Task's client (TLS, timeouts, the process's cap on outbound requests): already in the binary for SNS, EventBridge and API
 # Gateway, so nothing is added to it.
 aws-webhook = { path = "../aws-webhook" }
-doze-store = { path = "../doze-store" }
+doze-store = { workspace = true }
 getrandom = "0.4"
 serde_json = "1"
 serde = { version = "1", features = ["derive"] }

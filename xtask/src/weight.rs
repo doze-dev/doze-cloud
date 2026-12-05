@@ -138,20 +138,15 @@ fn breaches(m: &Measure, limit: &Limit) -> Vec<String> {
     out
 }
 
-/// The binary a package builds, when it is not named after the package.
+/// The binary a package builds (each is named after its package here).
 fn binary_of(package: &str) -> &str {
-    match package {
-        "doze-cli" => "doze",
-        other => other,
-    }
+    package
 }
 
-/// The build profile a package is weighed in: doze-aws and doze (doze-cli) have their own, smaller
-/// ones (see the workspace `Cargo.toml`).
+/// The build profile a package is weighed in: doze-aws has its own, smaller one (see the workspace `Cargo.toml`).
 fn profile_of(package: &str) -> &'static str {
     match package {
         "doze-aws" => "release-aws",
-        "doze-cli" => "release-doze",
         _ => "release",
     }
 }

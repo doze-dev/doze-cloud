@@ -19,7 +19,7 @@ aws-core = { path = "../aws-core" }
 aws-seal = { path = "../aws-seal" }
 bytes = "1"
 # The lazy services of a host (`Rests`): the console's Lab tells one to rest through the bus it already holds.
-doze-runtime = { path = "../doze-runtime" }
+doze-runtime = { workspace = true }
 # A task-local (`seen`): what caused a bus call travels with the task that makes it, so no service passes it by hand.
 tokio = { version = "1", default-features = false, features = ["rt"] }
 

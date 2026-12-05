@@ -19,9 +19,9 @@ aws-core = { path = "../aws-core" }
 aws-expr = { path = "../aws-expr" }
 aws-peers = { path = "../aws-peers" }
 aws-seal = { path = "../aws-seal" }
-doze-runtime = { path = "../doze-runtime" }
-doze-store = { path = "../doze-store" }
-doze-fs = { path = "../doze-fs" }
+doze-runtime = { workspace = true }
+doze-store = { workspace = true }
+doze-fs = { workspace = true }
 redb = "=4.5.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

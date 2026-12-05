@@ -20,7 +20,7 @@ aws-wire = { path = "../aws-wire" }
 # marks a bus call with the request that caused it.
 aws-peers = { path = "../aws-peers" }
 aws-core = { path = "../aws-core" }
-doze-runtime = { path = "../doze-runtime" }
+doze-runtime = { workspace = true }
 bytes = "1"
 # A gzip request body (botocore compresses PutMetricData past 10 KB). The pure-Rust backend only.
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }

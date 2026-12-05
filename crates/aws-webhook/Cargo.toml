@@ -27,7 +27,7 @@ rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem
 # here), so no crate is added to the binary.
 aws-core = { path = "../aws-core" }
 # Outbound connections race IPv6 and IPv4 (doze_runtime::connect).
-doze-runtime = { path = "../doze-runtime" }
+doze-runtime = { workspace = true }
 serde_json = "1"
 rsa = { version = "=0.10.0-rc.22", default-features = false, features = ["std", "encoding", "pkcs1v15"] }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
