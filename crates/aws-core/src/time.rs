@@ -69,14 +69,25 @@ pub fn parse_rfc3339(s: &str) -> Option<i64> {
         t.next()?.parse::<i64>().ok()?,
         t.next().map_or(Some(0), |x| x.parse::<i64>().ok())?,
     );
-    if !(1..=12).contains(&mo) || !(1..=31).contains(&dd) || h > 23 || mi > 59 || se > 60 {
+    // RFC 3339 years have four digits; a longer one would overflow the seconds below.
+    if !(0..=9999).contains(&y)
+        || !(1..=12).contains(&mo)
+        || !(1..=31).contains(&dd)
+        || h > 23
+        || mi > 59
+        || se > 60
+    {
         return None;
     }
     let shift = match offset.as_bytes().first()? {
         b'Z' | b'z' if offset.len() == 1 => 0,
         sign @ (b'+' | b'-') => {
             let (oh, om) = offset.get(1..)?.split_once(':')?;
-            let secs = oh.parse::<i64>().ok()? * 3600 + om.parse::<i64>().ok()? * 60;
+            let (oh, om) = (oh.parse::<i64>().ok()?, om.parse::<i64>().ok()?);
+            if !(0..=23).contains(&oh) || !(0..=59).contains(&om) {
+                return None;
+            }
+            let secs = oh * 3600 + om * 60;
             if *sign == b'+' { secs } else { -secs }
         }
         _ => return None,
@@ -158,6 +169,9 @@ mod tests {
             "2026-12-31T25:00:00Z",
             "2026-12-31T00:00:00",
             "2026-12-31T00:00:00+0200",
+            // Found by fuzz_rfc3339: a 19-digit year overflowed.
+            "2081888777777777726-12-+031T23:59:59.500+02:00",
+            "2026-12-31T00:00:00+99999999999999999:00",
         ] {
             assert_eq!(parse_rfc3339(bad), None, "{bad}");
         }
