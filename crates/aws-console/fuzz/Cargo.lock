@@ -50,15 +50,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 
 [[package]]
-name = "arc-swap"
-version = "1.9.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "84a22b5d51209f6de83d37a0b33d320acb8da88823e42a94c075140708f032a5"
-dependencies = [
- "rustversion",
-]
-
-[[package]]
 name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -89,11 +80,11 @@ dependencies = [
  "aws-schema",
  "aws-wire",
  "axum",
+ "doze-hostguard",
  "flate2",
  "futures-util",
  "hyper",
  "hyper-util",
- "kafka-auth",
  "serde",
  "serde_json",
  "tokio",
@@ -145,6 +136,7 @@ dependencies = [
  "aws-seal",
  "aws-wire",
  "bytes",
+ "doze-runtime",
  "serde_json",
  "tokio",
 ]
@@ -175,6 +167,7 @@ dependencies = [
  "crc32fast",
  "getrandom",
  "http",
+ "serde",
  "serde_json",
  "thiserror",
 ]
@@ -345,6 +338,10 @@ dependencies = [
  "crypto-common",
  "ctutils",
 ]
+
+[[package]]
+name = "doze-hostguard"
+version = "0.0.0"
 
 [[package]]
 name = "doze-runtime"
@@ -566,19 +563,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "kafka-auth"
-version = "0.0.0"
-dependencies = [
- "arc-swap",
- "getrandom",
- "hmac",
- "sha2",
- "subtle",
- "thiserror",
- "zeroize",
-]
-
-[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -699,12 +683,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
 
 [[package]]
-name = "rustversion"
-version = "1.0.23"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
-
-[[package]]
 name = "serde"
 version = "1.0.229"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -802,12 +780,6 @@ dependencies = [
  "libc",
  "windows-sys",
 ]
-
-[[package]]
-name = "subtle"
-version = "2.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "syn"
@@ -998,12 +970,6 @@ checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
  "windows-link",
 ]
-
-[[package]]
-name = "zeroize"
-version = "1.9.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
 
 [[package]]
 name = "zmij"

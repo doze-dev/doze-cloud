@@ -760,13 +760,13 @@ dependencies = [
  "aws-ssm",
  "aws-wire",
  "axum",
+ "doze-hostguard",
  "doze-runtime",
  "flate2",
  "futures-util",
  "http-body-util",
  "hyper",
  "hyper-util",
- "kafka-auth",
  "serde",
  "serde_json",
  "tempfile",
@@ -3115,6 +3115,10 @@ dependencies = [
  "unicode-normalization",
  "unicode-segmentation",
 ]
+
+[[package]]
+name = "doze-hostguard"
+version = "0.0.0"
 
 [[package]]
 name = "doze-journal"
@@ -5714,6 +5718,7 @@ dependencies = [
  "axum",
  "bytes",
  "doze-fs",
+ "doze-hostguard",
  "flate2",
  "futures-util",
  "http-body-util",
@@ -5768,6 +5773,7 @@ name = "kafka-registry"
 version = "0.0.0"
 dependencies = [
  "bytes",
+ "doze-hostguard",
  "http-body-util",
  "hyper",
  "hyper-util",

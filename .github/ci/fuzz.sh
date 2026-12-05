@@ -34,7 +34,7 @@ flags() {
     doze-config/fuzz_psl) echo "-max_len=512" ;;
     doze-fetch/*) echo "-max_len=65536 -rss_limit_mb=512" ;;
     doze-module-temporal/*) echo "" ;;
-    doze-engine/*|doze-names/*|doze-cli/*|doze-display/*|doze-hcl/*|doze-config/*|doze-detect/*|doze-journal/*|doze-daemon/*|doze-logstore/*|kafka-auth/*|kafka-console/*) echo "-max_len=4096" ;;
+    doze-engine/*|doze-names/*|doze-cli/*|doze-display/*|doze-hcl/*|doze-config/*|doze-detect/*|doze-journal/*|doze-daemon/*|doze-logstore/*|kafka-auth/*|kafka-console/*|doze-hostguard/*) echo "-max_len=4096" ;;
     *) echo "-max_len=65536" ;;
   esac
 }
