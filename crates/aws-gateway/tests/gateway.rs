@@ -211,7 +211,7 @@ async fn an_operation_the_service_does_not_serve_is_refused_before_its_body_is_r
     assert!(head.contains("x-doze-not-built: 1"), "{head}");
     assert!(body.contains("NotImplemented"), "{body}");
     assert!(
-        body.contains("PurgeQueue is not built in doze-aws."),
+        body.contains("PurgeQueue is not built in doze-cloud."),
         "{body}"
     );
     running.shutdown().await;

@@ -85,7 +85,7 @@ impl Timers {
         let result = match &self.peers {
             Some(peers) => crate::log_query::run(peers, &caller, &run).await,
             // (memory)
-            None => Err("CloudWatch Logs is not running in doze-aws.".to_owned()),
+            None => Err("CloudWatch Logs is not running in doze-cloud.".to_owned()),
         };
         let outcome = Box::new(LogOutcome { run, result });
         if let Ok((mut answer, number)) = actor

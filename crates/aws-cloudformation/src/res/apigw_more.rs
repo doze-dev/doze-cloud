@@ -115,7 +115,7 @@ pub(super) async fn create_more(rc: &Rc, p: &Value, api: Value) -> Done {
         return Ok(Made::new(id));
     }
     let Some(s) = SIMPLE.iter().find(|s| s.ty == rc.ty) else {
-        return Err(format!("{} is not a type doze-aws makes", rc.ty));
+        return Err(format!("{} is not a type doze-cloud makes", rc.ty));
     };
     let mut extra = Vec::new();
     if s.on_api {

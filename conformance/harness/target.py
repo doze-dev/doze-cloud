@@ -94,7 +94,7 @@ class Doze(Target):
             except OSError:
                 time.sleep(0.05)
         self.log.flush()
-        raise RuntimeError("doze-aws did not start:\n" + (root / "doze-aws.log").read_text())
+        raise RuntimeError("doze-cloud did not start:\n" + (root / "doze-aws.log").read_text())
 
     def client(self, service, **kw):
         if service == "cloudwatch" and os.environ.get("CONFORMANCE_CLOUDWATCH_PROTOCOL") == "cbor":

@@ -106,7 +106,7 @@ mod tests {
             &META,
             &TABLES,
             &RequestId::new(),
-            &ApiError::new(501, "NotImplemented", "X is not built in doze-aws."),
+            &ApiError::new(501, "NotImplemented", "X is not built in doze-cloud."),
         );
         assert_eq!(r.status(), 501);
         assert_eq!(r.headers().get("x-doze-not-built").unwrap(), "1");

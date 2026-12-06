@@ -26,7 +26,7 @@ const LIMITS: &[(&str, u32)] = &[
 fn no_results(what: &str) -> ApiError {
     ApiError::modeled(
         "HookResultNotFoundException",
-        format!("No hook results were found for {what}: doze-aws runs no CloudFormation hooks"),
+        format!("No hook results were found for {what}: doze-cloud runs no CloudFormation hooks"),
     )
 }
 

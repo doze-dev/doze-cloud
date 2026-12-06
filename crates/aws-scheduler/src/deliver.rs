@@ -206,7 +206,7 @@ impl Templated<'_> {
             }
             other => {
                 return Outcome::NotLocal(format!(
-                    "targets on {other} are not delivered by doze-aws ({})",
+                    "targets on {other} are not delivered by doze-cloud ({})",
                     self.arn
                 ));
             }

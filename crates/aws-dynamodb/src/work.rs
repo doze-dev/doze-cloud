@@ -131,7 +131,7 @@ pub(crate) async fn run(peers: Option<&Arc<Peers>>, work: Vec<Work>) -> Vec<Done
 
 /// With no other service to call (a service made alone, in a test), a task fails as it would on a missing bucket or stream.
 fn without_peers(w: Work) -> Option<Done> {
-    let none = "doze-aws runs no other service here";
+    let none = "doze-cloud runs no other service here";
     match w {
         Work::Deliver { .. } => None,
         Work::CheckStream {

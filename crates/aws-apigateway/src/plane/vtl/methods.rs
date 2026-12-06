@@ -12,7 +12,7 @@ type R<T> = Result<T, Error>;
 
 fn not_built<T>(on: &str, name: &str) -> R<T> {
     Err(Error(format!(
-        "{on}.{name}() is not built in doze-aws's mapping templates"
+        "{on}.{name}() is not built in doze-cloud's mapping templates"
     )))
 }
 

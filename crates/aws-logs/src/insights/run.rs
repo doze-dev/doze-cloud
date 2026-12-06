@@ -193,7 +193,7 @@ impl<'q> Engine<'q> {
 
 fn too_many(what: &str) -> String {
     format!(
-        "doze-aws holds at most {MAX_HELD} {what} for one query; narrow the time range or add a filter or a limit"
+        "doze-cloud holds at most {MAX_HELD} {what} for one query; narrow the time range or add a filter or a limit"
     )
 }
 

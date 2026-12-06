@@ -274,7 +274,7 @@ pub(crate) fn template(name: &str, args: &Value) -> Result<Value, ApiError> {
         )],
         other => {
             return Err(validation(format!(
-                "Transform AWS::Serverless-2016-10-31 failed with: policy template {other} is not written by doze-aws; give the policy as a document"
+                "Transform AWS::Serverless-2016-10-31 failed with: policy template {other} is not written by doze-cloud; give the policy as a document"
             )));
         }
     };

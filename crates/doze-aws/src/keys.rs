@@ -209,7 +209,7 @@ pub(crate) const KEYS: &[Key] = &[
         Kind::Choice(&["skip", "fail"]),
         "skip",
         "MODE",
-        "Resource types doze-aws does not make: skip (created unmade, logged) or fail (strict: refuse the template)",
+        "Resource types doze-cloud does not make: skip (created unmade, logged) or fail (strict: refuse the template)",
         SERVICES,
     ),
     key(

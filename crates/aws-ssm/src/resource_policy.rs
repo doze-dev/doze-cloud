@@ -129,7 +129,7 @@ fn target<'a>(arn: &'a str, call: &Call) -> Result<Target<'a>, ApiError> {
     }
     if rest.starts_with("opsitemgroup/") {
         return Err(invalid(
-            "doze-aws does not run OpsCenter, so an OpsItemGroup takes no policy. Parameters and documents do.",
+            "doze-cloud does not run OpsCenter, so an OpsItemGroup takes no policy. Parameters and documents do.",
             &["ResourceArn"],
         ));
     }

@@ -110,7 +110,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
         return Ok(Made::new(bucket));
     }
     if rc.ty != "AWS::S3::Bucket" {
-        return Err(format!("{} is not a type doze-aws makes", rc.ty));
+        return Err(format!("{} is not a type doze-cloud makes", rc.ty));
     }
     let name = text(p, "BucketName").unwrap_or_else(|| super::generated_name(rc, 63, true));
     if rc

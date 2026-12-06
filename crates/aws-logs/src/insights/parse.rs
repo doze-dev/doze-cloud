@@ -54,7 +54,7 @@ pub(crate) fn without_groups(src: &str) -> QueryError {
     {
         return parse(src)
             .err()
-            .unwrap_or_else(|| QueryError::at(0, "the source command is not run by doze-aws"));
+            .unwrap_or_else(|| QueryError::at(0, "the source command is not run by doze-cloud"));
     }
     let mut p = P {
         lx: Lexer::new(src),
@@ -150,7 +150,7 @@ impl P<'_> {
             "pattern" | "diff" | "anomaly" | "source" | "filterindex" | "unnest" | "lookup" => {
                 return Err(QueryError::at(
                     at,
-                    &format!("the {word} command is not run by doze-aws"),
+                    &format!("the {word} command is not run by doze-cloud"),
                 ));
             }
             _ => return Err(unknown),

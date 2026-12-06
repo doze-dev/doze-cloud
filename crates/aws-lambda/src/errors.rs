@@ -41,7 +41,7 @@ pub(crate) fn refused(op: &str) -> ApiError {
     ApiError::new(
         501,
         "NotImplemented",
-        format!("{op} is not built in doze-aws."),
+        format!("{op} is not built in doze-cloud."),
     )
 }
 

@@ -66,7 +66,7 @@ impl Web for DataHook {
                 return refused;
             }
             let Some(data) = self.data.get() else {
-                return error(503, "doze-aws is still starting");
+                return error(503, "doze-cloud is still starting");
             };
             let body: Value = serde_json::from_slice(&req.body).unwrap_or(Value::Null);
             match (req.method.as_str(), req.path.as_str()) {

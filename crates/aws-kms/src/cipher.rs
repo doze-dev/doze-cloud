@@ -253,7 +253,7 @@ impl Core {
         if v.get(Random::RECIPIENT).is_some() || v.get(Random::CUSTOM_KEY_STORE_ID).is_some() {
             return Err(ApiError::modeled(
                 "UnsupportedOperationException",
-                "Recipient and custom key stores are not built in doze-aws.",
+                "Recipient and custom key stores are not built in doze-cloud.",
             ));
         }
         let n = usize::try_from(v.get(Random::NUMBER_OF_BYTES).unwrap_or(32)).unwrap_or(32);
@@ -308,7 +308,7 @@ impl Core {
     ) -> Result<(Vec<u8>, Vec<u8>), ApiError> {
         let curve = crate::spec::Spec::parse(spec)
             .filter(|s| s.is_rsa() || matches!(s, crate::spec::Spec::EccP256 | crate::spec::Spec::EccP384 | crate::spec::Spec::EccP521 | crate::spec::Spec::EccK1))
-            .ok_or_else(|| ApiError::modeled("UnsupportedOperationException", format!("The key pair spec {spec} is not built in doze-aws: only the RSA and elliptic-curve ones are.")))?;
+            .ok_or_else(|| ApiError::modeled("UnsupportedOperationException", format!("The key pair spec {spec} is not built in doze-cloud: only the RSA and elliptic-curve ones are.")))?;
         usable(self.key(call, given)?, Usage::EncryptDecrypt, operation)?;
         self.fresh_pair(curve)
     }

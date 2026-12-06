@@ -203,7 +203,7 @@ impl Client {
 
     fn exchange(&self, request: &[u8], timeout: Duration) -> Result<Reply, String> {
         let mut stream = TcpStream::connect_timeout(&self.addr, Duration::from_secs(2))
-            .map_err(|e| format!("cannot reach doze-aws at {}: {e}", self.host))?;
+            .map_err(|e| format!("cannot reach doze-cloud at {}: {e}", self.host))?;
         stream
             .set_read_timeout(Some(timeout))
             .map_err(|e| e.to_string())?;
@@ -211,7 +211,7 @@ impl Client {
         let mut raw = Vec::new();
         stream
             .read_to_end(&mut raw)
-            .map_err(|e| format!("doze-aws at {} did not answer: {e}", self.host))?;
+            .map_err(|e| format!("doze-cloud at {} did not answer: {e}", self.host))?;
         parse_response(&raw)
     }
 }

@@ -41,7 +41,7 @@ pub(crate) fn call(f: &str, args: Vec<Val>, env: &Env<'_>) -> Result<Val, String
             })
         }
         _ if ELSEWHERE.contains(&f) => {
-            Err(format!("The function {f} is not supported in doze-aws."))
+            Err(format!("The function {f} is not supported in doze-cloud."))
         }
         _ => Err(format!("Unknown function {f}")),
     }

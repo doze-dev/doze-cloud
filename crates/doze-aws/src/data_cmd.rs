@@ -234,7 +234,7 @@ fn reset(via: &Via, r: &ResetArgs, cfg: &Config, st: Style) -> Result<(), String
                 .map_or(0, |p| data::num(p, "bytes")),
         ),
         None => (
-            format!("everything doze-aws keeps in {}", shown_dir(cfg)),
+            format!("everything doze-cloud keeps in {}", shown_dir(cfg)),
             data::num(&report, "bytes"),
         ),
     };

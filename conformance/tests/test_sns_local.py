@@ -12,7 +12,7 @@ import pytest
 @pytest.fixture
 def local_only(target):
     if target.name == "aws":
-        pytest.skip("needs a real push credential and sends real messages; doze-aws only")
+        pytest.skip("needs a real push credential and sends real messages; doze-cloud only")
 
 
 def test_an_application_and_a_device_are_stored(client, names, cleanup, local_only):

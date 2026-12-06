@@ -272,7 +272,7 @@ pub(crate) fn anyone_may(arn: &str, policy: Option<&str>) -> Result<(), String> 
         "Forbidden"
     };
     Err(format!(
-        "{aws} doze-aws: a function URL with AuthType NONE needs the function's resource policy to allow {} to Principal \"*\". Add them with \
+        "{aws} doze-cloud: a function URL with AuthType NONE needs the function's resource policy to allow {} to Principal \"*\". Add them with \
          `aws lambda add-permission --principal '*' --action lambda:InvokeFunctionUrl --function-url-auth-type NONE` and \
          `aws lambda add-permission --principal '*' --action lambda:InvokeFunction --invoked-via-function-url` \
          (each with --function-name and its own --statement-id).",
@@ -310,13 +310,13 @@ mod tests {
         assert!(anyone_may(ARN, Some(&doc(vec![url.clone(), invoke]))).is_ok());
         let only_url = anyone_may(ARN, Some(&doc(vec![url]))).unwrap_err();
         assert!(
-            only_url.starts_with(&format!("{URL_NEEDS_BOTH} doze-aws: ")),
+            only_url.starts_with(&format!("{URL_NEEDS_BOTH} doze-cloud: ")),
             "{only_url}"
         );
         assert!(
             anyone_may(ARN, None)
                 .unwrap_err()
-                .starts_with("Forbidden doze-aws: ")
+                .starts_with("Forbidden doze-cloud: ")
         );
     }
 }

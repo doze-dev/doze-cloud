@@ -120,7 +120,7 @@ pub(crate) async fn call(peers: &Arc<Peers>, caller: &Caller, job: &Job) -> Resu
         "http:invoke" => http::invoke(peers, caller, &job.input).await,
         other => match other.strip_prefix("aws-sdk:") {
             Some(sdk) => sdk::call(peers, caller, r, sdk, &job.input).await,
-            None => Err(not_local_failure(r, "doze-aws has no such integration")),
+            None => Err(not_local_failure(r, "doze-cloud has no such integration")),
         },
     }
 }
@@ -129,7 +129,7 @@ pub(crate) async fn call(peers: &Arc<Peers>, caller: &Caller, job: &Job) -> Resu
 pub(crate) fn not_local_failure(resource: &str, why: &str) -> Failure {
     Failure::new(
         aws_asl::errors::TASK_FAILED,
-        format!("doze-aws cannot call {resource} locally: {why}"),
+        format!("doze-cloud cannot call {resource} locally: {why}"),
     )
 }
 

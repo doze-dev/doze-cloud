@@ -32,7 +32,7 @@ impl Via {
         let dir = cfg.data_dir();
         let lock = doze_runtime::DataDirLock::take(&dir, "doze-aws data").map_err(|e| match e {
             doze_runtime::LockError::Held { .. } => crate::startfail::data_dir_held(&dir),
-            other => format!("doze-aws cannot use its data directory: {other}"),
+            other => format!("doze-cloud cannot use its data directory: {other}"),
         })?;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -110,7 +110,7 @@ fn answer(reply: Result<crate::client::Reply, String>) -> Result<Value, String> 
         Ok(body)
     } else {
         Err(body.get("error").and_then(Value::as_str).map_or_else(
-            || format!("doze-aws answered {}", reply.status),
+            || format!("doze-cloud answered {}", reply.status),
             str::to_owned,
         ))
     }

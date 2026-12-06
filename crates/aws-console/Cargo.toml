@@ -1,7 +1,7 @@
 [package]
 name = "aws-console"
 version = "0.0.0"
-description = "The doze-aws web console: its own listener, the embedded React app, the JSON API over view-models, the Live ring"
+description = "The doze-cloud web console: its own listener, the embedded React app, the JSON API over view-models, the Live ring"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

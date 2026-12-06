@@ -52,7 +52,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             set_policy(rc, &url, &document(p, "PolicyDocument").unwrap_or_default()).await?;
             Ok(Made::new(url))
         }
-        other => Err(format!("{other} is not a type doze-aws makes")),
+        other => Err(format!("{other} is not a type doze-cloud makes")),
     }
 }
 

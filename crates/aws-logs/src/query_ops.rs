@@ -113,7 +113,7 @@ impl Core {
     pub(crate) fn start_query(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
         if r.opt("queryLanguage").is_some_and(|l| l != "CWLI") {
             return Err(invalid(
-                "doze-aws runs Logs Insights QL (CWLI) queries only; OpenSearch SQL and PPL are not built.",
+                "doze-cloud runs Logs Insights QL (CWLI) queries only; OpenSearch SQL and PPL are not built.",
             ));
         }
         let (listed, names) = self.query_groups(r)?;
@@ -238,7 +238,7 @@ impl Core {
                 run.set_delivery(crate::queries::Delivery {
                     status: "FAILED",
                     key: d.key,
-                    error: Some("S3 is not running in doze-aws.".into()),
+                    error: Some("S3 is not running in doze-cloud.".into()),
                 });
             }
             return;

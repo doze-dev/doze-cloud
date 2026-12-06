@@ -1,19 +1,19 @@
-# doze-aws conformance suite
+# doze-cloud conformance suite
 
-boto3 scenarios, run against doze-aws and held against what real AWS answered.
+boto3 scenarios, run against doze-cloud and held against what real AWS answered.
 
-Everything else in this repository tests doze-aws with the Go SDKs, against an
+Everything else in this repository tests doze-cloud with the Go SDKs, against an
 expectation written by whoever wrote the code under test. This suite exists for
 the two things that cannot find:
 
 - **what a different SDK does.** boto3 has its own defaults — a CRC32 on every
   S3 upload, checksum validation on every download, its own retry and endpoint
-  rules — and it is the SDK most people will point at doze-aws.
+  rules — and it is the SDK most people will point at doze-cloud.
 - **what AWS actually does.** Each scenario is written once. Pointed at a real
-  account it *records*; pointed at doze-aws it *compares*. The recording is the
+  account it *records*; pointed at doze-cloud it *compares*. The recording is the
   oracle, and nobody here wrote it.
 
-This is the only Python in doze-aws, and it is here as the thing under test,
+This is the only Python in doze-cloud, and it is here as the thing under test,
 not as tooling.
 
 ## Running
@@ -39,7 +39,7 @@ The run ends with three numbers, and they are different claims:
 ```
 
 **Unverified is not passed.** A scenario with no recording still proves boto3
-can drive doze-aws through it, and still fails on what the scenario itself
+can drive doze-cloud through it, and still fails on what the scenario itself
 asserts — a call that must be refused, an order that must hold. But nothing
 was compared with AWS, and the count says so. `CONFORMANCE_REQUIRE_SNAPSHOTS=1`
 turns any unverified response into a failed run; that is the setting to move to
@@ -60,7 +60,7 @@ summary every time:
 It ratchets both ways: a difference that is not listed fails, and so does a
 listing that no longer differs.
 
-The list is empty and is meant to stay empty. doze-aws is not more forgiving
+The list is empty and is meant to stay empty. doze-cloud is not more forgiving
 than AWS: anything it accepts that AWS refuses is a failure somebody meets on
 deploy. The only entries that belong are things that cannot exist locally.
 
@@ -75,7 +75,7 @@ uv run pytest tests
 
 - `CONFORMANCE_AWS_ACCOUNT` is required and must be the account the ambient
   credentials resolve to. If it is not, nothing is created.
-- `CONFORMANCE_AWS_REGION` defaults to `us-east-1`, doze-aws's own region.
+- `CONFORMANCE_AWS_REGION` defaults to `us-east-1`, doze-cloud's own region.
 - Every resource is named `dzc-<run>-<n>-<label>` and deleted when its test
   ends. After a run that died halfway, that prefix is what to look for.
 - The scenarios stay inside what costs fractions of a cent: on-demand tables,
@@ -85,8 +85,8 @@ uv run pytest tests
 
 Recordings land in `snapshots/`, one JSON file per test module, and are
 committed. Each file says what it was recorded against; only a recording made
-against real AWS is ever compared, and recording doze-aws into `snapshots/` is
-refused, so the suite cannot end up comparing doze-aws with itself.
+against real AWS is ever compared, and recording doze-cloud into `snapshots/` is
+refused, so the suite cannot end up comparing doze-cloud with itself.
 
 ## Writing a scenario
 
@@ -123,7 +123,7 @@ names, UUIDs (numbered, so identity survives), datetimes, and
 Three rules that keep a scenario true on both sides:
 
 1. **It must be correct against AWS first.** Poll with `eventually` wherever
-   AWS is eventually consistent, even though doze-aws is not.
+   AWS is eventually consistent, even though doze-cloud is not.
 2. **Refuse with something only the service can refuse.** botocore checks
    required members, types and lengths itself and never sends the call.
 3. **One finding, one scenario.** A scenario that stops at its first
@@ -133,7 +133,7 @@ Three rules that keep a scenario true on both sides:
 
 ```
 conftest.py              the fixtures above, and the summary
-deviations.py            where doze-aws differs from AWS on purpose, and why
+deviations.py            where doze-cloud differs from AWS on purpose, and why
 harness/target.py        doze (build + boot) | aws (guarded by the account allowlist)
 harness/normalize.py     what makes two clouds comparable, and the differ
 harness/snapshot.py      record / compare / report

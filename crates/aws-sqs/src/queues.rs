@@ -25,7 +25,7 @@ pub(crate) const WAIT_MS: i64 = 60_000;
 /// The sentence after AWS's words in the two 60-second refusals: what turns the wait off locally. AWS's own words before it are
 /// unchanged (recorded); the conformance harness takes a trailing `doze-aws:` sentence off before it compares.
 pub(crate) const SKIP_HINT: &str =
-    " doze-aws: start it with --sqs-skip-60s-waits to skip this wait in local test loops.";
+    " doze-cloud: start it with --sqs-skip-60s-waits to skip this wait in local test loops.";
 
 /// What a standard queue's name may be, as the message AWS gives says.
 const NAME_RULE: &str =

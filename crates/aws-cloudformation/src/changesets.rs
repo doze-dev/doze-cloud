@@ -133,7 +133,7 @@ impl Core {
             return Err(ApiError::new(
                 501,
                 "NotImplemented",
-                "Resource import is not built in doze-aws.",
+                "Resource import is not built in doze-cloud.",
             )
             .with("X-Doze-Not-Built", "1"));
         }

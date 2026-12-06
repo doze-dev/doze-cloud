@@ -27,7 +27,7 @@ fn the_shell_trap_is_found_and_the_fix_named() {
         Some(&i),
     );
     assert!(
-        elsewhere[0].detail.contains("not this doze-aws"),
+        elsewhere[0].detail.contains("not this doze-cloud"),
         "{elsewhere:?}"
     );
     assert!(

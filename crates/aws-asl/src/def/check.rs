@@ -313,7 +313,7 @@ fn expressions(s: &State, at: &str, out: &mut Vec<Diagnostic>) {
     if !crate::jsonata::available() {
         out.push(Diagnostic::error(
             SCHEMA,
-            "JSONata is not built into this doze-aws (it was built without the jsonata feature)",
+            "JSONata is not built into this doze-cloud (it was built without the jsonata feature)",
             at,
         ));
         return;

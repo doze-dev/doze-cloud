@@ -80,7 +80,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             .with("ApiEndpoint", made.at("apiEndpoint").clone()));
     }
     let Some((noun, id_member)) = kind(&rc.ty) else {
-        return Err(format!("{} is not a type doze-aws makes", rc.ty));
+        return Err(format!("{} is not a type doze-cloud makes", rc.ty));
     };
     let made = call(rc, &format!("Create{noun}"), body(p, &[])).await?;
     let id = made.at(id_member).as_str().unwrap_or_default().to_owned();

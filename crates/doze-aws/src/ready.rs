@@ -52,7 +52,7 @@ impl Ready<'_> {
         let ms = self.took.as_millis();
         let mut out = format!(
             "\n  {} {}\n\n",
-            s.bold("doze-aws is up"),
+            s.bold("doze-cloud is up"),
             s.dim(&format!("in {ms} ms"))
         );
         for (label, value) in rows {
@@ -122,7 +122,7 @@ mod tests {
             shell: Shell::Sh,
         };
         let text = ready.render(Style::plain());
-        assert!(text.contains("doze-aws is up in 12 ms"), "{text}");
+        assert!(text.contains("doze-cloud is up in 12 ms"), "{text}");
         assert!(text.contains("endpoint   http://127.0.0.1:4566"), "{text}");
         assert!(text.contains("console    http://127.0.0.1:4567"), "{text}");
         assert!(

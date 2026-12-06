@@ -13,16 +13,14 @@ fn the_sixty_second_waits_are_aws_s_unless_skipped() {
     w.ok(Operation::PurgeQueue, &json!({"QueueUrl": url}));
     let (_, shape, message) = w.err(Operation::PurgeQueue, &json!({"QueueUrl": url}));
     assert_eq!(shape, "PurgeQueueInProgress");
-    assert!(
-        message.starts_with(
-            "Only one PurgeQueue operation on q is allowed every 60 seconds. doze-aws: "
-        )
-    );
+    assert!(message.starts_with(
+        "Only one PurgeQueue operation on q is allowed every 60 seconds. doze-cloud: "
+    ));
     assert!(message.contains("--sqs-skip-60s-waits"));
     w.ok(Operation::DeleteQueue, &json!({"QueueUrl": url}));
     let (_, shape, message) = w.err(Operation::CreateQueue, &json!({"QueueName": "q"}));
     assert_eq!(shape, "QueueDeletedRecently");
-    assert!(message.starts_with("You must wait 60 seconds after deleting a queue before you can create another with the same name. doze-aws: "));
+    assert!(message.starts_with("You must wait 60 seconds after deleting a queue before you can create another with the same name. doze-cloud: "));
 
     w.core.skip_waits = true;
     let url = w.queue("q");

@@ -37,7 +37,7 @@ pub(super) async fn read(
             let text = object(peers, caller, &params).await?;
             parse(&text, &config)?
         }
-        other => return Err(fail(format!("doze-aws cannot read items from {other}"))),
+        other => return Err(fail(format!("doze-cloud cannot read items from {other}"))),
     };
     items.truncate(most);
     Ok(Value::Array(items))
@@ -105,7 +105,7 @@ fn parse(text: &str, config: &Value) -> Result<Vec<Value>, Failure> {
             .collect(),
         "CSV" => Ok(csv(text, config)),
         other => Err(fail(format!(
-            "The InputType {other} is not read by doze-aws"
+            "The InputType {other} is not read by doze-cloud"
         ))),
     }
 }

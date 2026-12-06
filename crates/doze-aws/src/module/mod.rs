@@ -164,7 +164,7 @@ fn tcp_backend(instance: &Instance, name: &str) -> Result<Option<String>> {
         Some(Address::Unix(_)) => Err(Error::new(
             ErrorKind::Unsupported,
             format!(
-                "doze-aws cannot listen on a socket; the {name:?} listener needs a TCP backend"
+                "doze-cloud cannot listen on a socket; the {name:?} listener needs a TCP backend"
             ),
         )),
         None => Ok(None),
@@ -245,7 +245,7 @@ impl Module for Aws {
             example: EXAMPLE.into(),
             targets: targets.map(String::from).to_vec(),
             description: Some(
-                "Every doze-aws service (S3, SQS, SNS, DynamoDB, Lambda, EventBridge, Step Functions, Kinesis, API Gateway, \
+                "Every doze-cloud service (S3, SQS, SNS, DynamoDB, Lambda, EventBridge, Step Functions, Kinesis, API Gateway, \
                  CloudFormation, IAM, KMS, SSM, Secrets Manager, STS) behind one endpoint, as one doze instance. Declare \
                  buckets, queues, topics, tables, functions, rules, keys, secrets, parameters and state machines as nested \
                  blocks; doze keeps them as a CloudFormation stack on the instance. A stock SDK or the aws CLI points \

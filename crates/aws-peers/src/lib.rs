@@ -317,7 +317,7 @@ impl Peers {
             return Err(ApiError::new(
                 501,
                 "NotImplemented",
-                format!("{operation} is not built in doze-aws."),
+                format!("{operation} is not built in doze-cloud."),
             ));
         }
         let shape = tables.op(op).and_then(|o| o.input);

@@ -48,7 +48,7 @@ pub(crate) fn apply(t: &mut Value, pseudo: &Pseudo) -> Result<(), ApiError> {
             other => {
                 // (memory) SAM's own wording differs; this names what doze-aws does not serve.
                 return Err(validation(format!(
-                    "Transform AWS::Serverless-2016-10-31 failed with: Resource {name} of type AWS::Serverless::{other} is not served by doze-aws"
+                    "Transform AWS::Serverless-2016-10-31 failed with: Resource {name} of type AWS::Serverless::{other} is not served by doze-cloud"
                 )));
             }
         }
@@ -183,7 +183,7 @@ pub(crate) fn location(name: &str, uri: Option<&Value>, what: &str) -> Result<Va
         }
         // (memory) the SAM translator's words; the hint after them is doze-aws's.
         _ => Err(validation(format!(
-            "Transform AWS::Serverless-2016-10-31 failed with: Invalid Serverless Application Specification document. Number of errors found: 1. Resource with id [{name}] is invalid. '{what}' is not a valid S3 Uri of the form 's3://bucket/key' with optional versionId query parameter. (Upload local code first: sam deploy, sam package or aws cloudformation package against doze-aws.)"
+            "Transform AWS::Serverless-2016-10-31 failed with: Invalid Serverless Application Specification document. Number of errors found: 1. Resource with id [{name}] is invalid. '{what}' is not a valid S3 Uri of the form 's3://bucket/key' with optional versionId query parameter. (Upload local code first: sam deploy, sam package or aws cloudformation package against doze-cloud.)"
         ))),
     }
 }

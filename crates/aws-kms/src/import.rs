@@ -56,7 +56,7 @@ impl Core {
         let algorithm = v.get(Params::WRAPPING_ALGORITHM).unwrap_or_default();
         if !ALGORITHMS.contains(&algorithm) {
             return Err(validation(format!(
-                "The wrapping algorithm {algorithm} is not built in doze-aws."
+                "The wrapping algorithm {algorithm} is not built in doze-cloud."
             )));
         }
         let bits = match v.get(Params::WRAPPING_KEY_SPEC).unwrap_or_default() {

@@ -13,7 +13,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Syntax(m) => write!(f, "Statement wasn't well formed, can't be processed: {m}"),
-            Self::NotBuilt(what) => write!(f, "PartiQL {what} is not built in doze-aws."),
+            Self::NotBuilt(what) => write!(f, "PartiQL {what} is not built in doze-cloud."),
         }
     }
 }

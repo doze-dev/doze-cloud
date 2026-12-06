@@ -90,7 +90,7 @@ async fn object(peers: &Arc<Peers>, job: &Job, key: &str) -> Result<Vec<u8>, Fai
             if bytes.len() as u64 > MAX_OBJECT_BYTES {
                 return Err(Failure::new(
                     "UNKNOWN",
-                    format!("The object {key} is larger than doze-aws reads (1 GiB)"),
+                    format!("The object {key} is larger than doze-cloud reads (1 GiB)"),
                 ));
             }
         }

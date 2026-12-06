@@ -263,7 +263,7 @@ impl Core {
             return Err(ApiError::new(
                 501,
                 "NotImplemented",
-                "This operation is not built in doze-aws.",
+                "This operation is not built in doze-cloud.",
             ));
         };
         let r = Req::new(&call);
@@ -319,7 +319,7 @@ impl Core {
             _ => Err(ApiError::new(
                 501,
                 "NotImplemented",
-                "This operation is not built in doze-aws.",
+                "This operation is not built in doze-cloud.",
             )),
         }
     }

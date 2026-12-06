@@ -183,9 +183,9 @@ class Snapshot:
                     "$", "<listed in deviations.py>", "<no longer differs: remove the entry>")]))
 
 
-# A sentence doze-aws adds after AWS's own words in a refusal, saying what turns a local behaviour off (" doze-aws: start it with
+# A sentence doze-cloud adds after AWS's own words in a refusal, saying what turns a local behaviour off (" doze-cloud: start it with
 # --sqs-skip-60s-waits ..."). AWS's words before it are compared exactly; the sentence itself is doze's, and AWS never says it.
-DOZE_HINT = re.compile(r" doze-aws: [^\n]*$")
+DOZE_HINT = re.compile(r" doze-cloud: [^\n]*$")
 
 
 def _refusal(e):

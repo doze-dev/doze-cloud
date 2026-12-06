@@ -63,7 +63,7 @@ impl Core {
     fn scheduled_config(&self, r: &Req<'_>) -> Result<Value, ApiError> {
         if r.s("queryLanguage") != "CWLI" {
             return Err(validation(
-                "doze-aws runs Logs Insights QL (CWLI) queries only; OpenSearch SQL and PPL are not built.",
+                "doze-cloud runs Logs Insights QL (CWLI) queries only; OpenSearch SQL and PPL are not built.",
             ));
         }
         let q = r.s("queryString");
@@ -100,7 +100,7 @@ impl Core {
             .is_some()
         {
             return Err(validation(
-                "Lookup table destinations are not built in doze-aws.",
+                "Lookup table destinations are not built in doze-cloud.",
             ));
         }
         let mut c = json!({

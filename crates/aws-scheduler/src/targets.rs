@@ -126,7 +126,7 @@ pub(crate) fn check(target: &Value) -> Result<(), ApiError> {
             }
             if bus_name(sdk).is_none() {
                 tracing::warn!(
-                    "scheduler: the universal target {arn} names {sdk}, which doze-aws does not run; the schedule is kept and its invocations will fail"
+                    "scheduler: the universal target {arn} names {sdk}, which doze-cloud does not run; the schedule is kept and its invocations will fail"
                 );
             }
             Ok(())
@@ -137,7 +137,7 @@ pub(crate) fn check(target: &Value) -> Result<(), ApiError> {
                 "sqs" | "sns" | "lambda" | "states" | "events" | "kinesis"
             ) {
                 tracing::warn!(
-                    "scheduler: the target {arn} is on {service}, which doze-aws does not deliver to; the schedule is kept and its invocations will fail"
+                    "scheduler: the target {arn} is on {service}, which doze-cloud does not deliver to; the schedule is kept and its invocations will fail"
                 );
             }
             Ok(())

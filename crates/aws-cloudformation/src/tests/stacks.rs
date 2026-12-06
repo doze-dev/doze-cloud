@@ -264,11 +264,11 @@ async fn types_of_services_doze_aws_does_not_run_are_skipped_and_the_deploy_goes
             "PoolArn": {"Value": {"Fn::GetAtt": ["Pool", "Arn"]}}}});
     assert_eq!(w.create("s6", t, &[]).await, "CREATE_COMPLETE");
     for (logical, cause) in [
-        ("V", "doze-aws does not run EC2"),
-        ("I", "doze-aws does not run EC2"),
-        ("Db", "doze-aws does not run RDS"),
-        ("Pool", "doze-aws does not run Cognito"),
-        ("Win", "doze-aws runs SSM but not SSM maintenance windows"),
+        ("V", "doze-cloud does not run EC2"),
+        ("I", "doze-cloud does not run EC2"),
+        ("Db", "doze-cloud does not run RDS"),
+        ("Pool", "doze-cloud does not run Cognito"),
+        ("Win", "doze-cloud runs SSM but not SSM maintenance windows"),
     ] {
         let why = w.reason("s6", logical, "CREATE_COMPLETE").await;
         assert!(
@@ -335,7 +335,7 @@ async fn strict_mode_refuses_what_would_be_skipped_and_a_type_named_alone_is_ski
         .await
         .unwrap_err();
     assert!(
-        refused.message.starts_with("Template error: doze-aws refuses Db (AWS::RDS::DBInstance): doze-aws does not run RDS. Strict mode"),
+        refused.message.starts_with("Template error: doze-cloud refuses Db (AWS::RDS::DBInstance): doze-cloud does not run RDS. Strict mode"),
         "{}",
         refused.message
     );

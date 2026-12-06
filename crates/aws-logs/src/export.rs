@@ -180,7 +180,7 @@ impl Core {
             return;
         }
         let Some(peers) = self.peers.clone() else {
-            self.set_status(&p.id, "FAILED", "S3 is not running in doze-aws.");
+            self.set_status(&p.id, "FAILED", "S3 is not running in doze-cloud.");
             return;
         };
         let check = (

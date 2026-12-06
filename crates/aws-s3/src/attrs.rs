@@ -68,7 +68,7 @@ impl Core {
             return Err(ApiError::new(
                 501,
                 "NotImplemented",
-                "RestoreObject from an archive storage class is not built in doze-aws.",
+                "RestoreObject from an archive storage class is not built in doze-cloud.",
             ));
         }
         Err(ApiError::new(

@@ -45,7 +45,7 @@ def target():
         t.close()
         pytest.exit(
             "refusing to record: snapshots/ holds what REAL AWS answered. Recording "
-            "doze-aws into it would make the suite compare doze-aws with itself. "
+            "doze-cloud into it would make the suite compare doze-cloud with itself. "
             "Set CONFORMANCE_TARGET=aws, or point CONFORMANCE_SNAPSHOT_DIR elsewhere.",
             returncode=2,
         )

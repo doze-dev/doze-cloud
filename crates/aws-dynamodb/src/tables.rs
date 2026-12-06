@@ -273,7 +273,7 @@ fn refuse_unbuilt(body: &Json) -> Result<(), ApiError> {
         return Err(ApiError::new(
             501,
             "NotImplemented",
-            "GlobalTableSettingsReplicationMode of CreateTable is not built in doze-aws.",
+            "GlobalTableSettingsReplicationMode of CreateTable is not built in doze-cloud.",
         ));
     }
     Ok(())

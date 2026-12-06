@@ -155,7 +155,7 @@ pub(crate) fn not_built() -> ApiError {
     ApiError::new(
         501,
         "NotImplemented",
-        "This operation is not built in doze-aws.",
+        "This operation is not built in doze-cloud.",
     )
 }
 

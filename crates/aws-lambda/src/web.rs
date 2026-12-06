@@ -182,7 +182,7 @@ fn signature_refusal(signature: &WebSignature, region: &str) -> Option<WebReply>
             Some(refused(
                 403,
                 &format!(
-                    "Credential should be scoped to a valid region. (doze-aws: the URL is in {region}, the signature is scoped to {scoped})"
+                    "Credential should be scoped to a valid region. (doze-cloud: the URL is in {region}, the signature is scoped to {scoped})"
                 ),
             ))
         }

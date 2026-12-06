@@ -148,7 +148,8 @@ fn relative(c: &mut Cursor<'_>, root: Root) -> Result<Path, String> {
 fn regex(c: &mut Cursor<'_>) -> Result<Operand, String> {
     if !cfg!(feature = "jsonata") {
         return Err(
-            "regular expressions in a JSONPath filter are not built into this doze-aws".to_owned(),
+            "regular expressions in a JSONPath filter are not built into this doze-cloud"
+                .to_owned(),
         );
     }
     let rest = c.rest();

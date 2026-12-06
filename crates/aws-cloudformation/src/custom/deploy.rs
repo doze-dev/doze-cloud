@@ -83,7 +83,7 @@ pub(super) async fn run(rc: &Rc, req: Request, old: Option<&Res>, p: &Value) -> 
     }
     if !list(p, "Include").is_empty() || !list(p, "Exclude").is_empty() {
         return Err(rc.handler(
-            "BucketDeployment include and exclude filters are not built in doze-aws",
+            "BucketDeployment include and exclude filters are not built in doze-cloud",
             "InvalidRequest",
         ));
     }

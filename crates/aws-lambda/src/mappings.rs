@@ -425,7 +425,7 @@ fn unsupported_source(arn: &str) -> ApiError {
             501,
             "NotImplemented",
             format!(
-                "Event source {arn} is not built in doze-aws: only SQS queues, Kinesis streams and DynamoDB streams are polled."
+                "Event source {arn} is not built in doze-cloud: only SQS queues, Kinesis streams and DynamoDB streams are polled."
             ),
         )
     } else {

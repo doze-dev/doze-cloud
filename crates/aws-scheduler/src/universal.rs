@@ -20,7 +20,7 @@ pub(crate) async fn call(
     input: Option<&str>,
 ) -> Outcome {
     let Some(target) = bus_name(sdk) else {
-        return Outcome::NotLocal(format!("the service {sdk} does not run in doze-aws"));
+        return Outcome::NotLocal(format!("the service {sdk} does not run in doze-cloud"));
     };
     let op = upper_first(action);
     if peers

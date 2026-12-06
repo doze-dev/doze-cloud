@@ -46,7 +46,7 @@ pub fn guard(req: &WebRequest, key: Option<&str>) -> Option<WebReply> {
     {
         return Some(error(
             403,
-            "this doze-aws verifies signatures: send the configured secret key in X-Doze-Key",
+            "this doze-cloud verifies signatures: send the configured secret key in X-Doze-Key",
         ));
     }
     if let Some(origin) = header(req, "origin") {

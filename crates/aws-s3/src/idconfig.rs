@@ -89,7 +89,7 @@ impl Core {
             return Err(ApiError::new(
                 501,
                 "NotImplemented",
-                "This operation is not built in doze-aws.",
+                "This operation is not built in doze-cloud.",
             ));
         };
         let bucket = req.bucket();

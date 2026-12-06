@@ -139,7 +139,7 @@ impl Rc {
     pub(crate) fn fail(&self, service: &str, e: &ApiError) -> String {
         if e.message.starts_with("no service ") {
             return format!(
-                "{} is not served by this doze-aws ({}); the resource was not created",
+                "{} is not served by this doze-cloud ({}); the resource was not created",
                 self.ty, e.message
             );
         }
