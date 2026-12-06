@@ -1,9 +1,10 @@
 #!/bin/sh
 # Before a push: the tree being pushed has passed `cargo xtask gates`. When the gates pass they write the hash of the
 # working tree they checked to <git-dir>/doze-gates-ok (xtask/src/stamp.rs: the tree a commit of those files has; the
-# last 20 are kept, so two branches can be pushed). This hook compares the tree of each pushed commit with that file,
-# which takes no time. A deleted branch and a tag pass. `DOZE_SKIP_GATES=1 git push` bypasses it (a docs-only push; CI
-# still runs). Opt in with `just hooks` (git config core.hooksPath .githooks).
+# last 20 are kept, so two branches can be pushed; the file is replaced by a rename, so it is never read half written).
+# This hook compares the tree of each pushed commit with that file, which takes no time. A deleted branch and a tag
+# pass. `DOZE_SKIP_GATES=1 git push` bypasses it (a docs-only push; CI still runs). Opt in with `just hooks` (git config
+# core.hooksPath .githooks).
 if [ "${DOZE_SKIP_GATES:-}" = 1 ]; then
   echo "pre-push: DOZE_SKIP_GATES=1, the gates check was bypassed (CI still runs)" >&2
   exit 0
