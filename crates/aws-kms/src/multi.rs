@@ -152,7 +152,7 @@ impl Core {
         let (key, mut set) = self.primary(call, given)?;
         if key.external {
             return Err(unsupported(
-                "doze-aws does not replicate a multi-Region key with imported material: make the primary with Origin AWS_KMS.",
+                "doze-cloud does not replicate a multi-Region key with imported material: make the primary with Origin AWS_KMS.",
             ));
         }
         if set.regions().contains(&region) {
@@ -342,7 +342,7 @@ impl Core {
         match self.set_of(key) {
             Some(set) if set.primary == call.caller.region && !set.replicas.is_empty() => {
                 Err(unsupported(format!(
-                    "{} is a multi-Region primary key with replicas in {}. doze-aws does not keep a primary in PendingReplicaDeletion: schedule its replicas for deletion first, or make another Region primary (UpdatePrimaryRegion).",
+                    "{} is a multi-Region primary key with replicas in {}. doze-cloud does not keep a primary in PendingReplicaDeletion: schedule its replicas for deletion first, or make another Region primary (UpdatePrimaryRegion).",
                     key.arn,
                     set.replicas.join(", ")
                 )))

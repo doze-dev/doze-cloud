@@ -89,7 +89,7 @@ fn expression(id: &str, text: &str) -> Result<Expr, String> {
         .is_some_and(|w| w.eq_ignore_ascii_case("select"))
     {
         return Err(format!(
-            "Error in expression '{id}': Metrics Insights queries (SELECT) are not supported in doze-aws; use metric math or SEARCH."
+            "Error in expression '{id}': Metrics Insights queries (SELECT) are not supported in doze-cloud; use metric math or SEARCH."
         ));
     }
     // Recorded 2026-11-19: AWS says only that the syntax is wrong, whatever is wrong with it.

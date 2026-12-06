@@ -46,7 +46,7 @@ impl Held {
             out.push((
                 at,
                 format!(
-                    "doze-aws: {} earlier lines were dropped: the process printed more than {HELD_BYTES} bytes before an invocation took them",
+                    "doze-cloud: {} earlier lines were dropped: the process printed more than {HELD_BYTES} bytes before an invocation took them",
                     self.dropped
                 ),
             ));

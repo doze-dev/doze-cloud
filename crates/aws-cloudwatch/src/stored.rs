@@ -49,7 +49,7 @@ pub(crate) fn not_found(what: &str, name: &str) -> ApiError {
 
 fn flag(kind: &str, name: &str) {
     tracing::info!(
-        "cloudwatch: {kind} {name} is stored, not active locally (doze-aws keeps it and returns it; nothing runs it)"
+        "cloudwatch: {kind} {name} is stored, not active locally (doze-cloud keeps it and returns it; nothing runs it)"
     );
 }
 

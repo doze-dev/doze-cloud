@@ -121,7 +121,7 @@ pub(crate) fn run(args: &EnvArgs, cfg: &Config) -> i32 {
             return None;
         }
         eprintln!(
-            "doze-aws env: doze-aws is not running; these point at {listen}, where it will listen."
+            "doze-aws env: doze-cloud is not running; these point at {listen}, where it will listen."
         );
         let verify = cfg.text("auth") == "verify";
         Some(Instance {

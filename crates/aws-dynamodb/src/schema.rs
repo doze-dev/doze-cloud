@@ -152,7 +152,7 @@ pub(crate) fn index(
             501,
             "NotImplemented",
             format!(
-                "Multi-attribute keys of global secondary index {name} are not built in doze-aws."
+                "Multi-attribute keys of global secondary index {name} are not built in doze-cloud."
             ),
         ));
     }

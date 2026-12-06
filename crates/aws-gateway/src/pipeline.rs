@@ -385,7 +385,7 @@ pub(crate) fn unbuilt(entry: &Entry, op: u32) -> Option<ApiError> {
     Some(ApiError::new(
         501,
         "NotImplemented",
-        format!("{name} is not built in doze-aws."),
+        format!("{name} is not built in doze-cloud."),
     ))
 }
 

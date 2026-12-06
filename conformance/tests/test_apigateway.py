@@ -575,7 +575,7 @@ def test_import_api_keys(client, names, cleanup, snapshot):
 def test_vpc_links(client, names, cleanup, target):
     # A real link needs a network load balancer, which bills by the hour: never recorded, doze-aws only.
     if target.name == "aws":
-        pytest.skip("a VPC link needs a network load balancer, billed hourly; doze-aws only")
+        pytest.skip("a VPC link needs a network load balancer, billed hourly; doze-cloud only")
     api, v2 = client("apigateway"), client("apigatewayv2")
     nlb = f"arn:aws:elasticloadbalancing:{target.region}:123456789012:loadbalancer/net/local/0123456789abcdef"
     made = api.create_vpc_link(name=names("link"), targetArns=[nlb])

@@ -89,7 +89,7 @@ impl Core {
                 return Err(ApiError::new(
                     501,
                     "NotImplemented",
-                    "InputCompressionType ZSTD is not built in doze-aws; compress the objects with GZIP, or none.",
+                    "InputCompressionType ZSTD is not built in doze-cloud; compress the objects with GZIP, or none.",
                 ));
             }
             _ => false,

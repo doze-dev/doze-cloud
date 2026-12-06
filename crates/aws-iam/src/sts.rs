@@ -85,12 +85,12 @@ impl Core {
             Some(Operation::GetAccessKeyInfo) => self.get_access_key_info(r),
             Some(Operation::DecodeAuthorizationMessage) => Err(ApiError::modeled(
                 "InvalidAuthorizationMessageException",
-                "The message is invalid: doze-aws has not written an authorization failure message that could be decoded.",
+                "The message is invalid: doze-cloud has not written an authorization failure message that could be decoded.",
             )),
             _ => Err(ApiError::new(
                 501,
                 "NotImplemented",
-                "This operation is not built in doze-aws.",
+                "This operation is not built in doze-cloud.",
             )),
         }
     }

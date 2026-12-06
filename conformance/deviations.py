@@ -20,11 +20,11 @@ DEVIATIONS = {
     "test_logs_insights::test_insights_queries::record":
         "a record's pagination tokens and its stream's creation time are AWS's own",
     "test_logs_insights::test_insights_queries::described":
-        "the rewritten query carries each run's own clock; the caller doze-aws knows is not an IAM session",
+        "the rewritten query carries each run's own clock; the caller doze-cloud knows is not an IAM session",
     "test_logs_insights::test_live_tail::tailed":
-        "doze-aws delivers events as they are written; AWS delivered none within the minute",
+        "doze-cloud delivers events as they are written; AWS delivered none within the minute",
     "test_logs_insights::test_export_task::objects":
-        "doze-aws exports the events written just before; AWS's export ran before they were exportable",
+        "doze-cloud exports the events written just before; AWS's export ran before they were exportable",
     "test_dynamodb::test_streams_api::describe":
         "a table's stream has one shard locally; AWS gave a new table four",
     "test_dynamodb::test_point_in_time_restore::too-early":
@@ -33,7 +33,7 @@ DEVIATIONS = {
         "an export writes one data file; AWS writes one per partition",
     # The owner chose (2026-11-18) to keep words where AWS answers an empty message: listed in docs/aws/compatibility-notes.toml.
     "test_ssm::test_service_settings::unknown-setting":
-        "AWS's message is empty; doze-aws names the setting (owner's choice, 2026-11-18)",
+        "AWS's message is empty; doze-cloud names the setting (owner's choice, 2026-11-18)",
     # AWS reads the last invocation's EndTimestamp apart from the execution's (two clock readings in its own pipeline); doze-aws
     # ends both at one instant, and faking an offset would be inventing data. Listed in docs/aws/compatibility-notes.toml.
     "test_lambda_durable::test_durable_execution_with_a_wait_and_a_callback::history-newest-first":
@@ -41,7 +41,7 @@ DEVIATIONS = {
     # AWS answers a virtual-hosted URL on its own host (https://<bucket>.s3.amazonaws.com/<key>); that host cannot exist locally,
     # so doze-aws answers the URL that fetches the object from itself (<endpoint>/<bucket>/<key>, path style).
     "test_s3::test_multipart_upload::complete":
-        "Location names doze-aws's own address: AWS's S3 host does not exist on a laptop",
+        "Location names doze-cloud's own address: AWS's S3 host does not exist on a laptop",
     # The default gateway trusts signatures (it has no secret keys to check them with), so a SigV2 presigned PUT whose signature
     # does not cover the Content-Type urllib adds is served. `--auth verify` refuses it with 403 as AWS does (aws-auth sigv2 tests).
     "test_s3::test_presigned_urls::put":

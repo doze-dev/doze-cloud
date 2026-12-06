@@ -93,7 +93,7 @@ pub(crate) fn unknown(item: &str) -> String {
     let names: Vec<&str> = ALL.iter().map(|s| s.name).collect();
     let hint = close.map_or_else(String::new, |(_, n)| format!(" (did you mean `{n}`?)"));
     format!(
-        "`{item}` is not a service doze-aws serves{hint}; the services are: {}",
+        "`{item}` is not a service doze-cloud serves{hint}; the services are: {}",
         names.join(", ")
     )
 }
@@ -121,7 +121,7 @@ impl Off {
             403,
             "OptInRequired",
             format!(
-                "doze-aws is not serving {title}: it was started with --services {list}. To serve it, add {name} to --services \
+                "doze-cloud is not serving {title}: it was started with --services {list}. To serve it, add {name} to --services \
                  (or to `services` in doze-aws.toml) and start doze-aws again.",
                 title = svc.title,
                 list = on.join(","),

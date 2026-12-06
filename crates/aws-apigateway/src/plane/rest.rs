@@ -157,7 +157,7 @@ async fn integrate(
             found,
             req,
             context,
-            "an AWS_PROXY integration to Firehose is not built in doze-aws",
+            "an AWS_PROXY integration to Firehose is not built in doze-cloud",
         ),
         "HTTP_PROXY" => super::client::proxy(found, route, req).await,
         "HTTP" => non_proxy(inner, found, route, req, context, Target::Http).await,

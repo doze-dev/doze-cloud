@@ -147,7 +147,7 @@ async fn answer(
         return Err(fail(&ApiError::new(
             501,
             "NotImplemented",
-            format!("{name} is not built in doze-aws."),
+            format!("{name} is not built in doze-cloud."),
         )));
     }
     let call =

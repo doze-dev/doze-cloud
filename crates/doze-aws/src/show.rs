@@ -22,12 +22,12 @@ pub(crate) fn config(cfg: &Config) -> String {
     let cwd = std::env::current_dir().unwrap_or_default();
     let file = cfg.file.as_ref().map(|f| display_path(f, &cwd));
     let mut out = String::from(
-        "# doze-aws: the effective configuration.\n\
+        "# doze-cloud: the effective configuration.\n\
          # Each setting is, in order: its flag, its DOZE_AWS_<NAME> variable, this file's key, or its default.\n",
     );
     match &file {
         Some(f) => out.push_str(&format!("# Read from {f}.\n")),
-        None => out.push_str("# No config file was read (doze-aws reads ./doze-aws.toml when there is one, or --config FILE).\n"),
+        None => out.push_str("# No config file was read (doze-cloud reads ./doze-aws.toml when there is one, or --config FILE).\n"),
     }
     let mut group = "";
     for s in cfg.all() {

@@ -41,7 +41,7 @@ fn compile_error(expr: &str) -> Option<String> {
     {
         let _ = expr;
         Some(
-            "JSONata is not built into this doze-aws (it was built without the jsonata feature)"
+            "JSONata is not built into this doze-cloud (it was built without the jsonata feature)"
                 .to_owned(),
         )
     }

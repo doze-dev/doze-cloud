@@ -222,7 +222,7 @@ async fn a_container_image_function_is_kept_and_its_invoke_says_why_it_cannot_ru
     let e = w.err("Invoke", json!({"FunctionName": "img"})).await;
     assert!(
         e.message
-            .starts_with("Container-image functions cannot run on doze-aws"),
+            .starts_with("Container-image functions cannot run on doze-cloud"),
         "{}",
         e.message
     );

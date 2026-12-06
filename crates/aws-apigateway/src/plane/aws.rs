@@ -87,7 +87,7 @@ fn request_of(
         .ok_or("an AWS path integration needs an Action")?;
     if service != "sqs" {
         return Err(format!(
-            "path integrations to {service} are not built in doze-aws (action integrations are)"
+            "path integrations to {service} are not built in doze-cloud (action integrations are)"
         ));
     }
     let queue = path.split('?').next().unwrap_or(path);
@@ -180,7 +180,7 @@ pub(crate) async fn v2(
     let Some((service, operation)) = subtype(name) else {
         return reply::message(
             500,
-            &format!("The integration subtype {name} is not built in doze-aws"),
+            &format!("The integration subtype {name} is not built in doze-cloud"),
         );
     };
     let vars = found

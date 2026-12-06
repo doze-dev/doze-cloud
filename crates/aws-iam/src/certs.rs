@@ -201,7 +201,7 @@ impl Core {
         self.named_or_caller(r)?.ok_or_else(|| {
             ApiError::modeled(
                 "NoSuchEntityException",
-                "doze-aws keeps these credentials for IAM users only, and the caller is not one: name the user (UserName).",
+                "doze-cloud keeps these credentials for IAM users only, and the caller is not one: name the user (UserName).",
             )
         })
     }

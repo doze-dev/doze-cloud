@@ -188,7 +188,7 @@ async fn create_layer_or_config(rc: &Rc, p: &Value) -> Done {
             call(rc, "PutFunctionEventInvokeConfig", body).await?;
             Ok(Made::new(super::generated_name(rc, 128, false)))
         }
-        other => Err(format!("{other} is not a type doze-aws makes")),
+        other => Err(format!("{other} is not a type doze-cloud makes")),
     }
 }
 

@@ -150,7 +150,7 @@ async fn integrate(
         }
         other => {
             tracing::warn!(
-                "websocket {}: {other} integrations are not built for WebSocket APIs in doze-aws",
+                "websocket {}: {other} integrations are not built for WebSocket APIs in doze-cloud",
                 found.api_id()
             );
             (500, String::new())

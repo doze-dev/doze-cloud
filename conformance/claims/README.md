@@ -1,6 +1,6 @@
 # Claims
 
-One file per service: every behaviour doze-aws asserts that is not plain from
+One file per service: every behaviour doze-cloud asserts that is not plain from
 the model, with where the claim came from and the scenario that would record it.
 
 A conformance scenario proves boto3 can drive a call. It proves nothing about

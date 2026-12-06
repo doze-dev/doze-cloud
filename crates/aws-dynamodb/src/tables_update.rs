@@ -46,7 +46,7 @@ impl Core {
             return Err(ApiError::new(
                 501,
                 "NotImplemented",
-                format!("{m} of UpdateTable is not built in doze-aws."),
+                format!("{m} of UpdateTable is not built in doze-cloud."),
             ));
         }
         if !CHANGES.iter().any(|m| body.get(*m).is_some()) {

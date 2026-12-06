@@ -174,7 +174,7 @@ impl P<'_> {
                 return Ok(Some(End::ElseIf(cond)));
             }
             "macro" | "parse" | "include" | "define" | "evaluate" | "break" | "stop" => {
-                return err(format!("the #{name} directive is not built in doze-aws"));
+                return err(format!("the #{name} directive is not built in doze-cloud"));
             }
             _ => {
                 self.i = start + 1;

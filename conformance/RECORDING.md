@@ -41,9 +41,9 @@ uv run --frozen pytest tests/test_sqs.py \
    `sns:*` on `dzc-*` topics.
 2. **The account id, typed.** `CONFORMANCE_AWS_ACCOUNT=<12 digits>` must equal
    the account the credentials resolve to; if it does not, nothing is created.
-3. **A Region.** `CONFORMANCE_AWS_REGION` defaults to `us-east-1`, doze-aws's
+3. **A Region.** `CONFORMANCE_AWS_REGION` defaults to `us-east-1`, doze-cloud's
    own. Use the default: queue URLs and ARNs are normalized, but a Region
-   other than the one doze-aws reports would put a different value in every
+   other than the one doze-cloud reports would put a different value in every
    ARN the recording keeps.
 4. **No SQS endpoint override and no proxy**: `AWS_ENDPOINT_URL`,
    `AWS_ENDPOINT_URL_SQS` and `CONFORMANCE_ENDPOINT` must be unset.
@@ -106,12 +106,12 @@ claims about weather and ordering, each with a comment saying why.
 1. `git diff conformance/snapshots/test_sqs.json` and read it. This is the
    first time anyone has seen what AWS answers, and the labels that matter
    most are the ones whose scenario says "whichever AWS does" (`outcome`).
-2. `uv run --frozen pytest tests/test_sqs.py` against doze-aws, as usual. Every
-   difference is a finding: fix doze-aws, in the direction the recording shows
+2. `uv run --frozen pytest tests/test_sqs.py` against doze-cloud, as usual. Every
+   difference is a finding: fix doze-cloud, in the direction the recording shows
    (more or less strict, named in the commit), or list it in `deviations.py`
    with its reason, if it is something that cannot exist on a laptop. Two are
    expected to differ and be listed: `test_recreate_after_delete` and
-   `test_purge_twice`, because doze-aws does not enforce the 60-second rules
+   `test_purge_twice`, because doze-cloud does not enforce the 60-second rules
    unless `--sqs-strict` is on (the suite boots it without).
 3. `bun scripts/claims.ts` for the count of recorded claims, and update the
    `memory` rows of `claims/sqs.md` to `doc` or `model` where the recording
@@ -119,7 +119,7 @@ claims about weather and ordering, each with a comment saying why.
 
 ### What cannot be recorded
 
-A running move task that survives an orderly restart of doze-aws as a
+A running move task that survives an orderly restart of doze-cloud as a
 `CANCELLED` record (SQS-46) has no counterpart in AWS: there is no restart to
 make. The model allows either `CANCELLED` or `FAILED`; it is a decision, not a
 claim, and stays in section 4 of the plan.

@@ -155,7 +155,7 @@ fn default_class(ty: &str) -> Class {
         return Class::Unknown(None);
     }
     if let Some((_, what)) = SKIPPED.iter().find(|(t, _)| *t == ty) {
-        return skipped(&format!("doze-aws runs {family} but not {what}"));
+        return skipped(&format!("doze-cloud runs {family} but not {what}"));
     }
     if family == "Serverless" {
         return Class::Fail(format!(
@@ -167,10 +167,10 @@ fn default_class(ty: &str) -> Class {
     }
     if SERVED.contains(&family) {
         return skipped(&format!(
-            "doze-aws runs {family} but does not make {ty} yet"
+            "doze-cloud runs {family} but does not make {ty} yet"
         ));
     }
-    skipped(&format!("doze-aws does not run {family}"))
+    skipped(&format!("doze-cloud does not run {family}"))
 }
 
 /// The class of `ty` under `config`: a per-type setting first, then the mode.
@@ -230,7 +230,7 @@ pub(crate) fn check(t: &Value, config: &Config) -> Result<(), ApiError> {
     if !refused.is_empty() {
         let strict = config.unsupported == Unsupported::Fail;
         return Err(template(format!(
-            "doze-aws refuses {}.{}",
+            "doze-cloud refuses {}.{}",
             refused.join("; "),
             if strict {
                 " Strict mode (--cfn-unsupported fail) is on: start doze-aws without it, or with --cfn-skip <type>, to accept them unmade"

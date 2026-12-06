@@ -63,7 +63,7 @@ impl Core {
             "AvailableProvisionedConcurrentExecutions": n,
             "AllocatedProvisionedConcurrentExecutions": n,
             "Status": "READY",
-            "StatusReason": "Accepted by doze-aws: nothing is pre-warmed locally.",
+            "StatusReason": "Accepted by doze-cloud: nothing is pre-warmed locally.",
             "LastModified": cfg.get("LastModified").cloned().unwrap_or(Value::Null),
             "FunctionArn": self.arn(r, name, Some(qualifier)),
         })

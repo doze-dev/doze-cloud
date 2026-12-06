@@ -70,7 +70,7 @@ impl Core {
             return Err(ApiError::new(
                 501,
                 "NotImplemented",
-                "FilterSpecification of ExportTableToPointInTime is not built in doze-aws; export the whole table.",
+                "FilterSpecification of ExportTableToPointInTime is not built in doze-cloud; export the whole table.",
             ));
         }
         prefix_long_enough(body)?;

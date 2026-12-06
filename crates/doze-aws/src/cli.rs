@@ -36,18 +36,18 @@ pub(crate) struct Cli {
 pub(crate) enum Command {
     /// Print the version and the services this build serves.
     Version,
-    /// Print the shell lines that point AWS SDKs and the AWS CLI at the running doze-aws.
+    /// Print the shell lines that point AWS SDKs and the AWS CLI at the running doze-cloud.
     Env(EnvArgs),
     /// The configuration.
     #[command(subcommand)]
     Config(ConfigCommand),
-    /// Create or update a CloudFormation stack on the running doze-aws, following its events as they happen.
+    /// Create or update a CloudFormation stack on the running doze-cloud, following its events as they happen.
     Apply(ApplyArgs),
-    /// Print the template a stack on the running doze-aws was made from.
+    /// Print the template a stack on the running doze-cloud was made from.
     Export(ExportArgs),
     /// Check what could get in the way, and say what fixes it.
     Doctor,
-    /// What doze-aws keeps on disk, and removing it: one resource, one service, or everything.
+    /// What doze-cloud keeps on disk, and removing it: one resource, one service, or everything.
     #[command(args_conflicts_with_subcommands = true, after_help = DATA_EXAMPLES)]
     Data(DataArgs),
     /// Every AWS operation this build answers, as JSON (what the compatibility page is made from).
@@ -72,7 +72,7 @@ Examples:
 A resource name found in one region is emptied there; when it is in several, say which with --region.
 
 Every removal says what will go and asks first (--yes for scripts, --dry-run to only look), and ends by giving the space back to
-the disk. It works with doze-aws running or not.";
+the disk. It works with doze-cloud running or not.";
 
 /// `doze-aws data ...`.
 #[derive(Debug, Args)]
@@ -93,9 +93,9 @@ pub(crate) struct DataArgs {
 pub(crate) enum DataAction {
     /// Remove a resource's data and keep the resource (its settings, policies and triggers stay).
     Empty(EmptyArgs),
-    /// Remove everything doze-aws keeps, or one service's: resources too, as if it had never run.
+    /// Remove everything doze-cloud keeps, or one service's: resources too, as if it had never run.
     Reset(ResetArgs),
-    /// Give back to the disk the space that deletes left inside doze-aws's files.
+    /// Give back to the disk the space that deletes left inside doze-cloud's files.
     Compact,
 }
 

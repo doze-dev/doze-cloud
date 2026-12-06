@@ -50,7 +50,7 @@ pub(super) async fn write(
         .unwrap_or_default();
     if resource != "arn:aws:states:::s3:putObject" {
         return Err(fail(format!(
-            "doze-aws cannot write results with {resource}"
+            "doze-cloud cannot write results with {resource}"
         )));
     }
     let params = input

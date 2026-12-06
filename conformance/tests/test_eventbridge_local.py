@@ -16,7 +16,7 @@ import pytest
 @pytest.fixture
 def local_only(target):
     if target.name == "aws":
-        pytest.skip("asynchronous, slow or role-bound on AWS; doze-aws only")
+        pytest.skip("asynchronous, slow or role-bound on AWS; doze-cloud only")
 
 
 def queue_for(client, names, cleanup, rule_arn):

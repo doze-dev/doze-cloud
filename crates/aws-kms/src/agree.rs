@@ -84,7 +84,7 @@ impl Core {
         if v.get(Derive::RECIPIENT).is_some() {
             return Err(ApiError::modeled(
                 "UnsupportedOperationException",
-                "doze-aws has no Nitro Enclaves to attest: call DeriveSharedSecret without Recipient.",
+                "doze-cloud has no Nitro Enclaves to attest: call DeriveSharedSecret without Recipient.",
             ));
         }
         let peer = v.get(Derive::PUBLIC_KEY).unwrap_or_default();

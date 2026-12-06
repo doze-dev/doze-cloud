@@ -42,7 +42,7 @@ fn sizes_and_counts_read_as_a_person_reads_them() {
 fn the_overview_puts_the_largest_first_and_says_what_removes_the_hidden_parts() {
     let text = overview(&report(), "./doze-aws-data", Style::plain());
     assert!(
-        text.starts_with("doze-aws keeps 3.0 GB in ./doze-aws-data\n"),
+        text.starts_with("doze-cloud keeps 3.0 GB in ./doze-aws-data\n"),
         "{text}"
     );
     let s3 = text.find("  S3").unwrap();
@@ -68,7 +68,7 @@ fn nothing_kept_says_so() {
     let empty = json!({"data_dir": "/x", "bytes": 0, "services": []});
     assert_eq!(
         overview(&empty, "./d", Style::plain()),
-        "doze-aws keeps nothing yet in ./d.\n"
+        "doze-cloud keeps nothing yet in ./d.\n"
     );
 }
 

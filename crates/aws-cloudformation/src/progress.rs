@@ -192,7 +192,7 @@ impl Core {
                 s if s.starts_with("UPDATE_ROLLBACK") => "UPDATE_ROLLBACK_FAILED",
                 _ => "UPDATE_FAILED",
             };
-            let reason = "doze-aws stopped while this operation was in progress";
+            let reason = "doze-cloud stopped while this operation was in progress";
             let (name, sid) = match self.stacks.get_mut(&id) {
                 Some(s) => {
                     s.status = next.to_owned();

@@ -166,7 +166,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
         ))),
         // Made with its creation policy in `engine::launch`; without one, from its properties.
         "AWS::CloudFormation::WaitCondition" => super::wait::create(rc, p, None).await,
-        other => Err(format!("{other} is not a type doze-aws makes")),
+        other => Err(format!("{other} is not a type doze-cloud makes")),
     }
 }
 

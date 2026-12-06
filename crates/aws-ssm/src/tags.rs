@@ -33,7 +33,7 @@ impl Core {
             _ => Err(ApiError::modeled(
                 "InvalidResourceType",
                 format!(
-                    "The resource type {kind} is not built in doze-aws; Parameter and Document are."
+                    "The resource type {kind} is not built in doze-cloud; Parameter and Document are."
                 ),
             )),
         }

@@ -20,7 +20,7 @@ import boto3
 import pytest
 from botocore.config import Config
 
-MESSAGE = "ListThings is not built in doze-aws: there is nothing for it to act on"
+MESSAGE = "ListThings is not built in doze-cloud: there is nothing for it to act on"
 
 
 def _envelope(kind: str, code: str, status: int) -> tuple[str, bytes]:

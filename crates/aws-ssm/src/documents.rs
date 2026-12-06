@@ -70,7 +70,7 @@ impl Core {
             .is_some_and(|mut a| a.next().is_some())
         {
             return Err(validation(
-                "doze-aws does not keep document attachments: create the document without Attachments.",
+                "doze-cloud does not keep document attachments: create the document without Attachments.",
             ));
         }
         if self.documents.get(name).is_some() {
@@ -186,7 +186,7 @@ impl Core {
             .is_some_and(|mut a| a.next().is_some())
         {
             return Err(validation(
-                "doze-aws does not keep document attachments: update the document without Attachments.",
+                "doze-cloud does not keep document attachments: update the document without Attachments.",
             ));
         }
         let doc = self

@@ -84,7 +84,7 @@ pub(super) async fn run(rc: &Rc, req: Request, old: Option<&Res>, p: &Value) -> 
     let svc_name = call.at("service").as_str().unwrap_or_default();
     let Some(svc) = service(svc_name) else {
         return Err(format!(
-            "Custom::AWS: service {svc_name} is not served by doze-aws"
+            "Custom::AWS: service {svc_name} is not served by doze-cloud"
         ));
     };
     let op = operation(call.at("action").as_str().unwrap_or_default());

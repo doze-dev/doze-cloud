@@ -174,7 +174,7 @@ pub(crate) async fn deliver(peers: Option<&aws_peers::Peers>, run: &Arc<QueryRun
         run.set_delivery(Delivery {
             status: "FAILED",
             key,
-            error: Some("S3 is not running in doze-aws.".into()),
+            error: Some("S3 is not running in doze-cloud.".into()),
         });
         return;
     };

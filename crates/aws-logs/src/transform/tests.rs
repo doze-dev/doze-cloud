@@ -220,7 +220,7 @@ fn bad_configurations_are_refused() {
         "parseToOCSF",
     ] {
         assert!(
-            refused(&json!([{name: {}}])).contains("not run by doze-aws"),
+            refused(&json!([{name: {}}])).contains("not run by doze-cloud"),
             "{name}"
         );
     }

@@ -130,7 +130,7 @@ pub(crate) async fn verify(shared: &Shared, call: &Call) -> Result<(), ApiError>
     }
     if !iss.starts_with("https://") && !local_http(iss) {
         return Err(invalid_token(format!(
-            "doze-aws fetches an identity provider's keys over https://, or over http:// on this machine (localhost, 127.0.0.1): {iss} is neither."
+            "doze-cloud fetches an identity provider's keys over https://, or over http:// on this machine (localhost, 127.0.0.1): {iss} is neither."
         )));
     }
     token

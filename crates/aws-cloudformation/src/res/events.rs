@@ -196,7 +196,7 @@ async fn create_more(rc: &Rc, p: &Value) -> Done {
             let made = call(rc, "CreateApiDestination", body).await?;
             Ok(Made::new(&name).with("Arn", made.at("ApiDestinationArn").clone()))
         }
-        other => Err(format!("{other} is not a type doze-aws makes")),
+        other => Err(format!("{other} is not a type doze-cloud makes")),
     }
 }
 

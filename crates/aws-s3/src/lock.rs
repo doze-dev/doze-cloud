@@ -50,7 +50,7 @@ fn event_hold_not_built() -> ApiError {
     ApiError::new(
         501,
         "NotImplemented",
-        "Object Lock event holds are not built in doze-aws.",
+        "Object Lock event holds are not built in doze-cloud.",
     )
 }
 

@@ -140,7 +140,7 @@ async fn handle(
         return Err(ApiError::new(
             501,
             "NotImplemented",
-            format!("{name} is not built in doze-aws."),
+            format!("{name} is not built in doze-cloud."),
         )
         .into());
     }

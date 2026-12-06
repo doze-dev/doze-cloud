@@ -28,7 +28,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
         return super::ssm_doc::create(rc, p).await;
     }
     if rc.ty != "AWS::SSM::Parameter" {
-        return Err(format!("{} is not a type doze-aws makes", rc.ty));
+        return Err(format!("{} is not a type doze-cloud makes", rc.ty));
     }
     if text(p, "Type").as_deref() == Some("SecureString") {
         // (memory) CloudFormation does not make SecureString parameters.

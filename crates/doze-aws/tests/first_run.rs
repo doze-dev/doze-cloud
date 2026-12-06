@@ -109,7 +109,7 @@ fn from_nothing_to_a_stack() {
     println!("first run: process start to first answered call: {first_call:?}");
     assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
     let text = block.join("\n");
-    assert!(text.contains("doze-aws is up"), "{text}");
+    assert!(text.contains("doze-cloud is up"), "{text}");
     assert!(
         text.contains("18 services in us-east-1, account 000000000000"),
         "{text}"

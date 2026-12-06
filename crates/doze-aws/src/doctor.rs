@@ -75,7 +75,7 @@ fn running_check(running: Option<&Instance>) -> Check {
         return check(
             Verdict::Warn,
             "running",
-            "no doze-aws is running for this directory".into(),
+            "no doze-cloud is running for this directory".into(),
             Some("doze-aws".into()),
         );
     };
@@ -124,13 +124,13 @@ fn port_check(cfg: &Config, running: Option<&Instance>) -> Check {
             return check(
                 Verdict::Ok,
                 "port",
-                format!("{addr} is this doze-aws"),
+                format!("{addr} is this doze-cloud"),
                 None,
             );
         }
         Some(i) => {
             let detail = format!(
-                "this doze-aws is on {} (the configured {addr} is not used)",
+                "this doze-cloud is on {} (the configured {addr} is not used)",
                 i.endpoint
             );
             return check(Verdict::Ok, "port", detail, None);
@@ -142,7 +142,7 @@ fn port_check(cfg: &Config, running: Option<&Instance>) -> Check {
     }
     if let Some(other) = crate::locate::health(&endpoint_of(addr)) {
         let detail = format!(
-            "{addr} is another doze-aws (pid {}, data {})",
+            "{addr} is another doze-cloud (pid {}, data {})",
             other.pid, other.data_dir
         );
         return check(
@@ -172,7 +172,7 @@ fn data_check(cfg: &Config, running: Option<&Instance>) -> Check {
         return check(
             Verdict::Ok,
             "data",
-            format!("{shown}, held by the running doze-aws (pid {})", i.pid),
+            format!("{shown}, held by the running doze-cloud (pid {})", i.pid),
             None,
         );
     }
@@ -214,7 +214,7 @@ fn disk_check(dir: &Path) -> Option<Check> {
             Verdict::Fail,
             "disk",
             detail,
-            Some("doze-aws data   (what doze-aws keeps, and how to remove it)".into()),
+            Some("doze-aws data   (what doze-cloud keeps, and how to remove it)".into()),
         ),
         f if f < 2 << 30 => check(Verdict::Warn, "disk", detail, None),
         _ => check(Verdict::Ok, "disk", detail, None),
@@ -261,7 +261,7 @@ pub(crate) fn shell_checks(env: &[(String, String)], running: Option<&Instance>)
                 Verdict::Warn,
                 "shell",
                 format!(
-                    "AWS_ENDPOINT_URL is {url}, not this doze-aws ({})",
+                    "AWS_ENDPOINT_URL is {url}, not this doze-cloud ({})",
                     i.public_endpoint()
                 ),
                 fix.clone(),
@@ -288,7 +288,7 @@ pub(crate) fn shell_checks(env: &[(String, String)], running: Option<&Instance>)
     ) && region != i.region
     {
         let detail = format!(
-            "AWS_REGION is {region}; doze-aws defaults to {} (both work, but resources are per region)",
+            "AWS_REGION is {region}; doze-cloud defaults to {} (both work, but resources are per region)",
             i.region
         );
         out.push(check(Verdict::Warn, "shell", detail, fix));

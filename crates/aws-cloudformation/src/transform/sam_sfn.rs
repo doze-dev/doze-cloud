@@ -85,7 +85,7 @@ fn event(name: &str, ev: &str, e: &Value, r: &Value, out: &mut Out) -> Result<()
         "Schedule" | "ScheduleV2" | "EventBridgeRule" | "CloudWatchEvent"
     ) {
         return Err(validation(format!(
-            "Transform AWS::Serverless-2016-10-31 failed with: Event {ev} of state machine {name}: event type {ty} is not served by doze-aws"
+            "Transform AWS::Serverless-2016-10-31 failed with: Event {ev} of state machine {name}: event type {ty} is not served by doze-cloud"
         )));
     }
     if ty == "ScheduleV2" {

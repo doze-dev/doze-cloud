@@ -102,7 +102,7 @@ impl Inner {
     ) -> Result<Spec, ApiError> {
         if rs.code.image.is_some() {
             return Err(not_runnable(
-                "Container-image functions cannot run on doze-aws: it runs functions as host processes and pulls no images. Use a zip package, or set Command to the launch line of a process that speaks the Runtime API.",
+                "Container-image functions cannot run on doze-cloud: it runs functions as host processes and pulls no images. Use a zip package, or set Command to the launch line of a process that speaks the Runtime API.",
             ));
         }
         let text = |k: &str| {

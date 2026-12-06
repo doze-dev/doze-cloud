@@ -67,7 +67,7 @@ pub(super) async fn call(
     let Some((target, prefix)) = service(id) else {
         return Err(not_local_failure(
             resource,
-            &format!("the service {id} does not run in doze-aws"),
+            &format!("the service {id} does not run in doze-cloud"),
         ));
     };
     let op = upper_first(action);

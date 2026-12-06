@@ -101,13 +101,16 @@ pub(crate) fn overview(report: &Value, shown_dir: &str, st: Style) -> String {
     let services = by_size(list(report, "services"));
     let total = u(report, "bytes");
     if services.is_empty() || total == 0 {
-        return format!("doze-aws keeps nothing yet in {shown_dir}.\n");
+        return format!("doze-cloud keeps nothing yet in {shown_dir}.\n");
     }
     let free: u64 = services.iter().map(|svc| reclaimable(svc)).sum();
-    let mut out = format!("doze-aws keeps {} in {shown_dir}\n", st.bold(&size(total)));
+    let mut out = format!(
+        "doze-cloud keeps {} in {shown_dir}\n",
+        st.bold(&size(total))
+    );
     if free > 0 {
         out.push_str(&format!(
-            "  {} of it is free space inside doze-aws's files: {} gives it back\n",
+            "  {} of it is free space inside doze-cloud's files: {} gives it back\n",
             size(free),
             st.cyan("doze-aws data compact")
         ));

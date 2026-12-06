@@ -219,7 +219,7 @@ pub(crate) fn function_events(
             }
             other => {
                 return Err(validation(format!(
-                    "Transform AWS::Serverless-2016-10-31 failed with: Event {ev} of function {name}: event type {other} is not served by doze-aws"
+                    "Transform AWS::Serverless-2016-10-31 failed with: Event {ev} of function {name}: event type {other} is not served by doze-cloud"
                 )));
             }
         }

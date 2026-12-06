@@ -89,7 +89,7 @@ fn stop(mut child: Child) {
     let _ = Command::new("kill").arg(child.id().to_string()).status();
     let deadline = Instant::now() + Duration::from_secs(10);
     while child.try_wait().unwrap().is_none() {
-        assert!(Instant::now() < deadline, "doze-aws did not stop");
+        assert!(Instant::now() < deadline, "doze-cloud did not stop");
         std::thread::sleep(Duration::from_millis(20));
     }
 }

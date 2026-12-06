@@ -93,14 +93,14 @@ pub(crate) async fn plan(cfg: &Config) -> Result<Option<Planned>, String> {
             Err(e) => {
                 // Not asked for by name: a port that is taken leaves doze-aws without its console, not without its start.
                 tracing::warn!(
-                    "doze-aws runs without its console: {addr} cannot be had ({e}). Name another with --console 127.0.0.1:<port>, or turn it off with --no-console."
+                    "doze-cloud runs without its console: {addr} cannot be had ({e}). Name another with --console 127.0.0.1:<port>, or turn it off with --no-console."
                 );
                 return Ok(None);
             }
         },
         Wanted::Beside(None) => {
             tracing::warn!(
-                "doze-aws runs without its console: the gateway's port is the last, so there is none after it. Name one with --console 127.0.0.1:<port>."
+                "doze-cloud runs without its console: the gateway's port is the last, so there is none after it. Name one with --console 127.0.0.1:<port>."
             );
             return Ok(None);
         }
@@ -108,10 +108,10 @@ pub(crate) async fn plan(cfg: &Config) -> Result<Option<Planned>, String> {
     let listener = TcpListener::bind(addr).await.map_err(|e| {
         if e.kind() == std::io::ErrorKind::AddrInUse {
             format!(
-                "doze-aws cannot serve its console on {addr}: the address is in use. Give another with --console (port 0 picks a free one), or leave the flag out to run without the console."
+                "doze-cloud cannot serve its console on {addr}: the address is in use. Give another with --console (port 0 picks a free one), or leave the flag out to run without the console."
             )
         } else {
-            format!("doze-aws cannot serve its console on {addr}: {e}")
+            format!("doze-cloud cannot serve its console on {addr}: {e}")
         }
     })?;
     Planned::on(listener, cfg).map(Some)
@@ -206,9 +206,9 @@ impl Planned {
             say(*level, line);
         }
         let running = aws_console::start_on(self.listener, facts, self.recorder, settings)
-            .map_err(|e| format!("doze-aws cannot serve its console: {e}"))?;
+            .map_err(|e| format!("doze-cloud cannot serve its console: {e}"))?;
         // The line a supervisor (and the tests) wait for, beside the gateway's.
-        tracing::info!("doze-aws console on {}", running.url());
+        tracing::info!("doze-cloud console on {}", running.url());
         Ok(running)
     }
 }

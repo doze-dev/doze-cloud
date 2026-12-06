@@ -220,7 +220,7 @@ fn refusals_say_what_and_parameters_must_match() {
         (
             501,
             "NotImplemented",
-            "PartiQL ORDER BY is not built in doze-aws."
+            "PartiQL ORDER BY is not built in doze-cloud."
         )
     );
     let e = fail(&mut w, "SELEKT * FROM music", json!([]));

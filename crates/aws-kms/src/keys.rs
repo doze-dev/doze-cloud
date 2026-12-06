@@ -52,7 +52,7 @@ fn spec_and_usage(v: &aws_schema::view::View<'_, Create>) -> Result<(Spec, Usage
         Some(name) => Spec::parse(name).ok_or_else(|| {
             ApiError::modeled(
                 "UnsupportedOperationException",
-                format!("The key spec {name} is not built in doze-aws."),
+                format!("The key spec {name} is not built in doze-cloud."),
             )
         })?,
     };
@@ -74,7 +74,7 @@ fn spec_and_usage(v: &aws_schema::view::View<'_, Create>) -> Result<(Spec, Usage
     if !matches!(origin, "AWS_KMS" | "EXTERNAL") || v.get(Create::CUSTOM_KEY_STORE_ID).is_some() {
         return Err(ApiError::modeled(
             "UnsupportedOperationException",
-            "Only keys made by KMS or with imported material are built in doze-aws: no custom key stores.",
+            "Only keys made by KMS or with imported material are built in doze-cloud: no custom key stores.",
         ));
     }
     if origin == "EXTERNAL" && spec != Spec::Symmetric {

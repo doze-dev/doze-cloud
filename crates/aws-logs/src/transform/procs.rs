@@ -261,7 +261,7 @@ fn build(name: &str, b: &Map<String, Value>) -> Result<Proc, ApiError> {
         "typeConverter" => Proc::Convert(conversions(b)?),
         "parseCloudfront" | "parseRoute53" | "parsePostgres" | "parseToOCSF" => {
             return Err(invalid(format!(
-                "The {name} processor is not run by doze-aws: the logs it parses are vended by AWS services that do not run locally."
+                "The {name} processor is not run by doze-cloud: the logs it parses are vended by AWS services that do not run locally."
             )));
         }
         other => return Err(invalid(format!("Unknown processor type: {other}."))),

@@ -141,7 +141,7 @@ async fn create_identity_provider(rc: &Rc, p: &Value) -> Done {
                 .to_owned();
             Ok(Made::new(&arn).with("Arn", arn.clone()))
         }
-        other => Err(format!("{other} is not a type doze-aws makes")),
+        other => Err(format!("{other} is not a type doze-cloud makes")),
     }
 }
 

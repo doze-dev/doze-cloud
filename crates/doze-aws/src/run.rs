@@ -98,7 +98,7 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
         Err(doze_runtime::LockError::Held { .. }) => {
             return Err(crate::startfail::data_dir_held(&data));
         }
-        Err(e) => return Err(format!("doze-aws cannot use its data directory: {e}")),
+        Err(e) => return Err(format!("doze-cloud cannot use its data directory: {e}")),
     };
     outbound_tls(cfg)?;
     let on = crate::services::parse_list(&cfg.list("services"))?;
@@ -140,7 +140,7 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
         Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
             return Err(crate::startfail::port_taken(listen));
         }
-        Err(e) => return Err(format!("doze-aws cannot listen on {listen}: {e}")),
+        Err(e) => return Err(format!("doze-cloud cannot listen on {listen}: {e}")),
     };
     me.endpoint = endpoint_of(running.local_addr());
     resumable.resume(&me.endpoint, &tasks);
@@ -148,7 +148,7 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     // Refused here, with the gateway's, not found out when the console starts.
     advertised(cfg, "advertise-console")?;
     // The line a supervisor (and the conformance harness) waits for.
-    tracing::info!("doze-aws listening on {}", running.local_addr());
+    tracing::info!("doze-cloud listening on {}", running.local_addr());
     write_instance(cfg, &data, &mut me);
     let console = console
         .map(|c| c.start(cfg, &me, (&on, peers, engine), apis))
@@ -252,7 +252,7 @@ fn mention_size(data: &std::path::Path, warn_gb: u64, tasks: &Tasks) {
             let shown =
                 crate::config::display_path(&dir, &std::env::current_dir().unwrap_or_default());
             println!(
-                "    {}  doze-aws keeps {} in {shown}: `doze-aws data` shows where it goes\n",
+                "    {}  doze-cloud keeps {} in {shown}: `doze-aws data` shows where it goes\n",
                 Style::of(Stream::Out).yellow("note     "),
                 crate::data_show::size(kept)
             );

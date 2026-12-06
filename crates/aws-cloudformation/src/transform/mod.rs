@@ -48,7 +48,7 @@ pub(crate) async fn apply(
     {
         // (memory) A macro is not served locally.
         return Err(validation(format!(
-            "Template format error: Unrecognized transform: {other}. doze-aws runs AWS::Serverless-2016-10-31, AWS::LanguageExtensions and AWS::Include; macros are not served"
+            "Template format error: Unrecognized transform: {other}. doze-cloud runs AWS::Serverless-2016-10-31, AWS::LanguageExtensions and AWS::Include; macros are not served"
         )));
     }
     let mut t = original.clone();

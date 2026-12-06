@@ -11,7 +11,7 @@ pub(crate) fn data_dir_held(dir: &Path) -> String {
     let shown = crate::config::display_path(dir, &cwd);
     match crate::instance::read(dir) {
         Some(other) => format!(
-            "doze-aws is already running on {shown} (pid {}, {}).\n\n  \
+            "doze-cloud is already running on {shown} (pid {}, {}).\n\n  \
              Use it:            eval \"$(doze-aws env)\"\n  \
              Or stop it:        kill {}\n  \
              Or run a second:   doze-aws --data-dir <another directory> --listen 127.0.0.1:0",
@@ -29,7 +29,7 @@ pub(crate) fn port_taken(addr: SocketAddr) -> String {
     let next = SocketAddr::new(addr.ip(), addr.port().wrapping_add(1));
     let who = match crate::locate::health(&endpoint_of(addr)) {
         Some(other) => format!(
-            "another doze-aws (pid {}, data {})",
+            "another doze-cloud (pid {}, data {})",
             other.pid, other.data_dir
         ),
         None => crate::probe::port_owner(addr.port()).map_or_else(
@@ -38,7 +38,7 @@ pub(crate) fn port_taken(addr: SocketAddr) -> String {
         ),
     };
     format!(
-        "doze-aws cannot listen on {addr}: it is taken by {who}.\n\n  \
+        "doze-cloud cannot listen on {addr}: it is taken by {who}.\n\n  \
          Any free port:     doze-aws --listen {}:0\n  \
          Another port:      doze-aws --listen {next}",
         addr.ip()
