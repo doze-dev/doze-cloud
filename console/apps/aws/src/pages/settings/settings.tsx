@@ -17,7 +17,7 @@ import { useHome } from "../../api/spaces";
 import { BuildServices } from "../home/services";
 import { ResetDialog } from "./reset-dialog";
 
-const HINT = "Check that doze-aws is still running, then try again.";
+const HINT = "Check that doze-cloud is still running, then try again.";
 
 function Fact({ label, children, note, testId }: { label: string; children: React.ReactNode; note?: string; testId: string }) {
   return (
@@ -57,14 +57,14 @@ export function SettingsPage() {
   const now = useNow();
   return (
     <>
-      <PageHeader title="Settings" sub="This doze-aws: how it was started, where it keeps its data, and the choices kept in this browser." refresh={<RefreshControl updatedAt={settings.dataUpdatedAt} fetching={settings.isFetching} onRefresh={() => (void about.refetch(), void settings.refetch())} />} />
+      <PageHeader title="Settings" sub="This doze-cloud: how it was started, where it keeps its data, and the choices kept in this browser." refresh={<RefreshControl updatedAt={settings.dataUpdatedAt} fetching={settings.isFetching} onRefresh={() => (void about.refetch(), void settings.refetch())} />} />
       {(about.isError && !a) || (settings.isError && !s) ? (
         <ErrorBlock what="Settings could not be read" error={about.error ?? settings.error} hint={HINT} onRetry={() => (void about.refetch(), void settings.refetch())} retrying={settings.isFetching} testId="settings-error" />
       ) : !a || !s ? (
         <CardSkeleton rows={8} />
       ) : (
         <div className="grid gap-8">
-          <Card testId="settings-instance" title="This doze-aws">
+          <Card testId="settings-instance" title="This doze-cloud">
             <div className="grid lg:grid-cols-2 lg:gap-x-12">
               <dl className={FACTS}>
                 <Fact label="Version" testId="fact-version">
@@ -103,14 +103,14 @@ export function SettingsPage() {
           <Card
             testId="settings-flags"
             title="How it was started"
-            lede="Every setting, its value, and where the value came from: a flag, a DOZE_AWS_* variable, doze-aws.toml, or the default. They are read at start; change one and start doze-aws again."
+            lede="Every setting, its value, and where the value came from: a flag, a DOZE_AWS_* variable, doze-aws.toml, or the default. They are read at start; change one and start doze-cloud again."
             actions={
               <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
                 <Switch checked={changedOnly} onCheckedChange={setChangedOnly} data-testid="flags-changed-only" /> Set ones only
               </label>
             }
           >
-            <DataTable aria-label="Settings" data={flags} columns={FLAG_COLUMNS} rowId={(f) => f.name} maxHeight={4000} empty={changedOnly ? "Every setting is its default." : "This doze-aws did not hand its settings to the console."} />
+            <DataTable aria-label="Settings" data={flags} columns={FLAG_COLUMNS} rowId={(f) => f.name} maxHeight={4000} empty={changedOnly ? "Every setting is its default." : "This doze-cloud did not hand its settings to the console."} />
           </Card>
 
           <Card
@@ -155,7 +155,7 @@ export function SettingsPage() {
             </dl>
           </Card>
 
-          <Card testId="settings-browser" title="This browser" lede="Kept in this browser only; doze-aws does not know them.">
+          <Card testId="settings-browser" title="This browser" lede="Kept in this browser only; doze-cloud does not know them.">
             <dl className={FACTS}>
               <Fact label="Theme" testId="pref-theme">
                 <ThemeSwitch />

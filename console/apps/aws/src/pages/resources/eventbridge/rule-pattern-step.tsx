@@ -43,7 +43,7 @@ export function RulePatternStep({ pattern, onPattern, tried }: { pattern: string
           <Label>Sample event type</Label>
           <RadioGroup value={kind} onValueChange={(v) => choose(v as SampleKind)} className="grid gap-3 sm:grid-cols-3" aria-label="Sample event type">
             {([["aws", "AWS events", false], ["partner", "EventBridge partner events", true], ["own", "Enter my own", false]] as const).map(([v, title, off]) => (
-              <Label key={v} htmlFor={`sample-${v}`} className={`flex items-center gap-3 rounded-xl border bg-card p-4 font-normal has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-pick/40 ${off ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`} title={off ? "doze-aws refuses partner event sources: there is no partner to send them." : undefined}>
+              <Label key={v} htmlFor={`sample-${v}`} className={`flex items-center gap-3 rounded-xl border bg-card p-4 font-normal has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-pick/40 ${off ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`} title={off ? "doze-cloud refuses partner event sources: there is no partner to send them." : undefined}>
                 <RadioGroupItem id={`sample-${v}`} value={v} disabled={off} data-testid={`sample-${v}`} />
                 <span className="font-medium text-bright">{title}</span>
               </Label>
@@ -51,13 +51,13 @@ export function RulePatternStep({ pattern, onPattern, tried }: { pattern: string
           </RadioGroup>
         </div>
         <JsonBox value={sample} onChange={(s) => { setSample(s); test.reset(); }} label="Sample event" rows={13} testId="sample-event" />
-        <RuleHelp>The test needs a whole event: <span className="font-mono">id</span>, <span className="font-mono">account</span>, <span className="font-mono">source</span>, <span className="font-mono">time</span>, <span className="font-mono">region</span>, <span className="font-mono">resources</span> and <span className="font-mono">detail-type</span>. Copy an AWS sample, switch to Enter my own, and paste it to start from a real shape. EventBridge partner events are not available in doze-aws: it refuses partner event sources.</RuleHelp>
+        <RuleHelp>The test needs a whole event: <span className="font-mono">id</span>, <span className="font-mono">account</span>, <span className="font-mono">source</span>, <span className="font-mono">time</span>, <span className="font-mono">region</span>, <span className="font-mono">resources</span> and <span className="font-mono">detail-type</span>. Copy an AWS sample, switch to Enter my own, and paste it to start from a real shape. EventBridge partner events are not available in doze-cloud: it refuses partner event sources.</RuleHelp>
       </FormSection>
       <FormSection title="Creation method" testId="section-method">
-        <Field label="Method" hint="Use schema is not available in doze-aws: there is no Schema registry to build a pattern from.">{(id) => (
+        <Field label="Method" hint="Use schema is not available in doze-cloud: there is no Schema registry to build a pattern from.">{(id) => (
           <Select value="custom">
             <SelectTrigger id={id} className="w-full bg-card" data-testid="creation-method"><SelectValue /></SelectTrigger>
-            <SelectContent><SelectItem value="schema" disabled>Use schema (not available in doze-aws)</SelectItem><SelectItem value="custom">Custom pattern (JSON editor)</SelectItem></SelectContent>
+            <SelectContent><SelectItem value="schema" disabled>Use schema (not available in doze-cloud)</SelectItem><SelectItem value="custom">Custom pattern (JSON editor)</SelectItem></SelectContent>
           </Select>
         )}</Field>
       </FormSection>

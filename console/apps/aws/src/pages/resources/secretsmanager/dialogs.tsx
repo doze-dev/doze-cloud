@@ -72,7 +72,7 @@ export function EditPolicy({ open, onClose, name, current, onSaved }: Edit<"save
   const s = useSave<"saved" | "removed">(async () => { await callKindOp(SECRETS, remove ? "DeleteResourcePolicy" : "PutResourcePolicy", remove ? { SecretId: name } : { SecretId: name, ResourcePolicy: value }); return remove ? "removed" : "saved"; }, { open, onClose, name, onSaved });
   return (
     <SectionEdit wide open={open} onOpenChange={(o) => { if (!o) { onClose(); setText(null); s.clear(); } }} title="Resource permissions" description={`Edit the policy attached to ${name}. Clear the field and save to delete the policy.`} request={{ service: "secretsmanager", operation: remove ? "DeleteResourcePolicy" : "PutResourcePolicy", input: remove ? { SecretId: name } : { SecretId: name, ResourcePolicy: "{ ... }" } }} onSave={() => void s.save()} saveLabel="Save" pending={s.pending} error={s.error} testId="edit-policy">
-      <PolicyEditor kind="resource" value={value} onChange={setText} label="Resource policy" rows={14} maxSize={20480} help="Up to 20,480 characters. doze-aws evaluates this policy on every call that names the secret, in IAM soft and enforce modes." testId="policy-editor" />
+      <PolicyEditor kind="resource" value={value} onChange={setText} label="Resource policy" rows={14} maxSize={20480} help="Up to 20,480 characters. doze-cloud evaluates this policy on every call that names the secret, in IAM soft and enforce modes." testId="policy-editor" />
     </SectionEdit>
   );
 }

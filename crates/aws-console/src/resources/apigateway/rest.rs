@@ -97,7 +97,7 @@ pub(super) const REST: Kind = Kind {
                 ..input(
                     "endpointType",
                     "Endpoint type",
-                    "Regional is what local use wants: doze-aws has no edge network.",
+                    "Regional is what local use wants: doze-cloud has no edge network.",
                     InputKind::Select(&["REGIONAL", "EDGE", "PRIVATE"]),
                 )
             },

@@ -22,7 +22,7 @@ export function DeleteQueue({ open, onOpenChange, q, feeders, dlqHolds, pending,
       description={<>Delete <b className="font-mono font-semibold text-bright">{q.name}</b>{n > 0 ? <> and its {messages(n)}</> : null}? You can delete a queue that isn't empty.</>}
       refusal={failed && <Alert tone="bad" title={`DeleteQueue was refused${failed.code ? `: ${failed.code}` : ""}`} testId="delete-error">{failed.message}</Alert>}>
       <p className="border-l-2 border-input pl-3.5 text-[13px] leading-5 text-foreground" data-testid="delete-words">
-        Deleting removes the queue and its messages at once. AWS then refuses to create a queue of the same name for 60 seconds (QueueDeletedRecently); doze-aws does the same unless started with <span className="font-mono">--sqs-skip-60s-waits</span>.
+        Deleting removes the queue and its messages at once. AWS then refuses to create a queue of the same name for 60 seconds (QueueDeletedRecently); doze-cloud does the same unless started with <span className="font-mono">--sqs-skip-60s-waits</span>.
         {feeding(feeders, "gone", q.name) && ` ${feeding(feeders, "gone", q.name)}`}
         {q.dlq && dlqHolds !== null ? ` ${q.dlq} keeps its ${messages(dlqHolds)}.` : ""}
       </p>
@@ -38,7 +38,7 @@ export function PurgeQueue({ open, onOpenChange, q, pending, error, onConfirm }:
       description={<>Purging <b className="font-mono font-semibold text-bright">{q.name}</b> deletes all {total(q)} of its messages{parts.length > 0 ? `, ${parts.join(" and ")}` : ""}. You can't get them back.</>}
       refusal={failed && <Alert tone="bad" title={`PurgeQueue was refused${failed.code ? `: ${failed.code}` : ""}`} testId="purge-error">{failed.message}</Alert>}>
       <p className="border-l-2 border-input pl-3.5 text-[13px] leading-5 text-foreground">
-        Purge deletes every message at once, in flight included. AWS allows one purge a queue every 60 seconds and refuses a second inside them (PurgeQueueInProgress); doze-aws does the same unless started with <span className="font-mono">--sqs-skip-60s-waits</span>. The queue and its settings stay{q.dlq ? `; ${q.dlq} is not touched` : ""}.
+        Purge deletes every message at once, in flight included. AWS allows one purge a queue every 60 seconds and refuses a second inside them (PurgeQueueInProgress); doze-cloud does the same unless started with <span className="font-mono">--sqs-skip-60s-waits</span>. The queue and its settings stay{q.dlq ? `; ${q.dlq} is not touched` : ""}.
       </p>
     </TypedConfirm>
   );

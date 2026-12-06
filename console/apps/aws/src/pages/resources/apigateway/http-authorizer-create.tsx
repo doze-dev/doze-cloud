@@ -62,7 +62,7 @@ export function HttpAuthorizerCreate({ api, apiName, crumbs, onClose }: { api: s
         </Field>
         {lambda ? (
           <>
-            <Field label="Lambda function" error={tried && !f.fn ? "Choose the Lambda function." : undefined} hint={<>{used ? <Emphasis text={used} names={others.map((a) => a.name)} /> : null}{used ? " " : ""}On AWS, API Gateway must be allowed to invoke the function. doze-aws does not check that permission.</>}>
+            <Field label="Lambda function" error={tried && !f.fn ? "Choose the Lambda function." : undefined} hint={<>{used ? <Emphasis text={used} names={others.map((a) => a.name)} /> : null}{used ? " " : ""}On AWS, API Gateway must be allowed to invoke the function. doze-cloud does not check that permission.</>}>
               {(id) => <FunctionPicker id={id} by="name" value={f.fn} onChange={(fn) => set({ fn })} />}
             </Field>
             <div className="grid gap-2"><span className="text-[14px] leading-none font-medium text-bright">Payload format version</span><Select value={f.version} onValueChange={(version) => set({ version: version as "2.0" | "1.0", simple: version === "2.0" ? f.simple : false })}><SelectTrigger className="w-64 bg-card" aria-label="Payload format version" data-testid="payload-version"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="2.0">2.0</SelectItem><SelectItem value="1.0">1.0</SelectItem></SelectContent></Select><p className="text-[13px] leading-5 text-muted-foreground">The shape of the event the function receives. The console uses the latest, 2.0, when you do not choose; use 1.0 for compatibility with REST APIs.</p></div>
@@ -72,7 +72,7 @@ export function HttpAuthorizerCreate({ api, apiName, crumbs, onClose }: { api: s
           </>
         ) : (
           <>
-            <Field label="Issuer URL" error={tried && !/^https?:\/\//.test(f.issuer.trim()) ? "The issuer is a URL, such as https://idp.example.com/." : undefined} help="Where the token's keys are found: doze-aws fetches the issuer's JWKS and keeps it two hours.">{(id) => <Input id={id} value={f.issuer} onChange={(e) => set({ issuer: e.target.value })} placeholder="https://idp.example.com/" className="font-mono" autoComplete="off" spellCheck={false} data-testid="authorizer-issuer" />}</Field>
+            <Field label="Issuer URL" error={tried && !/^https?:\/\//.test(f.issuer.trim()) ? "The issuer is a URL, such as https://idp.example.com/." : undefined} help="Where the token's keys are found: doze-cloud fetches the issuer's JWKS and keeps it two hours.">{(id) => <Input id={id} value={f.issuer} onChange={(e) => set({ issuer: e.target.value })} placeholder="https://idp.example.com/" className="font-mono" autoComplete="off" spellCheck={false} data-testid="authorizer-issuer" />}</Field>
             <Field label="Audience" error={tried && f.audience.trim() === "" ? "Enter at least one audience." : undefined} help="The token's aud (or client_id) must be one of these. Separate several with commas.">{(id) => <Input id={id} value={f.audience} onChange={(e) => set({ audience: e.target.value })} placeholder="orders-api" className="font-mono" autoComplete="off" data-testid="authorizer-audience" />}</Field>
           </>
         )}
@@ -82,7 +82,7 @@ export function HttpAuthorizerCreate({ api, apiName, crumbs, onClose }: { api: s
           <RuleHelp>{lambda ? <>Header, query string, context or stage variable values the request must carry. If one is missing, API Gateway does not invoke the function and the caller gets 401. Header names are case-insensitive, query string names case-sensitive.</> : <>Where the token is: <span className="font-mono">$request.header.Authorization</span>. A request without it gets 401.</>}</RuleHelp>
         </div>
         {lambda && (
-          <Field label="Authorizer result TTL" help={<>The identity sources are the cache key. Range <b>0 to 3,600</b> seconds (<span className="font-mono">authorizerResultTtlInSeconds</span>); 0 turns caching off. Caching needs at least one identity source. doze-aws keeps the cache in memory, so a restart clears it.</>}>
+          <Field label="Authorizer result TTL" help={<>The identity sources are the cache key. Range <b>0 to 3,600</b> seconds (<span className="font-mono">authorizerResultTtlInSeconds</span>); 0 turns caching off. Caching needs at least one identity source. doze-cloud keeps the cache in memory, so a restart clears it.</>}>
             {(id) => <div className="flex items-center gap-3"><Input id={id} value={f.ttl} onChange={(e) => set({ ttl: e.target.value })} inputMode="numeric" className="w-32 font-mono" data-testid="authorizer-ttl" /><span className="text-[13.5px] text-muted-foreground">seconds</span></div>}
           </Field>
         )}

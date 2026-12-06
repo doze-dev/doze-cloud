@@ -78,7 +78,7 @@ export function GroupTail({ group }: { group: string }) {
         </div>
       </div>
       <EventList events={tail.events} group={group} wrap={wrap} withStream empty={tail.on ? "The session is open; events show here as they come." : "Start a session to see events as they come."} testId="tail-events" />
-      <Made className="mt-3" ops={["StartLiveTail"]} more="One session per open tab; doze-aws allows 15 at once in a region, as AWS does." />
+      <Made className="mt-3" ops={["StartLiveTail"]} more="One session per open tab; doze-cloud allows 15 at once in a region, as AWS does." />
     </Card>
   );
 }

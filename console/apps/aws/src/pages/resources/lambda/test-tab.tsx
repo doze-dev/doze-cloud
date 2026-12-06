@@ -71,7 +71,7 @@ function Result({ r }: { r: Invoked }) {
             {threw && (
               <p className="mt-4 max-w-[46rem] border-l-2 pl-3.5 text-[13px] leading-5 text-foreground" data-testid="invoke-error-teach">
                 {missingEventKey(r.payload) ? <>The handler reads <span className="font-mono">event[&quot;{missingEventKey(r.payload)}&quot;]</span>, which this event does not have. </> : null}The call itself succeeded: the HTTP status is still {r.status}, and the <span className="font-mono">FunctionError</span> header (<span className="font-mono">X-Amz-Function-Error</span>) says {r.function_error}.
-                {r.payload.includes("/code/") && <span className="text-muted-foreground"> Each file path in the trace starts where doze-aws unpacked the code on this machine; that start is left out here.</span>}
+                {r.payload.includes("/code/") && <span className="text-muted-foreground"> Each file path in the trace starts where doze-cloud unpacked the code on this machine; that start is left out here.</span>}
               </p>
             )}
           </Card>

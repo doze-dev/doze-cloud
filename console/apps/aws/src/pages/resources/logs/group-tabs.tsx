@@ -64,7 +64,7 @@ export function StreamsTab({ g, streams, more, justMade, retention, group, back 
       <GroupCard g={g} retention={retention} />
       <DataTable aria-label="Log streams" data={streams} columns={columns} rowId={(r) => r.name} maxHeight={560} />
       <p className={teaching}>
-        Each separate source of logs makes up a separate log stream. Choose a stream to read its events, or choose <b className="font-medium text-foreground">Search log group</b> to filter across all {streams.length}{more ? "+" : ""}. The columns are fields that DescribeLogStreams returns (logStreamName, lastEventTimestamp).{more ? " The newest 50 are shown." : ""} <span className="text-muted-foreground">On AWS the last event time can lag ingestion by up to an hour; doze-aws reports it as written.</span>
+        Each separate source of logs makes up a separate log stream. Choose a stream to read its events, or choose <b className="font-medium text-foreground">Search log group</b> to filter across all {streams.length}{more ? "+" : ""}. The columns are fields that DescribeLogStreams returns (logStreamName, lastEventTimestamp).{more ? " The newest 50 are shown." : ""} <span className="text-muted-foreground">On AWS the last event time can lag ingestion by up to an hour; doze-cloud reports it as written.</span>
       </p>
     </div>
   );

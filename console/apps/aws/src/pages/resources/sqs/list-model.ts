@@ -33,7 +33,7 @@ export function listRows(rows: readonly ResourceRow[]): QueueRow[] {
 
 /** What a delete leaves: AWS keeps the name for 60 seconds. doze-aws does the same unless it was started with the flag. */
 export const deletedWords = (): string =>
-  "The queue and its messages are gone. AWS refuses to create a queue of the same name for 60 seconds (QueueDeletedRecently); doze-aws does the same unless it was started with --sqs-skip-60s-waits.";
+  "The queue and its messages are gone. AWS refuses to create a queue of the same name for 60 seconds (QueueDeletedRecently); doze-cloud does the same unless it was started with --sqs-skip-60s-waits.";
 
 /** A queue's creation in the list, to the minute and in UTC, which the column's header says (`2026-11-06 18:42`; the board shows it to the minute
  * too): the seconds made the column wider than the page's box. The whole time is the cell's title. */

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { allowedBySentence, authWords, iamWords, OUTCOMES, outcomeSentence, POLICY_KIND, serviceTitle, WOULD_BE_DENIED } from "./words";
+import { allowedBySentence, allowedByWords, authWords, iamWords, OUTCOMES, outcomeSentence, POLICY_KIND, serviceTitle, WOULD_BE_DENIED } from "./words";
 
 test("each IAM mode has its chip and its sentence, and an unknown one is shown as it is", () => {
   expect(iamWords("off").chip).toBe("IAM off");
@@ -52,4 +52,49 @@ test("a call's allowing policy is named with what kind it is, in IAM's order of 
   expect(s).toContain("then each group's");
   // A kind this console does not know is said as it came, not dropped.
   expect(allowedBySentence({ policy: "x", kind: "odd" })).toContain("Allowed by x, odd");
+});
+
+test("Allowed by states the run's IAM mode truthfully: off, soft and enforce", () => {
+  const power = { policy: "PowerUserAccess", kind: "aws-managed" };
+  const plain = { allowed_by: null, would_be_denied: false, outcome: "ok" } as const;
+
+  // Off: nothing is checked, whatever the call.
+  const off = allowedByWords("off", plain);
+  expect(off.value).toBeNull();
+  expect(off.none).toBe("IAM is off: no call is checked against a policy, so no policy is named.");
+
+  // Soft: every call is let through; what enforce would have done is said when the record knows it.
+  const softAllowed = allowedByWords("soft", { ...plain, allowed_by: power });
+  expect(softAllowed.value).toBe("PowerUserAccess");
+  expect(softAllowed.note).toContain("IAM is soft: the call was let through, and IAM would have allowed it");
+  expect(softAllowed.note).toContain("Allowed by PowerUserAccess, an AWS managed policy");
+  const softDenied = allowedByWords("soft", { ...plain, would_be_denied: true });
+  expect(softDenied.value).toBeNull();
+  expect(softDenied.none).toContain("IAM is soft: the call was let through. IAM would have denied it");
+  const softRoot = allowedByWords("soft", plain);
+  expect(softRoot.none).toContain("IAM is soft: the call was let through, and IAM would have allowed it");
+  expect(softRoot.none).toContain("the account root");
+  // A call that failed for a reason of its own: soft blocks nothing, and what IAM made of it is not claimed.
+  const softError = allowedByWords("soft", { ...plain, outcome: "error" });
+  expect(softError.none).toContain("IAM is soft: it blocks no call.");
+  expect(softError.none).not.toContain("would have");
+
+  // Enforce: IAM allowed the call or refused it.
+  const enforced = allowedByWords("enforce", { ...plain, allowed_by: power });
+  expect(enforced.value).toBe("PowerUserAccess");
+  expect(enforced.note).toContain("IAM is enforced, and it allowed the call.");
+  expect(allowedByWords("enforce", { ...plain, outcome: "denied" }).none).toBe("IAM is enforced: the call was refused, so no policy allowed it.");
+  expect(allowedByWords("enforce", plain).none).toContain("IAM is enforced, and it allowed the call. No identity policy is named");
+
+  // No mode says "IAM is off" but off, and none but soft says "soft".
+  for (const mode of ["soft", "enforce"]) for (const call of [plain, { ...plain, allowed_by: power }, { ...plain, would_be_denied: true }, { ...plain, outcome: "denied" } as const, { ...plain, outcome: "error" } as const]) {
+    const w = allowedByWords(mode, call);
+    expect(`${w.none} ${w.note ?? ""}`).not.toContain("IAM is off");
+    expect(`${w.none} ${w.note ?? ""}`).toContain(mode === "soft" ? "IAM is soft" : "IAM is enforced");
+  }
+
+  // The mode not known yet (the page's facts have not loaded): no mode is claimed.
+  const unknown = allowedByWords(undefined, plain);
+  expect(unknown.none).toContain("or IAM is off");
+  expect(allowedByWords(undefined, { ...plain, allowed_by: power }).value).toBe("PowerUserAccess");
 });

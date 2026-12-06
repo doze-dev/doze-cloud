@@ -96,7 +96,7 @@ export function MetricStep({ d, set, tried, problem }: Props) {
             <Field label="Label" optional hint="What the graph and the alarm call the result. It is e1 when empty.">
               {(id) => <Input id={id} value={d.math?.label ?? ""} onChange={(e) => set({ math: { label: e.target.value, expression: d.math?.expression ?? "" } })} className="font-mono" autoComplete="off" spellCheck={false} data-testid="math-label" />}
             </Field>
-            <Field label="Expression" error={tried && d.math.expression.trim() === "" ? "Write the expression, or remove the math." : undefined} hint={<>m1 is the metric above. The alarm watches the one value the expression gives (<span className="font-mono">m1 * 100</span>, <span className="font-mono">RATE(m1)</span>, <span className="font-mono">FILL(m1, 0)</span>). doze-aws works the expression out for every period, as the alarm is judged.</>}>
+            <Field label="Expression" error={tried && d.math.expression.trim() === "" ? "Write the expression, or remove the math." : undefined} hint={<>m1 is the metric above. The alarm watches the one value the expression gives (<span className="font-mono">m1 * 100</span>, <span className="font-mono">RATE(m1)</span>, <span className="font-mono">FILL(m1, 0)</span>). doze-cloud works the expression out for every period, as the alarm is judged.</>}>
               {(id) => <Input id={id} value={d.math?.expression ?? ""} onChange={(e) => set({ math: { label: d.math?.label ?? "", expression: e.target.value } })} className="font-mono" autoComplete="off" spellCheck={false} data-testid="math-expression" />}
             </Field>
           </div>
@@ -106,7 +106,7 @@ export function MetricStep({ d, set, tried, problem }: Props) {
       <FormSection title="Conditions" testId="section-conditions">
         <div className="grid gap-2">
           <span className="text-[14px] leading-none font-medium text-bright">Threshold type</span>
-          <RadioCards<"static" | "anomaly"> name="kind" label="Threshold type" value={d.kind} onChange={(kind) => set(kind === "anomaly" ? { kind, math: null, operator: ANOMALY_OPERATORS[0].value } : { kind, operator: OPERATORS[1].value })} options={[{ value: "static", title: "Static" }, { value: "anomaly", title: "Anomaly detection", body: "Compare with a band worked out from the metric's own data: doze-aws uses a statistical stand-in for AWS's trained model." }]} />
+          <RadioCards<"static" | "anomaly"> name="kind" label="Threshold type" value={d.kind} onChange={(kind) => set(kind === "anomaly" ? { kind, math: null, operator: ANOMALY_OPERATORS[0].value } : { kind, operator: OPERATORS[1].value })} options={[{ value: "static", title: "Static" }, { value: "anomaly", title: "Anomaly detection", body: "Compare with a band worked out from the metric's own data: doze-cloud uses a statistical stand-in for AWS's trained model." }]} />
         </div>
         {d.kind === "static" ? (
           <>

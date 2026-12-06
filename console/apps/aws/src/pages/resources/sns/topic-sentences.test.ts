@@ -14,7 +14,7 @@ test("a topic says where it sends every publish, and what raw delivery does", ()
 
 test("a topic with some subscriptions waiting says which, and who a publish reaches", () => {
   const subs = [sub({ protocol: "lambda", endpoint: "arn:aws:lambda:us-east-1:1:function:send-email" }), sub({ pending: true, protocol: "http", endpoint: "http://127.0.0.1:9000/in", id: null }), sub({ pending: true, protocol: "email", endpoint: "ops@market.example", id: null })];
-  expect(plain(topicSentence({ name: "alerts", fifo: false }, subs, null, null))).toBe("alerts has 3 subscriptions: the Lambda function send-email is confirmed, the webhook http://127.0.0.1:9000/in waits for its confirmation, and ops@market.example is stored and stays pending because doze-aws sends no email. A publish reaches only the confirmed one.");
+  expect(plain(topicSentence({ name: "alerts", fifo: false }, subs, null, null))).toBe("alerts has 3 subscriptions: the Lambda function send-email is confirmed, the webhook http://127.0.0.1:9000/in waits for its confirmation, and ops@market.example is stored and stays pending because doze-cloud sends no email. A publish reaches only the confirmed one.");
 });
 
 test("a topic with none is told as a dead end, and a new FIFO topic says which queue to subscribe", () => {

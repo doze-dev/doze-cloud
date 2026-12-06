@@ -68,7 +68,7 @@ export function SaveInput({ ask }: { ask: { target: string; service: string; tit
 export function SavedList({ onOpen }: { onOpen: (s: Saved) => void }) {
   const list = useKept(SAVED_KEY, parseSaved);
   return (
-    <Section title="Saved inputs" testId="lab-saved" lede={`Up to ${MOST_SAVED}, kept in this browser (not in doze-aws), for the region you are looking at.`}>
+    <Section title="Saved inputs" testId="lab-saved" lede={`Up to ${MOST_SAVED}, kept in this browser (not in doze-cloud), for the region you are looking at.`}>
       {list.length === 0 ? (
         <p className="rounded-[var(--radius-card)] border border-dashed bg-card px-6 py-8 text-center text-[13.5px] text-muted-foreground" data-testid="lab-saved-empty">
           Nothing saved. Use Save input under the editor to keep one under a name.

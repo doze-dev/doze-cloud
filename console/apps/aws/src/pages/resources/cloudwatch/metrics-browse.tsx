@@ -85,8 +85,8 @@ export function Browse({ view, onView, rows, onRows, retry }: { view: View; onVi
       <Namespaces testId="custom-namespaces" title="Custom namespaces" lede="Published with PutMetricData by your own code. Pick a dimension set to list its metrics." rows={groups.custom} open={open} searched={(view.q ?? "") !== ""} />
       <Namespaces testId="aws-namespaces" title="AWS namespaces" lede="Published by the AWS services you use." rows={groups.aws} open={open} searched={(view.q ?? "") !== ""} />
       <div className="grid gap-4">
-        <p className="max-w-[46rem] border-l-2 pl-3.5 text-[13px] leading-5 text-muted-foreground" data-testid="retention-note"><b className="font-semibold text-foreground">Samples are kept for 24 hours.</b> doze-aws keeps every sample for 24 hours unless it was started with <span className="font-mono">--cloudwatch-retention-hours</span>; the 1d, 3d and 1w ranges show no more than that.</p>
-        <p className="max-w-[46rem] border-l-2 pl-3.5 text-[13px] leading-5 text-muted-foreground" data-testid="no-metrics-note"><b className="font-semibold text-foreground">Only AWS/Lambda is published by a service in doze-aws.</b> Queues, topics, tables, streams and the other services publish no metrics. Publish your own with <span className="font-mono">PutMetricData</span>.</p>
+        <p className="max-w-[46rem] border-l-2 pl-3.5 text-[13px] leading-5 text-muted-foreground" data-testid="retention-note"><b className="font-semibold text-foreground">Samples are kept for 24 hours.</b> doze-cloud keeps every sample for 24 hours unless it was started with <span className="font-mono">--cloudwatch-retention-hours</span>; the 1d, 3d and 1w ranges show no more than that.</p>
+        <p className="max-w-[46rem] border-l-2 pl-3.5 text-[13px] leading-5 text-muted-foreground" data-testid="no-metrics-note"><b className="font-semibold text-foreground">Only AWS/Lambda is published by a service in doze-cloud.</b> Queues, topics, tables, streams and the other services publish no metrics. Publish your own with <span className="font-mono">PutMetricData</span>.</p>
       </div>
     </div>
   );

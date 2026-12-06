@@ -33,7 +33,7 @@ const EXTRA = "Batch window, partial batch responses, maximum concurrency and fi
 /** The settings of an SQS mapping beyond its queue, enabled state and batch size: doze-aws applies each. */
 function More({ window, setWindow, partial, setPartial, concurrency, setConcurrency, filter, setFilter, problems }: { window: string; setWindow: (v: string) => void; partial: boolean; setPartial: (v: boolean) => void; concurrency: string; setConcurrency: (v: string) => void; filter: string; setFilter: (v: string) => void; problems: Record<string, string> }) {
   return (
-    <FormSection title={EXTRA} collapsible defaultOpen={false} description={<>Optional. doze-aws applies all four to an SQS mapping; the settings only the cloud has (provisioned pollers) are not here.</>} testId="section-more">
+    <FormSection title={EXTRA} collapsible defaultOpen={false} description={<>Optional. doze-cloud applies all four to an SQS mapping; the settings only the cloud has (provisioned pollers) are not here.</>} testId="section-more">
       <Field label="Batch window" error={problems.window} help={<>How long Lambda gathers records before it invokes the function: <b>0 to 300 seconds</b>, default <b>0</b>.</>} testId="field-window">
         {(id) => <Input id={id} value={window} onChange={(e) => setWindow(e.target.value)} inputMode="numeric" className="max-w-[12rem] font-mono" data-testid="map-window" />}
       </Field>
@@ -125,9 +125,9 @@ export function TriggerAdd(p: FormProps) {
         </Field>
       </FormSection>
       <More window={win} setWindow={setWin} partial={partial} setPartial={setPartial} concurrency={concurrency} setConcurrency={setConcurrency} filter={filter} setFilter={setFilter} problems={tried ? more.problems : {}} />
-      <NotHere title="Provisioned Mode" optional why="Not available in doze-aws: it allocates dedicated polling resources, which only exist in the cloud." testId="provisioned-off" />
+      <NotHere title="Provisioned Mode" optional why="Not available in doze-cloud: it allocates dedicated polling resources, which only exist in the cloud." testId="provisioned-off" />
       <Callout tone="warn" testId="visibility-note">
-        Set the queue&apos;s visibility timeout to at least <b className="font-semibold text-bright">six times</b> the function&apos;s timeout ({visibilityFor(f.timeout)} seconds for the {f.timeout} second timeout of {d.name}). Lambda also refuses the mapping when the function&apos;s timeout is longer than the queue&apos;s visibility timeout.{visibility !== null && visibility < visibilityFor(f.timeout) ? <> {queue} hides a message for {visibility} {visibility === 1 ? "second" : "seconds"}{short ? ", which is shorter than the timeout: Lambda refuses the mapping." : `, less than the ${visibilityFor(f.timeout)} seconds that six times the timeout asks.`}</> : null} On AWS the execution role also needs <span className="font-mono">AWSLambdaSQSQueueExecutionRole</span>; doze-aws does not enforce it.
+        Set the queue&apos;s visibility timeout to at least <b className="font-semibold text-bright">six times</b> the function&apos;s timeout ({visibilityFor(f.timeout)} seconds for the {f.timeout} second timeout of {d.name}). Lambda also refuses the mapping when the function&apos;s timeout is longer than the queue&apos;s visibility timeout.{visibility !== null && visibility < visibilityFor(f.timeout) ? <> {queue} hides a message for {visibility} {visibility === 1 ? "second" : "seconds"}{short ? ", which is shorter than the timeout: Lambda refuses the mapping." : `, less than the ${visibilityFor(f.timeout)} seconds that six times the timeout asks.`}</> : null} On AWS the execution role also needs <span className="font-mono">AWSLambdaSQSQueueExecutionRole</span>; doze-cloud does not enforce it.
       </Callout>
     </FnFormPage>
   );
@@ -239,7 +239,7 @@ export function DestinationAdd(p: FormProps) {
                 <RadioGroupItem id={`type-${t.id}`} value={t.id} data-testid={`dtype-${t.id}`} />{t.label}
               </Label>
             ))}
-            {[[`Amazon S3 bucket (on failure only)`, "Not available in doze-aws: Lambda does not deliver invocation records to S3 here."]].map(([t, why]) => (
+            {[[`Amazon S3 bucket (on failure only)`, "Not available in doze-cloud: Lambda does not deliver invocation records to S3 here."]].map(([t, why]) => (
               <div key={t} className="flex items-start gap-3 text-[13.5px] opacity-70" data-testid="dtype-off"><RadioGroupItem value={`off-${t}`} disabled className="mt-0.5" /><span className="grid gap-0.5"><span className="text-bright">{t}</span><span className="text-muted-foreground">{why}</span></span></div>
             ))}
           </RadioGroup>

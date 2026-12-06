@@ -165,7 +165,7 @@ test.describe("when requests fail", () => {
     const block = page.getByTestId("live-error");
     await expect(block).toBeVisible();
     await expect(block).toContainText("The calls could not be loaded");
-    await expect(block).toContainText("doze-aws did not answer. Is it still running?");
+    await expect(block).toContainText("doze-cloud did not answer. Is it still running?");
     await expect(block).toContainText("If it stopped, start it");
     await expect(page.getByTestId("live-status")).toHaveText("Reconnecting");
     await page.unroute("**/api/v1/calls*");
@@ -174,7 +174,7 @@ test.describe("when requests fail", () => {
     await expect(block).toHaveCount(0);
   });
 
-  test("a doze-aws that stops is said on the page, and the page comes back by itself when it starts again", async ({ page, browserName }) => {
+  test("a doze-cloud that stops is said on the page, and the page comes back by itself when it starts again", async ({ page, browserName }) => {
     // A doze-aws of this test's own (it is stopped in the middle), on ports of its own per browser.
     const at = { firefox: 0, webkit: 2, chromium: 4 }[browserName] ?? 6;
     let server = await start(LISTEN_PORT + 10 + at, LISTEN_PORT + 11 + at);

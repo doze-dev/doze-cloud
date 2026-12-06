@@ -50,7 +50,7 @@ pub(super) fn find(
             StatusCode::CONFLICT,
             "NOT_SERVED",
             &format!(
-                "This doze-aws does not serve {service} (--services), so the console leaves it asleep."
+                "This doze-cloud does not serve {service} (--services), so the console leaves it asleep."
             ),
         ));
     }

@@ -43,7 +43,7 @@ pub fn intro() -> LabIntro {
         text: text.to_owned(),
     };
     LabIntro {
-        what: "The Lab makes the calls your apps send to doze-aws slow, fail the way AWS fails, or drop, for a while, so you see what your client does before production does it to you.".to_owned(),
+        what: "The Lab makes the calls your apps send to doze-cloud slow, fail the way AWS fails, or drop, for a while, so you see what your client does before production does it to you.".to_owned(),
         steps: vec![
             step("Pick a rehearsal", "Throttle, unavailable, internal error, access denied, slow or drop. Each has its lesson: what it stands for, what to expect, what a well-behaved client does."),
             step("Say which calls", "Name a service, operations, a queue, table or bucket (a name or a pattern with * and ?), a region or an access key. A field left empty fits anything. Choose how many of the calls (every one, 1 in N, or a chance) and for how long."),
@@ -118,7 +118,7 @@ fn denied() -> LabTeach {
         "Access denied",
         "Answers some of your calls as if the caller's policies refused them, and never asks the service.",
         "A policy saying no: a role that lost an action, a bucket policy or a key policy that changed, a permissions boundary, a service control policy. It is not an outage. In AWS it is AccessDeniedException (S3 says AccessDenied, SNS says AuthorizationError).",
-        "Each call the rule fits is answered with the denial at once and nothing is written. No SDK retries it: it is in none of their retry lists, so your code gets the error on the first attempt, and Live shows it as denied. To see doze-aws's own IAM refuse a call by the caller's real policies, start with --iam enforce and open the Access page.",
+        "Each call the rule fits is answered with the denial at once and nothing is written. No SDK retries it: it is in none of their retry lists, so your code gets the error on the first attempt, and Live shows it as denied. To see doze-cloud's own IAM refuse a call by the caller's real policies, start with --iam enforce and open the Access page.",
         &[
             "Does not retry: the call will fail again until a person changes a policy.",
             "Puts the action, the resource and the request id from the message in its log, so the person who fixes it knows what to allow.",

@@ -67,7 +67,7 @@ test("sns__topic-create: every setting of a topic, the sentence, and the call it
   await page.getByTestId("topic-display").fill("market deliveries");
   await expect(page.getByTestId("create-sentence")).toHaveText("This creates a standard topic named deliveries-updated in us-east-1, with no subscriptions yet.");
   await expect(page.getByTestId("field-name")).toContainText("alerts and orders-created already exist in us-east-1.");
-  await expect(page.getByTestId("section-details")).toContainText("Stored, not applied locally. doze-aws sends no email.");
+  await expect(page.getByTestId("section-details")).toContainText("Stored, not applied locally. doze-cloud sends no email.");
   // Encryption: a key chosen from KMS's aliases, and what is known of it.
   await page.getByTestId("sse-on").click();
   await page.getByRole("combobox", { name: "KMS key" }).click();
@@ -79,7 +79,7 @@ test("sns__topic-create: every setting of a topic, the sentence, and the call it
   await expect(page.getByTestId("section-retry")).toContainText("Stored, not applied: maxReceivesPerSecond (there is no throttling) and headerContentType");
   // The boards fold only the FIFO form: a standard one has no Collapse buttons, and its Remove tag button is whole inside the card.
   await expect(page.getByRole("button", { name: "Collapse" })).toHaveCount(0);
-  await expect(page.getByTestId("logging-Firehose")).toContainText("Not available in doze-aws");
+  await expect(page.getByTestId("logging-Firehose")).toContainText("Not available in doze-cloud");
   await expect(page.getByTestId("logging-Application")).toContainText("Disabled");
   await expect(page.getByTestId("section-logging")).toContainText("writes no delivery logs");
   // A delivery logging role is chosen from the roles SNS can assume: market-fn trusts Lambda, so it is not offered.
@@ -90,7 +90,7 @@ test("sns__topic-create: every setting of a topic, the sentence, and the call it
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("role-trust-note").first()).toContainText("Only roles whose trust policy lets sns.amazonaws.com assume them are listed.");
   await page.getByTestId("log-SQS").click();
-  await expect(page.getByTestId("section-tracing")).toContainText("doze-aws has no X-Ray, so the setting is only recorded.");
+  await expect(page.getByTestId("section-tracing")).toContainText("doze-cloud has no X-Ray, so the setting is only recorded.");
   // Tags.
   await page.getByTestId("section-tags").getByRole("button", { name: "Add tag" }).click();
   const tags = page.getByTestId("form-tags");
@@ -167,7 +167,7 @@ test("an invalid name is marked on its field and brought into view, and a missin
   await expect(err).toContainText("Topic does not exist");
   await expect(err).toContainText("NotFound · HTTP 404");
   await expect(err).not.toContainText("Exception");
-  await expect(err).not.toContainText("Check that doze-aws is still running");
+  await expect(err).not.toContainText("Check that doze-cloud is still running");
   await expect(err).toContainText("There is no topic of that name in this account and Region.");
 });
 
@@ -198,7 +198,7 @@ test("sns__subscription-create and sns__subscription-detail: a FIFO queue subscr
   // The protocol list: five of nine are off, each with its reason.
   const list = page.getByTestId("protocol-list");
   for (const off of ["email", "email-json", "firehose", "application", "sms"]) await expect(list.getByTestId(`protocol-${off}`)).toHaveAttribute("data-disabled", "");
-  await expect(list.getByTestId("protocol-email")).toContainText("Not available in doze-aws: it would need a mail server. Subscriptions are stored and never delivered.");
+  await expect(list.getByTestId("protocol-email")).toContainText("Not available in doze-cloud: it would need a mail server. Subscriptions are stored and never delivered.");
   await expect(list.getByTestId("protocol-sqs")).toContainText("Delivers locally; the choice for a FIFO topic.");
   if (browserKind === "chromium") await page.screenshot({ path: join(SHOTS, "sns__subscription-create.protocols.png") });
   await page.getByRole("combobox", { name: "Endpoint" }).click();
@@ -266,11 +266,11 @@ test("sns__subscription-create-lambda: a function in the account is confirmed at
 
 test("sns__topic-alerts: a function confirmed, a webhook and an address waiting, and what a publish reaches", async ({ page }) => {
   await go(page, topicPath("alerts"), "alerts");
-  await expect(page.getByTestId("detail-sentence")).toHaveText(`alerts has 3 subscriptions: the Lambda function send-email is confirmed, the webhook ${hook.url} waits for its confirmation, and ops@market.example is stored and stays pending because doze-aws sends no email. A publish reaches only the confirmed one.`);
+  await expect(page.getByTestId("detail-sentence")).toHaveText(`alerts has 3 subscriptions: the Lambda function send-email is confirmed, the webhook ${hook.url} waits for its confirmation, and ops@market.example is stored and stays pending because doze-cloud sends no email. A publish reaches only the confirmed one.`);
   const table = page.getByRole("table", { name: "Subscriptions" });
   await expect(table.locator("tr[data-row]")).toHaveCount(3);
   await expect(table).toContainText("PendingConfirmation");
-  await expect(table).toContainText("Stored: doze-aws sends no email");
+  await expect(table).toContainText("Stored: doze-cloud sends no email");
   await expect(table.locator("tr[data-row]", { hasText: "ops@market.example" })).toContainText("Pending confirmation");
   await expect(table.locator("tr[data-row]", { hasText: "send-email" })).toContainText("AWS Lambda");
   await expect(page.getByTestId("sub-confirm")).toBeDisabled();
@@ -324,7 +324,7 @@ test("sns__topics-list and sns__subscriptions-list: three topics, seven subscrip
 
   await page.getByTestId("sns-tab-subscriptions").click();
   await expect(page.locator("h1")).toHaveText("Subscriptions");
-  await expect(page.getByTestId("list-sentence")).toHaveText(`7 subscriptions, 5 confirmed and 2 pending, both on alerts: the webhook ${hook.url} is waiting for its confirmation, and ops@market.example is stored and stays pending because doze-aws sends no email.`);
+  await expect(page.getByTestId("list-sentence")).toHaveText(`7 subscriptions, 5 confirmed and 2 pending, both on alerts: the webhook ${hook.url} is waiting for its confirmation, and ops@market.example is stored and stays pending because doze-cloud sends no email.`);
   const subsTable = page.getByRole("table", { name: "Subscriptions" });
   await expect(subsTable.locator("tr[data-row]")).toHaveCount(7);
   await expect(subsTable.locator("tr[data-row]", { hasText: "Pending confirmation" })).toHaveCount(2);
@@ -372,7 +372,7 @@ test("sns__topic-access: the policy, who it lets in, and Edit", async ({ page })
   await shot(page, "sns__topic-access");
 });
 
-test("sns__topic-delivery-policy: each attribute, its value and its rule; what doze-aws applies; the AWS schedule", async ({ page }) => {
+test("sns__topic-delivery-policy: each attribute, its value and its rule; what doze-cloud applies; the AWS schedule", async ({ page }) => {
   await go(page, topicPath("orders-created", "?tab=retry"), "orders-created");
   await expect(page.getByTestId("detail-sentence")).toHaveText("orders-created sets no delivery policy of its own, and it has no HTTP/S subscriptions. Amazon SQS and AWS Lambda deliveries are one attempt.");
   const table = page.getByRole("table", { name: "Delivery retry policy" });
@@ -393,7 +393,7 @@ test("sns__topic-logging: per protocol, the roles and the rate, and that nothing
   await expect(table.locator("tr[data-row]", { hasText: "Amazon SQS" })).toContainText("Success: role/sns-delivery-logs");
   await expect(table.locator("tr[data-row]", { hasText: "Amazon SQS" })).toContainText("100%");
   await expect(table.locator("tr[data-row]", { hasText: "HTTP" })).toContainText("Not set");
-  await expect(table.locator("tr[data-row]", { hasText: "Amazon Data Firehose" })).toContainText("Not available in doze-aws");
+  await expect(table.locator("tr[data-row]", { hasText: "Amazon Data Firehose" })).toContainText("Not available in doze-cloud");
   await expect(page.getByTestId("logging-tab")).toContainText("Stored, not applied locally.");
   await shot(page, "sns__topic-logging");
 });

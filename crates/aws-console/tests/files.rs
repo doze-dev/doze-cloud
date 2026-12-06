@@ -32,7 +32,7 @@ async fn the_page_is_the_embedded_index_for_every_address_that_is_not_the_api_or
         );
         assert_eq!(header_of(&res, "cache-control"), "no-cache", "{path}");
         assert!(
-            text.contains("<title>doze-aws</title>") && text.contains("<div id=\"root\">"),
+            text.contains("<title>doze-cloud</title>") && text.contains("<div id=\"root\">"),
             "{path}: {text}"
         );
         assert!(
@@ -60,7 +60,7 @@ fn gz(text: &str) -> &'static [u8] {
     Box::leak(enc.finish().unwrap().into_boxed_slice())
 }
 
-const SCRIPT: &str = "console.log('the doze-aws console');";
+const SCRIPT: &str = "console.log('the doze-cloud console');";
 
 /// A bundle with a hashed script and a font, as a real build has.
 fn built() -> Bundle {

@@ -57,7 +57,7 @@ export function RehearseTab() {
     <>
       <HowItWorks />
       {data && !enabled && (
-        <Alert tone="warn" title="Rules are off in this doze-aws" className="mb-8" testId="lab-off">
+        <Alert tone="warn" title="Rules are off in this doze-cloud" className="mb-8" testId="lab-off">
           {data.off_why ?? "The Lab was started off."} Send a call, its history and the forced events below still work.
         </Alert>
       )}
@@ -72,7 +72,7 @@ export function RehearseTab() {
         }
       >
         {rules.isError && !data ? (
-          <ErrorBlock what="The rules could not be read" error={rules.error} hint="Check that doze-aws is still running." onRetry={() => void rules.refetch()} retrying={rules.isFetching} testId="lab-rules-error" />
+          <ErrorBlock what="The rules could not be read" error={rules.error} hint="Check that doze-cloud is still running." onRetry={() => void rules.refetch()} retrying={rules.isFetching} testId="lab-rules-error" />
         ) : !data ? (
           <Skeleton className="h-40 rounded-xl" aria-label="Loading" />
         ) : inForce.length === 0 ? (

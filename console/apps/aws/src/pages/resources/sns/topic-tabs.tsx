@@ -52,14 +52,14 @@ export function RetryTab({ t, edit, http }: TabProps & { http: number }) {
         <DataTable aria-label="Delivery retry policy" data={deliveryRows(t.effective)} columns={ROWS} rowId={(r) => r.attribute} maxHeight={520} />
         <p className="flex flex-wrap items-center gap-2 text-[13px] leading-5 text-muted-foreground">
           <Badge variant="outline" className="font-normal" data-testid="retry-applied">Applied locally</Badge>
-          {own ? "This topic's own policy is in force" : "No policy of its own: the defaults are in force"}. doze-aws retries a failed HTTP or HTTPS POST under these attributes ({http === 0 ? "none of this topic's subscriptions is one" : `${http} of this topic's subscriptions ${http === 1 ? "is" : "are"} one`}); a backoffFunction other than linear is approximated by linear. The total policy retry time for an HTTP/S endpoint cannot be greater than 3,600 seconds. A subscription can carry its own policy; a topic-level one applies to all HTTP/S subscriptions of the topic.
+          {own ? "This topic's own policy is in force" : "No policy of its own: the defaults are in force"}. doze-cloud retries a failed HTTP or HTTPS POST under these attributes ({http === 0 ? "none of this topic's subscriptions is one" : `${http} of this topic's subscriptions ${http === 1 ? "is" : "are"} one`}); a backoffFunction other than linear is approximated by linear. The total policy retry time for an HTTP/S endpoint cannot be greater than 3,600 seconds. A subscription can carry its own policy; a topic-level one applies to all HTTP/S subscriptions of the topic.
         </p>
         <p className="flex flex-wrap items-center gap-2 text-[13px] leading-5 text-muted-foreground" data-testid="retry-stored">
           <Badge variant="outline" className="font-normal">Stored, not applied</Badge>
-          <span><span className="font-mono text-[12.5px]">maxReceivesPerSecond</span> and <span className="font-mono text-[12.5px]">headerContentType</span> are kept and read back, but doze-aws does not throttle deliveries and always posts as text/plain; charset=UTF-8.</span>
+          <span><span className="font-mono text-[12.5px]">maxReceivesPerSecond</span> and <span className="font-mono text-[12.5px]">headerContentType</span> are kept and read back, but doze-cloud does not throttle deliveries and always posts as text/plain; charset=UTF-8.</span>
         </p>
       </Block>
-      <Block title="What SNS does on AWS for the endpoints this topic has" lede="Amazon SQS and AWS Lambda are AWS managed endpoints. Except for HTTP/S, you can't change Amazon SNS-defined delivery policies. doze-aws makes one synchronous attempt for them and does not follow this schedule.">
+      <Block title="What SNS does on AWS for the endpoints this topic has" lede="Amazon SQS and AWS Lambda are AWS managed endpoints. Except for HTTP/S, you can't change Amazon SNS-defined delivery policies. doze-cloud makes one synchronous attempt for them and does not follow this schedule.">
         <DataTable aria-label="AWS delivery schedule" data={AWS_SCHEDULE.map(([phase, attempts, spacing]) => ({ phase, attempts, spacing }))} columns={[{ id: "phase", header: "Phase", size: 230, accessorKey: "phase" }, { id: "attempts", header: "Attempts", size: 240, accessorKey: "attempts" }, { id: "spacing", header: "Spacing", accessorKey: "spacing" }]} rowId={(r) => r.phase} maxHeight={320} />
       </Block>
     </div>
@@ -76,10 +76,10 @@ export function LoggingTab({ t, edit }: TabProps) {
     return { protocol: name, rate: fb.rate === null ? "Not set" : `${fb.rate}%`, roles: on ? <span className="grid font-mono text-[12.5px]">{fb.success && <span>Success: {roleName(fb.success)}</span>}{fb.failure && <span>Failure: {roleName(fb.failure)}</span>}</span> : "Not set" };
   };
   const rows: LogRow[] = [
-    { protocol: "Amazon Data Firehose", rate: "", roles: "", off: "Not available in doze-aws: it needs Amazon Data Firehose, which doze-aws does not have." },
+    { protocol: "Amazon Data Firehose", rate: "", roles: "", off: "Not available in doze-cloud: it needs Amazon Data Firehose, which doze-cloud does not have." },
     row("HTTP"),
     row("Lambda"),
-    { protocol: "Platform application endpoint", rate: "", roles: "", off: "Not available in doze-aws: mobile push needs the platform push services. Messages to an application endpoint are accepted and sent nowhere." },
+    { protocol: "Platform application endpoint", rate: "", roles: "", off: "Not available in doze-cloud: mobile push needs the platform push services. Messages to an application endpoint are accepted and sent nowhere." },
     row("SQS"),
   ];
   return (
@@ -99,7 +99,7 @@ export function LoggingTab({ t, edit }: TabProps) {
           </table>
         </div>
       </Block>
-      <LocalStatus state="stored" reason="Setting a role is the switch on AWS: a success role writes one record per successful delivery, sampled by the success sample rate (0 to 100), and a failure role writes every failed attempt. doze-aws records the roles and rates and returns them; it writes no delivery logs." />
+      <LocalStatus state="stored" reason="Setting a role is the switch on AWS: a success role writes one record per successful delivery, sampled by the success sample rate (0 to 100), and a failure role writes every failed attempt. doze-cloud records the roles and rates and returns them; it writes no delivery logs." />
     </div>
   );
 }

@@ -72,7 +72,7 @@ export function CapacityEdit({ name }: OwnProps) {
               {(id) => <Input id={id} inputMode="numeric" value={w} onChange={(e) => (setWrite(e.target.value), update.reset())} className="bg-card font-mono" data-testid="capacity-write" />}
             </Field>
           </div>
-          <LocalStatus state="stored" reason="doze-aws does not meter or throttle, so these numbers are recorded and reported by DescribeTable and nothing more." />
+          <LocalStatus state="stored" reason="doze-cloud does not meter or throttle, so these numbers are recorded and reported by DescribeTable and nothing more." />
         </FormSection>
       )}
     </FormPage>
@@ -108,7 +108,7 @@ export function TtlEdit({ name }: OwnProps) {
         </Field>
       </FormSection>
       <Callout tone="info" testId="ttl-note">
-        On AWS it takes <b className="font-semibold text-bright">about an hour</b> for TTL to be on across all partitions, and an expired item is deleted some time after it expires, typically within a few days. doze-aws deletes an expired item as soon as it falls due (at the next call, or when its timer runs). A second <span className="font-mono">UpdateTimeToLive</span> that asks for the state the table is already in is refused with a <span className="font-mono">ValidationException</span> (doze-aws: <span className="font-mono">TimeToLive is already enabled</span>). TTL can be changed once an hour, so turning it off within an hour of turning it on is refused too.
+        On AWS it takes <b className="font-semibold text-bright">about an hour</b> for TTL to be on across all partitions, and an expired item is deleted some time after it expires, typically within a few days. doze-cloud deletes an expired item as soon as it falls due (at the next call, or when its timer runs). A second <span className="font-mono">UpdateTimeToLive</span> that asks for the state the table is already in is refused with a <span className="font-mono">ValidationException</span> (doze-cloud: <span className="font-mono">TimeToLive is already enabled</span>). TTL can be changed once an hour, so turning it off within an hour of turning it on is refused too.
       </Callout>
     </FormPage>
   );

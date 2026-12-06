@@ -89,7 +89,7 @@ export function TableCreate() {
           value={f.custom ? "custom" : "default"}
           onChange={(v) => set({ custom: v === "custom" })}
           options={[
-            { value: "default", title: "Default settings", description: f.custom ? undefined : "On-demand capacity and the default encryption. On AWS this option also turns on auto scaling; doze-aws has no auto scaling." },
+            { value: "default", title: "Default settings", description: f.custom ? undefined : "On-demand capacity and the default encryption. On AWS this option also turns on auto scaling; doze-cloud has no auto scaling." },
             { value: "custom", title: "Customize settings", description: f.custom ? undefined : "Choose the capacity mode, encryption and tags yourself." },
           ]}
         />
@@ -116,7 +116,7 @@ export function TableCreate() {
                 </Field>
               </div>
             )}
-            <LocalStatus state="stored" reason="doze-aws does not meter or throttle, so no request is ever refused for capacity." />
+            <LocalStatus state="stored" reason="doze-cloud does not meter or throttle, so no request is ever refused for capacity." />
           </FormSection>
           <FormSection title="Encryption at rest" description="All tables are encrypted. Choose who owns the key.">
             <RowChoice

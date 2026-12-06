@@ -31,10 +31,10 @@ test("an error's words are the server's, with its code and status", () => {
 });
 
 test("an error block says what failed, why, what to do, and offers Try again", () => {
-  const html = renderToStaticMarkup(<ErrorBlock what="The services could not be loaded" error={new ApiFailure(0, { code: "UNREACHABLE", message: "doze-aws did not answer." })} hint="Check that it is still running." onRetry={() => {}} />);
+  const html = renderToStaticMarkup(<ErrorBlock what="The services could not be loaded" error={new ApiFailure(0, { code: "UNREACHABLE", message: "doze-cloud did not answer." })} hint="Check that it is still running." onRetry={() => {}} />);
   expect(html).toContain('role="alert"');
   expect(html).toContain("The services could not be loaded");
-  expect(html).toContain("doze-aws did not answer.");
+  expect(html).toContain("doze-cloud did not answer.");
   expect(html).toContain("Check that it is still running.");
   expect(html).toContain("UNREACHABLE");
   expect(html).toContain("Try again");

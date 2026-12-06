@@ -72,7 +72,7 @@ export function SecurityCredentials({ user, access }: { user: string; access: Us
       {keys.length > 1 && <p className="text-[13px] text-muted-foreground" data-testid="keys-choose">Choose a key to use Actions on it{key ? <>: <span className="font-mono">{key.AccessKeyId}</span> is chosen</> : null}.</p>}
       {update.error && <Alert tone="bad" title={`UpdateAccessKey was refused`} testId="key-refused">{update.error.message}</Alert>}
       <Note testId="rotate-note">
-        To rotate a key, create a second one, move the workload to it{client ? <> (<span className="font-mono">{client}</span> uses this one)</> : null}, then deactivate the first and, once nothing breaks, delete it. <span className="dim">AWS allows two access keys per user, and so does doze-aws: a third is refused with LimitExceeded.</span>
+        To rotate a key, create a second one, move the workload to it{client ? <> (<span className="font-mono">{client}</span> uses this one)</> : null}, then deactivate the first and, once nothing breaks, delete it. <span className="dim">AWS allows two access keys per user, and so does doze-cloud: a third is refused with LimitExceeded.</span>
       </Note>
       <Dialog open={deleting !== null} onOpenChange={(o) => { if (!o) { setDeleting(null); remove.reset(); } }}>
         <DialogContent className="sm:max-w-[560px]" data-testid="key-delete-dialog">

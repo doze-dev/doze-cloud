@@ -8,7 +8,7 @@ import { ago, clientName, who } from "../../people";
 import { Card, CardSkeleton, CopyRow } from "../card";
 import { addressLabel } from "./address";
 
-const HINT = "Check that doze-aws is still running, then try again. Nothing was changed.";
+const HINT = "Check that doze-cloud is still running, then try again. Nothing was changed.";
 
 /** Where your app connects: the address, and the same as an environment variable. */
 export function WhereCard({ a }: { a: About | undefined }) {
@@ -73,7 +73,7 @@ export function ConnectedCard({ home, now, endpoint }: { endpoint?: string; home
           <div className="mt-1">
             <StatusDot tone="idle">Waiting for the first call</StatusDot>
           </div>
-          <p className="mt-2 text-[13px] text-muted-foreground">Nothing has called since doze-aws started. This turns over by itself when a call arrives.</p>
+          <p className="mt-2 text-[13px] text-muted-foreground">Nothing has called since doze-cloud started. This turns over by itself when a call arrives.</p>
         </div>
       )}
       <div className="mt-4 border-t pt-4 text-[13.5px]">

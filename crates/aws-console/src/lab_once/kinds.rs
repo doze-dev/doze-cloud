@@ -78,7 +78,7 @@ impl KindDef {
             return peers
                 .rests()
                 .is_none()
-                .then(|| "This doze-aws was not given the register of its services.".to_owned());
+                .then(|| "This doze-cloud was not given the register of its services.".to_owned());
         };
         let title = s
             .facts

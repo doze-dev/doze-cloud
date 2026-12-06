@@ -56,7 +56,7 @@ export function PresignDialog({ name, objectKey, versionId, open, onClose }: { n
             <Input id="presign-amount" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="numeric" className="w-28 font-mono" data-testid="presign-amount" />
             <select value={unit} onChange={(e) => setUnit(e.target.value as keyof typeof UNITS)} className="h-9 rounded-md border bg-card px-3 text-[14px]" aria-label="Unit" data-testid="presign-unit"><option value="minutes">minutes</option><option value="hours">hours</option></select>
           </div>
-          <p className="text-[13px] text-muted-foreground">When you use the console, the maximum expiration time for a presigned URL is 12 hours from the time of creation. Expiry is enforced here; {about.data?.auth === "verify" ? "this doze-aws verifies signatures, and the console holds no access key it issued, so the link will be refused." : "the signature itself is not verified, because this doze-aws trusts every key."} When the URL is created it is copied to your clipboard, and a button copies it again.</p>
+          <p className="text-[13px] text-muted-foreground">When you use the console, the maximum expiration time for a presigned URL is 12 hours from the time of creation. Expiry is enforced here; {about.data?.auth === "verify" ? "this doze-cloud verifies signatures, and the console holds no access key it issued, so the link will be refused." : "the signature itself is not verified, because this doze-cloud trusts every key."} When the URL is created it is copied to your clipboard, and a button copies it again.</p>
         </div>
         {said && <Alert tone="bad" title={`The link was not made: ${said.code?.split(" · ")[0]}`}>{said.message}</Alert>}
         {make.data && (

@@ -26,7 +26,7 @@ export function PermissionsTab({ doc, version, aws }: { doc: Doc; version: strin
     { id: "resource", header: "Resource", accessorFn: (r) => r.resource, cell: (c) => <Breakable text={c.row.original.resource} className="block whitespace-normal" /> },
   ];
   return (
-    <Card title="Policy summary" lede={`The default version, ${version}.${aws ? " doze-aws makes this document from the policy's name." : ""}`} actions={<Segmented value={view} onChange={(v) => v && setView(v)} label="Show the policy as" options={[{ value: "summary", label: "Summary" }, { value: "json", label: "JSON" }]} testId="policy-view" />} testId="summary-card">
+    <Card title="Policy summary" lede={`The default version, ${version}.${aws ? " doze-cloud makes this document from the policy's name." : ""}`} actions={<Segmented value={view} onChange={(v) => v && setView(v)} label="Show the policy as" options={[{ value: "summary", label: "Summary" }, { value: "json", label: "JSON" }]} testId="policy-view" />} testId="summary-card">
       {view === "json" ? <CodeBlock text={pretty} wrap={false} testId="policy-json" json /> : <DataTable aria-label="Permissions" data={permissions(doc)} columns={columns} rowId={(r) => `${r.service}|${r.actions}|${r.resource}`} maxHeight={420} empty="This policy grants nothing: it has no Allow statement." />}
     </Card>
   );

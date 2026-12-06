@@ -93,7 +93,7 @@ describe("the Live tape", () => {
     expect(seqs(t)).toEqual([41, 40, 2, 1]);
   });
 
-  test("a restart of doze-aws drops the old run's calls", () => {
+  test("a restart of doze-cloud drops the old run's calls", () => {
     const old = reduce(reduce(loaded([10, 11, 12]), { type: "pause" }), { type: "calls", page: page([13]) });
     const t = reduce(old, { type: "ready", ready: { cursor: "9.0", reset: true } });
     expect(seqs(t)).toEqual([]);

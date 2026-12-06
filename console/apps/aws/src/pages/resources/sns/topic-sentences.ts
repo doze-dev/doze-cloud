@@ -14,7 +14,7 @@ const join = (parts: Part[][], last: string): Part[] => parts.flatMap((p, i) => 
 function who(s: SubRow): Part[] {
   const name = endpointName(s.protocol, s.endpoint);
   const state = s.pending ? (s.protocol === "email" || s.protocol === "email-json" ? null : " waits for its confirmation") : " is confirmed";
-  if (s.protocol === "email" || s.protocol === "email-json") return [b(s.endpoint), s.pending ? " is stored and stays pending because doze-aws sends no email" : " is confirmed"];
+  if (s.protocol === "email" || s.protocol === "email-json") return [b(s.endpoint), s.pending ? " is stored and stays pending because doze-cloud sends no email" : " is confirmed"];
   const noun = s.protocol === "lambda" ? "the Lambda function " : s.protocol === "sqs" ? "the queue " : "the webhook ";
   return [noun, b(name), state ?? ""];
 }

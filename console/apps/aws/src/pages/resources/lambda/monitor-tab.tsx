@@ -75,7 +75,7 @@ export function MonitorTab({ d }: { d: ResourceDetail }) {
           </div>
         )}
         <p className="mt-4 max-w-[46rem] border-l-2 pl-3.5 text-[13px] leading-5 text-foreground" data-testid="metrics-words">
-          doze-aws publishes these four metrics to the <span className="font-mono">AWS/Lambda</span> namespace, by function name, and ConcurrentExecutions beside them (read it by Maximum).{" "}
+          doze-cloud publishes these four metrics to the <span className="font-mono">AWS/Lambda</span> namespace, by function name, and ConcurrentExecutions beside them (read it by Maximum).{" "}
           <span className="text-muted-foreground">Other Lambda metrics, such as DestinationDeliveryFailures, are not published. Throttles has data only once a call has been throttled.</span>
         </p>
       </div>

@@ -109,7 +109,7 @@ export function ObjectCopy({ name, search }: OwnProps) {
         <div className="grid gap-1" data-testid="destination-type">
           <span className="text-[14px] font-medium text-bright">Destination type</span>
           <span className="text-[14px] text-foreground">General purpose bucket</span>
-          <p className="text-[13px] text-muted-foreground">Not available in doze-aws: directory buckets are an express-zone feature, so this is the only destination type.</p>
+          <p className="text-[13px] text-muted-foreground">Not available in doze-cloud: directory buckets are an express-zone feature, so this is the only destination type.</p>
         </div>
         {mode === "rename" ? (
           <Field label="New name">{(id) => <Input id={id} value={newName} onChange={(e) => setNewName(e.target.value)} className="font-mono" data-testid="rename-name" />}</Field>

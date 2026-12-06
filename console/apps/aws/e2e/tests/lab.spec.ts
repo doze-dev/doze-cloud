@@ -38,7 +38,7 @@ test("the tabs are in the address, a reload keeps the tab, and the keyboard goes
 test("Rehearse has the six rule rehearsals, the error of one's choosing and the five forced events, each with what it stands for in production", async ({ page }) => {
   await open(page, "/lab", "Lab");
   await expect(page.getByText("Not built yet")).toHaveCount(0);
-  await expect(page.getByText("Needs a newer doze-aws")).toHaveCount(0);
+  await expect(page.getByText("Needs a newer doze-cloud")).toHaveCount(0);
   await expect(page.getByTestId("rehearsal-cards").getByRole("article")).toHaveCount(7);
   await expect(page.getByTestId("rehearsal-custom")).toContainText("In production:");
   await expect(page.getByTestId("rehearsal-custom").getByTestId("rule-start")).toBeEnabled();

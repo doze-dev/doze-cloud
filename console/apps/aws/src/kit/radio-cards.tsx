@@ -2,7 +2,7 @@ import { RadioGroup, RadioGroupItem } from "@doze/ui/components/ui/radio-group";
 import { Label } from "@doze/ui/components/ui/label";
 import { cn } from "@doze/ui/lib/utils";
 
-export type RadioCard<T extends string> = { value: T; title: React.ReactNode; body?: React.ReactNode; /** Drawn, greyed, and not chosen: a choice doze-aws does not have (`body` says why). */ disabled?: boolean };
+export type RadioCard<T extends string> = { value: T; title: React.ReactNode; body?: React.ReactNode; /** Drawn, greyed, and not chosen: a choice doze-cloud does not have (`body` says why). */ disabled?: boolean };
 
 /** Choices as cards side by side, each with a title and what it means: the board's radio cards (a log class, a capacity mode). The
  * card chosen is outlined; the radio inside is the control, so it is a radio group to a keyboard and a reader. */

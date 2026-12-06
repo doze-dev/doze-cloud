@@ -105,7 +105,7 @@ async fn an_s3_error_the_model_lists_is_answered_in_s3s_xml_with_the_models_404(
     assert_eq!(a.status, Some(404), "{}", a.text());
     let xml = a.text();
     assert!(xml.contains("<Code>NoSuchKey</Code>"), "{xml}");
-    assert!(xml.contains("made by doze-aws Lab rule"), "{xml}");
+    assert!(xml.contains("made by doze-cloud Lab rule"), "{xml}");
     assert!(a.head.contains("server: amazons3"), "{}", a.head);
     w.stop().await;
 }

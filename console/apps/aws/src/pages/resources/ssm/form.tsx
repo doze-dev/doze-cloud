@@ -119,14 +119,14 @@ export function ParameterForm({ d }: { d?: ResourceDetail }) {
         <div className="grid gap-2">
           <span className="text-[14px] leading-none font-medium text-bright">Parameter tier</span>
           <RadioCards name="tier" label="Parameter tier" value={f.tier} onChange={(tier) => set({ tier })} options={TIERS} />
-          <RuleHelp>On AWS, Standard holds values up to <b>4 KB</b> and Advanced up to <b>8 KB</b>, and an Advanced parameter can never go back to Standard. doze-aws holds to those sizes.</RuleHelp>
+          <RuleHelp>On AWS, Standard holds values up to <b>4 KB</b> and Advanced up to <b>8 KB</b>, and an Advanced parameter can never go back to Standard. doze-cloud holds to those sizes.</RuleHelp>
         </div>
         {!editing && <div className="grid gap-2">
           <span className="text-[14px] leading-none font-medium text-bright">Type</span>
           <RadioCards name="type" label="Type" value={f.type} onChange={(type) => set({ type })} disabled={editing} className="sm:grid-cols-3" options={TYPES} />
-          <RuleHelp>Only the value of a SecureString is encrypted; the name, description and other properties are not. doze-aws seals the value with the KMS key below. The type can&apos;t be changed afterwards in the console.</RuleHelp>
+          <RuleHelp>Only the value of a SecureString is encrypted; the name, description and other properties are not. doze-cloud seals the value with the KMS key below. The type can&apos;t be changed afterwards in the console.</RuleHelp>
         </div>}
-        {!editing && <Field label="Data type" help={<>The default, <b>text</b>, checks nothing. <span className="font-mono">aws:ec2:image</span> says the value is an AMI ID; on AWS the value is then validated, and doze-aws keeps the data type without checking it.</>}>
+        {!editing && <Field label="Data type" help={<>The default, <b>text</b>, checks nothing. <span className="font-mono">aws:ec2:image</span> says the value is an AMI ID; on AWS the value is then validated, and doze-cloud keeps the data type without checking it.</>}>
           {(id) => (
             <Select value={f.dataType} onValueChange={(dataType) => set({ dataType: dataType as DataType })}>
               <SelectTrigger id={id} className="w-56 bg-card font-mono" data-testid="parameter-datatype"><SelectValue /></SelectTrigger>
@@ -134,7 +134,7 @@ export function ParameterForm({ d }: { d?: ResourceDetail }) {
             </Select>
           )}
         </Field>}
-        {!editing && <Field label="KMS Key ID" optional={f.type !== "SecureString"} help={<>A key id, key ARN, alias name or alias ARN; an alias is written with the <span className="font-mono">alias/</span> prefix. Left empty, AWS uses <span className="font-mono">alias/aws/ssm</span>. {f.type === "SecureString" ? "doze-aws seals the value with this key, through KMS, so the key must exist and be enabled." : "It applies to a SecureString only."}</>}>
+        {!editing && <Field label="KMS Key ID" optional={f.type !== "SecureString"} help={<>A key id, key ARN, alias name or alias ARN; an alias is written with the <span className="font-mono">alias/</span> prefix. Left empty, AWS uses <span className="font-mono">alias/aws/ssm</span>. {f.type === "SecureString" ? "doze-cloud seals the value with this key, through KMS, so the key must exist and be enabled." : "It applies to a SecureString only."}</>}>
           {(id) => <KeyAliasPicker id={id} value={f.type === "SecureString" ? f.key : null} onChange={(key) => set({ key })} defaultLabel="aws/ssm" />}
         </Field>}
         <Field label="Value" error={tried ? (problems.value ?? undefined) : undefined} help={<>On AWS a value is limited to <b>4 KB</b> on Standard and <b>8 KB</b> on Advanced, and can&apos;t contain <span className="font-mono">{"{{ }}"}</span> or <span className="font-mono">{"{{ssm:name}}"}</span>. This one is {new TextEncoder().encode(f.value).length.toLocaleString("en-US")} characters.</>} hint={secureEdit ? (shown && current.isError ? "The decrypted value could not be read. Saving needs it: try the switch again." : shown && !loaded ? "Reading the value with GetParameter and WithDecryption…" : loaded ? "Decrypted for this form by a GetParameter call from the console, which is in Recent calls; saving makes a new version with what is here." : "A SecureString opens masked, as the encrypted text GetParameter returns without decryption. The value can be changed only after Show decrypted value, which reads it open and puts that call in Recent calls. It can't be saved before: the encrypted text would become the new value.") : undefined} testId="field-value">

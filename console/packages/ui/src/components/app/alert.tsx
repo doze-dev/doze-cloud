@@ -42,7 +42,7 @@ export function errorWords(error: unknown): { message: string; code?: string } {
 
 /** A fetch that failed, said where its data would have been: what could not be had (`what`, a whole sentence), the server's
  * own words and code, what to do about it (`hint`), and Try again. Never a blank place. */
-export function ErrorBlock({ what, error, hint, onRetry, retrying = false, className, testId = "error-block" }: { /** `The services could not be loaded`. */ what: string; error: unknown; /** What the person can do (`Check that doze-aws is still running.`). */ hint?: React.ReactNode; onRetry?: () => void; retrying?: boolean; className?: string; testId?: string }) {
+export function ErrorBlock({ what, error, hint, onRetry, retrying = false, className, testId = "error-block" }: { /** `The services could not be loaded`. */ what: string; error: unknown; /** What the person can do (`Check that doze-cloud is still running.`). */ hint?: React.ReactNode; onRetry?: () => void; retrying?: boolean; className?: string; testId?: string }) {
   const { message, code } = errorWords(error);
   return (
     <Alert

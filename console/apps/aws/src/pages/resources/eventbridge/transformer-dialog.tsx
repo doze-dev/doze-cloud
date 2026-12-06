@@ -41,7 +41,7 @@ export function TransformerDialog({ open, onOpenChange, paths, template, target,
         <div className="grid gap-1.5">
           <Label>Sample event</Label>
           <Segmented<"aws" | "own"> label="Sample event type" value={kind} onChange={(k) => { setKind(k); setSample(k === "aws" ? SAMPLE_AWS : SAMPLE_OWN); setOut(null); }} options={[{ value: "aws", label: "AWS events" }, { value: "own", label: "Enter your own" }]} className="w-fit" testId="transformer-kind" />
-          <p className="text-[12.5px] text-muted-foreground">EventBridge partner events are not available in doze-aws.</p>
+          <p className="text-[12.5px] text-muted-foreground">EventBridge partner events are not available in doze-cloud.</p>
         </div>
         <JsonBox value={sample} onChange={(v) => { setSample(v); setOut(null); }} label="Sample event" hideLabel rows={8} testId="transformer-sample" />
         <JsonBox value={p} onChange={(v) => { setP(v); setOut(null); }} label="Input path" rows={5} testId="transformer-paths" />

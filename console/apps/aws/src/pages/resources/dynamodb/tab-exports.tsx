@@ -56,7 +56,7 @@ export function ExportsTab({ t }: { t: TableInfo }) {
             ]}
           />
           <Said>
-            A table whose stream is on can be read by a Lambda function through an event source mapping. AWS keeps stream records for 24 hours; doze-aws does the same.
+            A table whose stream is on can be read by a Lambda function through an event source mapping. AWS keeps stream records for 24 hours; doze-cloud does the same.
           </Said>
         </div>
       </Card>

@@ -109,7 +109,7 @@ export function actionOf(arn: string): Action {
     const name = rest[1] ?? rest[0] ?? arn;
     return { arn, kind: "lambda", name, text: `Run the Lambda function ${name}` };
   }
-  return { arn, kind: "other", name: arn, text: "Run an action doze-aws stores and does not deliver" };
+  return { arn, kind: "other", name: arn, text: "Run an action doze-cloud stores and does not deliver" };
 }
 
 export const STATES = ["ALARM", "OK", "INSUFFICIENT_DATA"] as const;

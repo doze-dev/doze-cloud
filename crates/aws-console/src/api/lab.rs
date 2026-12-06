@@ -119,7 +119,7 @@ fn find(
         Some(_) => Err(Box::new(error(
             StatusCode::NOT_FOUND,
             "NOT_BUILT",
-            &format!("{target} {operation} is in AWS's model and not built in doze-aws."),
+            &format!("{target} {operation} is in AWS's model and not built in doze-cloud."),
         ))),
         None => Err(Box::new(error(
             StatusCode::NOT_FOUND,

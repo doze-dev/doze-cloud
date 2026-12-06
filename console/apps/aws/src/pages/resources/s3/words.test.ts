@@ -70,7 +70,7 @@ test("a storage class is named as the AWS console names it", () => {
 });
 
 test("the first enabling of versioning is explained, and said not to apply to a bucket that had it already", () => {
-  expect(firstEnableWords("b", undefined)).toContain("up to 15 minutes to reach every part of S3; until then a GET for a new object may return 404 NoSuchKey, so wait before writing or deleting. In doze-aws it applies at once");
+  expect(firstEnableWords("b", undefined)).toContain("up to 15 minutes to reach every part of S3; until then a GET for a new object may return 404 NoSuchKey, so wait before writing or deleting. In doze-cloud it applies at once");
   expect(firstEnableWords("product-images", "Enabled")).toContain("product-images has had versioning enabled already, so this does not apply.");
 });
 

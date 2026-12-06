@@ -81,7 +81,7 @@ export function GroupCreate() {
         {userNames.length === 0 ? <p className="text-[13.5px] text-muted-foreground" data-testid="no-users">There are no users yet: members can be added later.</p> : <SelectableTable aria-label="Users" data={userNames.map((n) => ({ name: n }))} columns={userColumns} rowId={(r) => r.name} selected={users} onSelectedChange={setUsers} noun="user" selectedLabel={(c) => `${c} selected`} hint="Select one or more users." maxHeight={300} />}
       </FormSection>
       <FormSection title="Permissions policies" description="Select the policies that apply to every member of the group." testId="section-policies">
-        <PolicyChooser value={policies} onChange={setPolicies} footnote={<p className="max-w-[46rem] text-[13.5px] leading-[21px] text-muted-foreground" data-testid="policy-note">IAM lists a customer managed policy always, and an AWS managed one once something has it attached. The other AWS managed names shown are ones doze-aws makes a document for when they are attached by ARN, so they are offered here without having been listed.</p>} />
+        <PolicyChooser value={policies} onChange={setPolicies} footnote={<p className="max-w-[46rem] text-[13.5px] leading-[21px] text-muted-foreground" data-testid="policy-note">IAM lists a customer managed policy always, and an AWS managed one once something has it attached. The other AWS managed names shown are ones doze-cloud makes a document for when they are attached by ARN, so they are offered here without having been listed.</p>} />
       </FormSection>
     </FormPage>
   );

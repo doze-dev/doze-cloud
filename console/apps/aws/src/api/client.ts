@@ -4,7 +4,7 @@ import { createApi } from "@doze/ui/lib/api";
 import { deletedBy, forget } from "../shell/pins";
 import { regionHeader } from "./region";
 
-export const UNREACHABLE = "doze-aws did not answer. Is it still running?";
+export const UNREACHABLE = "doze-cloud did not answer. Is it still running?";
 
 export const client = createApi({
   unreachable: UNREACHABLE,

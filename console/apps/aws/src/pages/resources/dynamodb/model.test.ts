@@ -65,7 +65,7 @@ describe("the list of tables", () => {
   });
 
   test("the sentence counts the items and names the ticked table", () => {
-    expect(listSentence(rows, "us-east-1", "deliveries")).toBe("2 tables in us-east-1 hold about 322 items. deliveries is ticked. On AWS an item count is refreshed about every six hours; doze-aws counts live.");
+    expect(listSentence(rows, "us-east-1", "deliveries")).toBe("2 tables in us-east-1 hold about 322 items. deliveries is ticked. On AWS an item count is refreshed about every six hours; doze-cloud counts live.");
     expect(listSentence(rows.slice(0, 1), "us-east-1", null)).toStartWith("1 table in us-east-1 holds about 318 items.");
   });
 });

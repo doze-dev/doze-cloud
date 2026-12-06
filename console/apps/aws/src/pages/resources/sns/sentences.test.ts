@@ -13,7 +13,7 @@ test("the topics sentence counts, says what waits and where, and the last publis
 });
 
 test("the subscriptions sentence says each pending one's reason", () => {
-  expect(plain(subscriptionsSentence(subs))).toBe("7 subscriptions, 5 confirmed and 2 pending, both on alerts: the webhook http://127.0.0.1:9000/in is waiting for its confirmation, and ops@market.example is stored and stays pending because doze-aws sends no email.");
+  expect(plain(subscriptionsSentence(subs))).toBe("7 subscriptions, 5 confirmed and 2 pending, both on alerts: the webhook http://127.0.0.1:9000/in is waiting for its confirmation, and ops@market.example is stored and stays pending because doze-cloud sends no email.");
   expect(plain(subscriptionsSentence([row({}), row({})]))).toBe("2 subscriptions, all confirmed.");
 });
 

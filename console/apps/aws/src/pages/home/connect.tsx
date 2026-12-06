@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@doze/ui/components/ui
 import { useUrlParam } from "@doze/ui/hooks/use-url-param";
 import { useAbout } from "../../api/queries";
 import { useArrivals } from "../../api/spaces";
+import { overviewSub } from "./address";
 import { CardSkeleton } from "../card";
 import { Code } from "./connect-code";
 import { Overview } from "./connect-overview";
@@ -13,9 +14,10 @@ import { ByService } from "./connect-services";
 type Tab = "overview" | "code" | "services";
 const TABS: readonly Tab[] = ["overview", "code", "services"];
 
-/** What the page says of itself on each tab: the board's subtitle (one address here, so no `.doze name`), and the crumb that names the tab. */
+/** What the page says of itself on each tab: the board's subtitle, and the crumb that names the tab. Overview's subtitle depends on
+ * the address (`overviewSub`); the one here is said until the address is known. */
 export const TAB_WORDS: Record<Tab, { sub: string; crumb: string | null }> = {
-  overview: { sub: "Point an AWS SDK or the AWS CLI at this doze-aws. Running on its own it has one address, and that one address serves every service.", crumb: null },
+  overview: { sub: "Point an AWS SDK or the AWS CLI at this doze-cloud. One address serves every service.", crumb: null },
   code: { sub: "The same call, list the queues, from each client.", crumb: "Code" },
   services: { sub: "Where each service answers, on IP and port.", crumb: "By service" },
 };
@@ -38,7 +40,7 @@ export function ConnectPage() {
       <PageHeader
         title="Connect your app"
         crumbs={[{ label: "Home", to: "/" }, { label: "Connect your app", to: words.crumb ? "/connect" : "" }, ...(words.crumb ? [{ label: words.crumb, to: "" }] : [])]}
-        sub={words.sub}
+        sub={tab === "overview" && a ? overviewSub(a.endpoint) : words.sub}
       />
       {!a ? (
         <CardSkeleton rows={4} />

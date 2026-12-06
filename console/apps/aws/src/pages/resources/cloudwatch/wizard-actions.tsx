@@ -121,9 +121,9 @@ export function ActionsStep(p: Props) {
         <div><Button type="button" variant="outline" className="bg-card" onClick={() => set({ notify: [...d.notify, { id: nextId(), state: "ALARM", via: "lambda", arn: "", name: "" }] })} data-testid="lambda-add"><PlusIcon /> Add Lambda action</Button></div>
         <p className="text-[13px] text-muted-foreground">Name or ARN of the function, and optionally a version.</p>
         <div className="flex flex-wrap gap-2 border-t pt-5">
-          {OFF.map((label) => <Button key={label} type="button" variant="outline" className="bg-card" disabled title="Not available in doze-aws">{label}</Button>)}
+          {OFF.map((label) => <Button key={label} type="button" variant="outline" className="bg-card" disabled title="Not available in doze-cloud">{label}</Button>)}
         </div>
-        <p className="text-[13px] leading-5 text-muted-foreground" data-testid="actions-off-reason"><b className="font-semibold text-foreground">Not available in doze-aws:</b> alarm actions are delivered to SNS topics and Lambda functions only; an action it cannot deliver would look wired up and do nothing.</p>
+        <p className="text-[13px] leading-5 text-muted-foreground" data-testid="actions-off-reason"><b className="font-semibold text-foreground">Not available in doze-cloud:</b> alarm actions are delivered to SNS topics and Lambda functions only; an action it cannot deliver would look wired up and do nothing.</p>
       </FormSection>
     </>
   );

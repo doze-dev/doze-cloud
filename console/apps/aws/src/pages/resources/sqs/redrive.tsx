@@ -41,7 +41,7 @@ export function SqsRedrive({ d, q, back, done }: SubProps) {
       crumbs={resourceCrumbs(d)}
       request={{ service: "sqs", operation: "StartMessageMoveTask", input }}
       refusal={refused}
-      callNote={<>{where === "source" ? "No DestinationArn, so each message returns to its original source queue." : "A DestinationArn, so every message goes there."} {rate === "system" ? "No rate, so it moves at the system's pace (doze-aws moves 500 a second)." : `At most ${per || "?"} messages a second.`}</>}
+      callNote={<>{where === "source" ? "No DestinationArn, so each message returns to its original source queue." : "A DestinationArn, so every message goes there."} {rate === "system" ? "No rate, so it moves at the system's pace (doze-cloud moves 500 a second)." : `At most ${per || "?"} messages a second.`}</>}
       banner={refused ? <Alert tone="bad" title="The redrive was not started." testId="redrive-refused">{refused.code}: {refused.message}</Alert> : undefined}
       submitLabel="Redrive messages"
       pending={start.isPending}
@@ -79,7 +79,7 @@ export function SqsRedrive({ d, q, back, done }: SubProps) {
       </FormSection>
       <FormSection title="Velocity control settings">
         <RadioGroup value={rate} onValueChange={(v) => setRate(v as "system" | "custom")} className="grid gap-2" aria-label="Velocity">
-          {[["system", "System optimized", "Redrive at the maximum number of messages per second. AWS tunes the rate to the backlog; doze-aws moves 500 a second."], ["custom", "Custom max velocity", `Redrive at a rate you set. The most allowed is ${MAX_RATE} messages per second.`]].map(([v, title, text]) => (
+          {[["system", "System optimized", "Redrive at the maximum number of messages per second. AWS tunes the rate to the backlog; doze-cloud moves 500 a second."], ["custom", "Custom max velocity", `Redrive at a rate you set. The most allowed is ${MAX_RATE} messages per second.`]].map(([v, title, text]) => (
             <Label key={v} htmlFor={`rate-${v}`} className="flex cursor-pointer items-start gap-3 rounded-xl border bg-card p-3.5 font-normal leading-5 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-pick/40">
               <RadioGroupItem id={`rate-${v}`} value={v!} className="mt-0.5" data-testid={`rate-${v}`} />
               <span className="grid gap-0.5"><span className="font-medium text-bright">{title}</span><span className="text-[13px] text-muted-foreground">{text}</span></span>
@@ -92,7 +92,7 @@ export function SqsRedrive({ d, q, back, done }: SubProps) {
           )}
         </Field>
         <Callout tone="warn" lead="Before you start." testId="redrive-before"> You can't filter or change messages while redriving. Only one task can run on a queue at a time, and what a task has moved stays moved if you cancel it.</Callout>
-        <Callout tone="note" testId="redrive-iam">On AWS the caller needs sqs:StartMessageMoveTask, sqs:ReceiveMessage, sqs:DeleteMessage and sqs:GetQueueAttributes on the dead-letter queue, and sqs:SendMessage on the destination queue. doze-aws consults IAM according to its mode: soft (the default) records a missing permission and enforce refuses.</Callout>
+        <Callout tone="note" testId="redrive-iam">On AWS the caller needs sqs:StartMessageMoveTask, sqs:ReceiveMessage, sqs:DeleteMessage and sqs:GetQueueAttributes on the dead-letter queue, and sqs:SendMessage on the destination queue. doze-cloud consults IAM according to its mode: soft (the default) records a missing permission and enforce refuses.</Callout>
       </FormSection>
     </FormPage>
   );

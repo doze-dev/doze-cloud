@@ -90,7 +90,7 @@ export function MethodCreate({ api, apiName, resource, crumbs, onClose }: { api:
             { value: "lambda", title: "Lambda function", body: "Run a Lambda function." },
             { value: "http", title: "HTTP", body: "Forward to an HTTP endpoint." },
             { value: "mock", title: "Mock", body: "Answer from API Gateway itself." },
-            { value: "aws", title: "AWS service", body: "Call an action of a service doze-aws runs." },
+            { value: "aws", title: "AWS service", body: "Call an action of a service doze-cloud runs." },
           ]} />
         </div>
         {(lambda || f.kind === "http") && (
@@ -98,12 +98,12 @@ export function MethodCreate({ api, apiName, resource, crumbs, onClose }: { api:
             <Switch id="proxy" checked={f.proxy} onCheckedChange={(proxy) => set({ proxy })} className="mt-0.5" data-testid="method-proxy" />
             <div className="grid gap-0.5">
               <Label htmlFor="proxy">{lambda ? "Lambda proxy integration" : "HTTP proxy integration"}</Label>
-              <p className="text-[13px] text-muted-foreground">{lambda ? <>API Gateway passes the incoming request from the client straight to the function, and the function builds the whole response. With the toggle off, the request and response go through mapping templates (Velocity), which doze-aws runs.</> : <>API Gateway passes the request to the endpoint as it is and returns the endpoint&apos;s answer. With the toggle off, the request and response go through mapping templates.</>}</p>
+              <p className="text-[13px] text-muted-foreground">{lambda ? <>API Gateway passes the incoming request from the client straight to the function, and the function builds the whole response. With the toggle off, the request and response go through mapping templates (Velocity), which doze-cloud runs.</> : <>API Gateway passes the request to the endpoint as it is and returns the endpoint&apos;s answer. With the toggle off, the request and response go through mapping templates.</>}</p>
             </div>
           </div>
         )}
         {lambda && (
-          <Field label="Lambda function" error={tried && !f.fn ? "Choose the Lambda function." : undefined} hint={<>The function&apos;s name, in {where.region}.{sentence && <> <Emphasis text={sentence} names={[f.fn ?? ""]} /></>} On AWS, API Gateway must be allowed to invoke it. doze-aws does not check that permission.</>}>
+          <Field label="Lambda function" error={tried && !f.fn ? "Choose the Lambda function." : undefined} hint={<>The function&apos;s name, in {where.region}.{sentence && <> <Emphasis text={sentence} names={[f.fn ?? ""]} /></>} On AWS, API Gateway must be allowed to invoke it. doze-cloud does not check that permission.</>}>
             {(id) => <FunctionPicker id={id} by="name" value={f.fn} onChange={(fn) => set({ fn })} />}
           </Field>
         )}

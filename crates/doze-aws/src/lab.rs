@@ -72,7 +72,7 @@ pub(crate) fn plan(
     };
     if plainly && !asked {
         return Ok(off(
-            "The Lab is off: doze-aws was started with --lab=false.".to_owned(),
+            "The Lab is off: doze-cloud was started with --lab=false.".to_owned(),
             Vec::new(),
         ));
     }

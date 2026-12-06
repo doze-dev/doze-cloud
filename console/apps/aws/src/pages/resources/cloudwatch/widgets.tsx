@@ -127,7 +127,7 @@ export function Widgets({ widgets, range, alarms, onRemove }: { widgets: readonl
         return (
           <div key={p.index} className="flex min-w-0 flex-col md:[grid-column:var(--c)] md:[grid-row:var(--r)]" style={{ "--c": `${p.x + 1} / span ${p.w}`, "--r": `${p.y + 1} / span ${p.h}`, minHeight: px(p) } as React.CSSProperties}>
             <Frame {...frame}>
-              {w.type === "metric" ? <MetricWidget w={w} range={range} height={px(p)} /> : w.type === "alarm" ? <AlarmWidget w={w} alarms={alarms} /> : w.type === "text" ? <Markdown source={split ? split.rest : (prop<string>(w, "markdown") ?? "")} /> : <p className="text-[13.5px] text-muted-foreground" data-testid="widget-unknown">doze-aws keeps this <span className="font-mono">{w.type ?? "widget"}</span> widget in the body; the console does not draw this type.</p>}
+              {w.type === "metric" ? <MetricWidget w={w} range={range} height={px(p)} /> : w.type === "alarm" ? <AlarmWidget w={w} alarms={alarms} /> : w.type === "text" ? <Markdown source={split ? split.rest : (prop<string>(w, "markdown") ?? "")} /> : <p className="text-[13.5px] text-muted-foreground" data-testid="widget-unknown">doze-cloud keeps this <span className="font-mono">{w.type ?? "widget"}</span> widget in the body; the console does not draw this type.</p>}
             </Frame>
           </div>
         );

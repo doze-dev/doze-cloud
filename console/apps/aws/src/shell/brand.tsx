@@ -8,5 +8,5 @@ export function Logo({ size, className }: { size: number; className?: string }) 
 
 /** The name as the boards write it: `doze-aws`, in the text face, semibold. */
 export function Wordmark({ className }: { className?: string }) {
-  return <span className={cn("font-display font-semibold tracking-[-0.01em] whitespace-nowrap text-bright", className)}>doze-aws</span>;
+  return <span className={cn("font-display font-semibold tracking-[-0.01em] whitespace-nowrap text-bright", className)}>doze-cloud</span>;
 }

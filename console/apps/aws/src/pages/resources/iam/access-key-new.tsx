@@ -94,7 +94,7 @@ export function AccessKeyNew({ user }: { user: string }) {
       {step === 0 && (
         <FormSection title="Use case" description="IAM's CreateAccessKey takes no use case: this is advice, and nothing here is sent.">
           <CardChoice name="use" value={use} onChange={setUse} options={USES} className="sm:grid-cols-1" />
-          <Note>Alternatives to a long-term key: a role your workload assumes for short-lived credentials (<span className="font-mono">sts AssumeRole</span>), or an environment where the SDK finds credentials for you. Access keys are the right tool for a local app or script, which is what doze-aws is for.</Note>
+          <Note>Alternatives to a long-term key: a role your workload assumes for short-lived credentials (<span className="font-mono">sts AssumeRole</span>), or an environment where the SDK finds credentials for you. Access keys are the right tool for a local app or script, which is what doze-cloud is for.</Note>
         </FormSection>
       )}
       {step === 1 && (

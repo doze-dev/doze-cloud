@@ -78,7 +78,7 @@ test("System: a service is a descriptor: its list says its columns and a sentenc
   await shot(page, "System");
 });
 
-test("Scope: what doze-aws cannot do is said in a form, on the resource, on the wire, and in Needs a look", async ({ page }) => {
+test("Scope: what doze-cloud cannot do is said in a form, on the resource, on the wire, and in Needs a look", async ({ page }) => {
   // 1. In a form: the options that cannot work stay, disabled, with why.
   await go(page, "/resources/sns/subscriptions?create=yes", /Create subscription/);
   const list = page.getByTestId("protocol-list");
@@ -87,18 +87,18 @@ test("Scope: what doze-aws cannot do is said in a form, on the resource, on the 
   for (const on of ["http", "https", "sqs", "lambda"]) await expect(list.getByTestId(`protocol-radio-${on}`)).toBeEnabled();
   await expect(list.getByTestId("protocol-email")).toContainText("it would need a mail server");
   await expect(list.getByTestId("protocol-sms")).toContainText("SMS needs a carrier");
-  await expect(list.getByTestId("protocol-firehose")).toContainText("Amazon Data Firehose, which doze-aws does not have");
+  await expect(list.getByTestId("protocol-firehose")).toContainText("Amazon Data Firehose, which doze-cloud does not have");
   // 2. On the resource: the subscription is stored and says so.
   await go(page, "/resources/sns/subscriptions", "Subscriptions");
   await expect(page.getByTestId("not-active-banner")).toContainText("1 subscription was created but is not active locally.");
-  await expect(page.getByTestId("not-active")).toContainText("Not active locally. Stored. doze-aws has no mail server, so nothing is sent.");
+  await expect(page.getByTestId("not-active")).toContainText("Not active locally. Stored. doze-cloud has no mail server, so nothing is sent.");
   // The whole of it is on the page: the text ends inside the cell it is in.
   const cell = await page.getByTestId("sub-status-cell").last().boundingBox();
   const said = await page.getByTestId("not-active").boundingBox();
   expect(said!.x + said!.width).toBeLessThanOrEqual(cell!.x + cell!.width + 1);
   // Why? says it for the protocol.
   await page.getByTestId("not-active-why").click();
-  await expect(page.getByTestId("not-active-reasons")).toContainText("email: Stored. doze-aws has no mail server");
+  await expect(page.getByTestId("not-active-reasons")).toContainText("email: Stored. doze-cloud has no mail server");
   await expect(page.getByTestId("not-active-reasons")).toContainText("pending confirmation");
   await shot(page, "Scope");
   // 3. On the wire: a call to what is not built, with its words.
@@ -106,8 +106,8 @@ test("Scope: what doze-aws cannot do is said in a form, on the resource, on the 
   const row = page.locator("tr[data-row]", { hasText: "SelectObjectContent" }).first();
   await expect(row).toContainText("NOT BUILT");
   await row.getByTestId("open-call").click();
-  await expect(page.getByTestId("call-summary")).toContainText("doze-aws does not do this yet: the operation is not built.");
-  await expect(page.getByTestId("not-built")).toContainText("SelectObjectContent is not built in doze-aws");
+  await expect(page.getByTestId("call-summary")).toContainText("doze-cloud does not do this yet: the operation is not built.");
+  await expect(page.getByTestId("not-built")).toContainText("SelectObjectContent is not built in doze-cloud");
   await expect(page.getByTestId("not-built")).toContainText("X-Doze-Not-Built: 1");
   await expect(page.getByTestId("not-built-instead")).toContainText("GetObject returns the whole object");
   await expect(page.getByTestId("not-built-open")).toContainText("reports");

@@ -19,7 +19,7 @@ export function RuleDetailStep({ d, set, tried }: { d: RuleDraft; set: (p: Parti
   const problem = nameProblem(d.name) ?? (taken.includes(d.name) ? `${d.name} is already on ${d.bus}.` : null);
   return (
     <>
-      {schedule && <Callout tone="note" testId="legacy-note">Scheduled rules are a legacy feature. AWS recommends EventBridge Scheduler for new schedules, which doze-aws has too; this form stays for rules on the default bus.</Callout>}
+      {schedule && <Callout tone="note" testId="legacy-note">Scheduled rules are a legacy feature. AWS recommends EventBridge Scheduler for new schedules, which doze-cloud has too; this form stays for rules on the default bus.</Callout>}
       <FormSection title="Rule detail" testId="section-detail">
         <Field label="Name" error={tried ? (problem ?? undefined) : undefined} hint={taken.length > 0 ? <><b className="font-mono font-semibold text-foreground">{list(taken.slice(0, 2))}</b> {taken.length === 1 ? "is" : "are"} already on {d.bus}{taken.length > 2 ? `, with ${taken.length - 2} more` : ""}.</> : undefined} help={<><b>1 to 64</b> characters: letters, digits, dot, hyphen and underscore. Two rules on the same bus can't share a name.</>}>
           {(id) => <Input id={id} value={d.name} onChange={(e) => set({ name: e.target.value })} autoComplete="off" spellCheck={false} className="font-mono" data-testid="rule-name" />}
@@ -40,7 +40,7 @@ export function RuleDetailStep({ d, set, tried }: { d: RuleDraft; set: (p: Parti
               <Label>Rule type</Label>
               <RadioCards<"pattern"> name="rule-type" label="Rule type" value="pattern" onChange={() => undefined} options={[{ value: "pattern", title: "Rule with an event pattern", body: "Runs when an event matches the pattern you write in the next step." }]} className="sm:grid-cols-1" />
             </div>
-            <Callout tone="note" testId="legacy-note">Rules that run on a schedule are a legacy feature. AWS recommends EventBridge Scheduler for those, which doze-aws has too; the console also creates them as <Link to="/resources/$service/$second" params={{ service: "eventbridge", second: "rules" }} search={{ do: "schedule" }} className="text-link hover:underline" data-testid="schedule-link">Scheduled rule (legacy)</Link>. AWS first shows a rule builder selection page (Enhanced Builder or Advanced Builder); doze-aws starts at the Advanced Builder.</Callout>
+            <Callout tone="note" testId="legacy-note">Rules that run on a schedule are a legacy feature. AWS recommends EventBridge Scheduler for those, which doze-cloud has too; the console also creates them as <Link to="/resources/$service/$second" params={{ service: "eventbridge", second: "rules" }} search={{ do: "schedule" }} className="text-link hover:underline" data-testid="schedule-link">Scheduled rule (legacy)</Link>. AWS first shows a rule builder selection page (Enhanced Builder or Advanced Builder); doze-cloud starts at the Advanced Builder.</Callout>
           </>
         )}
       </FormSection>

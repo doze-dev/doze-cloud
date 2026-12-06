@@ -47,7 +47,7 @@ export function PolicyJson({ value, onChange, kind, label = "Policy editor", row
         </ul>
       )}
       {extra}
-      <p className="text-[13px] leading-5 text-muted-foreground" data-testid={`${testId}-analyzer`}>Security warnings, general warnings and suggestions come from IAM Access Analyzer, which doze-aws does not run.</p>
+      <p className="text-[13px] leading-5 text-muted-foreground" data-testid={`${testId}-analyzer`}>Security warnings, general warnings and suggestions come from IAM Access Analyzer, which doze-cloud does not run.</p>
     </div>
   );
 }

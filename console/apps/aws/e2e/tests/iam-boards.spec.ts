@@ -135,7 +135,7 @@ test("iam__user-detail, user-credentials, user-policies-none and access-keys-non
   await expect(page.getByTestId("keys-card")).toContainText("Access keys (1)");
   await expect(page.getByTestId("keys-card")).toContainText(world.dev);
   await expect(page.getByTestId("keys-card")).toContainText("sqs, us-east-1");
-  await expect(page.getByTestId("rotate-note")).toContainText("and so does doze-aws");
+  await expect(page.getByTestId("rotate-note")).toContainText("and so does doze-cloud");
   await shot(page, "iam__user-credentials");
   await go(page, iam("users", "tester"), "tester");
   await expect(page.getByTestId("permissions-none")).toContainText("tester has no policies attached and belongs to no group, so it is allowed to do nothing.");
@@ -182,14 +182,14 @@ test("iam__user-create, user-create-permissions and user-create-review: three st
   await expect(page.getByTestId("field-name")).toContainText("ci-bot, dev, temp-auditor and tester already exist.");
   await page.getByTestId("user-name").fill("dev-intern");
   await expect(page.getByTestId("call-panel")).toContainText('"UserName": "dev-intern"');
-  await expect(page.getByTestId("console-access")).toContainText("Not available in doze-aws");
+  await expect(page.getByTestId("console-access")).toContainText("Not available in doze-cloud");
   // The steps are under the lead sentence, as every board draws them, not above the title.
   const [title, steps] = await Promise.all([page.locator("h1").boundingBox(), page.getByRole("navigation", { name: "Steps" }).boundingBox()]);
   expect(steps!.y).toBeGreaterThan(title!.y);
   await shot(page, "iam__user-create");
   await advance(page);
   await expect(page.locator("h1").first()).toHaveText("Set permissions");
-  await expect(page.getByTestId("mode-words")).toContainText("in soft mode, the default, doze-aws records the would-be denial and lets the call through");
+  await expect(page.getByTestId("mode-words")).toContainText("in soft mode, the default, doze-cloud records the would-be denial and lets the call through");
   await page.getByTestId("select-developers").click();
   await expect(page.getByTestId("call-panel")).toContainText("AddUserToGroup");
   await expect(page.getByTestId("call-panel")).toContainText("dev-intern inherits PowerUserAccess through developers");
@@ -561,7 +561,7 @@ test("sts__switch-role: an account with no alias is its 12-digit ID in the role'
   }
 });
 
-test("iam__users-none, groups-none and policies-none: the lists with nothing left, from an empty doze-aws", async ({ page }) => {
+test("iam__users-none, groups-none and policies-none: the lists with nothing left, from an empty doze-cloud", async ({ page }) => {
   empty = await start(at(browserKind) + 2, at(browserKind) + 3);
   const base = () => (empty as Running).console;
   await go(page, iam("users"), "Users", base);

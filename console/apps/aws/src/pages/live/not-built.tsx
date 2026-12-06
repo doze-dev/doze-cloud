@@ -10,7 +10,7 @@ import { resourceHref, resourceName, resourceSearchOf } from "./resource";
 const INSTEAD: Record<string, string> = {
   SelectObjectContent: "GetObject returns the whole object; the filtering S3 Select does is not built, so read it and filter in your code.",
   GetSdk: "Generate the client from the API's exported definition: GetExport answers with it.",
-  CreateDomainNameAccessAssociation: "A custom domain name can be created and mapped; access associations need VPC endpoints, which doze-aws does not have.",
+  CreateDomainNameAccessAssociation: "A custom domain name can be created and mapped; access associations need VPC endpoints, which doze-cloud does not have.",
 };
 
 export const insteadOf = (action: string | null): string | null => (action ? (INSTEAD[action] ?? null) : null);
@@ -25,10 +25,10 @@ export function NotBuilt({ call }: { call: CallRecord }) {
       <h3 className="text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase">What happened</h3>
       <p className="mt-1.5 text-[13.5px]">
         {call.error_code === "OptInRequired" ? (
-          <>doze-aws was started without this service, so it answers every call to it with how to turn it on.</>
+          <>doze-cloud was started without this service, so it answers every call to it with how to turn it on.</>
         ) : (
           <>
-            <span className="font-mono">{call.action ?? "This operation"}</span> is not built in doze-aws, so the call was refused with HTTP {call.status} instead of returning an empty answer that would look like a result.
+            <span className="font-mono">{call.action ?? "This operation"}</span> is not built in doze-cloud, so the call was refused with HTTP {call.status} instead of returning an empty answer that would look like a result.
           </>
         )}
       </p>

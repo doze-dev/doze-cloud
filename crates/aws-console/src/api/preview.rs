@@ -211,7 +211,7 @@ pub async fn preview(State(s): State<Shared>, body: Bytes) -> Response {
             StatusCode::NOT_FOUND,
             "NOT_BUILT",
             &format!(
-                "{} {} is not an operation doze-aws has built.",
+                "{} {} is not an operation doze-cloud has built.",
                 req.service, req.operation
             ),
         ),

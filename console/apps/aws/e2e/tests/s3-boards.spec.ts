@@ -562,7 +562,7 @@ test("s3__object-detail, -versions, -presign, -copy, -delete-version, -delete: o
   await page.getByTestId("copy-dest").fill(`s3://${n.rec}/copies/`);
   await expect(page.getByTestId("call-panel-code")).toContainText(`"Key": "copies/sku-FV-TOM-V.jpg"`);
   // The destination type is a labelled field, and the hint names what a copy sets off there and what it does not keep.
-  await expect(page.getByTestId("destination-type")).toContainText("Destination typeGeneral purpose bucketNot available in doze-aws");
+  await expect(page.getByTestId("destination-type")).toContainText("Destination typeGeneral purpose bucketNot available in doze-cloud");
   await expect(page.getByTestId("field-destination")).toContainText("Copied objects do not keep the Object Lock settings of the original");
   await expect(page.getByTestId("field-destination")).toContainText(`${n.rec} has none for copies/sku-FV-TOM-V.jpg`);
   await shot(page, "s3__object-copy", browserName);

@@ -77,7 +77,7 @@ export function MetricFilterCreate({ group }: { group: string }) {
       {step === 0 ? (
         <>
           <FormSection title="Filter pattern">
-            <Field label="Filter pattern" error={p1 ?? undefined} help={<>Terms, <span className="font-mono">?term</span>, <span className="font-mono">-term</span> and JSON conditions like <span className="font-mono">$.msg</span>. Up to <b>1,024</b> characters. <span className="text-muted-foreground">Regular-expression and space-delimited patterns work in doze-aws within AWS's limits.</span></>}>
+            <Field label="Filter pattern" error={p1 ?? undefined} help={<>Terms, <span className="font-mono">?term</span>, <span className="font-mono">-term</span> and JSON conditions like <span className="font-mono">$.msg</span>. Up to <b>1,024</b> characters. <span className="text-muted-foreground">Regular-expression and space-delimited patterns work in doze-cloud within AWS's limits.</span></>}>
               {(id) => <Input id={id} value={pattern} onChange={(e) => setPattern(e.target.value)} placeholder='{ $.msg = "stripe timeout" }' autoComplete="off" spellCheck={false} className="font-mono" data-testid="mf-pattern" />}
             </Field>
             <Field label="Log event messages" help={<>Each log event must be on one line; line breaks separate log events. Up to <b>50</b> log events per test.</>}>

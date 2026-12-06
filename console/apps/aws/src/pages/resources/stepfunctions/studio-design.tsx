@@ -24,8 +24,8 @@ type Tab = "actions" | "flow" | "patterns";
 
 const NOTE = (
   <p className="border-l-2 border-input pl-3.5 text-[13.5px] leading-[22px] text-foreground" data-testid="browser-note">
-    The Actions tab lists only what doze-aws can run: Lambda, SQS, SNS, EventBridge, DynamoDB, S3, Step Functions and the other services it serves.{" "}
-    <span className="text-muted-foreground">Not available in doze-aws: the .sync pattern for any service but Step Functions (Batch, ECS, Glue and the rest would run a job nowhere); Create accepts a definition that uses one, as AWS does, and the step fails when it runs: States.TaskFailed, which a Catch can handle.</span>
+    The Actions tab lists only what doze-cloud can run: Lambda, SQS, SNS, EventBridge, DynamoDB, S3, Step Functions and the other services it serves.{" "}
+    <span className="text-muted-foreground">Not available in doze-cloud: the .sync pattern for any service but Step Functions (Batch, ECS, Glue and the rest would run a job nowhere); Create accepts a definition that uses one, as AWS does, and the step fails when it runs: States.TaskFailed, which a Catch can handle.</span>
   </p>
 );
 
@@ -156,7 +156,7 @@ export function DesignMode({ text, setText }: { text: string; setText: (t: strin
         <div className="mt-5 flex flex-wrap gap-2" data-testid="browser-offers">
           {offers.map((o) => <Chip key={o.id} o={o} armed={armed === o.id} onArm={() => setArmed(armed === o.id ? null : o.id)} onDrag={setDragged} />)}
         </div>
-        {tab === "actions" && <p className="mt-3 flex items-center gap-1.5 text-[13px] text-muted-foreground"><FilterIcon aria-hidden className="size-3.5" />Task states built for the services doze-aws serves.</p>}
+        {tab === "actions" && <p className="mt-3 flex items-center gap-1.5 text-[13px] text-muted-foreground"><FilterIcon aria-hidden className="size-3.5" />Task states built for the services doze-cloud serves.</p>}
         <div className="mt-5">{NOTE}</div>
       </section>
       {armed && <Callout tone="info" testId="armed-note">Choose where <b className="font-semibold">{armedLabel}</b> {armed.startsWith("move:") ? "moves to" : "goes"}: one of the <span className="font-mono">+</span> marks on the canvas. <button type="button" className="font-medium text-link hover:underline" onClick={() => setArmed(null)}>Cancel</button></Callout>}
@@ -300,7 +300,7 @@ function TaskFields({ state, replace }: { state: AslState; replace: (s: AslState
       testId="inspector-parameters"
       help={
         <>
-          Becomes <span className="font-mono text-foreground">Resource</span> <span className="font-mono text-foreground break-all">{state.Resource}</span> and its <span className="font-mono text-foreground">Parameters</span>.{t && !t.activity ? <span className="text-muted-foreground"> {taskWords(state)} is a call doze-aws serves.</span> : null}
+          Becomes <span className="font-mono text-foreground">Resource</span> <span className="font-mono text-foreground break-all">{state.Resource}</span> and its <span className="font-mono text-foreground">Parameters</span>.{t && !t.activity ? <span className="text-muted-foreground"> {taskWords(state)} is a call doze-cloud serves.</span> : null}
         </>
       }
     />

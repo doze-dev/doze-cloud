@@ -83,7 +83,7 @@ export async function start(listenPort: number, consolePort: number, options: { 
     const child: ChildProcess = spawn(binary(), argv, { stdio: ["ignore", fd, fd] });
     closeSync(fd);
     const pid = child.pid;
-    if (pid === undefined) throw new Error("doze-aws did not start");
+    if (pid === undefined) throw new Error("doze-cloud did not start");
     let exited = false;
     child.once("exit", () => (exited = true));
     const began = Date.now();
@@ -93,7 +93,7 @@ export async function start(listenPort: number, consolePort: number, options: { 
       notes.push(`try ${attempt} (${Date.now() - began} ms, ${exited ? "exited" : "still running"}): ${(e as Error).message}; it printed: ${tail(logPath)}`);
       if (!exited) {
         process.kill(pid, "SIGKILL");
-        await until("doze-aws killed", async () => exited, 5_000).catch(() => undefined);
+        await until("doze-cloud killed", async () => exited, 5_000).catch(() => undefined);
       }
       continue;
     }
@@ -107,7 +107,7 @@ export async function start(listenPort: number, consolePort: number, options: { 
         // By its pid, never by its name: other doze-aws processes on this machine are not this test's.
         if (!exited) {
           process.kill(pid, "SIGTERM");
-          await until("doze-aws stopping", async () => exited, 10_000).catch(() => process.kill(pid, "SIGKILL"));
+          await until("doze-cloud stopping", async () => exited, 10_000).catch(() => process.kill(pid, "SIGKILL"));
         }
         if (own) rmSync(dataDir, { recursive: true, force: true });
       },
@@ -143,10 +143,10 @@ function tail(path: string): string {
  * or the placeholder: the tests would be looking at old pages. */
 export async function assertCurrentBundle(consoleUrl: string): Promise<void> {
   const served = await (await fetch(`${consoleUrl}/`)).text();
-  if (served.includes("is not built yet")) throw new Error("this doze-aws serves the placeholder page: run `bun run build` in console/apps/aws, then `cargo build -p doze-aws`");
+  if (served.includes("is not built yet")) throw new Error("this doze-cloud serves the placeholder page: run `bun run build` in console/apps/aws, then `cargo build -p doze-aws`");
   const built = readFileSync(join(repo, "crates/aws-console/web-dist/index.html"), "utf8");
   const scripts = (html: string) => [...html.matchAll(/assets\/[\w.-]+\.(?:js|css)/g)].map((m) => m[0]).sort();
-  if (scripts(served).join() !== scripts(built).join()) throw new Error(`this doze-aws was built before the bundle in web-dist (it serves ${scripts(served).join(", ")}): run \`cargo build -p doze-aws\``);
+  if (scripts(served).join() !== scripts(built).join()) throw new Error(`this doze-cloud was built before the bundle in web-dist (it serves ${scripts(served).join(", ")}): run \`cargo build -p doze-aws\``);
 }
 
 /** One call with the real AWS CLI against `endpoint`, signed with dummy credentials (doze-aws trusts any key by default).

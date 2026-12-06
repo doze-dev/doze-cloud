@@ -133,7 +133,7 @@ export function Encryption({ f, set, p, show, edit }: FieldProps & { edit: boole
         <Switch id="sse-on" checked={on} onCheckedChange={(v) => set({ sse: v ? "sqs" : "none" })} data-testid="sse-on" />
         <Label htmlFor="sse-on">Server-side encryption {on ? "Enabled" : "Disabled"}</Label>
       </div>
-      <LocalStatus state="stored" reason="doze-aws keeps the encryption settings and returns them; it encrypts no message." />
+      <LocalStatus state="stored" reason="doze-cloud keeps the encryption settings and returns them; it encrypts no message." />
       {on && (
         <>
           <RadioGroup value={f.sse} onValueChange={(v) => set({ sse: v as QueueForm["sse"] })} className="grid gap-2 sm:grid-cols-2" aria-label="Server-side encryption type">

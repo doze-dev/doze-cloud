@@ -53,7 +53,7 @@ export function subscriptionsSentence(subs: readonly SubRow[]): Part[] {
   const out: Part[] = [b(noun(subs.length, "subscription", "subscriptions")), ", "];
   if (pending.length === 0) return [...out, subs.length === 1 ? "confirmed." : "all confirmed."];
   out.push(`${subs.length - pending.length} confirmed and ${pending.length} pending`, ...where(pending), ": ");
-  const why = pending.map((s): Part[] => (s.protocol === "email" || s.protocol === "email-json" ? [b(s.endpoint), " is stored and stays pending because doze-aws sends no email"] : [...pendingWho(s), " is waiting for its confirmation"]));
+  const why = pending.map((s): Part[] => (s.protocol === "email" || s.protocol === "email-json" ? [b(s.endpoint), " is stored and stays pending because doze-cloud sends no email"] : [...pendingWho(s), " is waiting for its confirmation"]));
   return [...out, ...join(why, ", and "), "."];
 }
 

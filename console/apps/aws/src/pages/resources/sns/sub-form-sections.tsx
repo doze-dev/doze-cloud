@@ -172,7 +172,7 @@ export function Redrive({ f, set, p, show, collapsed }: SubFieldProps & { collap
           <Field label="deadLetterTargetArn" error={show ? p.dlq : undefined} hint={chosen ? `${chosen} is ${kind}.` : undefined} testId="field-dlq">
             {(id) => <Combobox id={id} options={fit.map((r) => ({ value: arn(r.name), label: r.name }))} value={f.dlq || null} onChange={(dlq) => set({ dlq: dlq ?? "" })} placeholder="Specify the ARN of an Amazon SQS queue" search="Search queues, or enter an ARN…" empty="No queue matches." className="w-full font-mono" pattern aria-label="Dead-letter queue" />}
           </Field>
-          <RuleHelp><b>Applied by doze-aws.</b> When SNS cannot deliver to this subscription (the queue or function is gone, its policy refuses SNS, an HTTP endpoint keeps failing), it sends the message to this queue. On AWS FIFO topic subscriptions use FIFO queues, and standard topic subscriptions use standard queues. The queue's policy must let sns.amazonaws.com call SQS:SendMessage.</RuleHelp>
+          <RuleHelp><b>Applied by doze-cloud.</b> When SNS cannot deliver to this subscription (the queue or function is gone, its policy refuses SNS, an HTTP endpoint keeps failing), it sends the message to this queue. On AWS FIFO topic subscriptions use FIFO queues, and standard topic subscriptions use standard queues. The queue's policy must let sns.amazonaws.com call SQS:SendMessage.</RuleHelp>
         </>
       )}
     </FormSection>

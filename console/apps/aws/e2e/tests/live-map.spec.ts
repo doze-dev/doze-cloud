@@ -35,7 +35,7 @@ test("SNS delivering to SQS is a call via SNS, and its drawer shows the Publish 
   await row.getByTestId("open-call").click();
   const chain = page.getByTestId("cause-chain");
   await expect(chain).toBeVisible();
-  await expect(page.getByTestId("call-via")).toContainText("SNS made it on doze-aws's internal bus");
+  await expect(page.getByTestId("call-via")).toContainText("SNS made it on doze-cloud's internal bus");
   await expect(chain.getByTestId("cause-step").first()).toContainText("Publish");
   await expect(chain).toContainText("SNS called SQS");
   await expect(chain.getByTestId("cause-here")).toContainText("SendMessage");
@@ -51,7 +51,7 @@ test("SNS delivering to SQS is a call via SNS, and its drawer shows the Publish 
 
 // The map draws the busiest 8 callers: on the shared doze-aws the other tests' callers (each browser's key, IAM's users) push
 // this one's off it. So the map is read on a doze-aws of its own (the ports after deep-run's), whose only callers are its own.
-test.describe("the map, on a doze-aws of its own", () => {
+test.describe("the map, on a doze-cloud of its own", () => {
   let own: Running | undefined;
   test.beforeAll(async () => {
     own = await start(LISTEN_PORT + 4, LISTEN_PORT + 5);

@@ -81,7 +81,7 @@ function BlockCard({ index, block: b, services, reading, onEdit, onRemove }: { i
             <>
               <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter the actions" aria-label="Filter the actions" className="max-w-sm bg-card" data-testid="visual-filter" />
               <ul className="grid max-h-56 gap-1 overflow-auto rounded-lg border bg-well p-2" data-testid="visual-action-list">
-                {shown.length === 0 && <li className="px-2 py-1.5 text-[13px] text-muted-foreground">{svc ? "No action matches." : "doze-aws lists no actions for this service; name them below."}</li>}
+                {shown.length === 0 && <li className="px-2 py-1.5 text-[13px] text-muted-foreground">{svc ? "No action matches." : "doze-cloud lists no actions for this service; name them below."}</li>}
                 {shown.map((a) => (
                   <li key={a}>
                     <Label className="items-center gap-2.5 rounded-md px-2 py-1 font-mono text-[13px] font-normal hover:bg-muted/60"><Checkbox checked={b.actions.includes(a)} onCheckedChange={(v) => toggle(a, v === true)} data-testid={`visual-action-${a}`} />{a}</Label>

@@ -27,7 +27,7 @@ export function Modes({ mode }: { mode: string }) {
         ))}
       </div>
       <div className="mt-6 grid gap-2">
-        <p className="text-[13.5px] text-foreground">The mode is read at start. To change it, start doze-aws again with the flag, its variable, or the line in doze-aws.toml:</p>
+        <p className="text-[13.5px] text-foreground">The mode is read at start. To change it, start doze-cloud again with the flag, its variable, or the line in doze-aws.toml:</p>
         <CodeBlock code={"doze-aws --iam enforce\n# or\nDOZE_AWS_IAM=enforce doze-aws\n# or, in doze-aws.toml\niam = \"enforce\""} what="Command copied" testId="iam-change" />
       </div>
     </section>

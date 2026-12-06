@@ -83,7 +83,7 @@ export function LogsCreate() {
         </div>
       </FormSection>
       <p className="max-w-[44rem] text-[13px] leading-5 text-muted-foreground" data-testid="create-teaching">
-        A new log group has no retention policy. On AWS its events then never expire; doze-aws drops those older than its <span className="font-mono">--logs-retention-days</span> (7 by default) until you set a retention from the Retention column of the Log groups list.
+        A new log group has no retention policy. On AWS its events then never expire; doze-cloud drops those older than its <span className="font-mono">--logs-retention-days</span> (7 by default) until you set a retention from the Retention column of the Log groups list.
       </p>
     </FormPage>
   );

@@ -103,7 +103,7 @@ function Policies({ gone, created }: { gone?: string; created?: string }) {
               <RadioGroup value={chosen ?? ""} onValueChange={setChosen} aria-label="Choose a policy" className="block">
                 <DataTable aria-label="Policies" data={rows} columns={columns} rowId={(r) => r.Arn} maxHeight={680} rowClassName={(r) => (r.Arn === chosen ? "[&>td]:bg-pick/50" : undefined)} onRowClick={(r) => setChosen(r.Arn)} empty={`No policy's name contains “${typed}”.`} />
               </RadioGroup>
-              {scope !== "Local" && <Note className="mt-3" testId="aws-note">IAM lists an AWS managed policy once something has it attached; doze-aws makes the others from their names when you attach them by ARN, so they are not listed before then.</Note>}
+              {scope !== "Local" && <Note className="mt-3" testId="aws-note">IAM lists an AWS managed policy once something has it attached; doze-cloud makes the others from their names when you attach them by ARN, so they are not listed before then.</Note>}
               <PageLine shown={all.length} noun="policy" many="policies" more={Boolean(read.data.IsTruncated)} loading={false} onMore={() => undefined} />
             </>
           )}

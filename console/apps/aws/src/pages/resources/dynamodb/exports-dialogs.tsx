@@ -65,7 +65,7 @@ export function ExportToS3({ table, arn, onClose, onDone }: { table: string; arn
       open
       onOpenChange={(o) => !o && onClose()}
       title="Export to S3"
-      description={<>A snapshot of <span className="font-mono">{table}</span> written to an S3 bucket in this doze-aws.</>}
+      description={<>A snapshot of <span className="font-mono">{table}</span> written to an S3 bucket in this doze-cloud.</>}
       request={{ service: "dynamodb", operation: "ExportTableToPointInTime", input }}
       saveLabel="Export to S3"
       pending={make.isPending}

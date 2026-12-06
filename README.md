@@ -18,7 +18,7 @@ doze-aws is one Rust binary: the stack doze runs, and, started as `aws-plugin`, 
 |---|---|
 | The aws module: the server, its services and their stores | `crates/doze-aws`, `crates/aws-*` |
 | The service models the protocol crates are generated from | `models/`, `codegen/` (`cargo xtask codegen`) |
-| The web console doze-aws serves (React), and the UI kit it is built from | `console/`, bundled into `crates/aws-console/web-dist` |
+| The web console doze-cloud serves (React), and the UI kit it is built from | `console/`, bundled into `crates/aws-console/web-dist` |
 | How close each operation is to real AWS, scored against recordings | `docs/aws/COMPATIBILITY.md`, `conformance/` |
 | Design notes and plans | `docs/port/aws/` |
 

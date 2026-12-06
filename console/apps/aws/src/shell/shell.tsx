@@ -39,7 +39,7 @@ function Rail() {
   return (
     <Sidebar collapsible="icon" data-testid="sidebar">
       <SidebarHeader className="h-[52px] justify-center border-b border-sidebar-border px-4 group-data-[collapsible=icon]:px-2">
-        <Link to="/" className="flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50" aria-label="doze-aws, Home" data-testid="brand">
+        <Link to="/" className="flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50" aria-label="doze-cloud, Home" data-testid="brand">
           <Logo size={32} className="rounded-[8px]" />
           <Wordmark className="text-[20px] leading-none group-data-[collapsible=icon]:hidden" />
         </Link>
@@ -101,7 +101,7 @@ function Chips() {
             <CopyIcon aria-hidden className="size-3.5 text-muted-foreground" />
           </button>
         </TooltipTrigger>
-        <TooltipContent>The address AWS SDKs and the AWS CLI reach doze-aws at. Click to copy it.</TooltipContent>
+        <TooltipContent>The address AWS SDKs and the AWS CLI reach doze-cloud at. Click to copy it.</TooltipContent>
       </Tooltip>
       <IdentityChip />
       {/* What this doze-aws is set to, in one pill: its region and what IAM does (each with its own tooltip). */}

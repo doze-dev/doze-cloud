@@ -152,7 +152,7 @@ function DeleteMachine({ d, open, onOpenChange, feeders }: { d: ResourceDetail; 
         </Callout>
       )}
       <p className="border-l-2 border-input pl-3.5 text-[13px] leading-5 text-muted-foreground" data-testid="delete-difference">
-        doze-aws deletes the state machine at once and does not stop what is running: those executions carry on with the definition they started with. AWS instead holds it in the Deleting state until its executions finish, and ends the running ones at their next state transition.
+        doze-cloud deletes the state machine at once and does not stop what is running: those executions carry on with the definition they started with. AWS instead holds it in the Deleting state until its executions finish, and ends the running ones at their next state transition.
       </p>
     </PlainConfirm>
   );

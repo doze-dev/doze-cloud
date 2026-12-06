@@ -36,7 +36,7 @@ export function usePrincipals(): { principals: Principal[]; loading: boolean; se
 function PrincipalTable({ principals, loading, served, chosen, onChange, noun }: { principals: Principal[]; loading: boolean; served: boolean; chosen: string[]; onChange: (arns: string[]) => void; noun: string }) {
   const columns: DataColumn<Principal>[] = [{ id: "name", header: "Name", accessorKey: "name", meta: { mono: true }, cell: (c) => <span className="font-mono text-[13px] font-medium text-bright">{c.row.original.name}</span> }];
   if (loading) return <Skeleton className="h-40 rounded-xl" data-testid="principals-loading" />;
-  if (!served) return <Note testId="principals-none">IAM is not running in this doze-aws, so there are no users or roles to choose. Write the principals into the key policy on the policy step.</Note>;
+  if (!served) return <Note testId="principals-none">IAM is not running in this doze-cloud, so there are no users or roles to choose. Write the principals into the key policy on the policy step.</Note>;
   return (
     <SelectableTable aria-label={`IAM users and roles that ${noun}`} noun="principal" data={principals} columns={columns} rowId={(p) => p.arn} selected={new Set(chosen)} onSelectedChange={(s) => onChange(principals.filter((p) => s.has(p.arn)).map((p) => p.arn))} hint="Select the users and roles." maxHeight={360} selectedLabel={(n) => `${n} selected`} />
   );
@@ -78,11 +78,11 @@ export function StepUsers({ f, set, account }: { f: KeyForm; set: (p: Partial<Ke
       <FormSection title="This account" description={`Account ${account}. Select the IAM users and roles that can use the key in cryptographic operations, such as encrypting, decrypting, re-encrypting and generating data keys.`} testId="section-users">
         <PrincipalTable {...p} chosen={f.users} onChange={(users) => set({ users })} noun="use the key" />
         <PrincipalLines chosen={p.principals.filter((x) => f.users.includes(x.arn))} />
-        {f.usage === "ENCRYPT_DECRYPT" && <Note>The console also adds a second statement that lets AWS services create grants for a key user. doze-aws keeps and lists grants, but does not evaluate them.</Note>}
+        {f.usage === "ENCRYPT_DECRYPT" && <Note>The console also adds a second statement that lets AWS services create grants for a key user. doze-cloud keeps and lists grants, but does not evaluate them.</Note>}
       </FormSection>
       <FormSection title="Other AWS accounts" description="Letting principals of another account use this key." testId="section-accounts">
         <div><Button type="button" variant="outline" disabled className="bg-card">Add another AWS account</Button></div>
-        <Note>Not available in doze-aws: it serves one account, so there is no other account to name. To let a principal outside it use the key, write its ARN into the key policy on the next steps.</Note>
+        <Note>Not available in doze-cloud: it serves one account, so there is no other account to name. To let a principal outside it use the key, write its ARN into the key policy on the next steps.</Note>
       </FormSection>
       <FormSection title="For reference: the key users statements" description="The Developer Guide shows the console adding the statements below for key users: one for use of the key, one for grants made by AWS services." testId="section-users-statement">
         {statements.length > 0 ? <CodeBlock text={statements.join(",\n")} testId="users-statement" /> : <Note testId="users-statement-none">Choose a key user to see the statements that name them.</Note>}
@@ -101,7 +101,7 @@ export function StepPolicy({ f, set, account, editing, onEdit }: { f: KeyForm; s
       testId="section-policy"
       actions={<Button type="button" variant="outline" className="bg-card" onClick={() => onEdit(!editing)} data-testid="policy-edit-toggle"><PencilIcon /> {editing ? "Done" : "Edit"}</Button>}
     >
-      {editing ? <PolicyEditor kind="resource" value={text} onChange={(policy) => set({ policy })} label="Key policy" rows={20} help="Up to 32,768 characters. doze-aws checks that it is a JSON object." testId="policy-editor" /> : <CodeBlock text={text} max="max-h-[34rem]" testId="policy-json" />}
+      {editing ? <PolicyEditor kind="resource" value={text} onChange={(policy) => set({ policy })} label="Key policy" rows={20} help="Up to 32,768 characters. doze-cloud checks that it is a JSON object." testId="policy-editor" /> : <CodeBlock text={text} max="max-h-[34rem]" testId="policy-json" />}
       <Note>The first statement is what lets IAM policies in this account grant access to the key. Without it, IAM policies that allow the key have no effect, and the key can become unmanageable if the only named administrator is deleted.</Note>
     </FormSection>
   );

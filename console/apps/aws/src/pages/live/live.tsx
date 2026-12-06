@@ -235,7 +235,7 @@ export function LivePage() {
     <>
       <PageHeader
         title="Live"
-        sub={`Every AWS API call this doze-aws answers, and every call one service makes to another, as it happens. Kept in memory: the newest ${ring ? number(ring.capacity) : "1,024"} calls${spanMin > 0 ? `, the last ${number(spanMin)} ${spanMin === 1 ? "minute" : "minutes"} here` : ""}; not hours of history${about ? `, and nothing from before ${clockMinUtc(about.started * 1000)} UTC, when doze-aws started` : ""}.`}
+        sub={`Every AWS API call this doze-cloud answers, and every call one service makes to another, as it happens. Kept in memory: the newest ${ring ? number(ring.capacity) : "1,024"} calls${spanMin > 0 ? `, the last ${number(spanMin)} ${spanMin === 1 ? "minute" : "minutes"} here` : ""}; not hours of history${about ? `, and nothing from before ${clockMinUtc(about.started * 1000)} UTC, when doze-cloud started` : ""}.`}
         actions={
           <>
             {/* The pill and the status keep their room beside the h1 (nothing jumps as they change); under it, from the left (below
@@ -268,7 +268,7 @@ export function LivePage() {
         }
       />
 
-      {!tape.loaded && conn.state === "waiting" && <ErrorBlock what="The calls could not be loaded" error={conn.error} hint="doze-aws is asked again every few seconds. If it stopped, start it; the list fills by itself." onRetry={retry} testId="live-error" />}
+      {!tape.loaded && conn.state === "waiting" && <ErrorBlock what="The calls could not be loaded" error={conn.error} hint="doze-cloud is asked again every few seconds. If it stopped, start it; the list fills by itself." onRetry={retry} testId="live-error" />}
 
       {!tape.loaded && conn.state !== "waiting" && (
         <div className="rounded-xl border bg-card" aria-busy aria-label="Loading the calls" data-testid="live-loading">
@@ -310,7 +310,7 @@ export function LivePage() {
               className="mb-0"
               aria-label="The record"
               figures={[
-                { label: "Calls recorded", value: number(ring.recorded), ch: 6, tip: "Since doze-aws started.", testId: "live-recorded" },
+                { label: "Calls recorded", value: number(ring.recorded), ch: 6, tip: "Since doze-cloud started.", testId: "live-recorded" },
                 { label: "Held in the record", value: `${number(ring.held)} of ${number(ring.capacity)}`, ch: 13, tip: "The record keeps the newest calls, in memory.", testId: "live-held" },
                 { label: "Memory", value: bytes(ring.bytes), ch: 8, tip: "What the held calls take.", testId: "live-bytes" },
               ]}
@@ -374,7 +374,7 @@ export function LivePage() {
                           Point an AWS SDK or the AWS CLI at <code className="text-bright">{about.endpoint}</code>. Each call appears here as it is answered, without a reload.
                         </>
                       ) : (
-                        "Each call to doze-aws appears here as it is answered, without a reload."
+                        "Each call to doze-cloud appears here as it is answered, without a reload."
                       )}
                     </EmptyState>
                   )

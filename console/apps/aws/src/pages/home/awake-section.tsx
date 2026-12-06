@@ -87,7 +87,7 @@ export function AwakeSection({ activity, idleSecs, now }: { activity: ServiceSee
       </p>
       <div className="mt-4">
         {services.isError && !groups ? (
-          <ErrorBlock what="The services could not be loaded" error={services.error} hint="Check that doze-aws is still running, then try again." onRetry={() => void services.refetch()} retrying={services.isFetching} testId="services-error" />
+          <ErrorBlock what="The services could not be loaded" error={services.error} hint="Check that doze-cloud is still running, then try again." onRetry={() => void services.refetch()} retrying={services.isFetching} testId="services-error" />
         ) : groups ? (
           <div className="grid items-start gap-6 md:grid-cols-2 xl:grid-cols-3">
             {groups.map((g) => (

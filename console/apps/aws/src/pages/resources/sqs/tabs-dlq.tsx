@@ -99,7 +99,7 @@ export function EncryptionTab({ q }: TabProps) {
       </section>
       <aside className={card} aria-label="Stored, not applied">
         <h2 className={heading}>Stored, not applied</h2>
-        <LocalStatus state="stored" className="mt-3 border-l-2 pl-4 text-[13.5px] leading-[21px]" reason="doze-aws keeps SqsManagedSseEnabled, KmsMasterKeyId and the data key reuse period and returns them, so a template or an app reads what it wrote. No message is encrypted, so no key policy is consulted." />
+        <LocalStatus state="stored" className="mt-3 border-l-2 pl-4 text-[13.5px] leading-[21px]" reason="doze-cloud keeps SqsManagedSseEnabled, KmsMasterKeyId and the data key reuse period and returns them, so a template or an app reads what it wrote. No message is encrypted, so no key policy is consulted." />
       </aside>
     </div>
   );

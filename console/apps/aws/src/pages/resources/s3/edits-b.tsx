@@ -72,7 +72,7 @@ function TagsForm({ name, before }: { name: string; before: { key: string; value
   const valid = rowsValid(rows, TAG_RULES) && !kept.some((r) => r.key.toLowerCase().startsWith("aws:"));
   return (
     <SettingForm name={name} tab="properties" title="Add Tags" sub={`Tags label ${name} for cost allocation. You can enter up to 50 tag key value pairs, and edit the values of existing tags on this page.`} operation="PutBucketTagging" input={{ Tagging: { TagSet: kept.length > 0 ? pairsOf(kept).map((t) => ({ Key: t.key, Value: t.value })) : [] } }} saved={`Tags saved: ${changeWords(change, before)}`} disabled={!valid || noChange(change)} disabledWhy={!valid ? "A tag key must be filled in, unique, and not start with aws:." : "Nothing has changed."}
-      save={() => set.mutateAsync(change)} note={<>This console writes the tag set with PutBucketTagging, which doze-aws supports; the S3 User Guide also lists the S3 Control TagResource call for adding bucket tags. An empty set is a DeleteBucketTagging.</>}>
+      save={() => set.mutateAsync(change)} note={<>This console writes the tag set with PutBucketTagging, which doze-cloud supports; the S3 User Guide also lists the S3 Control TagResource call for adding bucket tags. An empty set is a DeleteBucketTagging.</>}>
       <FormSection title="Tags">
         <KeyValueEditor rows={rows} onChange={setRows} rules={TAG_RULES} addLabel="Add Tag" testId="tags-kv" />
         <p className="text-[13px] text-muted-foreground">If you add a new tag with the same key as an existing tag, the value of the new tag overrides the existing value. A tag key must not start with the AWS reserved prefix aws:.</p>

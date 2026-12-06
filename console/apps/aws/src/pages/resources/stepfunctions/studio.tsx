@@ -244,7 +244,7 @@ function CodeMode({ text, setText, validation, valid, pending, definition, editi
           <div className="grid min-w-0 gap-5">
             {graph}
             <p className="border-l-2 border-input pl-3.5 text-[13px] leading-5 text-muted-foreground" data-testid="studio-edit-note">
-              <b className="font-medium text-foreground">Save</b> calls UpdateStateMachine. On AWS, executions started in the next few seconds may still use the previous definition; doze-aws applies it at once. <b className="font-medium text-foreground">Publish version</b> snapshots the saved revision as a new version.{newest ? <> <b className="font-medium text-foreground">Version {newest.number}</b> is the newest, and keeps the definition it was published with.</> : null}
+              <b className="font-medium text-foreground">Save</b> calls UpdateStateMachine. On AWS, executions started in the next few seconds may still use the previous definition; doze-cloud applies it at once. <b className="font-medium text-foreground">Publish version</b> snapshots the saved revision as a new version.{newest ? <> <b className="font-medium text-foreground">Version {newest.number}</b> is the newest, and keeps the definition it was published with.</> : null}
             </p>
           </div>
         </div>

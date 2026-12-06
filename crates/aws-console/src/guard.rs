@@ -37,7 +37,7 @@ pub fn escape(s: &str) -> String {
 /// `body` is markup made here; nothing from the request goes in it unescaped.
 fn refusal(status: StatusCode, title: &str, body: &str) -> Response {
     let page = format!(
-        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>{title} · doze-aws</title></head>\
+        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>{title} · doze-cloud</title></head>\
          <body style=\"font-family:system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem;line-height:1.5\">\
          <h1>{title}</h1>{body}</body></html>",
         title = escape(title),

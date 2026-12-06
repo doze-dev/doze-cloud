@@ -66,7 +66,7 @@ export function BuildServices({ called, now }: { called: ServiceSeen[]; now: num
       }
     >
       {services.isError && !rows ? (
-        <ErrorBlock what="The services could not be loaded" error={services.error} hint="Check that doze-aws is still running, then try again." onRetry={() => void services.refetch()} retrying={services.isFetching} testId="services-error" />
+        <ErrorBlock what="The services could not be loaded" error={services.error} hint="Check that doze-cloud is still running, then try again." onRetry={() => void services.refetch()} retrying={services.isFetching} testId="services-error" />
       ) : rows ? (
         <DataTable aria-label="Services of this build" data={rows} columns={cols} rowId={(r) => r.name} maxHeight={720} empty="This build has no services." />
       ) : (

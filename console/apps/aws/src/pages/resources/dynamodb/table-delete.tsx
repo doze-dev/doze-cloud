@@ -35,7 +35,7 @@ export function TableDelete({ name, open, onOpenChange, onDone }: { name: string
         . Deleting a table is an unrecoverable operation. Any indexes on it go with it ({indexes === 0 ? `${name} has none` : `${name} has ${indexes}`}).
       </p>
       <Callout tone="warn" lead="No way back.">
-        doze-aws keeps no backups. If you may want the data again, copy the data directory first.
+        doze-cloud keeps no backups. If you may want the data again, copy the data directory first.
       </Callout>
       {table && (
         <Said testId="delete-protection">

@@ -21,7 +21,7 @@ import { IdentityCards } from "./identity-cards";
 import { Modes } from "./modes";
 import { PassDialog } from "./pass-dialog";
 
-const HINT = "Check that doze-aws is still running, then try again.";
+const HINT = "Check that doze-cloud is still running, then try again.";
 
 /** A principal's ARN as a link to its user or role in Resources, when it names one. */
 function Holder({ arn }: { arn: string }) {

@@ -57,8 +57,8 @@ export function StepConfigure({ f, set, others, region }: Omit<StepProps, "show"
             options={[
               { value: "kms", title: "KMS", body: "KMS generates the key material." },
               { value: "external", title: "External (Import key material)", off: "Not built in this form: create the key with Origin EXTERNAL from the AWS CLI, then import the material with ImportKeyMaterial." },
-              { value: "hsm", title: "AWS CloudHSM key store", off: "Not available in doze-aws: custom key stores are refused, because there is no CloudHSM cluster to attach." },
-              { value: "xks", title: "External key store", off: "Not available in doze-aws: custom key stores are refused, because there is no external key manager to attach." },
+              { value: "hsm", title: "AWS CloudHSM key store", off: "Not available in doze-cloud: custom key stores are refused, because there is no CloudHSM cluster to attach." },
+              { value: "xks", title: "External key store", off: "Not available in doze-cloud: custom key stores are refused, because there is no external key manager to attach." },
             ]}
           />
         </div>
