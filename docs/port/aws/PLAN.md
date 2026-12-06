@@ -16,7 +16,7 @@ structure Rust. Nothing is translated line by line, and Go's tests are not trans
   machines, actors over locks, exhaustive enums. No clone-to-appease-the-borrow-checker, no
   `Rc<RefCell>`, no Go patterns hacked into tokio. A copy or clone needs a stated reason.
 - **SETTLED. Weight is the headline feature.** The goal is to beat Floci and LocalStack on lightness
-  and on what is offered. Numbers may only rise with a written reason (`docs/port/aws/weight.md`).
+  and on what is offered. Numbers may only rise with a written reason (`docs/port/weight.md`).
 - **SETTLED. Tests are only the ones truly needed.** The Go suite grew excessive; see "Testing".
 - **SETTLED (in principle). redb for metadata**, as in the kafka port.
 - **SETTLED. IP and port only.** No doze-names, no name registry, as doze-kafka.
