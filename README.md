@@ -9,6 +9,9 @@ module aws "cloud" {}
 ```
 
 in a stack's `doze.hcl` gives the stack an endpoint the AWS SDKs and CLI talk to (`cloud.<stack>.doze:4566`).
+Which operations of which services it answers, and how closely, is in
+[docs/aws/COMPATIBILITY.md](docs/aws/COMPATIBILITY.md); the module's settings are on its
+[registry page](https://registry.doze-dev.com/doze/aws/).
 doze-aws is one Rust binary: the stack doze runs, and, started as `aws-plugin`, the module doze talks to.
 
 | Part | Where |
