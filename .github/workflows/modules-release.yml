@@ -151,11 +151,11 @@ jobs:
             404) rm -f "dist/$MODULE/index.yaml"; echo "no published index here: the first release made in this repository" ;;
             *) echo "::error::could not fetch the published index for $MODULE (HTTP $code)"; exit 1 ;;
           esac
-      - name: doze-module-release (from doze-dev/doze, at the SDK commit Cargo.toml pins)
+      - name: doze-module-release (from doze-dev/doze, at the SDK tag Cargo.toml pins)
         run: |
-          rev=$(grep -m1 -o 'rev = "[0-9a-f]*"' Cargo.toml | cut -d'"' -f2)
-          [ -n "$rev" ] || { echo "::error::no SDK rev in Cargo.toml"; exit 1; }
-          cargo install --locked --git https://github.com/doze-dev/doze --rev "$rev" doze-module-release --root "$RUNNER_TEMP/tools"
+          tag=$(grep -m1 -o 'tag = "sdk-v[0-9.]*"' Cargo.toml | cut -d'"' -f2)
+          [ -n "$tag" ] || { echo "::error::no SDK tag (tag = \"sdk-vX.Y.Z\") in Cargo.toml"; exit 1; }
+          cargo install --locked --git https://github.com/doze-dev/doze --tag "$tag" doze-module-release --root "$RUNNER_TEMP/tools"
           echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
       - name: doze-module-release, once per target
         run: |
