@@ -42,7 +42,7 @@ export function Sentence({ text, name, also, bold }: { text: string; name: strin
 
 /** What the resource is connected to, as a row of links: each says how (`Publishes to`) and what. With `self` the resource's own name is a
  * chip of the row too, at position `at` (what comes before it flows in, what comes after flows out). `chipText` gives a chip its own
- * words (`payment-settled rule, bus larder`) in place of the `label` and name; the label is then on hover. */
+ * words (`payment-settled rule, bus market`) in place of the `label` and name; the label is then on hover. */
 export function WiredStrip({ wired, className, self, chipText, chipHref, lead = "Wired to" }: { wired: Wired[]; className?: string; /** The strip's first words (`Triggered by`). */ lead?: string; self?: { name: string; at: number }; chipText?: (w: Wired) => string; /** Where a chip goes, when it is not the resource's own page (a table's index is a tab of the table). */ chipHref?: (w: Wired) => string | undefined }) {
   if (wired.length === 0) return null;
   const chip = (w: Wired) => (

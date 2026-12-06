@@ -2,19 +2,19 @@ import { describe, expect, test } from "bun:test";
 import { deletedSaid, exportsSaid, makesWords, stackSaid, updatedSaid, type StackFacts } from "./sentences";
 
 const res = (type: string, status = "CREATE_COMPLETE") => ({ LogicalResourceId: type, ResourceType: type, ResourceStatus: status });
-const base: StackFacts = { name: "larder-core", status: "CREATE_COMPLETE", created: "2026-11-06 18:40:12 UTC", updated: null, resources: [res("AWS::SQS::Queue"), res("AWS::SNS::Topic"), res("AWS::S3::Bucket")], exports: ["e-1", "e-2"], importers: { "e-1": [], "e-2": [] }, failed: null };
+const base: StackFacts = { name: "market-core", status: "CREATE_COMPLETE", created: "2026-11-06 18:40:12 UTC", updated: null, resources: [res("AWS::SQS::Queue"), res("AWS::SNS::Topic"), res("AWS::S3::Bucket")], exports: ["e-1", "e-2"], importers: { "e-1": [], "e-2": [] }, failed: null };
 
 describe("a stack's sentence", () => {
   test("a stable stack says what it owns and whether anything stops a delete", () => {
-    expect(stackSaid(base).text).toBe("larder-core owns 3 resources in 3 services and has been stable since 2026-11-06 18:40:12 UTC. No stack imports its two exports, so nothing stops you deleting it.");
+    expect(stackSaid(base).text).toBe("market-core owns 3 resources in 3 services and has been stable since 2026-11-06 18:40:12 UTC. No stack imports its two exports, so nothing stops you deleting it.");
   });
   test("an importer is named, and what it blocks", () => {
-    const s = stackSaid({ ...base, exports: ["e-1"], importers: { "e-1": ["larder-edge"] } });
-    expect(s.text).toContain("larder-edge imports e-1, so larder-core can't be deleted while it does.");
-    expect(s.names).toContain("larder-edge");
+    const s = stackSaid({ ...base, exports: ["e-1"], importers: { "e-1": ["market-edge"] } });
+    expect(s.text).toContain("market-edge imports e-1, so market-core can't be deleted while it does.");
+    expect(s.names).toContain("market-edge");
   });
   test("an update says since when", () => {
-    expect(stackSaid({ ...base, updated: "T2", exports: [] }).text).toBe("larder-core owns 3 resources in 3 services and has been stable since T2.");
+    expect(stackSaid({ ...base, updated: "T2", exports: [] }).text).toBe("market-core owns 3 resources in 3 services and has been stable since T2.");
   });
   test("a stack waiting for its change set says what it would add, never that it is being worked on", () => {
     const s = stackSaid({ ...base, name: "s", status: "REVIEW_IN_PROGRESS", resources: [], waiting: { name: "initial", adds: [{ logical: "T", type: "AWS::DynamoDB::Table" }] } });
@@ -33,7 +33,7 @@ describe("a stack's sentence", () => {
     expect(stackSaid({ ...base, status: "UPDATE_ROLLBACK_COMPLETE" }).text).toContain("holds what it held before that update");
   });
   test("a deleted stack says what was kept", () => {
-    expect(deletedSaid({ ...base, retained: ["product-images"] }).text).toBe("larder-core is gone and what it owned with it. product-images was kept, as its template asked.");
+    expect(deletedSaid({ ...base, retained: ["product-images"] }).text).toBe("market-core is gone and what it owned with it. product-images was kept, as its template asked.");
   });
 });
 

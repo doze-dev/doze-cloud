@@ -1,4 +1,4 @@
-// What the page just left wants the next one to say (`Bucket larder-exports created.`): kept a few seconds, until it is dismissed.
+// What the page just left wants the next one to say (`Bucket market-exports created.`): kept a few seconds, until it is dismissed.
 // Not state of a page and not in the address: a result is said where the person lands, and gone after they have read it.
 export type Flash = { tone?: "good" | "warn" | "bad" | "info"; title: string; returned?: string; left?: string };
 

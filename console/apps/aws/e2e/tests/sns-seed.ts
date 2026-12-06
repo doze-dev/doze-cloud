@@ -1,4 +1,4 @@
-// The world the SNS boards are drawn in ("larder"), made with the real AWS CLI against a doze-aws: the queues the topics deliver to, a KMS key and an
+// The world the SNS boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: the queues the topics deliver to, a KMS key and an
 // IAM role for the settings that name them, a Lambda function, and two topics: orders-created (three SQS queues, settings, tags) and alerts (a
 // function, and an email address that waits for a confirmation no one is sent). The boards add a FIFO topic and a webhook, which is a real local
 // server here, so the confirmation message SNS posts to it can be read and its SubscribeURL pasted.
@@ -49,11 +49,11 @@ export function startWebhook(port = 0): Webhook {
   };
 }
 
-/** Makes the larder world; the account is the one the doze-aws serves. */
-export function seedLarder(endpoint: string, account: string): void {
+/** Makes the market world; the account is the one the doze-aws serves. */
+export function seedMarket(endpoint: string, account: string): void {
   const cli = runner(endpoint);
-  const key = (JSON.parse(cli(["kms", "create-key", "--description", "Larder application data key"])) as { KeyMetadata: { KeyId: string } }).KeyMetadata.KeyId;
-  cli(["kms", "create-alias", "--alias-name", "alias/larder-app", "--target-key-id", key]);
+  const key = (JSON.parse(cli(["kms", "create-key", "--description", "Market application data key"])) as { KeyMetadata: { KeyId: string } }).KeyMetadata.KeyId;
+  cli(["kms", "create-alias", "--alias-name", "alias/market-app", "--target-key-id", key]);
   const trust = (service: string) => JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Principal: { Service: service }, Action: "sts:AssumeRole" }] });
   cli(["iam", "create-role", "--role-name", "sns-delivery-logs", "--assume-role-policy-document", trust("sns.amazonaws.com")]);
 
@@ -66,19 +66,19 @@ export function seedLarder(endpoint: string, account: string): void {
   writeFileSync(join(dir, "index.py"), 'def handler(event, context):\n    return {"ok": True}\n');
   const zip = join(dir, "fn.zip");
   if (Bun.spawnSync(["zip", "-q", "-j", zip, join(dir, "index.py")]).exitCode !== 0) throw new Error("zip failed");
-  cli(["iam", "create-role", "--role-name", "larder-fn", "--assume-role-policy-document", trust("lambda.amazonaws.com")]);
-  cli(["lambda", "create-function", "--function-name", "send-email", "--runtime", "python3.13", "--role", `arn:aws:iam::${account}:role/larder-fn`, "--handler", "index.handler", "--timeout", "10", "--zip-file", `fileb://${zip}`]);
+  cli(["iam", "create-role", "--role-name", "market-fn", "--assume-role-policy-document", trust("lambda.amazonaws.com")]);
+  cli(["lambda", "create-function", "--function-name", "send-email", "--runtime", "python3.13", "--role", `arn:aws:iam::${account}:role/market-fn`, "--handler", "index.handler", "--timeout", "10", "--zip-file", `fileb://${zip}`]);
 
-  const created = (JSON.parse(cli(["sns", "create-topic", "--name", "orders-created", "--attributes", JSON.stringify({ DisplayName: "larder orders", KmsMasterKeyId: "alias/larder-app", SQSSuccessFeedbackRoleArn: ROLE(account), SQSSuccessFeedbackSampleRate: "100", SQSFailureFeedbackRoleArn: ROLE(account) }), "--tags", "Key=stack,Value=larder", "Key=app,Value=orders"])) as { TopicArn: string }).TopicArn;
+  const created = (JSON.parse(cli(["sns", "create-topic", "--name", "orders-created", "--attributes", JSON.stringify({ DisplayName: "market orders", KmsMasterKeyId: "alias/market-app", SQSSuccessFeedbackRoleArn: ROLE(account), SQSSuccessFeedbackSampleRate: "100", SQSFailureFeedbackRoleArn: ROLE(account) }), "--tags", "Key=stack,Value=market", "Key=app,Value=orders"])) as { TopicArn: string }).TopicArn;
   const alerts = (JSON.parse(cli(["sns", "create-topic", "--name", "alerts"])) as { TopicArn: string }).TopicArn;
   for (const n of ["invoice-queue", "inventory-queue", "analytics-queue"]) cli(["sns", "subscribe", "--topic-arn", created, "--protocol", "sqs", "--notification-endpoint", queueArn(account, n)]);
   cli(["sns", "subscribe", "--topic-arn", alerts, "--protocol", "lambda", "--notification-endpoint", `arn:aws:lambda:us-east-1:${account}:function:send-email`]);
-  cli(["sns", "subscribe", "--topic-arn", alerts, "--protocol", "email", "--notification-endpoint", "ops@larder.example"]);
+  cli(["sns", "subscribe", "--topic-arn", alerts, "--protocol", "email", "--notification-endpoint", "ops@market.example"]);
 }
 
 if (import.meta.main) {
   const [endpoint = "http://127.0.0.1:44700", account = "111122223333", port = "44790"] = process.argv.slice(2);
   const hook = startWebhook(Number(port));
-  seedLarder(endpoint, account);
+  seedMarket(endpoint, account);
   console.log(`seeded ${endpoint}; a webhook is at ${hook.url} for a subscription to confirm; Ctrl-C to stop it`);
 }

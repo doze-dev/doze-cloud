@@ -83,8 +83,8 @@ describe("resource names", () => {
     expect(resourceHref({ service: null, member: "QueueName", resource: "orders" })).toBe(null);
     const sub = "arn:aws:sns:us-east-1:000000000000:orders:6f1c";
     expect(resourceName({ service: "sns", member: "SubscriptionArn", resource: sub })).toBe(sub);
-    expect(resourceName({ service: "secretsmanager", member: "SecretId", resource: "arn:aws:secretsmanager:us-east-1:000000000000:secret:larder/prod/key-AbC123" })).toBe("larder/prod/key");
-    expect(resourceName({ service: "secretsmanager", member: "SecretId", resource: "larder/prod/key" })).toBe("larder/prod/key");
+    expect(resourceName({ service: "secretsmanager", member: "SecretId", resource: "arn:aws:secretsmanager:us-east-1:000000000000:secret:market/prod/key-AbC123" })).toBe("market/prod/key");
+    expect(resourceName({ service: "secretsmanager", member: "SecretId", resource: "market/prod/key" })).toBe("market/prod/key");
   });
 
   test("Home and Live show a queue by its name, not its URL; an S3 path whole", () => {

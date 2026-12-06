@@ -236,9 +236,9 @@ mod tests {
         let entry = r#""Source":"a","DetailType":"b","Detail":"{}""#;
         assert_eq!(
             put(&format!(
-                r#"{{"Entries":[{{"EventBusName":"larder",{entry}}}]}}"#
+                r#"{{"Entries":[{{"EventBusName":"market",{entry}}}]}}"#
             )),
-            Some(("EventBusName", "larder".to_owned()))
+            Some(("EventBusName", "market".to_owned()))
         );
         // An entry that names no bus is put on the default one.
         assert_eq!(

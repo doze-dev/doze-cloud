@@ -13,8 +13,8 @@ test("a topic says where it sends every publish, and what raw delivery does", ()
 });
 
 test("a topic with some subscriptions waiting says which, and who a publish reaches", () => {
-  const subs = [sub({ protocol: "lambda", endpoint: "arn:aws:lambda:us-east-1:1:function:send-email" }), sub({ pending: true, protocol: "http", endpoint: "http://127.0.0.1:9000/in", id: null }), sub({ pending: true, protocol: "email", endpoint: "ops@larder.example", id: null })];
-  expect(plain(topicSentence({ name: "alerts", fifo: false }, subs, null, null))).toBe("alerts has 3 subscriptions: the Lambda function send-email is confirmed, the webhook http://127.0.0.1:9000/in waits for its confirmation, and ops@larder.example is stored and stays pending because doze-aws sends no email. A publish reaches only the confirmed one.");
+  const subs = [sub({ protocol: "lambda", endpoint: "arn:aws:lambda:us-east-1:1:function:send-email" }), sub({ pending: true, protocol: "http", endpoint: "http://127.0.0.1:9000/in", id: null }), sub({ pending: true, protocol: "email", endpoint: "ops@market.example", id: null })];
+  expect(plain(topicSentence({ name: "alerts", fifo: false }, subs, null, null))).toBe("alerts has 3 subscriptions: the Lambda function send-email is confirmed, the webhook http://127.0.0.1:9000/in waits for its confirmation, and ops@market.example is stored and stays pending because doze-aws sends no email. A publish reaches only the confirmed one.");
 });
 
 test("a topic with none is told as a dead end, and a new FIFO topic says which queue to subscribe", () => {
@@ -29,7 +29,7 @@ test("each tab has its own sentence, and what is only stored is said so", () => 
   expect(plain(retrySentence("alerts", null, 1))).toContain("1 HTTP/S subscription is retried under the defaults");
   const topic = { name: "orders-created", feedback: { HTTP: { success: null, rate: null, failure: null }, Lambda: { success: null, rate: null, failure: null }, SQS: { success: "arn:aws:iam::1:role/r", rate: 100, failure: "arn:aws:iam::1:role/r" } } } as Pick<Topic, "name" | "feedback">;
   expect(plain(loggingSentence(topic))).toContain("delivery status logging for Amazon SQS only, with 100% of successful deliveries sampled. Nothing is written to CloudWatch Logs locally");
-  expect(plain(encryptionSentence("orders-created", "alias/larder-app"))).toContain("Nothing is encrypted locally");
+  expect(plain(encryptionSentence("orders-created", "alias/market-app"))).toContain("Nothing is encrypted locally");
   expect(plain(tagsSentence("orders-created", ["stack", "app"])!)).toContain("carries 2 tags: stack and app.");
   expect(tagsSentence("alerts", [])).toBeNull();
   expect(plain(archiveSentence("orders-events.fifo", '{"MessageRetentionPeriod":"7"}'))).toContain("an archive policy of 7 days");

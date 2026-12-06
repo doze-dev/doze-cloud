@@ -9,6 +9,6 @@ describe("addressLabel", () => {
     expect(addressLabel(undefined)).toBe("IP and port");
   });
   it("says .doze name for a name, as the doze app gives under names", () => {
-    expect(addressLabel("http://aws.larder.doze:4566")).toBe(".doze name");
+    expect(addressLabel("http://aws.market.doze:4566")).toBe(".doze name");
   });
 });

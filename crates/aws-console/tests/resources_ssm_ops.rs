@@ -43,16 +43,16 @@ fn names(list: &Value) -> Vec<String> {
 async fn parameters_are_made_and_overwritten_listed_by_filter_labelled_and_deleted_together() {
     let w = world("kmsetc-ssm", Mode::Soft, &[]);
     for (name, kind) in [
-        ("/larder/prod/db/host", "String"),
-        ("/larder/staging/db/host", "String"),
-        ("/larder/staging/feature/new-checkout", "String"),
+        ("/market/prod/db/host", "String"),
+        ("/market/staging/db/host", "String"),
+        ("/market/staging/feature/new-checkout", "String"),
     ] {
         ok(
             &w,
             "ssm/parameters",
             "PutParameter",
             json!({"Name": name, "Type": kind, "Value": "v1", "Description": "d",
-                "Tags": [{"Key": "app", "Value": "larder"}]}),
+                "Tags": [{"Key": "app", "Value": "market"}]}),
         )
         .await;
     }
@@ -61,7 +61,7 @@ async fn parameters_are_made_and_overwritten_listed_by_filter_labelled_and_delet
         &w,
         "ssm/parameters",
         "PutParameter",
-        &json!({"Name": "/larder/prod/db/host", "Type": "String", "Value": "v2"}),
+        &json!({"Name": "/market/prod/db/host", "Type": "String", "Value": "v2"}),
     )
     .await;
     assert_eq!(
@@ -72,7 +72,7 @@ async fn parameters_are_made_and_overwritten_listed_by_filter_labelled_and_delet
         &w,
         "ssm/parameters",
         "PutParameter",
-        json!({"Name": "/larder/prod/db/host", "Type": "String", "Value": "v2", "Overwrite": true}),
+        json!({"Name": "/market/prod/db/host", "Type": "String", "Value": "v2", "Overwrite": true}),
     )
     .await;
     assert_eq!(again["Version"], 2);
@@ -80,13 +80,13 @@ async fn parameters_are_made_and_overwritten_listed_by_filter_labelled_and_delet
         &w,
         "ssm/parameters",
         "GetParameterHistory",
-        json!({"Name": "/larder/prod/db/host"}),
+        json!({"Name": "/market/prod/db/host"}),
     )
     .await;
     assert_eq!(history["Parameters"].as_array().unwrap().len(), 2);
 
     // Labels: a label sits on one version; it moves when it is put on another.
-    let labelled = |version: u32, label: &str| json!({"Name": "/larder/prod/db/host", "ParameterVersion": version, "Labels": [label]});
+    let labelled = |version: u32, label: &str| json!({"Name": "/market/prod/db/host", "ParameterVersion": version, "Labels": [label]});
     ok(
         &w,
         "ssm/parameters",
@@ -105,7 +105,7 @@ async fn parameters_are_made_and_overwritten_listed_by_filter_labelled_and_delet
         &w,
         "ssm/parameters",
         "GetParameterHistory",
-        json!({"Name": "/larder/prod/db/host"}),
+        json!({"Name": "/market/prod/db/host"}),
     )
     .await;
     assert_eq!(history["Parameters"][0]["Labels"], json!([]));
@@ -120,12 +120,12 @@ async fn parameters_are_made_and_overwritten_listed_by_filter_labelled_and_delet
 
     // The filter tokens: begins with, contains, equals, and a type.
     let by = |q: &str| format!("{BASE}/ssm/parameters?p.filter={}", encode(q));
-    let (_, staging) = w.get(&by("Name:BeginsWith:/larder/staging")).await;
+    let (_, staging) = w.get(&by("Name:BeginsWith:/market/staging")).await;
     assert_eq!(
         names(&staging),
         [
-            "/larder/staging/db/host",
-            "/larder/staging/feature/new-checkout"
+            "/market/staging/db/host",
+            "/market/staging/feature/new-checkout"
         ]
     );
     let (_, host) = w.get(&by("Name:Contains:db/host")).await;
@@ -145,7 +145,7 @@ async fn parameters_are_made_and_overwritten_listed_by_filter_labelled_and_delet
     let (_, one) = w
         .get(&format!(
             "{BASE}/ssm/parameters/{}",
-            encode("/larder/prod/db/host")
+            encode("/market/prod/db/host")
         ))
         .await;
     assert_eq!(one["verbs"][0]["id"], "edit");
@@ -156,13 +156,13 @@ async fn parameters_are_made_and_overwritten_listed_by_filter_labelled_and_delet
         &w,
         "ssm/parameters",
         "DeleteParameters",
-        json!({"Names": ["/larder/staging/db/host", "/larder/staging/feature/new-checkout", "/nope"]}),
+        json!({"Names": ["/market/staging/db/host", "/market/staging/feature/new-checkout", "/nope"]}),
     )
     .await;
     assert_eq!(gone["DeletedParameters"].as_array().unwrap().len(), 2);
     assert_eq!(gone["InvalidParameters"], json!(["/nope"]));
     let (_, left) = w.get(&format!("{BASE}/ssm/parameters")).await;
-    assert_eq!(names(&left), ["/larder/prod/db/host"]);
+    assert_eq!(names(&left), ["/market/prod/db/host"]);
 }
 
 /// The two tabs beside the parameters: the public parameters under `/aws/service` (`GetParametersByPath`, ten at a time with a

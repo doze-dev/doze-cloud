@@ -12,7 +12,7 @@ import { type CreateForm, createInput, emptyCreate, groupNameProblem, kmsProblem
 
 const GROUPS = { service: "logs", kind: "groups" };
 
-/** `/aws/lambda/<function>`, `/larder/<app>`: how the groups already here are named. */
+/** `/aws/lambda/<function>`, `/market/<app>`: how the groups already here are named. */
 export function namingOf(names: readonly string[]): string[] {
   const seen: string[] = [];
   for (const n of names) {
@@ -61,7 +61,7 @@ export function LogsCreate() {
     >
       <FormSection title="Log group details">
         <Field label="Log group name" error={tried ? (problems.name ?? undefined) : undefined} refusal={refused?.code === "ResourceAlreadyExistsException" ? { why: refused.message, suggestion: "Choose another name." } : null} help={<>1 to <b>512</b> characters: letters, digits and <span className="font-mono">_ - / . #</span>, not starting with <span className="font-mono">aws/</span>. Unique within the Region.</>} hint={taken ? `${f.name} already exists in this Region.` : naming.length > 0 ? `The other groups here are named ${naming.join(" or ")}.` : undefined}>
-          {(id) => <Input id={id} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="/larder/notifications" autoComplete="off" spellCheck={false} className="font-mono" data-testid="group-name" />}
+          {(id) => <Input id={id} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="/market/notifications" autoComplete="off" spellCheck={false} className="font-mono" data-testid="group-name" />}
         </Field>
         <div className="grid gap-1.5">
           <Label>Log class</Label>

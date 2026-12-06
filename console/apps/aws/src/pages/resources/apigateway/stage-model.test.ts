@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { detailsOf, detailsPatches, levelWords, loggingOf, loggingPatches, variablesPatches } from "./stage-model";
 import type { Stage } from "./types";
 
-const prod: Stage = { stageName: "prod", description: "Production", methodSettings: { "*/*": { loggingLevel: "ERROR", dataTraceEnabled: false, metricsEnabled: false, throttlingRateLimit: 10000, throttlingBurstLimit: 5000 } }, accessLogSettings: { destinationArn: "arn:aws:logs:us-east-1:1:log-group:/larder/api", format: "$context.requestId" } };
+const prod: Stage = { stageName: "prod", description: "Production", methodSettings: { "*/*": { loggingLevel: "ERROR", dataTraceEnabled: false, metricsEnabled: false, throttlingRateLimit: 10000, throttlingBurstLimit: 5000 } }, accessLogSettings: { destinationArn: "arn:aws:logs:us-east-1:1:log-group:/market/api", format: "$context.requestId" } };
 
 describe("a stage's details", () => {
   test("throttling is off at the account's defaults", () => {

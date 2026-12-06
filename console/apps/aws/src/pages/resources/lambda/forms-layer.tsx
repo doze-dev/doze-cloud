@@ -72,7 +72,7 @@ export function LayerAdd(p: FormProps) {
           </>
         ) : (
           <Field label="Layer version ARN" error={tried && problem ? problem : undefined} help="The ARN of a layer version, with the version number on the end." testId="field-arn">
-            {(id) => <Input id={id} value={arn} onChange={(e) => setArn(e.target.value)} placeholder="arn:aws:lambda:us-east-1:111122223333:layer:larder-shared:3" autoComplete="off" spellCheck={false} className="font-mono" data-testid="layer-arn" />}
+            {(id) => <Input id={id} value={arn} onChange={(e) => setArn(e.target.value)} placeholder="arn:aws:lambda:us-east-1:111122223333:layer:market-shared:3" autoComplete="off" spellCheck={false} className="font-mono" data-testid="layer-arn" />}
           </Field>
         )}
       </FormSection>

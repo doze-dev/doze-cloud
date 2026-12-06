@@ -88,7 +88,7 @@ async fn a_template_is_validated_summarised_and_made_into_a_stack_by_the_wizards
         "CreateStack",
         &json!({"StackName": "wiz", "TemplateBody": body, "EnableTerminationProtection": true,
             "StackPolicyBody": r#"{"Statement":[{"Effect":"Allow","Action":"Update:*","Principal":"*","Resource":"*"}]}"#,
-            "Tags": [{"Key": "app", "Value": "larder"}], "NotificationARNs": []}),
+            "Tags": [{"Key": "app", "Value": "market"}], "NotificationARNs": []}),
     )
     .await;
     assert_eq!(status, 200, "{made}");
@@ -96,7 +96,7 @@ async fn a_template_is_validated_summarised_and_made_into_a_stack_by_the_wizards
     assert_eq!(stack_status(&w, "wiz").await, "CREATE_COMPLETE");
     let (_, d) = op(&w, "stacks", "DescribeStacks", &json!({"StackName": "wiz"})).await;
     assert_eq!(d["Stacks"][0]["EnableTerminationProtection"], true, "{d}");
-    assert_eq!(d["Stacks"][0]["Tags"][0]["Value"], "larder");
+    assert_eq!(d["Stacks"][0]["Tags"][0]["Value"], "market");
     let (_, policy) = op(&w, "stacks", "GetStackPolicy", &json!({"StackName": "wiz"})).await;
     assert!(
         policy["StackPolicyBody"]

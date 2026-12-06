@@ -50,7 +50,7 @@ test("home: what is awake by group, who is connected, what needs a look, and the
   await go(page, "/", "Home");
   await page.getByTestId("needs-a-look").getByText("1 domain name stored").click();
   await expect(page).toHaveURL(/\/resources\/apigateway(\/restapis)?$/);
-  // The index counts a service's rules on every bus (the seed's one is on larder, not the default bus).
+  // The index counts a service's rules on every bus (the seed's one is on market, not the default bus).
   await go(page, "/resources", "Resources");
   await expect(page.getByTestId("count-eventbridge")).toContainText("1 rule");
 });

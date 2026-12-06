@@ -4,7 +4,7 @@ import { connProblem, createConnInput, createDestInput, destProblem, emptyConn, 
 
 describe("the API destination form", () => {
   test("the endpoint takes http and https, with a * for a path wildcard", () => {
-    expect(endpointProblem("https://status.larder.example/v1/incidents/*")).toBeNull();
+    expect(endpointProblem("https://status.market.example/v1/incidents/*")).toBeNull();
     expect(endpointProblem("http://127.0.0.1:9000/in")).toBeNull();
     expect(endpointProblem("ftp://x")).toBe("The endpoint is an http or https address.");
     expect(endpointProblem("nope")).toBe("The endpoint is not an address.");
@@ -40,20 +40,20 @@ describe("the connection form", () => {
     expect(connProblem(f, ["status-key"])).toBe("status-key already exists.");
   });
   test("CreateConnection carries the authorization and the parameters that were filled in", () => {
-    const p: HttpParam = { ...newRow("X-Source", "larder"), kind: "header", secret: false };
+    const p: HttpParam = { ...newRow("X-Source", "market"), kind: "header", secret: false };
     expect(createConnInput({ ...f, description: "d", params: [p, { ...newRow(), kind: "header", secret: false }] })).toEqual({
       Name: "status-key", Description: "d", AuthorizationType: "API_KEY",
-      AuthParameters: { ApiKeyAuthParameters: { ApiKeyName: "X-Api-Key", ApiKeyValue: "s3cret" }, InvocationHttpParameters: { HeaderParameters: [{ Key: "X-Source", Value: "larder", IsValueSecret: false }] } },
+      AuthParameters: { ApiKeyAuthParameters: { ApiKeyName: "X-Api-Key", ApiKeyValue: "s3cret" }, InvocationHttpParameters: { HeaderParameters: [{ Key: "X-Source", Value: "market", IsValueSecret: false }] } },
     });
     expect(createConnInput({ ...f, auth: "BASIC", username: "u", password: "p" })).toMatchObject({ AuthorizationType: "BASIC", AuthParameters: { BasicAuthParameters: { Username: "u", Password: "p" } } });
   });
   test("the call shown writes every secret as ..., what is sent keeps it", () => {
     const secret: HttpParam = { ...newRow("X-Token", "t0k3n"), kind: "header", secret: true };
-    const plain: HttpParam = { ...newRow("X-Source", "larder"), kind: "header", secret: false };
+    const plain: HttpParam = { ...newRow("X-Source", "market"), kind: "header", secret: false };
     const shown = JSON.stringify(createConnInput({ ...f, params: [secret, plain] }, true));
     expect(shown).toContain('"ApiKeyValue":"..."');
     expect(shown).toContain('"Value":"..."');
-    expect(shown).toContain('"Value":"larder"');
+    expect(shown).toContain('"Value":"market"');
     for (const hidden of ["s3cret", "t0k3n"]) expect(shown).not.toContain(hidden);
     expect(JSON.stringify(createConnInput({ ...f, params: [secret] }))).toContain("t0k3n");
     expect(JSON.stringify(createConnInput({ ...f, auth: "BASIC", username: "u", password: "pw" }, true))).not.toContain("pw");

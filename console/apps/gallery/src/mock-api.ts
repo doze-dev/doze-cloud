@@ -25,7 +25,7 @@ function preview(body: { service: string; operation: string; input: Record<strin
 }
 
 const QUEUES = ["pick-lists", "pick-lists-dlq", "orders", "stock-moves.fifo", "returns", "a-queue-whose-name-is-very-long-indeed-and-goes-on-past-any-reasonable-column-width"];
-const NAMES: Record<string, string[]> = { "sqs/queues": QUEUES, "sns/topics": ["payment-settled", "order-placed", "alerts"], "lambda/functions": ["resize-images", "report-job", "pick-list-builder"], "iam/roles": ["larder-admin", "lambda-exec", "report-job"], "kms/keys": ["alias/larder-app", "alias/backups"], "eventbridge/buses": ["default", "larder"], "iam/policies": ["AdministratorAccess", "ReadOnlyAccess", "larder-queue-send"] };
+const NAMES: Record<string, string[]> = { "sqs/queues": QUEUES, "sns/topics": ["payment-settled", "order-placed", "alerts"], "lambda/functions": ["resize-images", "report-job", "pick-list-builder"], "iam/roles": ["market-admin", "lambda-exec", "report-job"], "kms/keys": ["alias/market-app", "alias/backups"], "eventbridge/buses": ["default", "market"], "iam/policies": ["AdministratorAccess", "ReadOnlyAccess", "market-queue-send"] };
 const rowOf = (service: string, name: string) => ({ name, label: name, id: service === "sqs" ? `http://127.0.0.1:14590/123456789012/${name}` : `arn:aws:${service}:us-east-1:123456789012:${name}`, cells: [], link: null });
 
 let tags = [{ key: "app", value: "fulfilment" }, { key: "env", value: "dev" }, { key: "owner", value: "" }];
@@ -67,7 +67,7 @@ function answer(method: string, path: string, body: unknown): Answer {
     }
     return { status: 200, body: { tags, editable: true } };
   }
-  if (/\/blockers$/.test(path)) return { status: 200, body: { blockers: [{ title: "Attached policies", items: [{ name: "AdministratorAccess", link: { service: "iam", kind: "policies", name: "AdministratorAccess" } }], clears: true, blocks: true, more: false }], kept: ["The policy itself stays.", "The log group the function wrote to stays."], words: "larder-admin" } };
+  if (/\/blockers$/.test(path)) return { status: 200, body: { blockers: [{ title: "Attached policies", items: [{ name: "AdministratorAccess", link: { service: "iam", kind: "policies", name: "AdministratorAccess" } }], clears: true, blocks: true, more: false }], kept: ["The policy itself stays.", "The log group the function wrote to stays."], words: "market-admin" } };
   if (/\/op\/GetMetricData$/.test(path)) return { status: 200, body: metrics(body as never) };
   return { status: 404, body: { code: "NOT_MOCKED", message: `The gallery does not answer ${method} ${path}.`, status: 404 } };
 }

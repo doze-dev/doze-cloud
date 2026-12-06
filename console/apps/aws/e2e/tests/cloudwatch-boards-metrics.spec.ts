@@ -9,9 +9,9 @@ serveWorld(1);
 test("cloudwatch__metrics-all and metrics-none: namespaces by dimension set, the search, and the notes", async ({ page }) => {
   await go(page, "/resources/cloudwatch/metrics", "All metrics");
   const custom = page.getByRole("table", { name: "Custom namespaces" });
-  await expect(custom.locator("tr[data-row]", { hasText: "Larder/Orders" })).toContainText("Environment");
-  await expect(custom.locator("tr[data-row]", { hasText: "Larder/Orders" })).toContainText("2");
-  await expect(custom.locator("tr[data-row]", { hasText: "Larder/Queues" })).toContainText("QueueName");
+  await expect(custom.locator("tr[data-row]", { hasText: "Market/Orders" })).toContainText("Environment");
+  await expect(custom.locator("tr[data-row]", { hasText: "Market/Orders" })).toContainText("2");
+  await expect(custom.locator("tr[data-row]", { hasText: "Market/Queues" })).toContainText("QueueName");
   await expect(page.getByRole("table", { name: "AWS namespaces" }).locator("tr[data-row]", { hasText: "AWS/Lambda" }).first()).toBeVisible();
   // Nothing graphed: the axes are drawn all the same (a 0 to 40 scale), with the words over them.
   await expect(page.getByTestId("metrics-graph-empty")).toContainText("No metrics selected.");
@@ -26,26 +26,26 @@ test("cloudwatch__metrics-all and metrics-none: namespaces by dimension set, the
   await shot(page, "cloudwatch__metrics-none");
   // A search that finds something in one section says so in the other, in a line: the one empty state is for a search that finds nothing.
   await page.getByTestId("metric-search").fill("Orders");
-  await expect(page.getByTestId("custom-namespaces")).toContainText("Larder/Orders");
+  await expect(page.getByTestId("custom-namespaces")).toContainText("Market/Orders");
   await expect(page.getByTestId("aws-namespaces-none")).toHaveText("No metric in these namespaces matches the search.");
   await expect(page.getByText("No metrics found")).toHaveCount(0);
   await page.getByTestId("metric-search").fill("pick-lists");
-  await expect(page.getByTestId("custom-namespaces")).toContainText("Larder/Queues");
-  await expect(page.getByTestId("custom-namespaces")).not.toContainText("Larder/Orders");
+  await expect(page.getByTestId("custom-namespaces")).toContainText("Market/Queues");
+  await expect(page.getByTestId("custom-namespaces")).not.toContainText("Market/Orders");
 });
 
 
 test("cloudwatch__metrics-graph and metrics-add-to-dashboard: tick two metrics, graph them, add the graph to a dashboard", async ({ page }) => {
   await go(page, "/resources/cloudwatch/metrics", "All metrics");
-  await page.getByTestId("custom-namespaces").locator("tr[data-row]", { hasText: "Larder/Orders" }).getByTestId("dims-link").click();
+  await page.getByTestId("custom-namespaces").locator("tr[data-row]", { hasText: "Market/Orders" }).getByTestId("dims-link").click();
   await expect(page.getByTestId("metrics-in")).toContainText("OrdersPlaced");
   const rows = page.getByRole("table", { name: "Metrics" }).locator("tr[data-row]");
   await rows.filter({ hasText: "OrdersPlaced" }).getByRole("checkbox").check();
   await rows.filter({ hasText: "OrdersFailed" }).getByRole("checkbox").check();
   await expect(page.getByTestId("tab-graphed")).toContainText("2");
-  await expect(page.getByText("2 metrics from Larder/Orders, 5 minute periods, last 3 hours.")).toBeVisible();
+  await expect(page.getByText("2 metrics from Market/Orders, 5 minute periods, last 3 hours.")).toBeVisible();
   await page.getByTestId("tab-graphed").click();
-  await expect(page.getByTestId("graphed-m1")).toContainText("Larder/Orders · Environment=prod");
+  await expect(page.getByTestId("graphed-m1")).toContainText("Market/Orders · Environment=prod");
   await expect(page.getByTestId("stat-m1")).toContainText("Sum");
   await expect(page.getByTestId("period-m1")).toContainText("5 minutes");
   await expect(page.getByTestId("metrics-graph")).toContainText("OrdersPlaced");
@@ -71,20 +71,20 @@ test("cloudwatch__metrics-graph and metrics-add-to-dashboard: tick two metrics, 
   await expect(dialog.getByText("Stored, not applied locally.")).toBeVisible();
   await shot(page, "cloudwatch__metrics-add-to-dashboard");
   // The dashboard saved last is the one chosen to begin with.
-  await expect(page.getByTestId("dashboard-select")).toContainText("larder-ops");
+  await expect(page.getByTestId("dashboard-select")).toContainText("market-ops");
   await page.getByTestId("dashboard-select").click();
-  await page.getByRole("option", { name: "larder-api" }).click();
+  await page.getByRole("option", { name: "market-api" }).click();
   await page.getByTestId("widget-stacked").click();
   await page.getByTestId("add-to-dashboard-submit").click();
-  await expect(page.locator("h1").first()).toHaveText("larder-api");
+  await expect(page.locator("h1").first()).toHaveText("market-api");
   await expect(page.getByTestId("done-banner")).toContainText("Widget added.");
-  const body = JSON.parse((JSON.parse(cli(["cloudwatch", "get-dashboard", "--dashboard-name", "larder-api"])) as { DashboardBody: string }).DashboardBody) as { widgets: { properties: { stacked?: boolean; metrics: unknown[][] } }[] };
+  const body = JSON.parse((JSON.parse(cli(["cloudwatch", "get-dashboard", "--dashboard-name", "market-api"])) as { DashboardBody: string }).DashboardBody) as { widgets: { properties: { stacked?: boolean; metrics: unknown[][] } }[] };
   expect(body.widgets).toHaveLength(2);
   expect(body.widgets[1]?.properties.stacked).toBe(true);
   expect(body.widgets[1]?.properties.metrics).toHaveLength(2);
   // The metrics page opened with a metric from a row's alarm icon starts the wizard on it.
   await go(page, "/resources/cloudwatch/metrics", "All metrics");
-  await page.getByTestId("custom-namespaces").locator("tr[data-row]", { hasText: "Larder/Queues" }).getByTestId("dims-link").click();
+  await page.getByTestId("custom-namespaces").locator("tr[data-row]", { hasText: "Market/Queues" }).getByTestId("dims-link").click();
   await page.getByRole("table", { name: "Metrics" }).locator("tr[data-row]", { hasText: "DlqMessages" }).getByRole("checkbox").check();
   await page.getByTestId("tab-graphed").click();
   await page.getByTestId("alarm-m1").click();
@@ -92,7 +92,7 @@ test("cloudwatch__metrics-graph and metrics-add-to-dashboard: tick two metrics, 
   await expect(page.getByTestId("metric-rows")).toContainText("DlqMessages");
   // The metric is handed over in plain parameters of the address, nothing quoted inside anything.
   const url = new URL(page.url());
-  expect(url.searchParams.get("ns")).toBe("Larder/Queues");
+  expect(url.searchParams.get("ns")).toBe("Market/Queues");
   expect(url.searchParams.get("metric")).toBe("DlqMessages");
   expect(url.searchParams.get("sel")).toBeNull();
   expect(page.url()).not.toContain("%5C");
@@ -103,22 +103,22 @@ test("cloudwatch__dashboards-list, dashboard-create and dashboard-delete", async
   await go(page, "/resources/cloudwatch/dashboards", "Dashboards");
   const table = page.getByRole("table", { name: "Dashboards" });
   await expect(table.locator("tr[data-row]")).toHaveCount(2);
-  await expect(table.locator("tr[data-row]", { hasText: "larder-ops" })).toContainText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
+  await expect(table.locator("tr[data-row]", { hasText: "market-ops" })).toContainText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
   await expect(page.getByTestId("dashboards-scope")).toContainText("On AWS a dashboard belongs to the account, in no Region.");
   await expect(page.getByTestId("dashboards-scope")).toContainText("doze-aws keeps each one with the CloudWatch data of the Region it was made in");
   await expect(page.getByTestId("dashboards-scope")).not.toContainText("belongs to the Region");
   await expect(page.getByTestId("dashboards-local")).toContainText("Stored, not applied locally.");
-  // Newest saved first, as the board lists them (an earlier test added a widget to larder-api, so it was saved last here).
+  // Newest saved first, as the board lists them (an earlier test added a widget to market-api, so it was saved last here).
   const saved = (JSON.parse(cli(["cloudwatch", "list-dashboards"])) as { DashboardEntries: { DashboardName: string; LastModified: string }[] }).DashboardEntries.sort((x, y) => Date.parse(y.LastModified) - Date.parse(x.LastModified));
   await expect(table.locator("tr[data-row]").first()).toContainText(saved[0]?.DashboardName ?? "none");
-  await table.locator("tr[data-row]", { hasText: "larder-api" }).getByRole("checkbox").check();
+  await table.locator("tr[data-row]", { hasText: "market-api" }).getByRole("checkbox").check();
   await expect(page.getByTestId("selected-count")).toContainText("selected");
   await shot(page, "cloudwatch__dashboards-list");
   await page.getByTestId("create-open").click();
   const dialog = page.getByTestId("create-dashboard-dialog");
   await expect(dialog).toContainText("Create new dashboard");
   await expect(dialog).toContainText("Up to 255 characters: A-Z, a-z, 0-9, hyphen and underscore.");
-  await dialog.getByTestId("dashboard-name").fill("larder-fulfilment");
+  await dialog.getByTestId("dashboard-name").fill("market-fulfilment");
   await shot(page, "cloudwatch__dashboard-create");
   await dialog.getByTestId("dashboard-name").fill("");
   await dialog.getByTestId("create-dashboard-submit").click();
@@ -126,9 +126,9 @@ test("cloudwatch__dashboards-list, dashboard-create and dashboard-delete", async
   await dialog.getByTestId("dashboard-name").fill("bad name");
   await dialog.getByTestId("create-dashboard-submit").click();
   await expect(dialog).toContainText("A name is up to 255 characters");
-  await dialog.getByTestId("dashboard-name").fill("larder-ops");
+  await dialog.getByTestId("dashboard-name").fill("market-ops");
   await dialog.getByTestId("create-dashboard-submit").click();
-  await expect(dialog).toContainText("A dashboard named larder-ops already exists.");
+  await expect(dialog).toContainText("A dashboard named market-ops already exists.");
   await dialog.getByTestId("dashboard-name").fill("scratch-board");
   await dialog.getByTestId("create-dashboard-submit").click();
   await expect(page.locator("h1").first()).toHaveText("scratch-board");
@@ -159,7 +159,7 @@ test("cloudwatch__dashboards-list, dashboard-create and dashboard-delete", async
 
 
 test("cloudwatch__dashboard-view, dashboard-source and dashboard-add-widget: the widgets drawn, the source, the types", async ({ page }) => {
-  await go(page, dash("larder-ops"), "larder-ops");
+  await go(page, dash("market-ops"), "market-ops");
   await expect(page.getByText("Last saved")).toBeVisible();
   await expect(page.getByTestId("widget-0")).toContainText("Orders placed");
   await expect(page.getByTestId("widget-0").getByTestId("widget-chart")).toBeVisible();
@@ -205,17 +205,17 @@ test("cloudwatch__dashboard-view, dashboard-source and dashboard-add-widget: the
 
 
 test("cloudwatch__widget-line: pick a metric, create the widget, and Save dashboard writes it", async ({ page }) => {
-  await go(page, dash("larder-api"), "larder-api");
-  const before = JSON.parse((JSON.parse(cli(["cloudwatch", "get-dashboard", "--dashboard-name", "larder-api"])) as { DashboardBody: string }).DashboardBody) as { widgets: unknown[] };
+  await go(page, dash("market-api"), "market-api");
+  const before = JSON.parse((JSON.parse(cli(["cloudwatch", "get-dashboard", "--dashboard-name", "market-api"])) as { DashboardBody: string }).DashboardBody) as { widgets: unknown[] };
   await page.getByTestId("add-widget").click();
   await page.getByTestId("widget-type-line").click();
   await page.getByTestId("add-widget-next").click();
   await expect(page.locator("h1").first()).toHaveText("Add metric graph");
   await expect(page.getByTestId("widget-create")).toBeDisabled();
-  await page.getByTestId("custom-namespaces").locator("tr[data-row]", { hasText: "Larder/Orders" }).getByTestId("dims-link").click();
+  await page.getByTestId("custom-namespaces").locator("tr[data-row]", { hasText: "Market/Orders" }).getByTestId("dims-link").click();
   await page.getByRole("table", { name: "Metrics" }).locator("tr[data-row]", { hasText: "OrdersPlaced" }).getByRole("checkbox").check();
   await page.getByTestId("tab-graphed").click();
-  await expect(page.getByTestId("graphed-m1")).toContainText("Larder/Orders · Environment=prod");
+  await expect(page.getByTestId("graphed-m1")).toContainText("Market/Orders · Environment=prod");
   await expect(page.getByTestId("persist-words")).toContainText("Persist time range keeps this widget on the time range you pick");
   await expect(page.getByTestId("dashboard-local")).toContainText("Stored, not applied locally.");
   await expect(page.getByTestId("persist-range")).toHaveAttribute("aria-pressed", "false");
@@ -223,21 +223,21 @@ test("cloudwatch__widget-line: pick a metric, create the widget, and Save dashbo
   await expect(page.getByTestId("persist-range")).toHaveAttribute("aria-pressed", "true");
   await shot(page, "cloudwatch__widget-line");
   await page.getByTestId("widget-create").click();
-  await expect(page.locator("h1").first()).toHaveText("larder-api");
+  await expect(page.locator("h1").first()).toHaveText("market-api");
   await expect(page.getByTestId("done-banner")).toContainText("Widget added to the dashboard on this page.");
   await expect(page.getByText("You have changes that are not saved.")).toBeVisible();
   // Nothing is stored until Save dashboard.
-  expect(JSON.parse((JSON.parse(cli(["cloudwatch", "get-dashboard", "--dashboard-name", "larder-api"])) as { DashboardBody: string }).DashboardBody).widgets).toHaveLength(before.widgets.length);
+  expect(JSON.parse((JSON.parse(cli(["cloudwatch", "get-dashboard", "--dashboard-name", "market-api"])) as { DashboardBody: string }).DashboardBody).widgets).toHaveLength(before.widgets.length);
   await page.getByTestId("save-dashboard").click();
   await expect(page.getByTestId("done-banner")).toContainText("saved");
-  const after = JSON.parse((JSON.parse(cli(["cloudwatch", "get-dashboard", "--dashboard-name", "larder-api"])) as { DashboardBody: string }).DashboardBody) as { widgets: { properties: { start?: string } }[] };
+  const after = JSON.parse((JSON.parse(cli(["cloudwatch", "get-dashboard", "--dashboard-name", "market-api"])) as { DashboardBody: string }).DashboardBody) as { widgets: { properties: { start?: string } }[] };
   expect(after.widgets).toHaveLength(before.widgets.length + 1);
   expect(after.widgets[after.widgets.length - 1]?.properties.start).toBe("-PT3H");
 });
 
 
 test("cloudwatch__widget-alarm-status and widget-text: the two widgets that need no metric", async ({ page }) => {
-  await go(page, dash("larder-api"), "larder-api");
+  await go(page, dash("market-api"), "market-api");
   await page.getByTestId("add-widget").click();
   await page.getByTestId("widget-type-alarm").click();
   await page.getByTestId("add-widget-next").click();
@@ -271,7 +271,7 @@ test("cloudwatch__widget-alarm-status and widget-text: the two widgets that need
   await expect(page.getByTestId("dashboard-grid")).toContainText("Ring the kitchen.");
   await page.getByTestId("save-dashboard").click();
   await expect(page.getByTestId("done-banner")).toContainText("saved");
-  const body = JSON.parse((JSON.parse(cli(["cloudwatch", "get-dashboard", "--dashboard-name", "larder-api"])) as { DashboardBody: string }).DashboardBody) as { widgets: { type: string; properties: { alarms?: string[]; background?: string } }[] };
+  const body = JSON.parse((JSON.parse(cli(["cloudwatch", "get-dashboard", "--dashboard-name", "market-api"])) as { DashboardBody: string }).DashboardBody) as { widgets: { type: string; properties: { alarms?: string[]; background?: string } }[] };
   const kinds = body.widgets.map((w) => w.type);
   expect(kinds).toContain("alarm");
   expect(kinds).toContain("text");
@@ -316,7 +316,7 @@ test("cloudwatch__dashboards-none: deleting the last dashboard leaves the empty 
 });
 
 test("a dashboard of every view: a pie is drawn as a pie, a table as a table, a bar as bars, a widget with no title by its first metric", async ({ page }) => {
-  const metrics = [["Larder/Orders", "OrdersPlaced", "Environment", "prod"], ["Larder/Orders", "OrdersFailed", "Environment", "prod"]];
+  const metrics = [["Market/Orders", "OrdersPlaced", "Environment", "prod"], ["Market/Orders", "OrdersFailed", "Environment", "prod"]];
   const widget = (view: string, x: number) => ({ type: "metric", x, y: 0, width: 8, height: 6, properties: { view, stat: "Sum", period: 300, metrics } });
   cli(["cloudwatch", "put-dashboard", "--dashboard-name", "every-view", "--dashboard-body", JSON.stringify({ widgets: [widget("pie", 0), widget("table", 8), widget("bar", 16), { type: "metric", x: 0, y: 6, width: 8, height: 6, properties: { view: "singleValue", stat: "Sum", period: 300, metrics: [metrics[1]] } }] })]);
   await go(page, dash("every-view"), "every-view");

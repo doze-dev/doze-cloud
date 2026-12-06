@@ -168,7 +168,7 @@ export function RoleCreate() {
         <>
           <FormSection title="Role details" testId="section-details">
             <Field label="Role name" error={tried ? (problem ?? undefined) : undefined} help={<><b>Up to 64 characters</b>: letters, digits and + = , . @ _ -. The name must be unique in the account. In a policy or an ARN it is case sensitive. Names that differ only in case, such as PRODROLE and prodrole, are the same name: a second one is refused.{taken.length > 0 && <> <span className="font-mono">{list(taken.slice(0, 5))}</span> already {taken.length === 1 ? "exists" : "exist"}.</>}</>} testId="field-name">
-              {(id) => <Input id={id} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="larder-readonly" autoComplete="off" spellCheck={false} className="bg-card font-mono" data-testid="role-name" />}
+              {(id) => <Input id={id} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="market-readonly" autoComplete="off" spellCheck={false} className="bg-card font-mono" data-testid="role-name" />}
             </Field>
             <Field label="Description" optional help="Up to 1,000 characters. You can edit it later from the role's Summary.">
               {(id) => <Textarea id={id} value={f.description} maxLength={1000} onChange={(e) => set({ description: e.target.value })} rows={3} className="bg-card" data-testid="role-description" />}

@@ -93,7 +93,7 @@ function Secrets({ q, deleted, stored }: { q: string; deleted: boolean; stored: 
               <Pagination className="mt-3" shown={rows.length} total={rows.length} more={list.more} noun={rows.length === 1 ? "secret" : "secrets"} />
             </>
           )}
-          <Note className="mt-5" testId="list-note">Searching without a filter matches words in the name, description, tag keys and tag values, ignoring case and special characters. The Name filter matches the start of a name and is case-sensitive: <span className="font-mono">larder/prod/</span> finds both of those secrets, <span className="font-mono">Larder/prod/</span> finds none. Secrets scheduled for deletion are not listed; open Preferences and select Show secrets scheduled for deletion to see them.</Note>
+          <Note className="mt-5" testId="list-note">Searching without a filter matches words in the name, description, tag keys and tag values, ignoring case and special characters. The Name filter matches the start of a name and is case-sensitive: <span className="font-mono">market/prod/</span> finds both of those secrets, <span className="font-mono">Market/prod/</span> finds none. Secrets scheduled for deletion are not listed; open Preferences and select Show secrets scheduled for deletion to see them.</Note>
         </>
       )}
     </>

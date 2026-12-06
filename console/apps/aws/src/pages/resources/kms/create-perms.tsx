@@ -19,7 +19,7 @@ import { PrincipalLines } from "./principal-lines";
 
 export type Principal = { name: string; arn: string };
 
-/** The IAM users and roles of the account, as `user/ci-bot` and `role/larder-admin`, each with the ARN a key policy names. */
+/** The IAM users and roles of the account, as `user/ci-bot` and `role/market-admin`, each with the ARN a key policy names. */
 export function usePrincipals(): { principals: Principal[]; loading: boolean; served: boolean } {
   const about = useAbout().data;
   const served = about?.services.some((s) => s.name === "iam" && s.served) ?? false;

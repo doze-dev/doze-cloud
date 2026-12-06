@@ -46,13 +46,13 @@ async fn tables(name: &str) -> World {
 #[tokio::test]
 async fn a_table_is_exported_after_point_in_time_recovery_is_on_and_only_this_one() {
     let w = tables("ddb-export").await;
-    w.app("s3", "CreateBucket", &json!({"Bucket": "larder-exports"}))
+    w.app("s3", "CreateBucket", &json!({"Bucket": "market-exports"}))
         .await;
     let (status, refused) = op(
         &w,
         BASE,
         "ExportTableToPointInTime",
-        &json!({"S3Bucket": "larder-exports"}),
+        &json!({"S3Bucket": "market-exports"}),
     )
     .await;
     assert_eq!(status, 400, "{refused}");
@@ -77,7 +77,7 @@ async fn a_table_is_exported_after_point_in_time_recovery_is_on_and_only_this_on
         BASE,
         "ExportTableToPointInTime",
         // The table in the request is not the page's: the page's table is what is exported.
-        &json!({"TableArn": "arn:aws:dynamodb:us-east-1:000000000000:table/other", "S3Bucket": "larder-exports", "S3Prefix": "exports"}),
+        &json!({"TableArn": "arn:aws:dynamodb:us-east-1:000000000000:table/other", "S3Bucket": "market-exports", "S3Prefix": "exports"}),
     )
     .await;
     assert!(

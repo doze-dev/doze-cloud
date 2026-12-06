@@ -64,7 +64,7 @@ describe("S3 settings", () => {
     expect(lifecycleRule({ ...FORM, allObjects: true, min: "1024", expireDays: "90", noncurrentDays: "", keepNewer: "" })).toEqual({ ID: "prune-old-versions", Status: "Enabled", Filter: { ObjectSizeGreaterThan: 1024 }, Expiration: { Days: 90 } });
     // One condition is itself, two or more are under And: a tag alone is a Tag, tags and a prefix are And with Tags.
     expect(lifecycleRule({ ...FORM, prefix: "", tags: [{ key: "env", value: "dev" }] }).Filter).toEqual({ Tag: { Key: "env", Value: "dev" } });
-    expect(lifecycleRule({ ...FORM, tags: [{ key: "env", value: "dev" }, { key: "app", value: "larder" }] }).Filter).toEqual({ And: { Prefix: "catalog/", Tags: [{ Key: "env", Value: "dev" }, { Key: "app", Value: "larder" }] } });
+    expect(lifecycleRule({ ...FORM, tags: [{ key: "env", value: "dev" }, { key: "app", value: "market" }] }).Filter).toEqual({ And: { Prefix: "catalog/", Tags: [{ Key: "env", Value: "dev" }, { Key: "app", Value: "market" }] } });
     expect(lifecycleRule({ ...FORM, min: "10", max: "99" }).Filter).toEqual({ And: { Prefix: "catalog/", ObjectSizeGreaterThan: 10, ObjectSizeLessThan: 99 } });
     expect(lifecycleRule({ ...FORM, prefix: "", allObjects: true, tags: [{ key: "env", value: "dev" }] }).Filter).toEqual({});
     expect(lifecycleRule({ ...FORM, noncurrentDays: "30", keepNewer: "2" }).NoncurrentVersionExpiration).toEqual({ NoncurrentDays: 30, NewerNoncurrentVersions: 2 });

@@ -87,7 +87,7 @@ export function StepLabels({ f, set, show, taken }: StepProps & { taken: string[
     <>
       <FormSection title="Alias and description" testId="section-alias">
         <Field label="Alias" error={show || f.alias !== "" ? (problem ?? undefined) : undefined} testId="field-alias" help={<><b>Do not type alias/</b>; the console adds it. It cannot begin with <b>aws/</b>, which is reserved for AWS managed keys, and it must be unique in this account and Region. 1 to 256 characters: letters, digits, / _ and -.{taken.length > 0 && <> Aliases in use: {taken.join(", ")}.</>}</>}>
-          {(id) => <Input id={id} value={f.alias} onChange={(e) => set({ alias: e.target.value })} placeholder="larder-reports" autoComplete="off" spellCheck={false} className="max-w-xl bg-card font-mono" data-testid="key-alias" />}
+          {(id) => <Input id={id} value={f.alias} onChange={(e) => set({ alias: e.target.value })} placeholder="market-reports" autoComplete="off" spellCheck={false} className="max-w-xl bg-card font-mono" data-testid="key-alias" />}
         </Field>
         <Field label="Description" optional error={long ?? undefined} testId="field-description" help="Up to 8,192 characters. Use it to say which application or data the key protects; it can be changed later. Keep confidential information out of it: it may be displayed in plaintext in logs and other output.">
           {(id) => <Textarea id={id} value={f.description} onChange={(e) => set({ description: e.target.value })} rows={3} className="bg-card" data-testid="key-description" />}

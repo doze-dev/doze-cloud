@@ -1,4 +1,4 @@
-// The 17 Secrets Manager boards, each reached against a real doze-aws (one per browser, seeded as the boards' "larder" world with the
+// The 17 Secrets Manager boards, each reached against a real doze-aws (one per browser, seeded as the boards' "market" world with the
 // real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR.
 import { advance, press, expect, test } from "./fixtures";
 import { start, type Running } from "../server";
@@ -13,7 +13,7 @@ let empty: Running;
 let browser = "";
 let cli: (a: string[]) => string;
 const shot = (page: Parameters<typeof shoot>[0], board: string) => shoot(page, browser, board);
-const STRIPE_KEY = "larder%2Fprod%2Fstripe-key";
+const STRIPE_KEY = "market%2Fprod%2Fstripe-key";
 const page_of = (name: string, q = "") => `/resources/secretsmanager/secrets/${name}${q}`;
 
 test.beforeAll(async ({ browserName }) => {
@@ -32,27 +32,27 @@ test.afterAll(async () => {
 
 test("secretsmanager__secrets-list, secrets-none: the secrets, searched by the filters ListSecrets takes, and a list with none", async ({ page }) => {
   // An app reads a secret: the line over the list says who, which and when, from the Live record.
-  cli(["secretsmanager", "get-secret-value", "--secret-id", "larder/prod/stripe-key"]);
+  cli(["secretsmanager", "get-secret-value", "--secret-id", "market/prod/stripe-key"]);
   await open(page, server.console, "/resources/secretsmanager/secrets", "Secrets");
   await expect(page.getByTestId("list-sentence")).toContainText("2 secrets: 1 with rotation on.");
-  await expect(page.getByTestId("list-activity")).toContainText("read larder/prod/stripe-key");
+  await expect(page.getByTestId("list-activity")).toContainText("read market/prod/stripe-key");
   await expect(page.getByTestId("list-activity")).toContainText("changed today");
-  await expect(page.getByRole("table", { name: "Secrets" })).toContainText("larder/prod/stripe-key");
-  await expect(page.getByRole("table", { name: "Secrets" })).toContainText("Postgres credentials for the larder application database.");
+  await expect(page.getByRole("table", { name: "Secrets" })).toContainText("market/prod/stripe-key");
+  await expect(page.getByRole("table", { name: "Secrets" })).toContainText("Postgres credentials for the market application database.");
   // The board: a heading with the count, a search box, a chip for each property, and the filters in use as chips.
   await expect(page.getByTestId("list-heading")).toHaveText("Secrets (2)");
   for (const p of ["name", "description", "tag-key", "tag-value"]) await expect(page.getByTestId(`filter-prop-${p}`)).toBeVisible();
   await page.getByTestId("filter-prop-name").click();
-  await page.getByTestId("filter-text").fill("Larder/prod/");
+  await page.getByTestId("filter-text").fill("Market/prod/");
   await page.getByTestId("filter-text").press("Enter");
   await expect(page.getByTestId("list-sentence")).toContainText("0 secrets match of 2.");
   await expect(page.getByText("No secret matches")).toBeVisible();
   await page.getByTestId("filter-remove").click();
   await page.getByTestId("filter-prop-name").click();
-  await page.getByTestId("filter-text").fill("larder/prod/");
+  await page.getByTestId("filter-text").fill("market/prod/");
   await page.getByTestId("filter-text").press("Enter");
   await expect(page.getByRole("table", { name: "Secrets" }).locator("tbody tr[data-row]")).toHaveCount(2);
-  await expect(page.getByTestId("filter-chip")).toContainText("Name: larder/prod/");
+  await expect(page.getByTestId("filter-chip")).toContainText("Name: market/prod/");
   await shot(page, "secretsmanager__secrets-list");
   await open(page, empty.console, "/resources/secretsmanager/secrets", "Secrets");
   await expect(page.getByTestId("list-empty")).toContainText("No secrets");
@@ -67,17 +67,17 @@ test("secretsmanager__create-type ... create-review: four steps, and the secret 
   await page.getByTestId("value-rows").getByRole("textbox").nth(0).fill("api_key");
   await page.getByTestId("value-rows").getByRole("textbox").nth(1).fill("sk_search_EXAMPLE");
   await page.getByRole("combobox", { name: "Encryption key" }).click();
-  await page.getByRole("option", { name: "alias/larder-app" }).click();
+  await page.getByRole("option", { name: "alias/market-app" }).click();
   await expect(page.getByTestId("call-panel")).toContainText("(masked)");
-  await expect(page.getByTestId("call-panel")).toContainText('"KmsKeyId": "alias/larder-app"');
+  await expect(page.getByTestId("call-panel")).toContainText('"KmsKeyId": "alias/market-app"');
   await shot(page, "secretsmanager__create-type");
   await advance(page);
   await expect(page.getByTestId("section-name")).toBeVisible();
   await press(page);
   await expect(page.getByTestId("field-name")).toContainText("Enter a name.");
-  await page.getByTestId("secret-name").fill("larder/prod/stripe-key");
+  await page.getByTestId("secret-name").fill("market/prod/stripe-key");
   await expect(page.getByTestId("field-name")).toContainText("already exists");
-  await page.getByTestId("secret-name").fill("larder/prod/search-key");
+  await page.getByTestId("secret-name").fill("market/prod/search-key");
   await page.getByTestId("secret-description").fill("Search provider API key.");
   await page.getByTestId("secret-tags").getByRole("button", { name: "Add tag" }).click();
   await page.getByTestId("secret-tags").getByRole("textbox").nth(0).fill("app");
@@ -96,24 +96,24 @@ test("secretsmanager__create-type ... create-review: four steps, and the secret 
   await expect(page.getByTestId("call-panel")).toContainText("With rotation off, this step adds no call");
   await shot(page, "secretsmanager__create-rotation");
   await advance(page);
-  await expect(page.getByTestId("review-name")).toHaveText("larder/prod/search-key");
+  await expect(page.getByTestId("review-name")).toHaveText("market/prod/search-key");
   await shot(page, "secretsmanager__create-review");
   await advance(page);
-  await expect(page.getByTestId("stored-banner")).toContainText("Secret larder/prod/search-key stored.");
-  const d = JSON.parse(cli(["secretsmanager", "describe-secret", "--secret-id", "larder/prod/search-key"]));
-  expect([d.KmsKeyId, d.Tags]).toEqual(["alias/larder-app", [{ Key: "app", Value: "search-indexer" }]]);
+  await expect(page.getByTestId("stored-banner")).toContainText("Secret market/prod/search-key stored.");
+  const d = JSON.parse(cli(["secretsmanager", "describe-secret", "--secret-id", "market/prod/search-key"]));
+  expect([d.KmsKeyId, d.Tags]).toEqual(["alias/market-app", [{ Key: "app", Value: "search-indexer" }]]);
   expect((d.ReplicationStatus as { Region: string }[]).map((r) => r.Region)).toEqual(["eu-west-1"]);
-  expect(JSON.parse(cli(["secretsmanager", "get-secret-value", "--secret-id", "larder/prod/search-key"])).SecretString).toBe('{"api_key":"sk_search_EXAMPLE"}');
+  expect(JSON.parse(cli(["secretsmanager", "get-secret-value", "--secret-id", "market/prod/search-key"])).SecretString).toBe('{"api_key":"sk_search_EXAMPLE"}');
 });
 
 test("secretsmanager__secret-overview, secret-value, secret-value-edit: a secret's page, its value as rows, and a new version", async ({ page }) => {
-  await open(page, server.console, page_of(STRIPE_KEY), "larder/prod/stripe-key");
+  await open(page, server.console, page_of(STRIPE_KEY), "market/prod/stripe-key");
   await expect(page.getByTestId("detail-sentence")).toContainText("rotate-stripe-key last rotated it on");
   await expect(page.getByTestId("wired-strip")).toContainText("Encrypted with");
-  await expect(page.getByTestId("wired-strip")).toContainText("alias/larder-app");
+  await expect(page.getByTestId("wired-strip")).toContainText("alias/market-app");
   await expect(page.getByTestId("secret-details")).toContainText("Stripe live API key and webhook signing secret used by payments.");
   await expect(page.getByTestId("policy-json")).toContainText("secretsmanager:GetSecretValue");
-  await expect(page.getByTestId("sample-text")).toContainText("get_secret_value(SecretId=\"larder/prod/stripe-key\")");
+  await expect(page.getByTestId("sample-text")).toContainText("get_secret_value(SecretId=\"market/prod/stripe-key\")");
   await expect(page.getByTestId("sample-text")).toContainText(server.endpoint);
   // Sample code is a select with a Copy button, and Retrieve is the card's main button.
   await page.getByTestId("sample-lang").click();
@@ -139,24 +139,24 @@ test("secretsmanager__secret-overview, secret-value, secret-value-edit: a secret
   await shot(page, "secretsmanager__secret-value-edit");
   await advance(page);
   await expect(page.getByTestId("value-saved")).toBeVisible();
-  expect(JSON.parse(cli(["secretsmanager", "get-secret-value", "--secret-id", "larder/prod/stripe-key"])).SecretString).toContain("sk_live_EXAMPLE_new");
+  expect(JSON.parse(cli(["secretsmanager", "get-secret-value", "--secret-id", "market/prod/stripe-key"])).SecretString).toContain("sk_live_EXAMPLE_new");
 });
 
 test("secretsmanager__policy-edit: the resource permissions, edited and cleared", async ({ page }) => {
-  await open(page, server.console, page_of(STRIPE_KEY), "larder/prod/stripe-key");
+  await open(page, server.console, page_of(STRIPE_KEY), "market/prod/stripe-key");
   await page.getByTestId("policy-edit-open").click();
   await expect(page.getByTestId("edit-policy")).toContainText("Clear the field and save to delete the policy.");
-  await expect(page.getByTestId("edit-policy")).toContainText("larder-admin");
+  await expect(page.getByTestId("edit-policy")).toContainText("market-admin");
   await shot(page, "secretsmanager__policy-edit");
   await page.getByTestId("policy-editor-json").fill("");
   await expect(page.getByTestId("edit-policy-call")).toContainText("DeleteResourcePolicy");
   await page.getByTestId("edit-policy-save").click();
   await expect(page.getByTestId("policy-none")).toBeVisible();
-  expect(JSON.parse(cli(["secretsmanager", "get-resource-policy", "--secret-id", "larder/prod/stripe-key"])).ResourcePolicy).toBeUndefined();
+  expect(JSON.parse(cli(["secretsmanager", "get-resource-policy", "--secret-id", "market/prod/stripe-key"])).ResourcePolicy).toBeUndefined();
 });
 
 test("secretsmanager__secret-rotation, rotation-edit: the rotation configuration, Rotate now and Edit rotation", async ({ page }) => {
-  await open(page, server.console, page_of(STRIPE_KEY, "?tab=rotation"), "larder/prod/stripe-key");
+  await open(page, server.console, page_of(STRIPE_KEY, "?tab=rotation"), "market/prod/stripe-key");
   await expect(page.getByTestId("fact-status")).toHaveText("Enabled");
   await expect(page.getByTestId("rotation-config")).toContainText("rate(30 days)");
   await expect(page.getByTestId("rotation-config")).toContainText("Window duration 3h");
@@ -187,11 +187,11 @@ test("secretsmanager__secret-rotation, rotation-edit: the rotation configuration
   await expect(page.getByTestId("rotation-config")).toContainText("rate(7 days)");
   await page.getByTestId("rotate-now").click();
   await expect(page.getByTestId("rotation-started")).toBeVisible();
-  expect(JSON.parse(cli(["secretsmanager", "describe-secret", "--secret-id", "larder/prod/stripe-key"])).RotationRules.ScheduleExpression).toBe("rate(7 days)");
+  expect(JSON.parse(cli(["secretsmanager", "describe-secret", "--secret-id", "market/prod/stripe-key"])).RotationRules.ScheduleExpression).toBe("rate(7 days)");
 });
 
 test("secretsmanager__secret-versions, secret-tags, secret-tags-none: versions by label, tags shown and a secret with none", async ({ page }) => {
-  await open(page, server.console, page_of(STRIPE_KEY, "?tab=versions"), "larder/prod/stripe-key");
+  await open(page, server.console, page_of(STRIPE_KEY, "?tab=versions"), "market/prod/stripe-key");
   await expect(page.getByTestId("versions-card")).toContainText("AWSCURRENT");
   await expect(page.getByTestId("versions-card")).toContainText("AWSPREVIOUS");
   await expect(page.getByTestId("rollback-cli")).toContainText("update-secret-version-stage");
@@ -203,13 +203,13 @@ test("secretsmanager__secret-versions, secret-tags, secret-tags-none: versions b
   await expect(page.getByRole("table", { name: "Tags" })).toContainText("payments");
   await expect(page.getByTestId("tags-rules")).toContainText("can't start with the reserved prefix aws:");
   await shot(page, "secretsmanager__secret-tags");
-  await open(page, server.console, page_of("larder%2Fprod%2Fdb-credentials", "?tab=tags"), "larder/prod/db-credentials");
+  await open(page, server.console, page_of("market%2Fprod%2Fdb-credentials", "?tab=tags"), "market/prod/db-credentials");
   await expect(page.getByTestId("tags-view")).toContainText("This secret has no tags.");
   await shot(page, "secretsmanager__secret-tags-none");
 });
 
 test("secretsmanager__secret-delete, secret-deleted: a waiting period, then the secret says it is scheduled and Cancel deletion brings it back", async ({ page }) => {
-  await open(page, server.console, page_of(STRIPE_KEY), "larder/prod/stripe-key");
+  await open(page, server.console, page_of(STRIPE_KEY), "market/prod/stripe-key");
   await page.getByTestId("secret-actions").click();
   await page.getByTestId("action-delete").click();
   await expect(page.getByTestId("delete-secret")).toContainText("Disable secret and schedule deletion");
@@ -242,7 +242,7 @@ test("secretsmanager__secret-delete, secret-deleted: a waiting period, then the 
   await page.goto(`${server.console}${page_of(STRIPE_KEY)}`);
   await page.getByTestId("cancel-deletion").click();
   await expect(page.getByTestId("restored-banner")).toBeVisible();
-  expect(JSON.parse(cli(["secretsmanager", "describe-secret", "--secret-id", "larder/prod/stripe-key"])).DeletedDate).toBeUndefined();
+  expect(JSON.parse(cli(["secretsmanager", "describe-secret", "--secret-id", "market/prod/stripe-key"])).DeletedDate).toBeUndefined();
   expect(STRIPE.length).toBeGreaterThan(0);
 });
 

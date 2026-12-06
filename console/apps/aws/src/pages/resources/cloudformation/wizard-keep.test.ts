@@ -6,15 +6,15 @@ const k = (stack: string) => ({ stack, w: emptyWizard("update"), step: 3, furthe
 
 describe("the update wizard kept while its preview is read", () => {
   test("coming back for the same stack gives it back", () => {
-    keepWizard(k("larder-core"));
-    expect(takeWizard("larder-core", true)?.step).toBe(3);
-    expect(takeWizard("larder-core", true)?.previewId).toBe("console-preview-1");
+    keepWizard(k("market-core"));
+    expect(takeWizard("market-core", true)?.step).toBe(3);
+    expect(takeWizard("market-core", true)?.previewId).toBe("console-preview-1");
   });
   test("another stack, or a new Update, starts fresh and drops it", () => {
-    keepWizard(k("larder-core"));
-    expect(takeWizard("larder-search", true)).toBeNull();
-    keepWizard(k("larder-core"));
-    expect(takeWizard("larder-core", false)).toBeNull();
-    expect(takeWizard("larder-core", true)).toBeNull();
+    keepWizard(k("market-core"));
+    expect(takeWizard("market-search", true)).toBeNull();
+    keepWizard(k("market-core"));
+    expect(takeWizard("market-core", false)).toBeNull();
+    expect(takeWizard("market-core", true)).toBeNull();
   });
 });

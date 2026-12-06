@@ -116,7 +116,7 @@ export function FieldsPage() {
             <Picker label="Function"><FunctionPicker value={null} onChange={() => undefined} /></Picker>
             <Picker label="Role"><RolePicker value={null} onChange={() => undefined} /></Picker>
             <Picker label="Key"><KeyPicker value={null} onChange={() => undefined} /></Picker>
-            <Picker label="Event bus"><BusPicker value="larder" onChange={() => undefined} /></Picker>
+            <Picker label="Event bus"><BusPicker value="market" onChange={() => undefined} /></Picker>
             <Picker label="Policy"><PolicyPicker value={null} onChange={() => undefined} /></Picker>
           </div>
         </Specimen>

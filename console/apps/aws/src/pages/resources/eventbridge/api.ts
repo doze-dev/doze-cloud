@@ -10,13 +10,13 @@ export const ARCHIVES: Kind = { service: "eventbridge", kind: "archives" };
 export const REPLAYS: Kind = { service: "eventbridge", kind: "replays" };
 export const DESTS: Kind = { service: "eventbridge", kind: "api-destinations" };
 
-/** `arn:aws:events:us-east-1:111122223333:event-bus/larder`. */
+/** `arn:aws:events:us-east-1:111122223333:event-bus/market`. */
 export const busArn = (region: string, account: string, bus: string) => `arn:aws:events:${region}:${account}:event-bus/${bus}`;
 /** A rule's ARN: `rule/<name>` on the default bus, `rule/<bus>/<name>` on another. */
 export const ruleArn = (region: string, account: string, bus: string, rule: string) => `arn:aws:events:${region}:${account}:rule/${bus === "default" ? "" : `${bus}/`}${rule}`;
 export const archiveArn = (region: string, account: string, name: string) => `arn:aws:events:${region}:${account}:archive/${name}`;
 
-/** A rule's name in the console's addresses: `larder/order-placed`, or the bare name on the default bus. */
+/** A rule's name in the console's addresses: `market/order-placed`, or the bare name on the default bus. */
 export const ruleAddress = (bus: string, rule: string) => (bus === "default" ? rule : `${bus}/${rule}`);
 
 /** The event buses (every account has the default one). */

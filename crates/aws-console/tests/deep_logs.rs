@@ -200,23 +200,23 @@ async fn a_stack_shows_its_events_template_and_change_sets() {
     w.app(
         "cloudformation",
         "CreateStack",
-        &json!({"StackName": "larder", "TemplateBody": template.to_string()}),
+        &json!({"StackName": "market", "TemplateBody": template.to_string()}),
     )
     .await;
     let mut events = Value::Null;
     for _ in 0..50 {
         events = op(
             &w,
-            "cloudformation/stacks/larder",
+            "cloudformation/stacks/market",
             "DescribeStackEvents",
-            &json!({"StackName": "larder"}),
+            &json!({"StackName": "market"}),
         )
         .await
         .1;
         // The stack's own event is the last of the create and the newest: the resource's `CREATE_COMPLETE` comes before it, so any
         // `CREATE_COMPLETE` is not the end (the first one seen is the queue's, on a loaded machine).
         let first = &events["StackEvents"][0];
-        if first["LogicalResourceId"] == "larder" && first["ResourceStatus"] == "CREATE_COMPLETE" {
+        if first["LogicalResourceId"] == "market" && first["ResourceStatus"] == "CREATE_COMPLETE" {
             break;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -224,14 +224,14 @@ async fn a_stack_shows_its_events_template_and_change_sets() {
     let list = events["StackEvents"].as_array().unwrap();
     assert!(list.len() >= 2, "{events}");
     assert_eq!(
-        list[0]["LogicalResourceId"], "larder",
+        list[0]["LogicalResourceId"], "market",
         "newest first: {events}"
     );
     let (status, got) = op(
         &w,
-        "cloudformation/stacks/larder",
+        "cloudformation/stacks/market",
         "GetTemplate",
-        &json!({"StackName": "larder"}),
+        &json!({"StackName": "market"}),
     )
     .await;
     assert_eq!(status, 200, "{got}");
@@ -243,9 +243,9 @@ async fn a_stack_shows_its_events_template_and_change_sets() {
     );
     let (status, sets) = op(
         &w,
-        "cloudformation/stacks/larder",
+        "cloudformation/stacks/market",
         "ListChangeSets",
-        &json!({"StackName": "larder"}),
+        &json!({"StackName": "market"}),
     )
     .await;
     assert_eq!(status, 200, "{sets}");
@@ -254,7 +254,7 @@ async fn a_stack_shows_its_events_template_and_change_sets() {
         "{sets}"
     );
     let (_, detail) = w
-        .get("/api/v1/resources/cloudformation/stacks/larder")
+        .get("/api/v1/resources/cloudformation/stacks/market")
         .await;
     let tabs: Vec<&str> = detail["deep"]
         .as_array()
@@ -276,7 +276,7 @@ async fn a_stack_shows_its_events_template_and_change_sets() {
     // Not a JSON object: refused before any call.
     let (status, _) = op(
         &w,
-        "cloudformation/stacks/larder",
+        "cloudformation/stacks/market",
         "GetTemplate",
         &json!([1]),
     )

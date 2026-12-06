@@ -1,11 +1,11 @@
-// The EventBridge boards of making a rule and deleting it, against a real doze-aws seeded as the boards' "larder" world: the five steps of Create rule (the
+// The EventBridge boards of making a rule and deleting it, against a real doze-aws seeded as the boards' "market" world: the five steps of Create rule (the
 // definition, the pattern and its test, the target with its input transformer, retry policy and dead-letter queue, the tags, the review), the scheduled
 // rule, and Delete rule with the two calls it makes. In Chromium each board is photographed light and dark into SHOTS_DIR.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { aws, start, type Running } from "../server";
-import { seedLarder } from "./eventbridge-seed";
+import { seedMarket } from "./eventbridge-seed";
 import { advance, press, expect, expectNoErrorAnswers, test, pickFrom } from "./fixtures";
 
 const SHOTS = process.env.SHOTS_DIR ?? join(import.meta.dirname, "../../../../../shots-eventbridge");
@@ -50,23 +50,23 @@ const next = (page: Page) => advance(page);
 test.beforeAll(async ({ browserName }) => {
   browserKind = browserName;
   server = await start(at(browserName), at(browserName) + 1);
-  seedLarder(server.endpoint, server.account);
+  seedMarket(server.endpoint, server.account);
 });
 test.afterAll(async () => {
   await server.stop();
 });
 
 test("eventbridge__rule-create: Create rule's five steps, each reached in turn, and the rule they make", async ({ page }) => {
-  await go(page, "/resources/eventbridge/rules?create=yes&name=larder", "Create rule");
+  await go(page, "/resources/eventbridge/rules?create=yes&name=market", "Create rule");
   await expect(page.getByText("Step 1 of 5, Advanced Builder.")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Steps" })).toContainText("Define rule detail");
   await page.getByTestId("rule-name").fill("order-placed");
-  await expect(page.getByTestId("section-detail")).toContainText("audit-sweep and order-placed are already on larder, with 1 more.");
+  await expect(page.getByTestId("section-detail")).toContainText("audit-sweep and order-placed are already on market, with 1 more.");
   await press(page);
-  await expect(page.getByTestId("section-detail")).toContainText("order-placed is already on larder.");
+  await expect(page.getByTestId("section-detail")).toContainText("order-placed is already on market.");
   await page.getByTestId("rule-name").fill("refund-issued");
   await page.getByTestId("rule-description").fill("Tell finance about each refund");
-  await expect(page.getByTestId("field-bus")).toContainText("larder");
+  await expect(page.getByTestId("field-bus")).toContainText("market");
   await expect(page.getByTestId("legacy-note")).toContainText("Scheduled rule (legacy)");
   await shot(page, "eventbridge__rule-create");
   await next(page);
@@ -74,17 +74,17 @@ test("eventbridge__rule-create: Create rule's five steps, each reached in turn, 
   // Step 2: the pattern, a sample event, and the test of one against the other.
   await expect(page.locator("h1").first()).toHaveText("Build event pattern");
   await expect(page.getByText("Step 2 of 5.")).toBeVisible();
-  await page.getByTestId("event-pattern").fill('{\n  "source": ["larder.orders"],\n  "detail-type": ["OrderPlaced"],\n  "detail": {\n    "total_cents": [{ "numeric": [">", 0] }]\n  }\n}');
+  await page.getByTestId("event-pattern").fill('{\n  "source": ["market.orders"],\n  "detail-type": ["OrderPlaced"],\n  "detail": {\n    "total_cents": [{ "numeric": [">", 0] }]\n  }\n}');
   await page.getByTestId("test-pattern").click();
   await expect(page.getByTestId("test-result")).toHaveAttribute("data-match", "yes");
   await expect(page.getByTestId("test-result")).toContainText("The sample event matches the event pattern. It checked source, detail-type, detail.total_cents");
   await shot(page, "eventbridge__rule-create-pattern");
-  await page.getByTestId("event-pattern").fill('{ "source": ["larder.payments"] }');
+  await page.getByTestId("event-pattern").fill('{ "source": ["market.payments"] }');
   await page.getByTestId("test-pattern").click();
   await expect(page.getByTestId("test-result")).toHaveAttribute("data-match", "no");
   await expect(page.getByTestId("test-result")).toContainText("does not match");
   await page.getByTestId("pattern-form-open").click();
-  await page.getByTestId("form-source").fill("larder.orders");
+  await page.getByTestId("form-source").fill("market.orders");
   await page.getByTestId("form-detail-type").fill("OrderPlaced");
   await page.getByTestId("form-apply").click();
   await expect(page.getByTestId("event-pattern")).toHaveValue(/"detail-type": \[\s*"OrderPlaced"\s*\]/);
@@ -93,11 +93,11 @@ test("eventbridge__rule-create: Create rule's five steps, each reached in turn, 
   await page.getByTestId("event-pattern").fill("{");
   await expect(page.getByTestId("event-pattern-problem")).toContainText("Not JSON");
   // A pattern of the wrong shape (a field that is not a list) is refused at Next, as PutRule would refuse it at the end.
-  await page.getByTestId("event-pattern").fill('{ "source": "larder.orders" }');
+  await page.getByTestId("event-pattern").fill('{ "source": "market.orders" }');
   await next(page);
   await expect(page.getByTestId("pattern-problem")).toContainText('"source" must be an object or an array.');
   await expect(page.locator("h1").first()).toHaveText("Build event pattern");
-  await page.getByTestId("event-pattern").fill('{\n  "source": ["larder.orders"],\n  "detail-type": ["OrderPlaced"]\n}');
+  await page.getByTestId("event-pattern").fill('{\n  "source": ["market.orders"],\n  "detail-type": ["OrderPlaced"]\n}');
   await next(page);
 
   // Step 3: the target, its input, its retry policy and its dead-letter queue.
@@ -150,12 +150,12 @@ test("eventbridge__rule-create: Create rule's five steps, each reached in turn, 
   await page.getByTestId("section-tags").getByRole("button", { name: "Add new tag" }).click();
   await tags.getByRole("textbox").nth(2).fill("Team");
   await tags.getByRole("textbox").nth(3).fill("checkout");
-  await expect(page.getByTestId("section-tags")).toContainText("The bus larder is tagged Environment=dev and Team=platform too.");
+  await expect(page.getByTestId("section-tags")).toContainText("The bus market is tagged Environment=dev and Team=platform too.");
   await shot(page, "eventbridge__rule-create-tags");
   await next(page);
   await expect(page.locator("h1").first()).toHaveText("Review and create");
   await expect(page.getByTestId("rule-create")).toContainText("Step 1: Define rule detail");
-  await expect(page.getByTestId("review-pattern")).toContainText('"source": ["larder.orders"]');
+  await expect(page.getByTestId("review-pattern")).toContainText('"source": ["market.orders"]');
   // Printed over several lines, as the board prints it, not as one compact line.
   expect(((await page.getByTestId("review-pattern").textContent()) ?? "").includes("\n")).toBe(true);
   await expect(page.getByTestId("rule-create")).toContainText("SNS topic orders-created");
@@ -163,7 +163,7 @@ test("eventbridge__rule-create: Create rule's five steps, each reached in turn, 
   await expect(page.getByTestId("rule-create")).toContainText("1 hour up to 20 attempts");
   const call = page.getByTestId("call-panel").first();
   await expect(call).toContainText("PutRule");
-  await expect(call).toContainText('"EventBusName": "larder"');
+  await expect(call).toContainText('"EventBusName": "market"');
   await expect(call).toContainText("PutTargets");
   await expect(call).toContainText('"MaximumRetryAttempts": 20');
   await shot(page, "eventbridge__rule-create-review");
@@ -176,8 +176,8 @@ test("eventbridge__rule-create: Create rule's five steps, each reached in turn, 
   await expect(page.getByTestId("created-banner")).toContainText("Rule refund-issued created.");
   await expect(page.getByRole("table", { name: "Targets" })).toContainText("publish-orders-created");
   await expect(page.getByRole("table", { name: "Targets" })).toContainText("Input transformer order_id, customer");
-  expect(cli(["events", "describe-rule", "--name", "refund-issued", "--event-bus-name", "larder"])).toContain("ENABLED");
-  expect(cli(["events", "list-tags-for-resource", "--resource-arn", `arn:aws:events:us-east-1:${server.account}:rule/larder/refund-issued`])).toContain("checkout");
+  expect(cli(["events", "describe-rule", "--name", "refund-issued", "--event-bus-name", "market"])).toContain("ENABLED");
+  expect(cli(["events", "list-tags-for-resource", "--resource-arn", `arn:aws:events:us-east-1:${server.account}:rule/market/refund-issued`])).toContain("checkout");
 });
 
 test("eventbridge__rule-create-schedule: a scheduled rule on the default bus, its cron in six fields, in words, and its next ten dates", async ({ page }) => {
@@ -232,12 +232,12 @@ test("eventbridge__rule-create-schedule: a scheduled rule on the default bus, it
 });
 
 test("eventbridge__rule-delete: RemoveTargets, then DeleteRule, each as the call it is, and the target's resource is not touched", async ({ page, refusals }) => {
-  await go(page, "/resources/eventbridge/rules?name=larder", "Rules");
+  await go(page, "/resources/eventbridge/rules?name=market", "Rules");
   await page.getByTestId("select-refund-issued").click();
   await page.getByTestId("action-delete").click();
   const dialog = page.getByTestId("rule-delete");
   await expect(dialog).toContainText("Delete rule?");
-  await expect(dialog).toContainText("Delete refund-issued from the larder bus?");
+  await expect(dialog).toContainText("Delete refund-issued from the market bus?");
   await expect(dialog.getByTestId("delete-calls")).toContainText("RemoveTargets");
   await expect(dialog.getByTestId("delete-calls")).toContainText('"Ids"');
   await expect(dialog.getByTestId("delete-calls")).toContainText("DeleteRule");
@@ -246,24 +246,24 @@ test("eventbridge__rule-delete: RemoveTargets, then DeleteRule, each as the call
   await page.getByTestId("rule-delete-submit").click();
   await expect(page.getByTestId("deleted-banner")).toContainText("Rule deleted.");
   await expectNoErrorAnswers(page, refusals);
-  expect(cli(["events", "list-rules", "--event-bus-name", "larder"])).not.toContain("refund-issued");
+  expect(cli(["events", "list-rules", "--event-bus-name", "market"])).not.toContain("refund-issued");
   expect(cli(["sns", "list-topics"])).toContain("orders-created");
   // The rule's own page deletes it the same way.
-  cli(["events", "put-rule", "--name", "scratch", "--event-bus-name", "larder", "--event-pattern", JSON.stringify({ source: ["x"] })]);
-  cli(["events", "put-targets", "--rule", "scratch", "--event-bus-name", "larder", "--targets", JSON.stringify([{ Id: "t", Arn: `arn:aws:sqs:us-east-1:${server.account}:pick-lists` }])]);
-  await go(page, `/resources/eventbridge/rules/${encodeURIComponent("larder/scratch")}`, "scratch");
+  cli(["events", "put-rule", "--name", "scratch", "--event-bus-name", "market", "--event-pattern", JSON.stringify({ source: ["x"] })]);
+  cli(["events", "put-targets", "--rule", "scratch", "--event-bus-name", "market", "--targets", JSON.stringify([{ Id: "t", Arn: `arn:aws:sqs:us-east-1:${server.account}:pick-lists` }])]);
+  await go(page, `/resources/eventbridge/rules/${encodeURIComponent("market/scratch")}`, "scratch");
   await page.getByTestId("verb-delete").click();
   await page.getByTestId("rule-delete-submit").click();
   await expect(page.getByTestId("deleted-banner")).toContainText("Rule deleted.");
   await expectNoErrorAnswers(page, refusals);
-  expect(cli(["events", "list-rules", "--event-bus-name", "larder"])).not.toContain("scratch");
+  expect(cli(["events", "list-rules", "--event-bus-name", "market"])).not.toContain("scratch");
 });
 
 test("eventbridge__rule-detail: Remove asks before RemoveTargets, and Cancel leaves the targets alone", async ({ page, refusals }) => {
   const queue = (n: string) => `arn:aws:sqs:us-east-1:${server.account}:${n}`;
-  cli(["events", "put-rule", "--name", "two-targets", "--event-bus-name", "larder", "--event-pattern", JSON.stringify({ source: ["x"] })]);
-  cli(["events", "put-targets", "--rule", "two-targets", "--event-bus-name", "larder", "--targets", JSON.stringify([{ Id: "a", Arn: queue("pick-lists") }, { Id: "b", Arn: queue("pick-lists") }])]);
-  await go(page, `/resources/eventbridge/rules/${encodeURIComponent("larder/two-targets")}`, "two-targets");
+  cli(["events", "put-rule", "--name", "two-targets", "--event-bus-name", "market", "--event-pattern", JSON.stringify({ source: ["x"] })]);
+  cli(["events", "put-targets", "--rule", "two-targets", "--event-bus-name", "market", "--targets", JSON.stringify([{ Id: "a", Arn: queue("pick-lists") }, { Id: "b", Arn: queue("pick-lists") }])]);
+  await go(page, `/resources/eventbridge/rules/${encodeURIComponent("market/two-targets")}`, "two-targets");
   await page.getByTestId("select-a").click();
   await page.getByTestId("remove-targets").click();
   const dialog = page.getByTestId("remove-targets-dialog");
@@ -271,12 +271,12 @@ test("eventbridge__rule-detail: Remove asks before RemoveTargets, and Cancel lea
   await expect(dialog).toContainText("RemoveTargets takes a off two-targets");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
-  expect(cli(["events", "list-targets-by-rule", "--rule", "two-targets", "--event-bus-name", "larder"])).toContain('"Id": "a"');
+  expect(cli(["events", "list-targets-by-rule", "--rule", "two-targets", "--event-bus-name", "market"])).toContain('"Id": "a"');
   await page.getByTestId("remove-targets").click();
   await page.getByTestId("remove-targets-dialog").getByRole("button", { name: "Remove" }).click();
   await expect(page.getByTestId("removed-banner")).toContainText("Targets removed.");
   await expectNoErrorAnswers(page, refusals);
-  const left = cli(["events", "list-targets-by-rule", "--rule", "two-targets", "--event-bus-name", "larder"]);
+  const left = cli(["events", "list-targets-by-rule", "--rule", "two-targets", "--event-bus-name", "market"]);
   expect(left).not.toContain('"Id": "a"');
   expect(left).toContain('"Id": "b"');
 });

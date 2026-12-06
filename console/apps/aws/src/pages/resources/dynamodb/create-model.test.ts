@@ -17,12 +17,12 @@ describe("Create table", () => {
     expect(createInput({ ...f, pk: "" })).toBeNull();
   });
   test("customized settings add the capacity, the key and the tags; default settings leave them out", () => {
-    const custom = { ...f, custom: true, mode: "PROVISIONED" as const, read: "20", write: "10", encryption: "customer" as const, key: "alias/larder-app", tags: [newRow("app", "larder"), newRow()] };
+    const custom = { ...f, custom: true, mode: "PROVISIONED" as const, read: "20", write: "10", encryption: "customer" as const, key: "alias/market-app", tags: [newRow("app", "market"), newRow()] };
     const input = createInput(custom)!;
     expect(input.BillingMode).toBe("PROVISIONED");
     expect(input.ProvisionedThroughput).toEqual({ ReadCapacityUnits: 20, WriteCapacityUnits: 10 });
-    expect(input.SSESpecification).toEqual({ Enabled: true, SSEType: "KMS", KMSMasterKeyId: "alias/larder-app" });
-    expect(input.Tags).toEqual([{ Key: "app", Value: "larder" }]);
+    expect(input.SSESpecification).toEqual({ Enabled: true, SSEType: "KMS", KMSMasterKeyId: "alias/market-app" });
+    expect(input.Tags).toEqual([{ Key: "app", Value: "market" }]);
     expect(createInput({ ...custom, custom: false })).toEqual(createInput(f));
   });
   test("what is wrong is said, and the button says why it is off", () => {

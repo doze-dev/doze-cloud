@@ -54,9 +54,9 @@ describe("labelOf", () => {
 describe("a deleted resource leaves the rail", () => {
   const cw = (name: string) => ({ service: "cloudwatch", kind: "alarms", name });
   test("a place is gone by its name, or by the tail of its ARN, in its own service only", () => {
-    expect(isGone(cw("larder-fulfilment-lag"), "cloudwatch", ["larder-fulfilment-lag"])).toBe(true);
-    expect(isGone(cw("other"), "cloudwatch", ["larder-fulfilment-lag"])).toBe(false);
-    expect(isGone(p("larder-fulfilment-lag"), "cloudwatch", ["larder-fulfilment-lag"])).toBe(false);
+    expect(isGone(cw("market-fulfilment-lag"), "cloudwatch", ["market-fulfilment-lag"])).toBe(true);
+    expect(isGone(cw("other"), "cloudwatch", ["market-fulfilment-lag"])).toBe(false);
+    expect(isGone(p("market-fulfilment-lag"), "cloudwatch", ["market-fulfilment-lag"])).toBe(false);
     expect(isGone({ service: "iam", kind: "policies", name: "arn:aws:iam::1:policy/team/readers" }, "iam", ["readers"])).toBe(true);
     expect(isGone(cw("a"), "cloudwatch", [""])).toBe(false);
   });

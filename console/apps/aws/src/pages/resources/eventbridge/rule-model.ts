@@ -5,7 +5,7 @@ import { filled } from "@doze/ui/components/app/key-values";
 import type { TargetItem } from "./types";
 import { arnName } from "./words";
 
-export const DEFAULT_PATTERN = '{\n  "source": ["larder.orders"]\n}';
+export const DEFAULT_PATTERN = '{\n  "source": ["market.orders"]\n}';
 export const MOST_TARGETS = 5;
 
 /** What kind of thing a target is: one of the services doze-aws delivers to, an API destination, or another event bus. */

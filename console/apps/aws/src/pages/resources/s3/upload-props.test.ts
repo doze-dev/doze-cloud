@@ -7,7 +7,7 @@ describe("upload properties", () => {
   });
   test("each property becomes the member of PutObject it is", () => {
     expect(
-      uploadProps({ storageClass: "STANDARD_IA", encryption: "aws:kms", kmsKey: "alias/larder-app", checksum: "SHA256", tags: [{ key: "sku", value: "a b" }, { key: "", value: "x" }], metadata: [{ key: "x-amz-meta-source", value: "catalog" }, { key: "Cache-Control", value: "max-age=60" }, { key: "owner", value: "me" }] }),
-    ).toEqual({ StorageClass: "STANDARD_IA", ServerSideEncryption: "aws:kms", SSEKMSKeyId: "alias/larder-app", ChecksumAlgorithm: "SHA256", Tagging: "sku=a%20b", CacheControl: "max-age=60", Metadata: { source: "catalog", owner: "me" } });
+      uploadProps({ storageClass: "STANDARD_IA", encryption: "aws:kms", kmsKey: "alias/market-app", checksum: "SHA256", tags: [{ key: "sku", value: "a b" }, { key: "", value: "x" }], metadata: [{ key: "x-amz-meta-source", value: "catalog" }, { key: "Cache-Control", value: "max-age=60" }, { key: "owner", value: "me" }] }),
+    ).toEqual({ StorageClass: "STANDARD_IA", ServerSideEncryption: "aws:kms", SSEKMSKeyId: "alias/market-app", ChecksumAlgorithm: "SHA256", Tagging: "sku=a%20b", CacheControl: "max-age=60", Metadata: { source: "catalog", owner: "me" } });
   });
 });

@@ -2,11 +2,11 @@ import { describe, expect, test } from "bun:test";
 import type { Alarm } from "./model";
 import { type Draft, arnOf, dimensionText, empty, fromAlarm, fromSel, metricInput, nextId, parseDimensions, problem, selSearch, wholeInput } from "./wizard-model";
 
-const draft = (over: Partial<Draft> = {}): Draft => ({ ...empty(), metric: { namespace: "Larder/Queues", name: "DlqMessages", dimensions: [{ Name: "QueueName", Value: "pick-lists-dlq" }] }, stat: "Maximum", period: 60, name: "dlq-not-empty", ...over });
+const draft = (over: Partial<Draft> = {}): Draft => ({ ...empty(), metric: { namespace: "Market/Queues", name: "DlqMessages", dimensions: [{ Name: "QueueName", Value: "pick-lists-dlq" }] }, stat: "Maximum", period: 60, name: "dlq-not-empty", ...over });
 
 describe("the call each step makes", () => {
   test("step 1 is the board's PutMetricAlarm so far", () => {
-    expect(metricInput(draft())).toEqual({ Namespace: "Larder/Queues", MetricName: "DlqMessages", Dimensions: [{ Name: "QueueName", Value: "pick-lists-dlq" }], Statistic: "Maximum", Period: 60, ComparisonOperator: "GreaterThanOrEqualToThreshold", Threshold: 1, EvaluationPeriods: 1, DatapointsToAlarm: 1, TreatMissingData: "missing" });
+    expect(metricInput(draft())).toEqual({ Namespace: "Market/Queues", MetricName: "DlqMessages", Dimensions: [{ Name: "QueueName", Value: "pick-lists-dlq" }], Statistic: "Maximum", Period: 60, ComparisonOperator: "GreaterThanOrEqualToThreshold", Threshold: 1, EvaluationPeriods: 1, DatapointsToAlarm: 1, TreatMissingData: "missing" });
   });
   test("a percentile is an ExtendedStatistic", () => {
     const i = metricInput(draft({ stat: "p95" }));
@@ -82,11 +82,11 @@ describe("an alarm on a band", () => {
 
 describe("a metric handed to the wizard in the address", () => {
   test("is plain parameters, nothing quoted inside anything, and comes back as the same metric", () => {
-    const search = selSearch({ ns: "Larder", m: "OrdersPlaced", d: [{ Name: "Queue", Value: "a=b, c" }, { Name: "Env", Value: "prod" }], stat: "Sum", period: 60 });
-    expect(search).toEqual({ ns: "Larder", metric: "OrdersPlaced", dims: ["Queue=a=b, c", "Env=prod"], stat: "Sum", period: 60 });
+    const search = selSearch({ ns: "Market", m: "OrdersPlaced", d: [{ Name: "Queue", Value: "a=b, c" }, { Name: "Env", Value: "prod" }], stat: "Sum", period: 60 });
+    expect(search).toEqual({ ns: "Market", metric: "OrdersPlaced", dims: ["Queue=a=b, c", "Env=prod"], stat: "Sum", period: 60 });
     expect(JSON.stringify(search)).not.toContain("\\");
     const d = fromSel(search);
-    expect(d?.metric).toEqual({ namespace: "Larder", name: "OrdersPlaced", dimensions: [{ Name: "Queue", Value: "a=b, c" }, { Name: "Env", Value: "prod" }] });
+    expect(d?.metric).toEqual({ namespace: "Market", name: "OrdersPlaced", dimensions: [{ Name: "Queue", Value: "a=b, c" }, { Name: "Env", Value: "prod" }] });
     expect(d?.stat).toBe("Sum");
     expect(d?.period).toBe(60);
   });

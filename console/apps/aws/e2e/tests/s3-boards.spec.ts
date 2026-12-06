@@ -36,7 +36,7 @@ function file(name: string, bytes: number): string {
   return p;
 }
 
-const names = (browser: string) => ({ img: `product-images-${browser}`, rec: `receipts-${browser}`, thumb: `thumbnails-${browser}`, made: `larder-exports-${browser}` });
+const names = (browser: string) => ({ img: `product-images-${browser}`, rec: `receipts-${browser}`, thumb: `thumbnails-${browser}`, made: `market-exports-${browser}` });
 const h1 = (page: Page, t: string | RegExp) => expect(page.locator("h1").first()).toHaveText(t);
 const bucketUrl = (b: string, q = "") => `/resources/s3/buckets/${b}${q}`;
 
@@ -53,7 +53,7 @@ test("seed: three buckets with objects, versions, a delete marker, tags, a notif
   for (const k of ["sku-DA-MLK-1.jpg", "sku-FV-APL-G.jpg", "sku-FV-ORG-B.jpg", "banners/hero.jpg", "catalog/index.json"]) put(n.img, k, file("a.bin", 4000), ["--content-type", "image/jpeg"]);
   for (const size of [4000, 5000, 6000]) put(n.img, "sku-FV-TOM-V.jpg", file(`v${size}.bin`, size), ["--content-type", "image/jpeg", "--metadata", "source=catalog", "--tagging", "sku=FV-TOM-V"]);
   expect(cli(["s3api", "delete-object", "--bucket", n.img, "--key", "sku-FV-ORG-B.jpg"]).code).toBe(0);
-  expect(cli(["s3api", "put-bucket-tagging", "--bucket", n.img, "--tagging", "TagSet=[{Key=app,Value=larder},{Key=owner,Value=catalog}]"]).code).toBe(0);
+  expect(cli(["s3api", "put-bucket-tagging", "--bucket", n.img, "--tagging", "TagSet=[{Key=app,Value=market},{Key=owner,Value=catalog}]"]).code).toBe(0);
   const arn = `arn:aws:lambda:us-east-1:111122223333:function:resize-${browserName}`;
   expect(cli(["s3api", "put-bucket-notification-configuration", "--bucket", n.img, "--notification-configuration", JSON.stringify({ LambdaFunctionConfigurations: [{ Id: "resize-on-create", LambdaFunctionArn: arn, Events: ["s3:ObjectCreated:*"], Filter: { Key: { FilterRules: [{ Name: "suffix", Value: ".jpg" }] } } }] })]).code).toBe(0);
   expect(cli(["s3api", "put-bucket-lifecycle-configuration", "--bucket", n.img, "--lifecycle-configuration", JSON.stringify({ Rules: [{ ID: "abort-stale-uploads", Status: "Enabled", Filter: {}, AbortIncompleteMultipartUpload: { DaysAfterInitiation: 7 } }] })]).code).toBe(0);
@@ -66,7 +66,7 @@ test("seed: three buckets with objects, versions, a delete marker, tags, a notif
   const app = kms(["create-key", "--description", "app"]).KeyMetadata.KeyId;
   const signing = kms(["create-key", "--key-spec", "RSA_2048", "--key-usage", "SIGN_VERIFY", "--description", "signing"]).KeyMetadata.KeyId;
   // A retry of this test seeds again over the same server: an alias it made before is replaced, not a refusal.
-  for (const [alias, key] of [[`alias/larder-app-${browserName}`, app], [`alias/larder-signing-${browserName}`, signing]]) {
+  for (const [alias, key] of [[`alias/market-app-${browserName}`, app], [`alias/market-signing-${browserName}`, signing]]) {
     cli(["kms", "delete-alias", "--alias-name", alias]);
     expect(cli(["kms", "create-alias", "--alias-name", alias, "--target-key-id", key]).code).toBe(0);
   }
@@ -135,7 +135,7 @@ test("s3__bucket-create, -create-refused, -created: a refused name says why, a g
   await expect(page.getByTestId("call-panel-code")).toContainText("CreateBucket");
   await expect(page.getByTestId("versioning-hint")).toContainText("turned it on; the ObjectCreated notification to resize-");
   await expect(page.getByText("uses app and owner")).toBeVisible();
-  await expect(page.getByText(/alias\/larder-app-\w+ is a symmetric key in this Region, so it would appear in the KMS key list/)).toBeVisible();
+  await expect(page.getByText(/alias\/market-app-\w+ is a symmetric key in this Region, so it would appear in the KMS key list/)).toBeVisible();
   // Advanced settings are open; Object Lock asks for the warning to be acknowledged before the bucket is made.
   await expect(page.getByTestId("lock-on")).toBeVisible();
   await page.getByTestId("lock-on").click();
@@ -147,12 +147,12 @@ test("s3__bucket-create, -create-refused, -created: a refused name says why, a g
   await expect(page.getByTestId("lock-warning")).toHaveCount(0);
   await shot(page, "s3__bucket-create", browserName);
   // Refused: an uppercase letter and an underscore.
-  await page.getByTestId("bucket-name").fill("Larder_Exports");
+  await page.getByTestId("bucket-name").fill("Market_Exports");
   await advance(page);
   const banner = page.getByTestId("create-refused");
   await expect(banner).toContainText("CreateBucket answered 400 InvalidBucketName");
   await expect(banner).toContainText("has an uppercase letter and an underscore");
-  await expect(banner).toContainText("for example to larder-exports");
+  await expect(banner).toContainText("for example to market-exports");
   await expect(page.getByTestId("call-panel-came-back")).toContainText("InvalidBucketName");
   // Under the field, in red, the naming rule the board prints, then what is wrong with this name.
   await expect(page.locator('[data-slot="field-refusal"]').first()).toContainText("A bucket name must be between 3 and 63 characters long");
@@ -254,7 +254,7 @@ test("s3__bucket-properties, -tags-none, -notifications-none: sections with thei
   await expect(page.getByTestId("properties")).toContainText(`arn:aws:s3:::${n.img}`);
   await expect(page.getByTestId("properties")).toContainText("Server-side encryption with Amazon S3 managed keys (SSE-S3)");
   await expect(page.getByTestId("properties")).toContainText("resize-on-create");
-  await expect(page.getByTestId("properties")).toContainText("larder");
+  await expect(page.getByTestId("properties")).toContainText("market");
   await shot(page, "s3__bucket-properties", browserName);
   // The Wired to strip is the Objects tab's: the other tabs do not repeat it.
   await expect(page.getByTestId("wired-strip")).toHaveCount(0);
@@ -334,8 +334,8 @@ test("the edit pages: versioning, ownership, Block Public Access, encryption, we
   // The board's three cards: Encryption type, AWS KMS key and Bucket Key (the last two only for a KMS type).
   await expect(page.locator("h2, h3").filter({ hasText: /^(Encryption type|AWS KMS key|Bucket Key)$/ })).toHaveText(["Encryption type", "AWS KMS key", "Bucket Key"]);
   await page.getByRole("combobox", { name: "Choose a KMS key" }).click();
-  await page.getByRole("option", { name: new RegExp(`alias/larder-app-${browserName}`) }).click();
-  await expect(page.getByTestId("call-panel-code")).toContainText(`:alias/larder-app-${browserName}`);
+  await page.getByRole("option", { name: new RegExp(`alias/market-app-${browserName}`) }).click();
+  await expect(page.getByTestId("call-panel-code")).toContainText(`:alias/market-app-${browserName}`);
   await expectFullWidthCall(page);
   await page.getByTestId("kms-arn").click();
   await page.getByTestId("kms-arn-input").fill("arn:aws:kms:us-east-1:111122223333:key/abc");
@@ -631,7 +631,7 @@ test("s3__object-copy (Specify settings), Move and Rename: the copy has the stor
   await page.getByTestId("specify-key").click();
   await page.getByTestId("sse-override").click();
   await page.getByTestId("sse-kms").click();
-  await page.getByTestId("kms-key").fill(`alias/larder-app-${b}`);
+  await page.getByTestId("kms-key").fill(`alias/market-app-${b}`);
   await page.getByTestId("checksum-on").click();
   await page.getByTestId("checksum").selectOption("SHA256");
   const call = page.getByTestId("call-panel-code");
@@ -645,7 +645,7 @@ test("s3__object-copy (Specify settings), Move and Rename: the copy has the stor
   expect(head.Metadata).toEqual({ owner: "web" });
   expect(head.ContentType).toBe("text/plain");
   expect(head.ServerSideEncryption).toBe("aws:kms");
-  expect(head.SSEKMSKeyId).toBe(`alias/larder-app-${b}`);
+  expect(head.SSEKMSKeyId).toBe(`alias/market-app-${b}`);
   expect(head.ChecksumSHA256).toBeTruthy();
   const tags = JSON.parse(cli(["s3api", "get-object-tagging", "--bucket", dst, "--key", "out/readme.txt"]).out).TagSet as { Key: string; Value: string }[];
   expect(tags.map((t) => `${t.Key}=${t.Value}`).sort()).toEqual(["stage=test", "team=web"]);

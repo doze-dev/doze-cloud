@@ -81,7 +81,7 @@ export function Overview({ a, goTo }: { a: About; goTo: (tab: "code" | "services
   return (
     <div className="grid grid-cols-1">
       <Callout tone="note" lead="One address, every service." testId="connect-one" className="mb-10">
-        Names such as <span className="font-mono">aws.larder.doze</span> exist only when the doze app hosts doze-aws as a module. Run on its own, an instance is reached by IP and port, and every service answers there.
+        Names such as <span className="font-mono">aws.market.doze</span> exist only when the doze app hosts doze-aws as a module. Run on its own, an instance is reached by IP and port, and every service answers there.
       </Callout>
       <Section title="Address" testId="connect-address">
         <div className="grid gap-6 md:grid-cols-2">

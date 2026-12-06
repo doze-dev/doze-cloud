@@ -60,7 +60,7 @@ describe("the rules of the fields", () => {
 describe("the requests", () => {
   test("an on-demand create has no shard count; a provisioned one has", () => {
     expect(createInput({ ...emptyCreate, name: "s" })).toEqual({ StreamName: "s", StreamModeDetails: { StreamMode: "ON_DEMAND" } });
-    expect(createInput({ name: "s", mode: "PROVISIONED", shards: "6", tags: [{ key: "stack", value: "larder" }, { key: "", value: "x" }] })).toEqual({ StreamName: "s", ShardCount: 6, StreamModeDetails: { StreamMode: "PROVISIONED" }, Tags: { stack: "larder" } });
+    expect(createInput({ name: "s", mode: "PROVISIONED", shards: "6", tags: [{ key: "stack", value: "market" }, { key: "", value: "x" }] })).toEqual({ StreamName: "s", ShardCount: 6, StreamModeDetails: { StreamMode: "PROVISIONED" }, Tags: { stack: "market" } });
   });
   test("an iterator names its starting point", () => {
     expect(iteratorInput("shardId-0", "TRIM_HORIZON", { sequence: "", at: null })).toEqual({ ShardId: "shardId-0", ShardIteratorType: "TRIM_HORIZON" });

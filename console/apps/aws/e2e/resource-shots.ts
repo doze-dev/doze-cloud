@@ -13,7 +13,7 @@ const server = await start(listen, listen + 1);
 const engines = { firefox, webkit, chromium };
 
 function run(args: string[]) {
-  const r = aws(server.endpoint, args, { accessKey: "AKIALARDERAPP0000001" });
+  const r = aws(server.endpoint, args, { accessKey: "AKIAMARKETAPP0000001" });
   if (r.code !== 0) console.warn(`aws ${args.join(" ")}: ${r.out}`);
   return r;
 }
@@ -35,10 +35,10 @@ try {
   run(["s3api", "create-bucket", "--bucket", "product-images"]);
   run(["s3api", "put-object", "--bucket", "product-images", "--key", "sku/tomato.jpg", "--body", import.meta.filename]);
   run(["s3api", "put-object", "--bucket", "product-images", "--key", "sku/basil.jpg", "--body", import.meta.filename]);
-  run(["secretsmanager", "create-secret", "--name", "larder/prod/stripe-key", "--description", "Stripe API key", "--secret-string", "sk_test_shots"]);
-  run(["ssm", "put-parameter", "--name", "/larder/prod/db-url", "--type", "SecureString", "--value", "postgres://larder"]);
-  run(["ssm", "put-parameter", "--name", "/larder/prod/region", "--type", "String", "--value", "us-east-1"]);
-  run(["kms", "create-key", "--description", "larder app key"]);
+  run(["secretsmanager", "create-secret", "--name", "market/prod/stripe-key", "--description", "Stripe API key", "--secret-string", "sk_test_shots"]);
+  run(["ssm", "put-parameter", "--name", "/market/prod/db-url", "--type", "SecureString", "--value", "postgres://market"]);
+  run(["ssm", "put-parameter", "--name", "/market/prod/region", "--type", "String", "--value", "us-east-1"]);
+  run(["kms", "create-key", "--description", "market app key"]);
   await new Promise((r) => setTimeout(r, 500));
 
   async function settle(p: Page, title: string) {
@@ -77,8 +77,8 @@ try {
       await p.waitForTimeout(400);
       await shot("delete");
       await p.keyboard.press("Escape");
-      await p.goto(`${server.console}/resources/secretsmanager/secrets/${encodeURIComponent("larder/prod/stripe-key")}`);
-      await settle(p, "larder/prod/stripe-key");
+      await p.goto(`${server.console}/resources/secretsmanager/secrets/${encodeURIComponent("market/prod/stripe-key")}`);
+      await settle(p, "market/prod/stripe-key");
       await shot("secret");
       await p.goto(`${server.console}/resources/s3/buckets/product-images`);
       await settle(p, "product-images");

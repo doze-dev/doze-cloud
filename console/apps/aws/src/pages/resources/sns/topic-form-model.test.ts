@@ -9,8 +9,8 @@ const A = "111122223333";
 const detail = (fields: Record<string, string>): ResourceDetail => ({ name: "orders-created", id: `arn:aws:sns:${R}:${A}:orders-created`, fields: Object.entries(fields).map(([label, value]) => ({ label, value })) }) as unknown as ResourceDetail;
 
 test("a create sends only what differs from the service's defaults", () => {
-  const f = { ...emptyTopicForm(), name: "deliveries-updated", display: "larder deliveries", sse: true, kms: "alias/larder-app", tags: [newRow("stack", "larder")] };
-  expect(createInput(f, R, A)).toEqual({ Name: "deliveries-updated", Attributes: { DisplayName: "larder deliveries", KmsMasterKeyId: "alias/larder-app" }, Tags: [{ Key: "stack", Value: "larder" }] });
+  const f = { ...emptyTopicForm(), name: "deliveries-updated", display: "market deliveries", sse: true, kms: "alias/market-app", tags: [newRow("stack", "market")] };
+  expect(createInput(f, R, A)).toEqual({ Name: "deliveries-updated", Attributes: { DisplayName: "market deliveries", KmsMasterKeyId: "alias/market-app" }, Tags: [{ Key: "stack", Value: "market" }] });
   expect(createInput({ ...emptyTopicForm(), name: "plain" }, R, A)).toEqual({ Name: "plain" });
 });
 
@@ -28,7 +28,7 @@ test("a changed retry policy is one DeliveryPolicy, and logging sends its roles 
 });
 
 test("an edit is one call for each setting that changed, and nothing for what did not", () => {
-  const t = topicOf(detail({ ARN: `arn:aws:sns:${R}:${A}:orders-created`, Type: "Standard", "Display name": "larder orders", "KMS key": "alias/larder-app", "SQSSuccessFeedbackRoleArn": "arn:aws:iam::1:role/r", "SQSSuccessFeedbackSampleRate": "100" }));
+  const t = topicOf(detail({ ARN: `arn:aws:sns:${R}:${A}:orders-created`, Type: "Standard", "Display name": "market orders", "KMS key": "alias/market-app", "SQSSuccessFeedbackRoleArn": "arn:aws:iam::1:role/r", "SQSSuccessFeedbackSampleRate": "100" }));
   const f = formOfTopic(t, [], R, A);
   expect(changes(f, t, R, A)).toEqual([]);
   expect(changes({ ...f, maxKib: "512", display: "orders" }, t, R, A)).toEqual([{ name: "DisplayName", value: "orders" }, { name: "MaximumMessageSize", value: "524288" }]);

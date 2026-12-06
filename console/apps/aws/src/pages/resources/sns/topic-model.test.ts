@@ -6,8 +6,8 @@ const detail = (fields: Record<string, string | null>): ResourceDetail =>
   ({ name: "orders-created", id: "arn:aws:sns:us-east-1:1:orders-created", fields: Object.entries(fields).map(([label, value]) => ({ label, value })) }) as unknown as ResourceDetail;
 
 test("a topic is read from its fields, with the service's defaults for what it sets none of", () => {
-  const t = topicOf(detail({ ARN: "arn:aws:sns:us-east-1:1:orders-created", Type: "Standard", "Display name": "larder orders", "Confirmed subscriptions": "3", "Pending subscriptions": "0" }));
-  expect(t).toMatchObject({ name: "orders-created", fifo: false, display: "larder orders", confirmed: 3, pending: 0, maxSize: 262_144, maxSizeSet: false, scope: "Topic", tracing: false, kms: null });
+  const t = topicOf(detail({ ARN: "arn:aws:sns:us-east-1:1:orders-created", Type: "Standard", "Display name": "market orders", "Confirmed subscriptions": "3", "Pending subscriptions": "0" }));
+  expect(t).toMatchObject({ name: "orders-created", fifo: false, display: "market orders", confirmed: 3, pending: 0, maxSize: 262_144, maxSizeSet: false, scope: "Topic", tracing: false, kms: null });
   const fifo = topicOf(detail({ Type: "FIFO", "FIFO throughput scope": "MessageGroup", "Maximum message size": "524288", "Active tracing": "Active", "Content-based deduplication": "Enabled" }));
   expect(fifo).toMatchObject({ fifo: true, scope: "MessageGroup", maxSize: 524_288, maxSizeSet: true, tracing: true, dedup: true });
 });

@@ -71,7 +71,7 @@ pub(super) static SSM: Descriptor = Descriptor {
             inputs: &[
                 Input {
                     required: true,
-                    placeholder: "/larder/prod/db-url",
+                    placeholder: "/market/prod/db-url",
                     ..input(
                         "Name",
                         "Name",
@@ -131,7 +131,7 @@ pub(super) static SSM: Descriptor = Descriptor {
         )),
         ops: OPS,
         page: says::ssm::PARAMETER,
-        // The list's filter tokens (`Name:BeginsWith:/larder|Type:Equals:String`) are DescribeParameters' filters.
+        // The list's filter tokens (`Name:BeginsWith:/market|Type:Equals:String`) are DescribeParameters' filters.
         params: &[Param {
             key: "filter",
             label: "Filter",

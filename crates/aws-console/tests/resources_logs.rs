@@ -36,12 +36,12 @@ async fn a_log_group_is_created_with_its_key_and_protection_and_the_list_says_it
         .send(
             "POST",
             &format!("{BASE}/logs/groups/op/CreateLogGroup"),
-            &json!({"logGroupName": "/larder/api", "logGroupClass": "STANDARD",
+            &json!({"logGroupName": "/market/api", "logGroupClass": "STANDARD",
                 "kmsKeyId": "arn:aws:kms:us-east-1:000000000000:key/abc", "deletionProtectionEnabled": true}),
         )
         .await;
     assert_eq!(status, 200, "{made}");
-    let one = group("/larder/api");
+    let one = group("/market/api");
     let (status, d) = w.get(&one).await;
     assert_eq!(status, 200, "{d}");
     assert_eq!(
@@ -58,7 +58,7 @@ async fn a_log_group_is_created_with_its_key_and_protection_and_the_list_says_it
         .send(
             "POST",
             &format!("{BASE}/logs/groups/op/DeleteLogGroup"),
-            &json!({"logGroupName": "/larder/api"}),
+            &json!({"logGroupName": "/market/api"}),
         )
         .await;
     assert_eq!((status, no["code"].as_str()), (404, Some("NOT_IN_PAGE")));
@@ -94,17 +94,17 @@ async fn a_log_group_is_created_with_its_key_and_protection_and_the_list_says_it
     w.app(
         "logs",
         "CreateLogGroup",
-        &json!({"logGroupName": "/larder/other"}),
+        &json!({"logGroupName": "/market/other"}),
     )
     .await;
     op(
         &w,
         &one,
         "PutRetentionPolicy",
-        &json!({"logGroupName": "/larder/other", "retentionInDays": 7}),
+        &json!({"logGroupName": "/market/other", "retentionInDays": 7}),
     )
     .await;
-    let (_, other) = w.get(&group("/larder/other")).await;
+    let (_, other) = w.get(&group("/market/other")).await;
     assert_eq!(field(&other, "Retention (days)")["value"], "Never expire");
     let (_, mine) = w.get(&one).await;
     assert_eq!(field(&mine, "Retention (days)")["value"], "7");
@@ -116,7 +116,7 @@ async fn a_pattern_is_tested_and_a_metric_filter_made_read_and_deleted_on_its_gr
     w.app(
         "logs",
         "CreateLogGroup",
-        &json!({"logGroupName": "/larder/api"}),
+        &json!({"logGroupName": "/market/api"}),
     )
     .await;
     // TestMetricFilter makes nothing and names no group: the matches say their event numbers.
@@ -146,13 +146,13 @@ async fn a_pattern_is_tested_and_a_metric_filter_made_read_and_deleted_on_its_gr
         .await;
     assert_eq!(status, 400, "{bad}");
 
-    let one = group("/larder/api");
+    let one = group("/market/api");
     let (status, put) = op(
         &w,
         &one,
         "PutMetricFilter",
         &json!({"filterName": "api-errors", "filterPattern": "{ $.level = \"error\" }",
-            "metricTransformations": [{"metricNamespace": "Larder/Api", "metricName": "ApiErrors", "metricValue": "1", "unit": "Count"}]}),
+            "metricTransformations": [{"metricNamespace": "Market/Api", "metricName": "ApiErrors", "metricValue": "1", "unit": "Count"}]}),
     )
     .await;
     assert_eq!(status, 200, "{put}");
@@ -161,7 +161,7 @@ async fn a_pattern_is_tested_and_a_metric_filter_made_read_and_deleted_on_its_gr
     let filters = sub(&d, "Metric filters");
     assert_eq!(filters["rows"][0]["cells"][0], "api-errors");
     assert_eq!(filters["rows"][0]["cells"][2], "ApiErrors");
-    assert_eq!(filters["rows"][0]["cells"][3], "Larder/Api");
+    assert_eq!(filters["rows"][0]["cells"][3], "Market/Api");
     assert_eq!(filters["rows"][0]["cells"][5], "Count");
     // The account's filters are read without a group (a new filter's namespace says what the others hold).
     let (status, all) = w
@@ -174,7 +174,7 @@ async fn a_pattern_is_tested_and_a_metric_filter_made_read_and_deleted_on_its_gr
     assert_eq!(status, 200, "{all}");
     assert_eq!(
         all["metricFilters"][0]["metricTransformations"][0]["metricNamespace"],
-        "Larder/Api"
+        "Market/Api"
     );
     let (status, gone) = op(
         &w,
@@ -199,14 +199,14 @@ async fn a_group_lists_its_streams_newest_first_and_takes_a_subscription_filter(
     w.app(
         "logs",
         "CreateLogGroup",
-        &json!({"logGroupName": "/larder/api"}),
+        &json!({"logGroupName": "/market/api"}),
     )
     .await;
     for s in ["old-stream", "new-stream"] {
         w.app(
             "logs",
             "CreateLogStream",
-            &json!({"logGroupName": "/larder/api", "logStreamName": s}),
+            &json!({"logGroupName": "/market/api", "logStreamName": s}),
         )
         .await;
     }
@@ -221,11 +221,11 @@ async fn a_group_lists_its_streams_newest_first_and_takes_a_subscription_filter(
         w.app(
             "logs",
             "PutLogEvents",
-            &json!({"logGroupName": "/larder/api", "logStreamName": s, "logEvents": [{"timestamp": at, "message": "hello"}]}),
+            &json!({"logGroupName": "/market/api", "logStreamName": s, "logEvents": [{"timestamp": at, "message": "hello"}]}),
         )
         .await;
     }
-    let one = group("/larder/api");
+    let one = group("/market/api");
     let (_, d) = w.get(&one).await;
     assert_eq!(firsts(sub(&d, "Log streams")), ["new-stream", "old-stream"]);
     // A subscription filter names its destination; the group's page lists it.

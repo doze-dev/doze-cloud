@@ -13,7 +13,7 @@ export const FILTERS: FilterProp[] = [
   { value: "Type", label: "Type", choices: [{ value: "String", label: "String" }, { value: "StringList", label: "StringList" }, { value: "SecureString", label: "SecureString" }] },
 ];
 
-/** The tokens as the address keeps them: `Name:BeginsWith:/larder/staging|Type:Equals:String`, which DescribeParameters' filters are made of. */
+/** The tokens as the address keeps them: `Name:BeginsWith:/market/staging|Type:Equals:String`, which DescribeParameters' filters are made of. */
 export const tokensToQuery = (tokens: readonly FilterToken[]): string => tokens.filter((t) => t.text !== "").map((t) => `${t.prop}:${t.prop === "Type" ? "Equals" : (t.option ?? "BeginsWith")}:${t.text.replaceAll("|", "")}`).join("|");
 export function tokensFromQuery(q: string): FilterToken[] {
   return q.split("|").flatMap((t) => {

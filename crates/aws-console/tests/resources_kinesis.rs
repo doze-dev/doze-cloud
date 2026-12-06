@@ -32,7 +32,7 @@ async fn a_stream_is_made_with_its_tags_and_each_setting_is_its_own_call() {
             "POST",
             &format!("{BASE}/kinesis/streams/op/CreateStream"),
             &json!({"StreamName": "clickstream", "StreamModeDetails": {"StreamMode": "PROVISIONED"}, "ShardCount": 2,
-                "Tags": {"stack": "larder", "env": "dev"}}),
+                "Tags": {"stack": "market", "env": "dev"}}),
         )
         .await;
     assert_eq!(status, 200, "{made}");
@@ -75,7 +75,7 @@ async fn a_stream_is_made_with_its_tags_and_each_setting_is_its_own_call() {
         &w,
         &one,
         "StartStreamEncryption",
-        &json!({"EncryptionType": "KMS", "KeyId": "alias/larder-app"}),
+        &json!({"EncryptionType": "KMS", "KeyId": "alias/market-app"}),
     )
     .await;
     assert_eq!(status, 200, "{r}");
@@ -117,7 +117,7 @@ async fn a_stream_is_made_with_its_tags_and_each_setting_is_its_own_call() {
         &w,
         &one,
         "StopStreamEncryption",
-        &json!({"EncryptionType": "KMS", "KeyId": "alias/larder-app"}),
+        &json!({"EncryptionType": "KMS", "KeyId": "alias/market-app"}),
     )
     .await;
     assert_eq!(status, 200, "{r}");

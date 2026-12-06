@@ -97,7 +97,7 @@ export function shownInput(_operation: string, input: unknown): unknown {
 
 const USES: Record<string, string> = { ENCRYPT_DECRYPT: "encrypts and decrypts", SIGN_VERIFY: "signs and verifies", GENERATE_VERIFY_MAC: "makes and verifies MACs", KEY_AGREEMENT: "agrees keys" };
 
-/** `larder-app encrypts and decrypts, larder-signing signs and verifies.`: what the account's other keys are for. */
+/** `market-app encrypts and decrypts, market-signing signs and verifies.`: what the account's other keys are for. */
 export function othersWords(keys: readonly { aliases: string[]; id: string; usage: string; state: string }[]): string | null {
   const parts = keys.filter((k) => k.state !== "PendingDeletion" && k.aliases.length > 0 && USES[k.usage]).sort((a, b) => a.aliases[0]!.localeCompare(b.aliases[0]!)).slice(0, 4).map((k) => `${k.aliases[0]} ${USES[k.usage]}`);
   return parts.length === 0 ? null : `${parts.join(", ")}.`;

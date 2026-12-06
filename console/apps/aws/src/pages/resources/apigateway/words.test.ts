@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import type { HttpApi, RestApi, RestResource } from "./types";
 import { anyApis, flattenTree, httpStagesSentence, httpTarget, integrationKind, invokeUrls, lambdaName, methodsOf, pathPartProblem, quotaWords, restSentence, routesSentence, stageNameProblem, throttleWords, variableProblem } from "./words";
 
-const rest: RestApi = { id: "k3x", name: "larder-public", createdDate: 1_000, endpointConfiguration: { types: ["REGIONAL"] } };
-const http: HttpApi = { apiId: "q8m", name: "larder-admin", protocolType: "HTTP", createdDate: "1970-01-01T00:33:20Z" };
+const rest: RestApi = { id: "k3x", name: "market-public", createdDate: 1_000, endpointConfiguration: { types: ["REGIONAL"] } };
+const http: HttpApi = { apiId: "q8m", name: "market-admin", protocolType: "HTTP", createdDate: "1970-01-01T00:33:20Z" };
 const tree: RestResource[] = [
   { id: "r", path: "/" },
   { id: "b", parentId: "r", pathPart: "receipts", path: "/receipts", resourceMethods: { POST: { httpMethod: "POST" } } },
@@ -15,8 +15,8 @@ describe("the one list of APIs", () => {
   test("both kinds in the order they were made, words for the endpoint type", () => {
     const all = anyApis([rest], [http]);
     expect(all.map((a) => [a.name, a.protocol, a.endpointType])).toEqual([
-      ["larder-public", "REST", "Regional"],
-      ["larder-admin", "HTTP", "Regional"],
+      ["market-public", "REST", "Regional"],
+      ["market-admin", "HTTP", "Regional"],
     ]);
   });
 });
@@ -44,23 +44,23 @@ describe("what an integration is", () => {
 
 describe("the sentences", () => {
   test("a REST API says what it has and where it is deployed", () => {
-    const s = restSentence("larder-public", tree, [{ stageName: "prod", deploymentId: "d4h" }], [{ id: "d4h", createdDate: 1_000 }]);
-    expect(s).toBe("larder-public has 4 resources and 3 methods, and one stage: prod, pointing at deployment d4h from 1970-01-01 00:16:40 UTC.");
+    const s = restSentence("market-public", tree, [{ stageName: "prod", deploymentId: "d4h" }], [{ id: "d4h", createdDate: 1_000 }]);
+    expect(s).toBe("market-public has 4 resources and 3 methods, and one stage: prod, pointing at deployment d4h from 1970-01-01 00:16:40 UTC.");
     expect(restSentence("x", [], [], [])).toBe("x has 0 resources and 0 methods, and has never been deployed.");
   });
   test("an HTTP API's routes say which ones have no integration", () => {
     const routes = [{ routeKey: "GET /reports", target: "integrations/a" }, { routeKey: "POST /reports/run", target: "integrations/a" }, { routeKey: "ANY /orders/{proxy+}" }];
     const info = { fn: (t: string | undefined) => (t ? "export-report" : null), authorizer: (id: string | undefined) => (id ? "the Lambda authorizer admin-request-auth" : null) };
-    expect(routesSentence("larder-admin", routes.map((r) => ({ ...r, authorizerId: r.target ? "a1" : undefined })), [{ stageName: "$default" }], info)).toBe(
-      "larder-admin has 3 routes on one stage, $default. Two routes run the Lambda function export-report behind the Lambda authorizer admin-request-auth; ANY /orders/{proxy+} has no integration yet.",
+    expect(routesSentence("market-admin", routes.map((r) => ({ ...r, authorizerId: r.target ? "a1" : undefined })), [{ stageName: "$default" }], info)).toBe(
+      "market-admin has 3 routes on one stage, $default. Two routes run the Lambda function export-report behind the Lambda authorizer admin-request-auth; ANY /orders/{proxy+} has no integration yet.",
     );
     expect(routesSentence("x", [{ routeKey: "GET /a", target: "i" }], [], { ...info, authorizer: () => null })).toBe("x has 1 route on no stage. One route runs the Lambda function export-report.");
   });
   test("an HTTP API's stages say what is automatic", () => {
-    const s = httpStagesSentence("larder-admin", [{ stageName: "$default", autoDeploy: true, deploymentId: "f6k" }, { stageName: "beta", deploymentId: "b7w" }], [{ deploymentId: "f6k", createdDate: "1970-01-01T00:16:40Z" }]);
+    const s = httpStagesSentence("market-admin", [{ stageName: "$default", autoDeploy: true, deploymentId: "f6k" }, { stageName: "beta", deploymentId: "b7w" }], [{ deploymentId: "f6k", createdDate: "1970-01-01T00:16:40Z" }]);
     expect(s).toContain("$default releases every change by itself; its last deployment, f6k, went out 1970-01-01 00:16:40 UTC.");
     expect(s).toContain("beta is deployed by hand and points at b7w.");
-    expect(httpStagesSentence("larder-hooks", [], [])).toBe("larder-hooks has no stage, so it cannot be invoked.");
+    expect(httpStagesSentence("market-hooks", [], [])).toBe("market-hooks has no stage, so it cannot be invoked.");
   });
 });
 
@@ -101,8 +101,8 @@ describe("the sentence over the list of APIs", () => {
   test("says which stage each answers at and how it is deployed", () => {
     const apis = anyApis([rest], [http]);
     const s = apisSentence(apis, { k3x: [{ stage: "prod", auto: false, deployed: "1970-01-01 00:16:40 UTC" }], q8m: [{ stage: "$default", auto: true, deployed: null }] });
-    expect(s).toBe("larder-public answers through its prod stage, deployed 1970-01-01 00:16:40 UTC. larder-admin answers at its $default stage, which deploys every change you save.");
-    expect(apisSentence(apis, { k3x: [], q8m: [] })).toBe("larder-public has no stage yet, so it cannot be invoked. larder-admin has no stage yet, so it cannot be invoked.");
+    expect(s).toBe("market-public answers through its prod stage, deployed 1970-01-01 00:16:40 UTC. market-admin answers at its $default stage, which deploys every change you save.");
+    expect(apisSentence(apis, { k3x: [], q8m: [] })).toBe("market-public has no stage yet, so it cannot be invoked. market-admin has no stage yet, so it cannot be invoked.");
     // The rest past the first `most` are counted, and the verb agrees with the count.
     const stage = { stage: "prod", auto: false, deployed: null };
     expect(apisSentence(apis, { k3x: [stage], q8m: [stage] }, 1)).toEndWith("1 more API answers too.");
@@ -122,21 +122,21 @@ describe("what a stage points at", () => {
 
 import { backendName, methodSentence } from "./words";
 describe("a method in words", () => {
-  const get = { httpMethod: "GET", authorizationType: "NONE", requestParameters: { "method.request.querystring.category": false, "method.request.querystring.page": false }, methodIntegration: { type: "HTTP", uri: "https://catalog.larder.example.com/v1/products" } };
+  const get = { httpMethod: "GET", authorizationType: "NONE", requestParameters: { "method.request.querystring.category": false, "method.request.querystring.page": false }, methodIntegration: { type: "HTTP", uri: "https://catalog.market.example.com/v1/products" } };
   test("the backend by host, function, mock or action", () => {
-    expect(backendName(get.methodIntegration)).toBe("catalog.larder.example.com");
+    expect(backendName(get.methodIntegration)).toBe("catalog.market.example.com");
     expect(backendName({ type: "MOCK" })).toBe("Mock");
     expect(backendName({ type: "AWS", uri: "arn:aws:apigateway:us-east-1:sqs:action/SendMessage" })).toBe("sqs SendMessage");
   });
   test("the sentence over a method", () => {
-    expect(methodSentence(get, "/products", undefined)).toBe("A GET to /products needs no authorization and no API key. It accepts two query strings, category and page, and the catalog.larder.example.com backend answers.");
+    expect(methodSentence(get, "/products", undefined)).toBe("A GET to /products needs no authorization and no API key. It accepts two query strings, category and page, and the catalog.market.example.com backend answers.");
     expect(methodSentence({ httpMethod: "POST", authorizationType: "CUSTOM", apiKeyRequired: true, methodIntegration: { type: "MOCK" } }, "/x", "tok")).toBe("A POST to /x is checked by the authorizer tok and an API key. It accepts no query string, and API Gateway answers it itself.");
   });
 });
 
 import { haveApis } from "./words";
 test("what the Region already has", () => {
-  expect(haveApis(["larder-public"], ["larder-admin"])).toBe("a REST API, larder-public, and an HTTP API, larder-admin");
+  expect(haveApis(["market-public"], ["market-admin"])).toBe("a REST API, market-public, and an HTTP API, market-admin");
   expect(haveApis(["a", "b"], [])).toBe("2 REST APIs, a and b");
 });
 

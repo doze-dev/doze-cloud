@@ -294,14 +294,14 @@ fn metrics(e: &str) {
         e,
         CLOUDWATCH,
         "PutMetricData",
-        r#"{"Namespace":"Larder","MetricData":[{"MetricName":"a","Value":1},{"MetricName":"b","Value":2}]}"#,
+        r#"{"Namespace":"Market","MetricData":[{"MetricName":"a","Value":1},{"MetricName":"b","Value":2}]}"#,
     );
     json(
         e,
         CLOUDWATCH,
         "GetMetricData",
         &format!(
-            r#"{{"MetricDataQueries":[{{"Id":"q1","MetricStat":{{"Metric":{{"Namespace":"Larder","MetricName":"a"}},"Period":60,"Stat":"Sum"}}}}],"StartTime":{},"EndTime":{}}}"#,
+            r#"{{"MetricDataQueries":[{{"Id":"q1","MetricStat":{{"Metric":{{"Namespace":"Market","MetricName":"a"}},"Period":60,"Stat":"Sum"}}}}],"StartTime":{},"EndTime":{}}}"#,
             now - 3600,
             now + 3600
         ),

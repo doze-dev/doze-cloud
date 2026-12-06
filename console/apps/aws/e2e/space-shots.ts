@@ -9,7 +9,7 @@ import { aws, type Running, start } from "./server";
 const [out = "space-shots", only = "firefox,webkit,chromium"] = process.argv.slice(2);
 const listen = Number(process.env.DOZE_AWS_SHOTS_PORT ?? 42410);
 const engines = { firefox, webkit, chromium };
-const APP = "AKIALARDERAPP0000001";
+const APP = "AKIAMARKETAPP0000001";
 
 function run(server: Running, args: string[], accessKey = APP) {
   const r = aws(server.endpoint, args, { accessKey });

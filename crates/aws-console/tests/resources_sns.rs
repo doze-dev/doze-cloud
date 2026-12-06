@@ -34,13 +34,13 @@ async fn a_topic_is_made_with_its_attributes_and_tags_and_its_page_reads_them_ba
             &format!("{BASE}/sns/topics/op/CreateTopic"),
             &json!({"Name": "orders-events.fifo",
                 "Attributes": {"FifoTopic": "true", "ContentBasedDeduplication": "true", "FifoThroughputScope": "MessageGroup",
-                    "DisplayName": "larder orders", "MaximumMessageSize": "524288", "KmsMasterKeyId": "alias/larder-app",
+                    "DisplayName": "market orders", "MaximumMessageSize": "524288", "KmsMasterKeyId": "alias/market-app",
                     "TracingConfig": "Active",
                     "DeliveryPolicy": "{\"http\":{\"defaultHealthyRetryPolicy\":{\"minDelayTarget\":5,\"maxDelayTarget\":50,\"numRetries\":7}}}",
                     "SQSSuccessFeedbackRoleArn": "arn:aws:iam::000000000000:role/sns-delivery-logs",
                     "SQSSuccessFeedbackSampleRate": "100",
                     "SQSFailureFeedbackRoleArn": "arn:aws:iam::000000000000:role/sns-delivery-logs"},
-                "Tags": [{"Key": "stack", "Value": "larder"}, {"Key": "app", "Value": "fulfilment"}]}),
+                "Tags": [{"Key": "stack", "Value": "market"}, {"Key": "app", "Value": "fulfilment"}]}),
         )
         .await;
     assert_eq!(status, 200, "{made}");
@@ -56,9 +56,9 @@ async fn a_topic_is_made_with_its_attributes_and_tags_and_its_page_reads_them_ba
         ("Type", "FIFO"),
         ("Content-based deduplication", "Enabled"),
         ("FIFO throughput scope", "MessageGroup"),
-        ("Display name", "larder orders"),
+        ("Display name", "market orders"),
         ("Maximum message size", "524288"),
-        ("KMS key", "alias/larder-app"),
+        ("KMS key", "alias/market-app"),
         ("Active tracing", "Active"),
         ("SQSSuccessFeedbackSampleRate", "100"),
         (
@@ -105,7 +105,7 @@ async fn a_topic_is_made_with_its_attributes_and_tags_and_its_page_reads_them_ba
         })
         .collect();
     got.sort();
-    assert_eq!(got, ["app=fulfilment", "stack=larder"]);
+    assert_eq!(got, ["app=fulfilment", "stack=market"]);
     // A name a FIFO topic may not have is the service's refusal, as it words it.
     let (status, refused) = w
         .send(
@@ -122,8 +122,8 @@ async fn a_topic_is_made_with_its_attributes_and_tags_and_its_page_reads_them_ba
             "POST",
             &format!("{BASE}/sns/topics/op/CreateTopic"),
             &json!({"Name": "orders-events.fifo", "Attributes": {"FifoTopic": "true", "ContentBasedDeduplication": "true",
-                "FifoThroughputScope": "MessageGroup", "DisplayName": "larder orders", "MaximumMessageSize": "524288",
-                "KmsMasterKeyId": "alias/larder-app", "TracingConfig": "Active",
+                "FifoThroughputScope": "MessageGroup", "DisplayName": "market orders", "MaximumMessageSize": "524288",
+                "KmsMasterKeyId": "alias/market-app", "TracingConfig": "Active",
                 "DeliveryPolicy": "{\"http\":{\"defaultHealthyRetryPolicy\":{\"minDelayTarget\":5,\"maxDelayTarget\":50,\"numRetries\":7}}}",
                 "SQSSuccessFeedbackRoleArn": "arn:aws:iam::000000000000:role/sns-delivery-logs",
                 "SQSSuccessFeedbackSampleRate": "100",
@@ -156,12 +156,12 @@ async fn a_topics_settings_are_set_one_attribute_a_call_and_a_message_is_publish
         .send(
             "POST",
             &format!("{one}/op/SetTopicAttributes"),
-            &json!({"TopicArn": topic_arn("alerts"), "AttributeName": "DisplayName", "AttributeValue": "larder orders"}),
+            &json!({"TopicArn": topic_arn("alerts"), "AttributeName": "DisplayName", "AttributeValue": "market orders"}),
         )
         .await;
     assert_eq!(status, 200, "{set}");
     let (_, d) = w.get(&one).await;
-    assert_eq!(field(&d, "Display name")["value"], "larder orders");
+    assert_eq!(field(&d, "Display name")["value"], "market orders");
     let (_, other) = w.get(&format!("{BASE}/sns/topics/alerts")).await;
     assert_eq!(field(&other, "Display name")["value"], Value::Null);
     // A setting the service refuses is its refusal, with its words.
@@ -266,7 +266,7 @@ async fn the_roles_list_is_narrowed_to_those_a_service_can_assume() {
     };
     for (role, service) in [
         ("sns-delivery-logs", "sns.amazonaws.com"),
-        ("larder-fn", "lambda.amazonaws.com"),
+        ("market-fn", "lambda.amazonaws.com"),
     ] {
         w.app(
             "iam",
@@ -284,7 +284,7 @@ async fn the_roles_list_is_narrowed_to_those_a_service_can_assume() {
             .collect()
     };
     let (_, all) = w.get(&format!("{BASE}/iam/roles")).await;
-    assert_eq!(names(&all), ["larder-fn", "sns-delivery-logs"], "{all}");
+    assert_eq!(names(&all), ["market-fn", "sns-delivery-logs"], "{all}");
     let (_, only) = w
         .get(&format!("{BASE}/iam/roles?p.trusts=sns.amazonaws.com"))
         .await;

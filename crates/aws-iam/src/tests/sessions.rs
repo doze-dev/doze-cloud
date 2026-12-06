@@ -270,7 +270,7 @@ fn a_trust_policy_that_names_an_external_id_is_met_only_by_that_external_id() {
         )
         .replace(
             r#""Action":"sts:AssumeRole""#,
-            r#""Action":"sts:AssumeRole","Condition":{"StringEquals":{"sts:ExternalId":"larder-7"}}"#,
+            r#""Action":"sts:AssumeRole","Condition":{"StringEquals":{"sts:ExternalId":"market-7"}}"#,
         );
     w.ok(
         "CreateRole",
@@ -296,7 +296,7 @@ fn a_trust_policy_that_names_an_external_id_is_met_only_by_that_external_id() {
     assert_eq!(code, "AccessDenied");
     let got = w.sts_ok(
         "AssumeRole",
-        &json!({"RoleArn": arn, "RoleSessionName": "ss", "ExternalId": "larder-7"}),
+        &json!({"RoleArn": arn, "RoleSessionName": "ss", "ExternalId": "market-7"}),
     );
     assert!(got["Credentials"]["SessionToken"].is_string());
 }

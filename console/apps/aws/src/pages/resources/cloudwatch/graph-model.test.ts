@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { type GM, decode, encode, metricWidget, nextId, sourceOf, summaryLine, toQueries } from "./graph-model";
 
-const placed: GM = { id: "m1", ns: "Larder/Orders", m: "OrdersPlaced", d: [{ Name: "Environment", Value: "prod" }], stat: "Sum", period: 300, label: "OrdersPlaced", shown: true };
+const placed: GM = { id: "m1", ns: "Market/Orders", m: "OrdersPlaced", d: [{ Name: "Environment", Value: "prod" }], stat: "Sum", period: 300, label: "OrdersPlaced", shown: true };
 const failed: GM = { ...placed, id: "m2", m: "OrdersFailed", label: "OrdersFailed" };
 
 describe("graphed metrics", () => {
@@ -15,7 +15,7 @@ describe("graphed metrics", () => {
     expect(nextId([placed], true)).toBe("e1");
   });
   test("the summary line is the board's", () => {
-    expect(summaryLine([placed, failed], "last 3 hours")).toBe("2 metrics from Larder/Orders, 5 minute periods, last 3 hours.");
+    expect(summaryLine([placed, failed], "last 3 hours")).toBe("2 metrics from Market/Orders, 5 minute periods, last 3 hours.");
     expect(summaryLine([], "last 3 hours")).toBe("");
   });
   test("a hidden metric that feeds a shown expression is asked for and not drawn", () => {
@@ -27,7 +27,7 @@ describe("graphed metrics", () => {
   test("the widget they make is a dashboard's metric widget", () => {
     const w = metricWidget([placed], { view: "timeSeries", region: "us-east-1" }) as { type: string; properties: { metrics: unknown[][]; period: number } };
     expect(w.type).toBe("metric");
-    expect(w.properties.metrics[0]).toEqual(["Larder/Orders", "OrdersPlaced", "Environment", "prod", { stat: "Sum", period: 300, id: "m1" }]);
+    expect(w.properties.metrics[0]).toEqual(["Market/Orders", "OrdersPlaced", "Environment", "prod", { stat: "Sum", period: 300, id: "m1" }]);
     expect(JSON.parse(sourceOf([placed], "us-east-1")).region).toBe("us-east-1");
   });
 });

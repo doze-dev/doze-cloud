@@ -1,4 +1,4 @@
-//! An event pattern and a rule's targets said in words, for a rule's sentence: `matches events from larder.orders with detail type
+//! An event pattern and a rule's targets said in words, for a rule's sentence: `matches events from market.orders with detail type
 //! OrderPlaced and a total_cents above 0, and publishes it to the orders-created topic`.
 
 use serde_json::Value;
@@ -39,7 +39,7 @@ fn numeric(detail: Option<&Value>) -> Vec<String> {
     out
 }
 
-/// What a pattern asks for, for the fields people name (`source`, `detail-type`, numbers in `detail`): `from larder.orders with
+/// What a pattern asks for, for the fields people name (`source`, `detail-type`, numbers in `detail`): `from market.orders with
 /// detail type OrderPlaced and a total_cents above 0`. `None` when it is not JSON or names none of them.
 #[must_use]
 pub fn pattern_words(pattern: &str) -> Option<String> {
@@ -118,10 +118,10 @@ mod tests {
     fn a_pattern_is_said_by_its_source_detail_type_and_numbers() {
         assert_eq!(
             pattern_words(
-                r#"{"source":["larder.orders"],"detail-type":["OrderPlaced"],"detail":{"total_cents":[{"numeric":[">",0]}]}}"#
+                r#"{"source":["market.orders"],"detail-type":["OrderPlaced"],"detail":{"total_cents":[{"numeric":[">",0]}]}}"#
             )
             .as_deref(),
-            Some("from larder.orders with detail type OrderPlaced and a total_cents above 0")
+            Some("from market.orders with detail type OrderPlaced and a total_cents above 0")
         );
         assert_eq!(
             pattern_words(r#"{"detail":{"n":[{"numeric":["<=",5]}]}}"#).as_deref(),

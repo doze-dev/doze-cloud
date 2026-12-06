@@ -27,9 +27,9 @@ describe("status and errors", () => {
 
 describe("the list's sentence", () => {
   test("counts the stacks and names the ones that need a look", () => {
-    const s = listSummary([row("larder-edge", "UPDATE_COMPLETE"), row("larder-edge-ApiStack", "UPDATE_COMPLETE", "arn:parent"), row("larder-reports-job", "REVIEW_IN_PROGRESS"), row("larder-hotfix", "UPDATE_ROLLBACK_COMPLETE"), row("larder-nightly", "ROLLBACK_COMPLETE")], "us-east-1");
-    expect(s.text).toBe("5 stacks in us-east-1, one of them nested. larder-reports-job is waiting for its change set to be executed; larder-hotfix and larder-nightly rolled back.");
-    expect(s.names).toEqual(["larder-reports-job", "larder-hotfix", "larder-nightly"]);
+    const s = listSummary([row("market-edge", "UPDATE_COMPLETE"), row("market-edge-ApiStack", "UPDATE_COMPLETE", "arn:parent"), row("market-reports-job", "REVIEW_IN_PROGRESS"), row("market-hotfix", "UPDATE_ROLLBACK_COMPLETE"), row("market-nightly", "ROLLBACK_COMPLETE")], "us-east-1");
+    expect(s.text).toBe("5 stacks in us-east-1, one of them nested. market-reports-job is waiting for its change set to be executed; market-hotfix and market-nightly rolled back.");
+    expect(s.names).toEqual(["market-reports-job", "market-hotfix", "market-nightly"]);
   });
   test("says only the count when nothing needs a look, and singular for one", () => {
     expect(listSummary([row("a", "CREATE_COMPLETE")], "us-east-1").text).toBe("1 stack in us-east-1.");

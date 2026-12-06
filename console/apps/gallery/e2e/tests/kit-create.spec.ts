@@ -116,14 +116,14 @@ test("wizard: Next through four steps, the review lists every answer, Edit goes 
   await expect(w.getByText("Step 1 of 4.")).toBeVisible();
   await expect(w.getByTestId("form-back")).toHaveCount(0);
   await w.getByTestId("form-submit").click();
-  await w.getByRole("textbox").fill("larder/prod/other-key");
+  await w.getByRole("textbox").fill("market/prod/other-key");
   await w.getByTestId("form-submit").click();
   await w.getByTestId("form-submit").click();
   await expect(w.getByText("Step 4 of 4.")).toBeVisible();
   await expect(w.getByTestId("form-submit")).toHaveText("Store");
   await expect(w.getByLabel("Edit Configure secret")).toBeVisible();
-  await expect(w.getByText("larder/prod/other-key").first()).toBeVisible();
-  await expect(w.getByTestId("call-panel-code")).toContainText("larder/prod/other-key");
+  await expect(w.getByText("market/prod/other-key").first()).toBeVisible();
+  await expect(w.getByTestId("call-panel-code")).toContainText("market/prod/other-key");
   await w.getByLabel("Edit Configure secret").click();
   await expect(w.getByText("Step 2 of 4.")).toBeVisible();
   await expect(w.locator('li[data-step="configure"] [aria-current=step]')).toHaveCount(1);
@@ -190,7 +190,7 @@ test("pickers: seven kinds list what the console reads, one is chosen, an empty 
   await page.getByRole("option", { name: "pick-lists-dlq" }).click();
   await expect(queue).toContainText("pick-lists-dlq");
   await expect(sec.getByRole("combobox", { name: "Choose a topic" })).toBeVisible();
-  await expect(sec.getByRole("combobox", { name: "Choose an event bus" })).toContainText("larder");
+  await expect(sec.getByRole("combobox", { name: "Choose an event bus" })).toContainText("market");
   await expect(sec.getByText("There are no queues yet").first()).toBeVisible();
   await expect(sec.getByTestId("picker-error")).toContainText("The queues could not be read.");
 });

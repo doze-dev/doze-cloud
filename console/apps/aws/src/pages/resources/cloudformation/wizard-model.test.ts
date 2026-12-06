@@ -33,9 +33,9 @@ describe("step 2", () => {
     expect(nameProblem("", [])).toBe("Enter a stack name.");
     expect(nameProblem("1abc", [])).toContain("starting with a letter");
     expect(nameProblem("a_b", [])).toContain("letters, digits and hyphens");
-    expect(nameProblem("larder-core", ["larder-core"])).toBe("A stack named larder-core already exists in this Region.");
+    expect(nameProblem("market-core", ["market-core"])).toBe("A stack named market-core already exists in this Region.");
     expect(nameProblem("a".repeat(129), [])).toContain("128");
-    expect(nameProblem("larder-search", ["x"])).toBeNull();
+    expect(nameProblem("market-search", ["x"])).toBeNull();
   });
   test("parameters", () => {
     const [stage, table, secret, mode] = summary.Parameters!;
@@ -53,8 +53,8 @@ describe("step 2", () => {
 describe("step 3", () => {
   test("only what was chosen goes in the call, with the rollback choice always said", () => {
     expect(optionsInput(create(), summary, true)).toEqual({ DisableRollback: false });
-    const w = create({ tags: [newRow("app", "larder"), newRow("", "")], topic: " arn:aws:sns:us-east-1:111122223333:alerts ", failure: "preserve", protect: true, timeout: "30", policy: '{"Statement":[]}', role: "arn:aws:iam::1:role/r" });
-    expect(optionsInput(w, summary, true)).toEqual({ Tags: [{ Key: "app", Value: "larder" }], RoleARN: "arn:aws:iam::1:role/r", NotificationARNs: ["arn:aws:sns:us-east-1:111122223333:alerts"], DisableRollback: true, StackPolicyBody: '{"Statement":[]}', TimeoutInMinutes: 30, EnableTerminationProtection: true });
+    const w = create({ tags: [newRow("app", "market"), newRow("", "")], topic: " arn:aws:sns:us-east-1:111122223333:alerts ", failure: "preserve", protect: true, timeout: "30", policy: '{"Statement":[]}', role: "arn:aws:iam::1:role/r" });
+    expect(optionsInput(w, summary, true)).toEqual({ Tags: [{ Key: "app", Value: "market" }], RoleARN: "arn:aws:iam::1:role/r", NotificationARNs: ["arn:aws:sns:us-east-1:111122223333:alerts"], DisableRollback: true, StackPolicyBody: '{"Statement":[]}', TimeoutInMinutes: 30, EnableTerminationProtection: true });
     expect(optionsInput(w, summary, false)).not.toHaveProperty("TimeoutInMinutes");
     expect(optionsInput(w, summary, false)).not.toHaveProperty("EnableTerminationProtection");
   });
@@ -99,9 +99,9 @@ describe("step 4", () => {
     expect(changeSetNameProblem("add-reports", ["a"])).toBeNull();
   });
   test("an update says whether its tags are the stack's own", () => {
-    const was = [{ Key: "app", Value: "larder" }, { Key: "stage", Value: "prod" }];
-    expect(tagsLine([{ key: "app", value: "larder" }, { key: "stage", value: "prod" }], was, "core")).toBe("These two match what core has.");
-    expect(tagsLine([{ key: "app", value: "larder" }], was, "core")).toBe("1 of core's two tags is kept as it is.");
+    const was = [{ Key: "app", Value: "market" }, { Key: "stage", Value: "prod" }];
+    expect(tagsLine([{ key: "app", value: "market" }, { key: "stage", value: "prod" }], was, "core")).toBe("These two match what core has.");
+    expect(tagsLine([{ key: "app", value: "market" }], was, "core")).toBe("1 of core's two tags is kept as it is.");
     expect(tagsLine([{ key: "app", value: "x" }], was, "core")).toBe("0 of core's two tags are kept as they are.");
     expect(tagsLine([{ key: "a", value: "b" }], [{ Key: "a", Value: "b" }], "core")).toBe("This one matches what core has.");
     expect(tagsLine([{ key: "a", value: "b" }], [], "core")).toBeNull();
@@ -115,11 +115,11 @@ describe("step 4", () => {
 
 describe("what an update says of a NoEcho parameter", () => {
   test("says when it was set, in the board's words, for a stack never updated", () => {
-    expect(noEchoLine("larder-core", "2026-11-06 09:00:00 UTC", false)).toBe("A NoEcho value is never shown again, so the field starts empty. Ticking Use existing value keeps the one the stack has. It was set once, when larder-core was created on 2026-11-06 09:00:00 UTC.");
+    expect(noEchoLine("market-core", "2026-11-06 09:00:00 UTC", false)).toBe("A NoEcho value is never shown again, so the field starts empty. Ticking Use existing value keeps the one the stack has. It was set once, when market-core was created on 2026-11-06 09:00:00 UTC.");
   });
 
   test("does not say once of a stack that an update may have changed it in", () => {
-    expect(noEchoLine("larder-core", "2026-11-06 09:00:00 UTC", true)).toContain("or by an update since");
-    expect(noEchoLine("larder-core", undefined, false)).toBe("A NoEcho value is never shown again, so the field starts empty. Ticking Use existing value keeps the one the stack has.");
+    expect(noEchoLine("market-core", "2026-11-06 09:00:00 UTC", true)).toContain("or by an update since");
+    expect(noEchoLine("market-core", undefined, false)).toBe("A NoEcho value is never shown again, so the field starts empty. Ticking Use existing value keeps the one the stack has.");
   });
 });

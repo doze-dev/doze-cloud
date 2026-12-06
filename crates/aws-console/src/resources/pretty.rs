@@ -1,5 +1,5 @@
 //! A JSON document written for a person: objects one member to a line, indented by two, and a short list of plain values
-//! (`"source": ["larder.orders"]`) on the one line it fits, where `serde_json`'s pretty form gives each value a line of its own.
+//! (`"source": ["market.orders"]`) on the one line it fits, where `serde_json`'s pretty form gives each value a line of its own.
 
 use serde_json::Value;
 
@@ -69,10 +69,10 @@ mod tests {
     #[test]
     fn a_short_list_of_plain_values_stays_on_its_line() {
         let v =
-            json!({"source": ["larder.orders"], "detail-type": ["OrderPlaced", "OrderChanged"]});
+            json!({"source": ["market.orders"], "detail-type": ["OrderPlaced", "OrderChanged"]});
         assert_eq!(
             pretty(&v),
-            "{\n  \"source\": [\"larder.orders\"],\n  \"detail-type\": [\"OrderPlaced\", \"OrderChanged\"]\n}"
+            "{\n  \"source\": [\"market.orders\"],\n  \"detail-type\": [\"OrderPlaced\", \"OrderChanged\"]\n}"
         );
     }
 

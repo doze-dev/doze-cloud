@@ -29,28 +29,28 @@ describe("the alias", () => {
     expect(aliasProblem("alias/x", [])).toMatch(/Do not type alias\//);
     expect(aliasProblem("aws/s3", [])).toMatch(/aws\//);
     expect(aliasProblem("has space", [])).toMatch(/letters, digits/);
-    expect(aliasProblem("larder-app", ["larder-app"])).toBe("larder-app is already an alias in this Region.");
-    expect(aliasProblem("larder-reports", ["larder-app"])).toBeNull();
+    expect(aliasProblem("market-app", ["market-app"])).toBe("market-app is already an alias in this Region.");
+    expect(aliasProblem("market-reports", ["market-app"])).toBeNull();
     expect(aliasProblem("a".repeat(257), [])).toMatch(/256/);
   });
 });
 
 describe("the calls", () => {
   test("the first steps send the spec and usage; labels add the description, tags and the alias call", () => {
-    const f = { ...blankKey(), alias: "larder-reports", description: "Encrypts report-job output", tags: [newRow("Project", "larder"), newRow("", "")] };
+    const f = { ...blankKey(), alias: "market-reports", description: "Encrypts report-job output", tags: [newRow("Project", "market"), newRow("", "")] };
     expect(createInput(f, { account: ACCOUNT, withPolicy: false, withLabels: false })).toEqual({ KeySpec: "SYMMETRIC_DEFAULT", KeyUsage: "ENCRYPT_DECRYPT" });
     const calls = callsOf(f, { account: ACCOUNT, withPolicy: false, withLabels: true });
     expect(calls.map((c) => c.operation)).toEqual(["CreateKey", "CreateAlias"]);
-    expect(calls[0]!.input).toEqual({ KeySpec: "SYMMETRIC_DEFAULT", KeyUsage: "ENCRYPT_DECRYPT", Description: "Encrypts report-job output", Tags: [{ TagKey: "Project", TagValue: "larder" }] });
+    expect(calls[0]!.input).toEqual({ KeySpec: "SYMMETRIC_DEFAULT", KeyUsage: "ENCRYPT_DECRYPT", Description: "Encrypts report-job output", Tags: [{ TagKey: "Project", TagValue: "market" }] });
     expect(calls[1]!.input).toEqual(aliasInput(f));
-    expect(aliasInput(f).AliasName).toBe("alias/larder-reports");
+    expect(aliasInput(f).AliasName).toBe("alias/market-reports");
   });
   test("a multi-Region key is asked for with MultiRegion", () => {
     expect(createInput({ ...blankKey(), multiRegion: true }, O).MultiRegion).toBe(true);
     expect(createInput(blankKey(), O).MultiRegion).toBeUndefined();
   });
   test("the policy sent is the edited one, else the one the choices build, shown as a count of statements", () => {
-    const f = { ...blankKey(), admins: [`arn:aws:iam::${ACCOUNT}:role/larder-admin`] };
+    const f = { ...blankKey(), admins: [`arn:aws:iam::${ACCOUNT}:role/market-admin`] };
     expect(JSON.parse(policySent(f, ACCOUNT)).Statement).toHaveLength(2);
     expect(policySent({ ...f, policy: "{}" }, ACCOUNT)).toBe("{}");
     expect(policyOf(f, ACCOUNT)).toContain("Allow access for Key Administrators");
@@ -61,6 +61,6 @@ describe("the calls", () => {
 });
 
 test("the other keys are said by what each is for", () => {
-  expect(othersWords([{ aliases: ["larder-app"], id: "a", usage: "ENCRYPT_DECRYPT", state: "Enabled" }, { aliases: ["b"], id: "b", usage: "SIGN_VERIFY", state: "Enabled" }, { aliases: [], id: "z", usage: "ENCRYPT_DECRYPT", state: "Enabled" }, { aliases: ["gone"], id: "c", usage: "SIGN_VERIFY", state: "PendingDeletion" }])).toBe("b signs and verifies, larder-app encrypts and decrypts.");
+  expect(othersWords([{ aliases: ["market-app"], id: "a", usage: "ENCRYPT_DECRYPT", state: "Enabled" }, { aliases: ["b"], id: "b", usage: "SIGN_VERIFY", state: "Enabled" }, { aliases: [], id: "z", usage: "ENCRYPT_DECRYPT", state: "Enabled" }, { aliases: ["gone"], id: "c", usage: "SIGN_VERIFY", state: "PendingDeletion" }])).toBe("b signs and verifies, market-app encrypts and decrypts.");
   expect(othersWords([])).toBeNull();
 });

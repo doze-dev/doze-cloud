@@ -106,7 +106,7 @@ const STEPS: Step[] = [{ id: "type", label: "Choose secret type" }, { id: "confi
 function SecretWizard() {
   const [current, setCurrent] = useState(0);
   const [furthest, setFurthest] = useState(0);
-  const [name, setName] = useState("larder/prod/search-key");
+  const [name, setName] = useState("market/prod/search-key");
   const [type, setType] = useState("other");
   const [rotate, setRotate] = useState(false);
   const go = (i: number) => {
@@ -156,7 +156,7 @@ function SecretWizard() {
       )}
       {current === 3 && (
         <>
-          <ReviewSection title="Choose secret type" onEdit={() => go(0)} rows={[{ label: "Secret type", value: type === "other" ? "Other type of secret" : type }, { label: "Encryption key", value: <span className="font-mono">alias/larder-app</span> }]} />
+          <ReviewSection title="Choose secret type" onEdit={() => go(0)} rows={[{ label: "Secret type", value: type === "other" ? "Other type of secret" : type }, { label: "Encryption key", value: <span className="font-mono">alias/market-app</span> }]} />
           <ReviewSection title="Configure secret" onEdit={() => go(1)} rows={[{ label: "Secret name", value: <span className="font-mono">{name}</span> }, { label: "Description", value: "Search provider API key." }, { label: "Tags", value: <span className="flex flex-wrap gap-2">{["app: search-indexer", "env: prod"].map((t) => <span key={t} className="rounded-full border px-2.5 py-0.5 font-mono text-[12px]">{t}</span>)}</span> }]} />
           <ReviewSection title="Configure rotation" onEdit={() => go(2)} rows={[{ label: "Automatic rotation", value: rotate ? "On" : "Off" }]} />
         </>
@@ -180,7 +180,7 @@ function StepperDemo() {
 }
 
 const PREVIEW: PreviewRequest = { service: "sqs", operation: "CreateQueue", input: { QueueName: "pick-lists", Attributes: { VisibilityTimeout: "60" } } };
-const OUTLINE: PreviewRequest = { service: "sns", operation: "CreateTopic", input: { Name: "deliveries-updated", Attributes: { DisplayName: "larder deliveries", KmsMasterKeyId: "alias/larder-app" }, Tags: [{ Key: "stack", Value: "larder" }, { Key: "app", Value: "fulfilment" }] } };
+const OUTLINE: PreviewRequest = { service: "sns", operation: "CreateTopic", input: { Name: "deliveries-updated", Attributes: { DisplayName: "market deliveries", KmsMasterKeyId: "alias/market-app" }, Tags: [{ Key: "stack", Value: "market" }, { Key: "app", Value: "fulfilment" }] } };
 const LONG: PreviewRequest = { service: "lambda", operation: "CreateFunction", input: { FunctionName: "a-function-whose-name-is-long-enough-to-need-wrapping-in-any-column", Role: "arn:aws:iam::123456789012:role/a-role-with-a-very-long-name-that-has-no-break-in-it-at-all-whatsoever", Environment: { Variables: { QUEUE_URL: "https://sqs.us-east-1.amazonaws.com/123456789012/stock-moves-with-a-long-name", NOTE: "a sentence that is long enough to wrap onto a second line and then a third" } } } };
 
 function LivePanel() {

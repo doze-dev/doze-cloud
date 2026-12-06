@@ -126,7 +126,7 @@ export function TableCreate() {
               options={[
                 { value: "owned", title: "Owned by Amazon DynamoDB", description: "The default. No charge." },
                 { value: "aws", title: "AWS managed key", description: <>Alias <span className="font-mono">aws/dynamodb</span>, in your account. KMS charges apply.</> },
-                { value: "customer", title: "Stored in your account, and owned and managed by you", description: <>A customer managed key, for example <span className="font-mono">alias/larder-app</span>. KMS charges apply.</> },
+                { value: "customer", title: "Stored in your account, and owned and managed by you", description: <>A customer managed key, for example <span className="font-mono">alias/market-app</span>. KMS charges apply.</> },
               ]}
             >
               {{

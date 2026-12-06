@@ -1,4 +1,4 @@
-// The world the Step Functions boards are drawn in ("larder"), made with the real AWS CLI against a doze-aws: a role Step Functions
+// The world the Step Functions boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: a role Step Functions
 // and Lambda may assume, two queues, an orders table, the send-email function (it reads event["email"]), two activities, the Standard
 // machine order-fulfilment (three versions, the aliases PROD and STAGING, eight executions: running, succeeded, failed, aborted) and
 // the Express machine thumbnail-batch with nothing at all. `bun e2e/tests/stepfunctions-seed.ts http://127.0.0.1:45800 [account]` seeds a
@@ -44,19 +44,19 @@ export function orderDefinition(queueUrl: string, account: string, heartbeat: nu
       End: true,
     },
   };
-  return JSON.stringify({ Comment: "Order fulfilment for the larder stack", StartAt: "LoadOrder", TimeoutSeconds: 3600, States: states }, null, 2);
+  return JSON.stringify({ Comment: "Order fulfilment for the market stack", StartAt: "LoadOrder", TimeoutSeconds: 3600, States: states }, null, 2);
 }
 
-export type Larder = { machine: string; versions: string[]; running: string[]; failed: string; account: string };
+export type Market = { machine: string; versions: string[]; running: string[]; failed: string; account: string };
 
 const sleep = (ms: number) => Bun.sleepSync(ms);
 
-export function seedLarder(endpoint: string, account: string): Larder {
+export function seedMarket(endpoint: string, account: string): Market {
   const cli = runner(endpoint);
   const json = <T>(args: string[]): T => JSON.parse(cli(args)) as T;
   const trust = JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Principal: { Service: ["states.amazonaws.com", "lambda.amazonaws.com"] }, Action: "sts:AssumeRole" }] });
-  cli(["iam", "create-role", "--role-name", "larder-admin", "--assume-role-policy-document", trust]);
-  const role = `arn:aws:iam::${account}:role/larder-admin`;
+  cli(["iam", "create-role", "--role-name", "market-admin", "--assume-role-policy-document", trust]);
+  const role = `arn:aws:iam::${account}:role/market-admin`;
   const pick = json<{ QueueUrl: string }>(["sqs", "create-queue", "--queue-name", "pick-lists"]).QueueUrl;
   cli(["sqs", "create-queue", "--queue-name", "inventory-queue"]);
   cli(["dynamodb", "create-table", "--table-name", "orders-table", "--billing-mode", "PAY_PER_REQUEST", "--attribute-definitions", "AttributeName=order_id,AttributeType=S", "AttributeName=created_at,AttributeType=S", "--key-schema", "AttributeName=order_id,KeyType=HASH", "AttributeName=created_at,KeyType=RANGE"]);
@@ -68,7 +68,7 @@ export function seedLarder(endpoint: string, account: string): Larder {
 
   // Three versions of the machine: the first has no activity, the second adds it with a 60 second heartbeat, the third 120.
   const machine = "order-fulfilment";
-  const created = json<{ stateMachineArn: string; stateMachineVersionArn: string }>(["stepfunctions", "create-state-machine", "--name", machine, "--role-arn", role, "--definition", orderDefinition(pick, account, 60, false), "--publish", "--version-description", "First release", "--tags", "key=app,value=orders", "key=env,value=dev", "key=stack,value=larder"]);
+  const created = json<{ stateMachineArn: string; stateMachineVersionArn: string }>(["stepfunctions", "create-state-machine", "--name", machine, "--role-arn", role, "--definition", orderDefinition(pick, account, 60, false), "--publish", "--version-description", "First release", "--tags", "key=app,value=orders", "key=env,value=dev", "key=stack,value=market"]);
   const arn = created.stateMachineArn;
   const v2 = (() => {
     cli(["stepfunctions", "update-state-machine", "--state-machine-arn", arn, "--definition", orderDefinition(pick, account, 60)]);
@@ -142,5 +142,5 @@ function waitForTask(cli: Cli, activity: string): void {
 if (import.meta.main) {
   const [endpoint, account] = process.argv.slice(2);
   if (!endpoint) throw new Error("usage: bun stepfunctions-seed.ts <endpoint> [account]");
-  console.log(JSON.stringify(seedLarder(endpoint, account ?? "111122223333")));
+  console.log(JSON.stringify(seedMarket(endpoint, account ?? "111122223333")));
 }

@@ -1,4 +1,4 @@
-// The 39 CloudWatch Logs and Kinesis boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "larder"
+// The 39 CloudWatch Logs and Kinesis boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "market"
 // world with the real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR for a person to set beside the board. The flows run in the
 // order the boards tell them: a group is made, searched, given a metric filter and a subscription, and deleted; a stream is made, edited, read and deleted.
 // The groups and the streams are deleted last, which leaves the empty lists.
@@ -8,7 +8,7 @@ import type { Page } from "@playwright/test";
 import { aws, start, type Running } from "../server";
 import { advance, expect, expectNoErrorAnswers, settled, test } from "./fixtures";
 import { expectWholeLines } from "./callpanel-kit";
-import { seedLarder } from "./logskinesis-seed";
+import { seedMarket } from "./logskinesis-seed";
 
 const SHOTS = process.env.SHOTS_DIR ?? join(import.meta.dirname, "../../../../../shots-logskinesis");
 const BASE = Number(process.env.E2E_BASE_PORT ?? 45000);
@@ -53,7 +53,7 @@ const kstream = (name: string, q = "") => `/resources/kinesis/streams/${encodeUR
 test.beforeAll(async ({ browserName }) => {
   browserKind = browserName;
   server = await start(at(browserName), at(browserName) + 1);
-  seedLarder(server.endpoint, server.account);
+  seedMarket(server.endpoint, server.account);
 });
 test.afterAll(async () => {
   await server.stop();
@@ -61,19 +61,19 @@ test.afterAll(async () => {
 
 test("logs__log-groups and retention-edit: the list with its sentence, the retention opened from its cell", async ({ page }) => {
   await go(page, "/resources/logs/groups", "Log groups");
-  await expect(page.getByTestId("list-sentence")).toContainText("6 log groups. /larder/api has 2 metric filters and keeps events for 30 days. Choose a retention in the Retention column to change it, or the number in the Metric filters column to see a group's filters.");
+  await expect(page.getByTestId("list-sentence")).toContainText("6 log groups. /market/api has 2 metric filters and keeps events for 30 days. Choose a retention in the Retention column to change it, or the number in the Metric filters column to see a group's filters.");
   const row = (name: string) => page.locator('[data-slot="data-table"] tbody tr[data-row]').filter({ hasText: name });
-  await expect(row("/larder/api")).toContainText("30 days");
-  await expect(row("/larder/api")).toContainText("Standard");
-  await expect(row("/larder/scratch")).toContainText("Never Expire");
+  await expect(row("/market/api")).toContainText("30 days");
+  await expect(row("/market/api")).toContainText("Standard");
+  await expect(row("/market/scratch")).toContainText("Never Expire");
   await expect(page.getByTestId("list-teaching")).toContainText("DescribeLogGroups returns");
   await expect(page.getByTestId("action-delete")).toBeDisabled();
   await shot(page, "logs__log-groups");
   // The Retention cell opens the setting.
-  await row("/larder/api").getByTestId("retention-open").click();
+  await row("/market/api").getByTestId("retention-open").click();
   await expect(page.getByTestId("retention-dialog")).toContainText("Expire events after");
   // The log group is a read-only field, as the board draws it; the button is Save and there is no "already is" line.
-  await expect(page.getByTestId("retention-group")).toHaveValue("/larder/api");
+  await expect(page.getByTestId("retention-group")).toHaveValue("/market/api");
   await expect(page.getByTestId("retention-group")).toHaveJSProperty("readOnly", true);
   await expect(page.getByTestId("retention-dialog-save")).toHaveText("Save");
   await expect(page.getByTestId("retention-dialog")).not.toContainText("It already is");
@@ -82,48 +82,48 @@ test("logs__log-groups and retention-edit: the list with its sentence, the reten
   await page.getByTestId("retention-select").click();
   await page.getByRole("option", { name: "60 days" }).click();
   await page.getByTestId("retention-dialog-save").click();
-  await expect(row("/larder/api")).toContainText("60 days");
-  expect(json<{ logGroups: { retentionInDays: number }[] }>(["logs", "describe-log-groups", "--log-group-name-prefix", "/larder/api"]).logGroups[0]?.retentionInDays).toBe(60);
+  await expect(row("/market/api")).toContainText("60 days");
+  expect(json<{ logGroups: { retentionInDays: number }[] }>(["logs", "describe-log-groups", "--log-group-name-prefix", "/market/api"]).logGroups[0]?.retentionInDays).toBe(60);
   // Never Expire removes the policy.
-  await row("/larder/api").getByTestId("retention-open").click();
+  await row("/market/api").getByTestId("retention-open").click();
   await page.getByTestId("retention-select").click();
   await page.getByRole("option", { name: "Never Expire" }).click();
   await expect(page.getByTestId("retention-dialog-call")).toContainText("DeleteRetentionPolicy");
   await page.getByTestId("retention-dialog-save").click();
-  await expect(row("/larder/api")).toContainText("Never Expire");
-  cli(["logs", "put-retention-policy", "--log-group-name", "/larder/api", "--retention-in-days", "30"]);
+  await expect(row("/market/api")).toContainText("Never Expire");
+  cli(["logs", "put-retention-policy", "--log-group-name", "/market/api", "--retention-in-days", "30"]);
 });
 
 test("logs__log-group-create and log-group-created: the form, its call, and the empty group it lands on", async ({ page }) => {
   await go(page, "/resources/logs/groups?create=yes", "Create log group");
-  await page.getByTestId("group-name").fill("/larder/notifications");
-  await expect(page.getByTestId("log-group-create")).toContainText("The other groups here are named /aws/lambda/<function> or /larder/<app>.");
+  await page.getByTestId("group-name").fill("/market/notifications");
+  await expect(page.getByTestId("log-group-create")).toContainText("The other groups here are named /aws/lambda/<function> or /market/<app>.");
   await expect(page.getByTestId("call-panel")).toContainText('"logGroupClass": "STANDARD"');
-  await expect(page.getByTestId("call-panel")).toContainText("/larder/notifications");
+  await expect(page.getByTestId("call-panel")).toContainText("/market/notifications");
   await expect(page.getByTestId("log-group-create")).toContainText("Stored, not applied locally.");
   await shot(page, "logs__log-group-create");
   // A name that is not allowed is said on the field.
   await page.getByTestId("group-name").fill("aws/own");
   await advance(page);
   await expect(page.getByTestId("log-group-create")).toContainText("A name cannot begin with aws/");
-  await page.getByTestId("group-name").fill("/larder/notifications");
+  await page.getByTestId("group-name").fill("/market/notifications");
   await advance(page);
-  await expect(page.locator("h1").first()).toHaveText("/larder/notifications");
+  await expect(page.locator("h1").first()).toHaveText("/market/notifications");
   await expect(page.getByTestId("created-banner")).toContainText("CreateLogGroup returned 200");
-  await expect(page.getByTestId("detail-sentence")).toContainText("/larder/notifications is empty. Nothing has written to it yet.");
+  await expect(page.getByTestId("detail-sentence")).toContainText("/market/notifications is empty. Nothing has written to it yet.");
   await expect(page.getByTestId("streams-empty")).toContainText("DescribeLogStreams returned no log streams");
   await shot(page, "logs__log-group-created");
-  expect(json<{ logGroups: unknown[] }>(["logs", "describe-log-groups", "--log-group-name-prefix", "/larder/notifications"]).logGroups).toHaveLength(1);
+  expect(json<{ logGroups: unknown[] }>(["logs", "describe-log-groups", "--log-group-name-prefix", "/market/notifications"]).logGroups).toHaveLength(1);
 });
 
 test("logs__log-group-detail, log-streams-none, metric-filters: a group's page, its tabs and the empty tab of a group with nothing", async ({ page }) => {
-  await go(page, group("/larder/api"), "/larder/api");
+  await go(page, group("/market/api"), "/market/api");
   await expect(page.getByTestId("detail-badge")).toHaveText("Standard");
-  await expect(page.getByTestId("detail-sentence")).toContainText("/larder/api took 10 events in the last hour from 5 streams. The newest event arrived at");
+  await expect(page.getByTestId("detail-sentence")).toContainText("/market/api took 10 events in the last hour from 5 streams. The newest event arrived at");
   await expect(page.getByTestId("tab-streams")).toContainText("5");
   await expect(page.getByTestId("tab-metric-filters")).toContainText("2");
   await expect(page.getByTestId("details")).toContainText("arn:aws:logs:us-east-1:");
-  await expect(page.getByTestId("wired-strip")).toContainText("metric Larder/Api ApiErrors");
+  await expect(page.getByTestId("wired-strip")).toContainText("metric Market/Api ApiErrors");
   await expect(page.getByTestId("recent-calls")).toContainText("PutLogEvents");
   // The call says how many events it put.
   await expect(page.getByTestId("recent-calls").getByTestId("answer-words").filter({ hasText: /^· \d+ events?$/ }).first()).toBeVisible();
@@ -136,23 +136,23 @@ test("logs__log-group-detail, log-streams-none, metric-filters: a group's page, 
   await expect(page.getByRole("menuitem", { name: "Subscription filters (Lambda)" })).toBeVisible();
   await page.keyboard.press("Escape");
   await shot(page, "logs__log-group-detail");
-  await go(page, group("/larder/worker"), "/larder/worker");
-  await expect(page.getByTestId("streams-empty")).toContainText("Nothing has written to /larder/worker yet");
+  await go(page, group("/market/worker"), "/market/worker");
+  await expect(page.getByTestId("streams-empty")).toContainText("Nothing has written to /market/worker yet");
   await shot(page, "logs__log-streams-none");
-  await go(page, group("/larder/worker", "?tab=metric-filters"), "/larder/worker");
-  await expect(page.getByTestId("filters-empty")).toContainText("No metric filter turns events in /larder/worker into a metric.");
+  await go(page, group("/market/worker", "?tab=metric-filters"), "/market/worker");
+  await expect(page.getByTestId("filters-empty")).toContainText("No metric filter turns events in /market/worker into a metric.");
   await shot(page, "logs__metric-filters-none");
-  await go(page, group("/larder/api", "?tab=metric-filters"), "/larder/api");
+  await go(page, group("/market/api", "?tab=metric-filters"), "/market/api");
   const rows = page.getByTestId("group-filters").locator('[data-slot="data-table"] tbody tr[data-row]');
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("api-errors");
-  await expect(rows.first()).toContainText("Larder/Api");
+  await expect(rows.first()).toContainText("Market/Api");
   await expect(page.getByTestId("group-filters")).toContainText("The columns are fields that DescribeMetricFilters returns");
   await shot(page, "logs__metric-filters");
 });
 
 test("logs__log-stream-events and events-none: a stream's events over a range, a pattern, a zone", async ({ page }) => {
-  await go(page, stream("payments-8c2e1", "/larder/api"), "payments-8c2e1");
+  await go(page, stream("payments-8c2e1", "/market/api"), "payments-8c2e1");
   await expect(page.getByTestId("log-event")).toHaveCount(5);
   await expect(page.getByTestId("stream-span")).toContainText("5 events,");
   await page.getByTestId("log-event-toggle").nth(2).click();
@@ -177,7 +177,7 @@ test("logs__log-stream-events and events-none: a stream's events over a range, a
 });
 
 test("logs__log-group-search: every stream for a pattern, and the call it makes", async ({ page }) => {
-  await go(page, group("/larder/api", "?view=search"), "Search log group");
+  await go(page, group("/market/api", "?view=search"), "Search log group");
   await page.getByTestId("search-pattern").fill('{ $.level = "error" }');
   await expect(page.getByTestId("call-panel")).toContainText("FilterLogEvents");
   await page.getByTestId("search-run").click();
@@ -188,7 +188,7 @@ test("logs__log-group-search: every stream for a pattern, and the call it makes"
 });
 
 test("logs__metric-filter-create, metric-filter-assign, metric-filter-delete: test a pattern, name the metric, delete the filter", async ({ page, refusals }) => {
-  await go(page, group("/larder/api", "?view=metric-filter"), "Create metric filter");
+  await go(page, group("/market/api", "?view=metric-filter"), "Create metric filter");
   await page.getByTestId("mf-pattern").fill('{ $.msg = "stripe timeout" }');
   await page.getByTestId("mf-test").click();
   await expect(page.getByTestId("mf-results")).toContainText("2 of 3 log event messages matched the pattern.");
@@ -198,9 +198,9 @@ test("logs__metric-filter-create, metric-filter-assign, metric-filter-delete: te
   await advance(page);
   await expect(page.locator("h1").first()).toHaveText("Metric details");
   await page.getByTestId("mf-name").fill("stripe-timeouts");
-  await page.getByTestId("mf-namespace").fill("Larder/Payments");
+  await page.getByTestId("mf-namespace").fill("Market/Payments");
   await page.getByTestId("mf-metric").fill("StripeTimeouts");
-  await expect(page.getByTestId("metric-filter-create")).toContainText("Larder/Payments doesn't exist yet; Larder/Images already holds ResizeErrors");
+  await expect(page.getByTestId("metric-filter-create")).toContainText("Market/Payments doesn't exist yet; Market/Images already holds ResizeErrors");
   // Step 2 goes back with Previous, and the unit starts as Count.
   await expect(page.getByTestId("form-back")).toHaveText("Previous");
   await expect(page.getByTestId("mf-unit")).toContainText("Count");
@@ -209,13 +209,13 @@ test("logs__metric-filter-create, metric-filter-assign, metric-filter-delete: te
   await shot(page, "logs__metric-filter-assign");
   await advance(page);
   await expect(page.getByTestId("filter-created-banner")).toContainText("PutMetricFilter returned 200");
-  const made = json<{ metricFilters: { filterName: string }[] }>(["logs", "describe-metric-filters", "--log-group-name", "/larder/api"]).metricFilters.map((f) => f.filterName);
+  const made = json<{ metricFilters: { filterName: string }[] }>(["logs", "describe-metric-filters", "--log-group-name", "/market/api"]).metricFilters.map((f) => f.filterName);
   expect(made).toContain("stripe-timeouts");
   // Delete: the dialog names the metric that stops.
   const row = page.locator('[data-slot="data-table"] tbody tr[data-row]').filter({ hasText: "stripe-timeouts" });
   await row.getByRole("checkbox").click();
   await page.getByTestId("filter-delete").click();
-  await expect(page.getByTestId("filter-delete-dialog")).toContainText("DeleteMetricFilter deletes stripe-timeouts from /larder/api. Events no longer produce StripeTimeouts in Larder/Payments.");
+  await expect(page.getByTestId("filter-delete-dialog")).toContainText("DeleteMetricFilter deletes stripe-timeouts from /market/api. Events no longer produce StripeTimeouts in Market/Payments.");
   await shot(page, "logs__metric-filter-delete");
   await page.getByTestId("filter-delete-dialog-submit").click();
   await expect(row).toHaveCount(0);
@@ -226,7 +226,7 @@ test("logs__metric-filter-create, metric-filter-assign, metric-filter-delete: te
 });
 
 test("logs__subscription-filter-create: a Lambda destination, a pattern, a name; a function cannot subscribe to its own group", async ({ page }) => {
-  await go(page, group("/larder/api", "?view=subscription"), "Subscription filter (Lambda)");
+  await go(page, group("/market/api", "?view=subscription"), "Subscription filter (Lambda)");
   await page.getByRole("combobox").first().click();
   await page.getByRole("option", { name: "send-email" }).click();
   await page.getByTestId("sub-pattern").fill('{ $.level = "error" }');
@@ -235,7 +235,7 @@ test("logs__subscription-filter-create: a Lambda destination, a pattern, a name;
   await shot(page, "logs__subscription-filter-create");
   await advance(page);
   await expect(page.getByTestId("subscription-created-banner")).toContainText("PutSubscriptionFilter returned 200");
-  expect(json<{ subscriptionFilters: { filterName: string }[] }>(["logs", "describe-subscription-filters", "--log-group-name", "/larder/api"]).subscriptionFilters[0]?.filterName).toBe("errors-to-email");
+  expect(json<{ subscriptionFilters: { filterName: string }[] }>(["logs", "describe-subscription-filters", "--log-group-name", "/market/api"]).subscriptionFilters[0]?.filterName).toBe("errors-to-email");
   // The group's strip names the destination by its kind, as the board does: Lambda send-email.
   await expect(page.getByTestId("wired-strip")).toContainText("Lambda send-email");
   // Its own group: the console says no before the service is asked.
@@ -249,29 +249,29 @@ test("logs__subscription-filter-create: a Lambda destination, a pattern, a name;
 
 test("logs__log-group-delete, log-group-deleted, log-groups-none: delete from the list, then the last of them", async ({ page, refusals }) => {
   // A group with deletion protection is refused its delete, and the dialog says so.
-  refusals.allow(/400 DELETE .*\/logs\/groups\/%2Flarder%2Fkeep$/);
+  refusals.allow(/400 DELETE .*\/logs\/groups\/%2Fmarket%2Fkeep$/);
   await go(page, "/resources/logs/groups", "Log groups");
   const row = (name: string) => page.locator('[data-slot="data-table"] tbody tr[data-row]').filter({ hasText: name });
-  await row("/larder/scratch").getByRole("checkbox").click();
+  await row("/market/scratch").getByRole("checkbox").click();
   await page.getByTestId("action-delete").click();
-  await expect(page.getByTestId("delete-dialog")).toContainText("DeleteLogGroup deletes /larder/scratch and permanently deletes all the archived log events associated with it.");
+  await expect(page.getByTestId("delete-dialog")).toContainText("DeleteLogGroup deletes /market/scratch and permanently deletes all the archived log events associated with it.");
   await shot(page, "logs__log-group-delete");
   await page.getByTestId("delete-dialog-submit").click();
-  await expect(page.getByTestId("deleted-banner")).toContainText("DeleteLogGroup returned 200. /larder/scratch and the log events in it are gone.");
+  await expect(page.getByTestId("deleted-banner")).toContainText("DeleteLogGroup returned 200. /market/scratch and the log events in it are gone.");
   await expectNoErrorAnswers(page, refusals);
-  await expect(row("/larder/scratch")).toHaveCount(0);
+  await expect(row("/market/scratch")).toHaveCount(0);
   await shot(page, "logs__log-group-deleted");
   // A protected group is the service's refusal, said in the dialog.
-  cli(["logs", "create-log-group", "--log-group-name", "/larder/keep", "--deletion-protection-enabled"]);
+  cli(["logs", "create-log-group", "--log-group-name", "/market/keep", "--deletion-protection-enabled"]);
   await page.reload();
-  await row("/larder/keep").getByRole("checkbox").click();
+  await row("/market/keep").getByRole("checkbox").click();
   await page.getByTestId("action-delete").click();
   await page.getByTestId("delete-dialog-submit").click();
   await expect(page.getByTestId("delete-dialog-error")).toContainText("DeleteLogGroup was refused");
   await expectNoErrorAnswers(page, refusals);
   await page.keyboard.press("Escape");
   const all = json<{ logGroups: { logGroupName: string }[] }>(["logs", "describe-log-groups"]).logGroups.map((g) => g.logGroupName);
-  cli(["logs", "put-log-group-deletion-protection", "--log-group-identifier", "/larder/keep", "--no-deletion-protection-enabled"]);
+  cli(["logs", "put-log-group-deletion-protection", "--log-group-identifier", "/market/keep", "--no-deletion-protection-enabled"]);
   for (const g of all) cli(["logs", "delete-log-group", "--log-group-name", g]);
   await go(page, "/resources/logs/groups", "Log groups");
   await expect(page.getByTestId("list-empty")).toContainText("No log groups");
@@ -298,11 +298,11 @@ test("kinesis__stream-create, stream-create-refused, stream-create-provisioned: 
   await go(page, "/resources/kinesis/streams?create=yes", "Create data stream");
   await page.getByTestId("stream-name").fill("orders-feed");
   await page.getByTestId("section-tags").getByRole("textbox").first().fill("stack");
-  await page.getByTestId("section-tags").getByRole("textbox").nth(1).fill("larder");
+  await page.getByTestId("section-tags").getByRole("textbox").nth(1).fill("market");
   await expect(page.getByTestId("stream-create")).toContainText("An on-demand stream starts with 4 shards in doze-aws.");
   await expect(page.getByTestId("stream-create")).toContainText("clickstream and inventory-feed already exist in us-east-1.");
   await expect(page.getByTestId("call-panel")).toContainText('"StreamMode": "ON_DEMAND"');
-  await expect(page.getByTestId("call-panel")).toContainText('"stack": "larder"');
+  await expect(page.getByTestId("call-panel")).toContainText('"stack": "market"');
   await shot(page, "kinesis__stream-create");
   await advance(page);
   await expect(page.getByTestId("create-refused")).toContainText("CreateStream answered ResourceInUseException");
@@ -336,7 +336,7 @@ test("kinesis__stream-detail and the edits: capacity, retention, encryption, sha
   await expect(page.getByTestId("section-retention")).toContainText("The oldest record the Data Viewer can reach on shardId-");
   await expect(page.getByTestId("section-encryption")).toContainText("Stored, not applied locally.");
   await expect(page.getByTestId("section-metrics")).toContainText("None enabled");
-  await expect(page.getByTestId("section-tags")).toContainText("larder");
+  await expect(page.getByTestId("section-tags")).toContainText("market");
   await expect(page.getByTestId("recent-calls")).toContainText("PutRecord");
   await expect(page.getByTestId("recent-calls").getByTestId("answer-words").filter({ hasText: "· 1 record" }).first()).toBeVisible();
   await shot(page, "kinesis__stream-detail");
@@ -373,14 +373,14 @@ test("kinesis__stream-detail and the edits: capacity, retention, encryption, sha
   await page.getByTestId("sse-switch").click();
   await expect(page.getByTestId("sse-key")).toContainText("alias/");
   await page.getByTestId("sse-key").click();
-  await page.getByRole("option", { name: "alias/larder-app" }).click();
+  await page.getByRole("option", { name: "alias/market-app" }).click();
   await expect(page.getByTestId("encryption-dialog-call")).toContainText("StartStreamEncryption");
   // doze-aws does not look the key up, so the dialog must not say that a missing key is refused.
   await expect(page.getByTestId("encryption-dialog")).not.toContainText("must exist and be enabled");
   await expect(page.getByTestId("encryption-dialog")).toContainText("does not look the key up");
   await shot(page, "kinesis__stream-encryption-edit");
   await page.getByTestId("encryption-dialog-save").click();
-  await expect(page.getByTestId("section-encryption")).toContainText("alias/larder-app");
+  await expect(page.getByTestId("section-encryption")).toContainText("alias/market-app");
   // Shard-level metrics.
   await page.getByTestId("edit-metrics").click();
   await expect(page.getByTestId("metrics-dialog")).toContainText("ReadProvisionedThroughputExceeded");

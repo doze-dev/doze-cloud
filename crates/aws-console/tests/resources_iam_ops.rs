@@ -44,7 +44,7 @@ async fn a_user_is_made_with_its_tags_group_and_policy_and_its_key_is_shown_once
         &w,
         "users",
         "CreateUser",
-        json!({"UserName": "dev-intern", "Tags": [{"Key": "team", "Value": "larder"}]}),
+        json!({"UserName": "dev-intern", "Tags": [{"Key": "team", "Value": "market"}]}),
     )
     .await;
     assert_eq!(made["User"]["UserName"], "dev-intern");
@@ -209,7 +209,7 @@ async fn a_role_is_made_with_its_trust_and_policies_and_the_trust_can_be_replace
         "CreateRole",
         json!({"RoleName": "report-job", "Description": "Read-only exports",
             "AssumeRolePolicyDocument": trust(&json!({"AWS": "arn:aws:iam::000000000000:root"})),
-            "Tags": [{"Key": "team", "Value": "larder"}]}),
+            "Tags": [{"Key": "team", "Value": "market"}]}),
     )
     .await;
     assert_eq!(made["Role"]["RoleName"], "report-job");
@@ -302,7 +302,7 @@ async fn a_policy_is_made_with_tags_gets_versions_and_the_account_gets_an_alias(
         "policies",
         "CreatePolicy",
         json!({"PolicyName": "pick-lists-send-only", "PolicyDocument": doc("sqs:SendMessage"),
-            "Description": "Send to pick-lists", "Tags": [{"Key": "team", "Value": "larder"}]}),
+            "Description": "Send to pick-lists", "Tags": [{"Key": "team", "Value": "market"}]}),
     )
     .await;
     let arn = made["Policy"]["Arn"].as_str().unwrap().to_owned();

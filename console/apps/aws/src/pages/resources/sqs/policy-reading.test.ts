@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { sourceWords, whoLetsIn } from "./policy-reading";
 
-const policy = JSON.stringify({ Statement: [{ Effect: "Allow", Principal: { Service: "events.amazonaws.com" }, Action: "sqs:SendMessage", Condition: { ArnEquals: { "aws:SourceArn": "arn:aws:events:us-east-1:1:rule/larder/payment-settled" } } }] });
+const policy = JSON.stringify({ Statement: [{ Effect: "Allow", Principal: { Service: "events.amazonaws.com" }, Action: "sqs:SendMessage", Condition: { ArnEquals: { "aws:SourceArn": "arn:aws:events:us-east-1:1:rule/market/payment-settled" } } }] });
 
 test("the owner is always let in, then each principal with what and from where", () => {
   expect(whoLetsIn(null, "123")).toEqual([{ who: "Queue owner", what: "Account 123: send and receive, by default" }]);

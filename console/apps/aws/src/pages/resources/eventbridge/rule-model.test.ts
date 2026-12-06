@@ -33,13 +33,13 @@ describe("a rule's fields", () => {
 });
 
 describe("what the wizard sends", () => {
-  const d = { ...emptyRule("pattern", "larder"), name: "order-placed", description: "Fan out", tags: [newRow("Team", "checkout"), newRow()] };
+  const d = { ...emptyRule("pattern", "market"), name: "order-placed", description: "Fan out", tags: [newRow("Team", "checkout"), newRow()] };
   d.targets = [{ ...newTarget("sns"), arn: A, input: "transformer" as const, paths: '{"order_id":"$.detail.order_id"}', template: '{"o":"<order_id>"}', retry: true, hours: "1", attempts: "20", dlq: "arn:aws:sqs:us-east-1:111122223333:dlq" }];
   test("PutRule with its tags, blank rows left out", () => {
-    expect(putRuleInput(d)).toEqual({ Name: "order-placed", EventBusName: "larder", Description: "Fan out", EventPattern: d.pattern, State: "ENABLED", Tags: [{ Key: "Team", Value: "checkout" }] });
+    expect(putRuleInput(d)).toEqual({ Name: "order-placed", EventBusName: "market", Description: "Fan out", EventPattern: d.pattern, State: "ENABLED", Tags: [{ Key: "Team", Value: "checkout" }] });
   });
   test("PutTargets with the transformer, the retry policy and the dead-letter queue", () => {
-    expect(putTargetsInput(d)).toEqual({ Rule: "order-placed", EventBusName: "larder", Targets: [{ Id: "publish-orders-created", Arn: A, InputTransformer: { InputPathsMap: { order_id: "$.detail.order_id" }, InputTemplate: '{"o":"<order_id>"}' }, RetryPolicy: { MaximumRetryAttempts: 20, MaximumEventAgeInSeconds: 3600 }, DeadLetterConfig: { Arn: "arn:aws:sqs:us-east-1:111122223333:dlq" } }] });
+    expect(putTargetsInput(d)).toEqual({ Rule: "order-placed", EventBusName: "market", Targets: [{ Id: "publish-orders-created", Arn: A, InputTransformer: { InputPathsMap: { order_id: "$.detail.order_id" }, InputTemplate: '{"o":"<order_id>"}' }, RetryPolicy: { MaximumRetryAttempts: 20, MaximumEventAgeInSeconds: 3600 }, DeadLetterConfig: { Arn: "arn:aws:sqs:us-east-1:111122223333:dlq" } }] });
   });
   test("a schedule rule sends the schedule", () => {
     expect(putRuleInput({ ...emptyRule("schedule"), name: "tick", enabled: false })).toEqual({ Name: "tick", EventBusName: "default", ScheduleExpression: "cron(0 18 ? * MON-FRI *)", State: "DISABLED" });
@@ -51,9 +51,9 @@ describe("what the wizard sends", () => {
 
 describe("the first step that cannot be passed", () => {
   test("names, patterns, targets", () => {
-    const d = emptyRule("pattern", "larder");
+    const d = emptyRule("pattern", "market");
     expect(firstProblem(d, [])).toEqual({ step: 0, why: "Name the rule." });
-    expect(firstProblem({ ...d, name: "a" }, ["a"])).toEqual({ step: 0, why: "a is already on larder." });
+    expect(firstProblem({ ...d, name: "a" }, ["a"])).toEqual({ step: 0, why: "a is already on market." });
     expect(firstProblem({ ...d, name: "a", pattern: "{" }, [])?.step).toBe(1);
     expect(firstProblem({ ...d, name: "a" }, [])).toEqual({ step: 2, why: "Choose where the target sends." });
     expect(firstProblem({ ...d, name: "a", targets: [{ ...d.targets[0]!, arn: A }] }, [])).toBeNull();

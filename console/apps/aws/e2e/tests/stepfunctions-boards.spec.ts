@@ -1,4 +1,4 @@
-// The 32 Step Functions boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "larder"
+// The 32 Step Functions boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "market"
 // world with the real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR for a person to set beside the board.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 import { start, type Running, aws } from "../server";
 import { expectCopy } from "./callpanel-kit";
 import { advance, expect, expectNoErrorAnswers, test, pickFrom } from "./fixtures";
-import { type Larder, seedLarder } from "./stepfunctions-seed";
+import { type Market, seedMarket } from "./stepfunctions-seed";
 import { expectCrumbsEnd } from "./crumbs-kit";
 
 const SHOTS = process.env.SHOTS_DIR ?? join(import.meta.dirname, "../../../../../shots-stepfunctions");
@@ -16,7 +16,7 @@ const at = (b: string) => BASE + ({ firefox: 10, webkit: 20, chromium: 30 }[b] ?
 test.describe.configure({ mode: "serial" });
 
 let server: Running;
-let larder: Larder;
+let market: Market;
 let browserKind = "";
 const cli = (args: string[]) => {
   const r = aws(server.endpoint, args);
@@ -56,7 +56,7 @@ const choose = async (page: Page, combobox: string, option: string | RegExp) => 
 test.beforeAll(async ({ browserName }) => {
   browserKind = browserName;
   server = await start(at(browserName), at(browserName) + 1);
-  larder = seedLarder(server.endpoint, server.account);
+  market = seedMarket(server.endpoint, server.account);
 });
 test.afterAll(async () => {
   await server.stop();
@@ -242,7 +242,7 @@ test("stepfunctions__machine-detail: the header, the sentence, who it is wired t
   await expect(page.getByTestId("wired-self")).toHaveText("order-fulfilment");
   const details = page.getByTestId("details");
   await expect(details).toContainText(`arn:aws:states:us-east-1:${server.account}:stateMachine:order-fulfilment`);
-  await expect(details).toContainText(`arn:aws:iam::${server.account}:role/larder-admin`);
+  await expect(details).toContainText(`arn:aws:iam::${server.account}:role/market-admin`);
   for (const t of ["Executions", "Definition", "Versions", "Aliases", "Tags"]) await expect(page.getByRole("tab", { name: t })).toBeVisible();
   const table = rows(page, "Executions");
   await expect(table.filter({ hasText: "ord-20261108-0417" })).toContainText("Failed");
@@ -349,7 +349,7 @@ test("stepfunctions__machine-tags, tags-none and tags-manage: the tags, a machin
   await go(page, machine("order-fulfilment", "?tab=tags"), "order-fulfilment");
   const table = rows(page, "Tags");
   await expect(table).toHaveCount(3);
-  await expect(table.filter({ hasText: "stack" })).toContainText("larder");
+  await expect(table.filter({ hasText: "stack" })).toContainText("market");
   await expect(page.getByTestId("tags-note")).toContainText("Up to 50 tags per resource. Keys are 1 to 128 characters, values 0 to 256");
   await shot(page, "stepfunctions__machine-tags");
   await page.getByTestId("tags-manage").click();
@@ -590,7 +590,7 @@ test("a state machine and an execution that are not there: the same page as ever
   await expect(page.getByTestId("detail-error")).toContainText("There is no state machine named no-such-machine");
   await page.goto(`${server.console}${execution("no-such-run")}`);
   await expect(page.getByTestId("execution-error")).toContainText("There is no execution named no-such-run");
-  expect(larder.machine).toBe("order-fulfilment");
+  expect(market.machine).toBe("order-fulfilment");
 });
 
 test("the studio's Design mode: a pattern, the keyboard path, a state moved, undo and redo, and a Choice's rules", async ({ page }) => {

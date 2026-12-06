@@ -1,10 +1,10 @@
-// What the API Gateway board specs share: the doze-aws of one browser (with its own data, seeded as "larder"), the CLI against it, the shots in
+// What the API Gateway board specs share: the doze-aws of one browser (with its own data, seeded as "market"), the CLI against it, the shots in
 // Chromium (light and dark), and the small moves the pages ask for (a Select, a combobox, a page by its title).
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { aws, start, type Running } from "../server";
-import { type Larder, seedLarder } from "./apigateway-seed";
+import { type Market, seedMarket } from "./apigateway-seed";
 import { expect, pickFrom } from "./fixtures";
 
 const SHOTS = process.env.SHOTS_DIR ?? join(import.meta.dirname, "../../../../../shots-apigateway");
@@ -12,12 +12,12 @@ const SHOTS = process.env.SHOTS_DIR ?? join(import.meta.dirname, "../../../../..
 const BASE = Number(process.env.E2E_BASE_PORT ?? 45900);
 const at = (b: string) => BASE + ({ firefox: 10, webkit: 20, chromium: 30 }[b] ?? 40);
 
-export const ctx: { server: Running; kind: string; ids: Larder } = { server: undefined as never, kind: "", ids: undefined as never };
+export const ctx: { server: Running; kind: string; ids: Market } = { server: undefined as never, kind: "", ids: undefined as never };
 
 export async function begin(browserName: string): Promise<void> {
   ctx.kind = browserName;
   ctx.server = await start(at(browserName), at(browserName) + 1);
-  ctx.ids = seedLarder(ctx.server.endpoint, ctx.server.account);
+  ctx.ids = seedMarket(ctx.server.endpoint, ctx.server.account);
 }
 export const end = () => ctx.server.stop();
 

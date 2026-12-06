@@ -17,7 +17,7 @@ const CHANGES = ["PutSecretValue", "UpdateSecret", "CreateSecret", "RotateSecret
 /** The call is about this secret: its `SecretId` is the name or an ARN of it. */
 const about = (resource: string | null, name: string): boolean => resource === name || (resource?.includes(":secret:") === true && new RegExp(`:secret:${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(-[A-Za-z0-9]{6})?$`).test(resource));
 
-/** `payments (go) read larder/prod/stripe-key 2 minutes ago, and orders (go) read larder/prod/db-credentials at 08:11. Neither secret was changed today.`
+/** `payments (go) read market/prod/stripe-key 2 minutes ago, and orders (go) read market/prod/db-credentials at 08:11. Neither secret was changed today.`
  * `touches` are the calls that were not the console's, newest first; `names` are the secrets listed. Empty when nothing read any of them. */
 export function activityWords(touches: readonly Touch[], names: readonly string[], now: number): { text: string; names: string[] } {
   const startOfDay = new Date(now).setUTCHours(0, 0, 0, 0);

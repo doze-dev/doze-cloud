@@ -1,4 +1,4 @@
-// The world the Lambda boards are drawn in ("larder"), made with the real AWS CLI against a doze-aws: a role, four queues and two
+// The world the Lambda boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: a role, four queues and two
 // topics, four functions (send-email with environment variables, three versions, two aliases, an SNS trigger and an SQS mapping;
 // resize-product-image and export-report as the other rows of the list; dispatch-hook with nothing at all) and a layer with three
 // versions. `bun e2e/tests/lambda-seed.ts http://127.0.0.1:44990 [account]` seeds a running one by hand.
@@ -46,7 +46,7 @@ export function zipOf(file: string, source: string): string {
   return zip;
 }
 
-export function seedLarder(endpoint: string, account: string): void {
+export function seedMarket(endpoint: string, account: string): void {
   const cli = runner(endpoint);
   const role = `arn:aws:iam::${account}:role/lambda-exec`;
   const trust = JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }] });
@@ -55,7 +55,7 @@ export function seedLarder(endpoint: string, account: string): void {
 
   for (const q of ["email-outbox", "invoice-queue", "analytics-queue"]) cli(["sqs", "create-queue", "--queue-name", q, ...(q === "email-outbox" ? ["--attributes", JSON.stringify({ VisibilityTimeout: "180" })] : [])]);
   cli(["sqs", "create-queue", "--queue-name", "orders-events.fifo", "--attributes", JSON.stringify({ FifoQueue: "true", ContentBasedDeduplication: "true" })]);
-  cli(["secretsmanager", "create-secret", "--name", "larder/prod/stripe-key", "--secret-string", "sk_test_larder"]);
+  cli(["secretsmanager", "create-secret", "--name", "market/prod/stripe-key", "--secret-string", "sk_test_market"]);
   const topic = (n: string) => (JSON.parse(cli(["sns", "create-topic", "--name", n])) as { TopicArn: string }).TopicArn;
   const alerts = topic("alerts");
   const created = topic("orders-created");
@@ -63,7 +63,7 @@ export function seedLarder(endpoint: string, account: string): void {
 
   const make = (name: string, runtime: string, handler: string, file: string, source: string, extra: string[] = []) =>
     cli(["lambda", "create-function", "--function-name", name, "--runtime", runtime, "--role", role, "--handler", handler, "--zip-file", `fileb://${zipOf(file, source)}`, ...extra]);
-  make("send-email", "python3.13", "lambda_function.lambda_handler", "lambda_function.py", SEND_EMAIL, ["--description", "Send alert and invoice emails", "--memory-size", "256", "--timeout", "10", "--environment", "Variables={LOG_LEVEL=INFO,MAIL_FROM=alerts@larder.dev,SMTP_HOST=smtp.larder.dev}"]);
+  make("send-email", "python3.13", "lambda_function.lambda_handler", "lambda_function.py", SEND_EMAIL, ["--description", "Send alert and invoice emails", "--memory-size", "256", "--timeout", "10", "--environment", "Variables={LOG_LEVEL=INFO,MAIL_FROM=alerts@market.dev,SMTP_HOST=smtp.market.dev}"]);
   make("resize-product-image", "nodejs22.x", "index.handler", "index.mjs", NODE, ["--description", "Resize product photos into thumbnails", "--memory-size", "512", "--timeout", "60"]);
   make("export-report", "python3.13", "lambda_function.lambda_handler", "lambda_function.py", PLAIN, ["--description", "Nightly sales export to the reports bucket", "--role", `arn:aws:iam::${account}:role/report-writer`, "--timeout", "120"]);
   make("dispatch-hook", "python3.13", "lambda_function.lambda_handler", "lambda_function.py", PLAIN);
@@ -88,9 +88,9 @@ export function seedLarder(endpoint: string, account: string): void {
   cli(["sns", "subscribe", "--topic-arn", alerts, "--protocol", "lambda", "--notification-endpoint", arnOf(account, "lambda", "function:send-email")]);
   cli(["lambda", "create-event-source-mapping", "--function-name", "send-email", "--event-source-arn", arnOf(account, "sqs", "email-outbox"), "--batch-size", "10"]);
 
-  // Layers: larder-shared, three versions.
+  // Layers: market-shared, three versions.
   for (const n of [1, 2, 3]) {
-    cli(["lambda", "publish-layer-version", "--layer-name", "larder-shared", "--description", "Logging and mail helpers", "--zip-file", `fileb://${zipOf("helpers.py", `# helpers ${n}\n`)}`, "--compatible-runtimes", "python3.13", "nodejs22.x", "--compatible-architectures", "x86_64"]);
+    cli(["lambda", "publish-layer-version", "--layer-name", "market-shared", "--description", "Logging and mail helpers", "--zip-file", `fileb://${zipOf("helpers.py", `# helpers ${n}\n`)}`, "--compatible-runtimes", "python3.13", "nodejs22.x", "--compatible-architectures", "x86_64"]);
   }
 
   // Runs: the alerts topic invokes it (Invoke (Event) from SNS), and the CLI invokes it with an event that works and one that does not.
@@ -111,6 +111,6 @@ export function invoke(endpoint: string, name: string, event: unknown): string {
 
 if (import.meta.main) {
   const [endpoint = "http://127.0.0.1:44990", account = "111122223333"] = process.argv.slice(2);
-  seedLarder(endpoint, account);
+  seedMarket(endpoint, account);
   console.log(`seeded ${endpoint}`);
 }

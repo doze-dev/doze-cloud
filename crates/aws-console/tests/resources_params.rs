@@ -50,7 +50,7 @@ fn values(p: &Value) -> Vec<(String, Option<u64>)> {
 #[tokio::test]
 async fn rules_are_listed_for_the_bus_a_selector_names_from_the_buses_there_are() {
     let w = world("params-bus", Mode::Soft, &[]);
-    w.app("events", "CreateEventBus", &json!({"Name": "larder"}))
+    w.app("events", "CreateEventBus", &json!({"Name": "market"}))
         .await;
     w.app(
         "events",
@@ -61,7 +61,7 @@ async fn rules_are_listed_for_the_bus_a_selector_names_from_the_buses_there_are(
     w.app(
         "events",
         "PutRule",
-        &json!({"Name": "on-order", "EventBusName": "larder", "EventPattern": "{\"source\":[\"x\"]}"}),
+        &json!({"Name": "on-order", "EventBusName": "market", "EventPattern": "{\"source\":[\"x\"]}"}),
     )
     .await;
     let (status, all) = w.get(&format!("{BASE}/eventbridge/rules")).await;
@@ -75,14 +75,14 @@ async fn rules_are_listed_for_the_bus_a_selector_names_from_the_buses_there_are(
     );
     assert_eq!(
         values(bus),
-        [("default".to_owned(), None), ("larder".to_owned(), None)]
+        [("default".to_owned(), None), ("market".to_owned(), None)]
     );
     assert_eq!(keys(&bus["options"][0]), ts_keys("ParamOption"));
     let (_, chosen) = w
-        .get(&format!("{BASE}/eventbridge/rules?p.bus=larder"))
+        .get(&format!("{BASE}/eventbridge/rules?p.bus=market"))
         .await;
-    assert_eq!(row_names(&chosen), ["larder/on-order"]);
-    assert_eq!(param(&chosen, "bus")["value"], "larder");
+    assert_eq!(row_names(&chosen), ["market/on-order"]);
+    assert_eq!(param(&chosen, "bus")["value"], "market");
     let (_, default) = w
         .get(&format!("{BASE}/eventbridge/rules?p.bus=default"))
         .await;

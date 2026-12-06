@@ -97,7 +97,7 @@ test("a table is created and deleted; a refusal is shown on the page", async ({ 
 });
 
 test("a secret's value is hidden until Retrieve secret value, which is one GetSecretValue in Live", async ({ page, cli, browserName }) => {
-  const name = `larder/${unique("stripe", browserName)}`;
+  const name = `market/${unique("stripe", browserName)}`;
   expect(cli(["secretsmanager", "create-secret", "--name", name, "--secret-string", "sk_test_e2e"]).code).toBe(0);
   await open(page, `/resources/secretsmanager/secrets/${encodeURIComponent(name)}`, name);
   await expect(page.getByTestId("secret-value")).not.toContainText("sk_test_e2e");
@@ -111,10 +111,10 @@ test("a secret's value is hidden until Retrieve secret value, which is one GetSe
 });
 
 test("a secret marked for deletion is listed only on asking, cannot be retrieved, and its deletion can be cancelled", async ({ page, cli, browserName }) => {
-  const name = `larder/${unique("marked", browserName)}`;
+  const name = `market/${unique("marked", browserName)}`;
   expect(cli(["secretsmanager", "create-secret", "--name", name, "--secret-string", "sk_marked"]).code).toBe(0);
   // A live secret too: a list with nothing but a scheduled one says "No secrets", as the board does.
-  expect(cli(["secretsmanager", "create-secret", "--name", `larder/${unique("live", browserName)}`, "--secret-string", "x"]).code).toBe(0);
+  expect(cli(["secretsmanager", "create-secret", "--name", `market/${unique("live", browserName)}`, "--secret-string", "x"]).code).toBe(0);
   expect(cli(["secretsmanager", "delete-secret", "--secret-id", name, "--recovery-window-in-days", "7"]).code).toBe(0);
   await open(page, "/resources/secretsmanager/secrets", "Secrets");
   await expect(page.getByTestId("row-link").filter({ hasText: name })).toHaveCount(0);

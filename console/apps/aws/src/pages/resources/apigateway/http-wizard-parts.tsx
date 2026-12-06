@@ -55,7 +55,7 @@ export function IntegrationFields({ i, count, form, region, set, remove, tried, 
         </>
       ) : (
         <>
-          <Field label="Endpoint URL" error={tried ? (problem ?? undefined) : undefined} help={<>A <span className="font-mono">{"{param}"}</span> placeholder is filled from the request path.</>}>{(id) => <Input id={id} value={form.url} onChange={(e) => set({ url: e.target.value })} placeholder="https://orders.larder.example.com/{proxy}" className="font-mono" autoComplete="off" spellCheck={false} data-testid={tid("integration-url", i)} />}</Field>
+          <Field label="Endpoint URL" error={tried ? (problem ?? undefined) : undefined} help={<>A <span className="font-mono">{"{param}"}</span> placeholder is filled from the request path.</>}>{(id) => <Input id={id} value={form.url} onChange={(e) => set({ url: e.target.value })} placeholder="https://orders.market.example.com/{proxy}" className="font-mono" autoComplete="off" spellCheck={false} data-testid={tid("integration-url", i)} />}</Field>
           <Field label="Method">{(id) => <Select value={form.method} onValueChange={(method) => set({ method })}><SelectTrigger id={id} className="w-full bg-card font-mono" data-testid={tid("integration-method", i)}><SelectValue /></SelectTrigger><SelectContent>{ROUTE_METHODS.map((m) => <SelectItem key={m} value={m} className="font-mono">{m}</SelectItem>)}</SelectContent></Select>}</Field>
         </>
       )}

@@ -2,7 +2,7 @@
 import { patternProblem } from "./rule-model";
 
 export type ArchiveForm = { name: string; description: string; bus: string; indefinite: boolean; days: string; filter: boolean; pattern: string };
-export const emptyArchive = (bus: string): ArchiveForm => ({ name: "", description: "", bus, indefinite: true, days: "30", filter: false, pattern: '{\n  "source": ["larder.orders"]\n}' });
+export const emptyArchive = (bus: string): ArchiveForm => ({ name: "", description: "", bus, indefinite: true, days: "30", filter: false, pattern: '{\n  "source": ["market.orders"]\n}' });
 
 /** An archive's name: 1 to 48 letters, digits, dot, hyphen and underscore. */
 export function nameProblem(name: string): string | null {

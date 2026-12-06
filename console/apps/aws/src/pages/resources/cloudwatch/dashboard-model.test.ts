@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { headingSplit, alarmNames, numberLabel, parseBody, place, queriesOf, rulesBroken, textWidget, titleOf, withWidget, withoutWidget } from "./dashboard-model";
 
-const body = parseBody(JSON.stringify({ start: "-PT3H", widgets: [{ type: "metric", x: 0, y: 0, width: 12, height: 6, properties: { title: "Orders placed", stat: "Sum", period: 300, metrics: [["Larder/Orders", "OrdersPlaced", "Environment", "prod"], ["...", "OrdersFailed", "Environment", "prod", { label: "Failed", stat: "Maximum" }], [{ expression: "m1 / 2", label: "Half", id: "e1" }]] } }, { type: "alarm", properties: { alarms: ["arn:aws:cloudwatch:us-east-1:111122223333:alarm:dlq-not-empty"] } }] }))!;
+const body = parseBody(JSON.stringify({ start: "-PT3H", widgets: [{ type: "metric", x: 0, y: 0, width: 12, height: 6, properties: { title: "Orders placed", stat: "Sum", period: 300, metrics: [["Market/Orders", "OrdersPlaced", "Environment", "prod"], ["...", "OrdersFailed", "Environment", "prod", { label: "Failed", stat: "Maximum" }], [{ expression: "m1 / 2", label: "Half", id: "e1" }]] } }, { type: "alarm", properties: { alarms: ["arn:aws:cloudwatch:us-east-1:111122223333:alarm:dlq-not-empty"] } }] }))!;
 
 describe("a dashboard body", () => {
   test("only a JSON object is a body, and a body keeps what else it says", () => {
@@ -12,7 +12,7 @@ describe("a dashboard body", () => {
   });
   test("a metric widget's rows are queries, '...' repeating the namespace above and options overriding the widget's", () => {
     const q = queriesOf(body.widgets[0]!);
-    expect(q.map((x) => [x.namespace, x.metric, x.stat, x.label])).toEqual([["Larder/Orders", "OrdersPlaced", "Sum", "OrdersPlaced"], ["Larder/Orders", "OrdersFailed", "Maximum", "Failed"], ["", "", undefined, "Half"]]);
+    expect(q.map((x) => [x.namespace, x.metric, x.stat, x.label])).toEqual([["Market/Orders", "OrdersPlaced", "Sum", "OrdersPlaced"], ["Market/Orders", "OrdersFailed", "Maximum", "Failed"], ["", "", undefined, "Half"]]);
     expect(q[2]!.expression).toBe("m1 / 2");
     expect(q[1]!.dimensions).toEqual({ Environment: "prod" });
   });
@@ -47,8 +47,8 @@ describe("a range a widget keeps", () => {
 
 describe("the title of a widget that has none", () => {
   test("a metric widget is drawn by its first metric, a widget with no metric by the word Metrics", () => {
-    expect(titleOf({ type: "metric", properties: { metrics: [["Larder/Orders", "OrdersPlaced"], ["...", "OrdersFailed"]] } })).toBe("OrdersPlaced");
-    expect(titleOf({ type: "metric", properties: { metrics: [["Larder/Orders", "OrdersPlaced", { label: "Placed" }]] } })).toBe("Placed");
+    expect(titleOf({ type: "metric", properties: { metrics: [["Market/Orders", "OrdersPlaced"], ["...", "OrdersFailed"]] } })).toBe("OrdersPlaced");
+    expect(titleOf({ type: "metric", properties: { metrics: [["Market/Orders", "OrdersPlaced", { label: "Placed" }]] } })).toBe("Placed");
     expect(titleOf({ type: "metric", properties: { metrics: [] } })).toBe("Metrics");
     expect(titleOf({ type: "metric", properties: { title: "Mine", metrics: [["N", "M"]] } })).toBe("Mine");
   });

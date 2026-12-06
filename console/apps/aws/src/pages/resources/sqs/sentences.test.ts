@@ -14,9 +14,9 @@ test("a new FIFO queue says what its first message needs", () => {
 
 test("a wired chip is set as the board sets it", () => {
   const to = (name: string) => ({ service: "x", kind: "y", name });
-  expect(chipWords({ label: "Fed by", to: to("larder/payment-settled") })).toBe("payment-settled rule, bus larder");
+  expect(chipWords({ label: "Fed by", to: to("market/payment-settled") })).toBe("payment-settled rule, bus market");
   expect(chipWords({ label: "Fed by", to: to("nightly") })).toBe("nightly rule");
-  expect(chipWords({ label: "KMS key", to: to("alias/larder-app") })).toBe("alias/larder-app key");
+  expect(chipWords({ label: "KMS key", to: to("alias/market-app") })).toBe("alias/market-app key");
   expect(chipWords({ label: "Dead-letter queue", to: to("pick-lists-dlq") })).toBe("pick-lists-dlq");
 });
 

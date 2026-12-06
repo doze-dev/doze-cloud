@@ -61,7 +61,7 @@ export const targetWords = (arn: string): string => {
   return `${p.kind} ${p.name}`;
 };
 
-/** The line a rule's pattern is in a table: the sources and detail types it names (`larder.orders OrderPlaced`), the schedule of a schedule rule,
+/** The line a rule's pattern is in a table: the sources and detail types it names (`market.orders OrderPlaced`), the schedule of a schedule rule,
  * or `Custom pattern` for one that names neither. */
 export function patternWords(pattern: string | undefined, schedule?: string): string {
   if (schedule) return schedule;
@@ -85,7 +85,7 @@ export function prettyJson(text: string): string {
   }
 }
 
-/** A pattern as the boards print it: objects over several lines, a list on one line (`"source": ["larder.orders"]`). */
+/** A pattern as the boards print it: objects over several lines, a list on one line (`"source": ["market.orders"]`). */
 export function prettyPattern(text: string): string {
   const inline = (v: unknown): string => (Array.isArray(v) ? `[${v.map(inline).join(", ")}]` : v !== null && typeof v === "object" ? `{ ${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${inline(x)}`).join(", ")} }` : JSON.stringify(v));
   const show = (v: unknown, pad: string): string => {

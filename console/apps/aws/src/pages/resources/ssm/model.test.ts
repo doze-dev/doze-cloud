@@ -11,9 +11,9 @@ const rows = paramRows([row("/a", "String", "Standard", "1", "2026-11-06T19:02:0
 
 describe("the list", () => {
   test("filter tokens go to the address and back; a type always compares by equality", () => {
-    const tokens = [{ prop: "Name", option: "BeginsWith", text: "/larder/staging" }, { prop: "Type", text: "String" }];
-    expect(tokensToQuery(tokens)).toBe("Name:BeginsWith:/larder/staging|Type:Equals:String");
-    expect(tokensFromQuery("Name:BeginsWith:/larder/staging|Type:Equals:String")).toEqual([{ prop: "Name", option: "BeginsWith", text: "/larder/staging" }, { prop: "Type", text: "String" }]);
+    const tokens = [{ prop: "Name", option: "BeginsWith", text: "/market/staging" }, { prop: "Type", text: "String" }];
+    expect(tokensToQuery(tokens)).toBe("Name:BeginsWith:/market/staging|Type:Equals:String");
+    expect(tokensFromQuery("Name:BeginsWith:/market/staging|Type:Equals:String")).toEqual([{ prop: "Name", option: "BeginsWith", text: "/market/staging" }, { prop: "Type", text: "String" }]);
     expect(tokensFromQuery("Nope:Equals:x|Name:BeginsWith:")).toEqual([]);
     expect(tokensFromQuery("Name:Contains:a:b")).toEqual([{ prop: "Name", option: "Contains", text: "a:b" }]);
   });
@@ -32,7 +32,7 @@ describe("the list", () => {
 describe("the form", () => {
   test("a name has levels of simple characters and is not reserved", () => {
     expect(nameProblem("")).toBe("Enter a name.");
-    expect(nameProblem("/larder/prod/db/password")).toBeNull();
+    expect(nameProblem("/market/prod/db/password")).toBeNull();
     expect(nameProblem("/has space")).toMatch(/letters/);
     expect(nameProblem("/aws/x")).toMatch(/reserved/);
     expect(nameProblem("ssm-thing")).toMatch(/reserved/);
@@ -46,8 +46,8 @@ describe("the form", () => {
     expect(valueProblem("x".repeat(8193), "Advanced")).toMatch(/8,192/);
   });
   test("PutParameter carries what is set; Overwrite only when editing; tags only on a create", () => {
-    const f = { ...blankParam(), name: "/larder/prod/db/password", type: "SecureString" as const, key: "alias/larder-app", value: "v", description: "d", tags: [newRow("app", "larder")] };
-    expect(putInput(f)).toEqual({ Name: "/larder/prod/db/password", Description: "d", Type: "SecureString", KeyId: "alias/larder-app", Value: "v", Tier: "Standard", DataType: "text", Tags: [{ Key: "app", Value: "larder" }] });
+    const f = { ...blankParam(), name: "/market/prod/db/password", type: "SecureString" as const, key: "alias/market-app", value: "v", description: "d", tags: [newRow("app", "market")] };
+    expect(putInput(f)).toEqual({ Name: "/market/prod/db/password", Description: "d", Type: "SecureString", KeyId: "alias/market-app", Value: "v", Tier: "Standard", DataType: "text", Tags: [{ Key: "app", Value: "market" }] });
     expect(putInput(f, { overwrite: true, editing: true }).Tags).toBeUndefined();
     expect(putInput(f, { overwrite: true, editing: true }).Overwrite).toBe(true);
     expect(putInput({ ...f, type: "String" }).KeyId).toBeUndefined();

@@ -88,7 +88,7 @@ export function usedBy(uses: readonly (Use & { key: string | null })[], refs: Re
   return uses.filter((u) => u.key !== null && (refs.has(u.key) || [...refs].some((r) => u.key!.endsWith(`:${r}`) || u.key!.endsWith(`/${r}`)))).map(({ service, kind, name, noun }) => ({ service, kind, name, noun }));
 }
 
-/** `alias/larder-app encrypts the queue pick-lists.` */
+/** `alias/market-app encrypts the queue pick-lists.` */
 export function encryptsSentence(label: string, uses: readonly Use[]): string | null {
   if (uses.length === 0) return null;
   const nouns: Record<Use["kind"], string> = { queues: "queue", secrets: "secret", parameters: "parameter" };
@@ -144,7 +144,7 @@ const principals = (s: Statement | undefined): string[] => {
   return typeof p === "object" && p !== null ? list((p as { AWS?: unknown }).AWS) : [];
 };
 
-/** The name of a principal as the console shows it: `role/larder-admin` becomes `larder-admin` and `role`; `root` is the account. */
+/** The name of a principal as the console shows it: `role/market-admin` becomes `market-admin` and `role`; `root` is the account. */
 export function principalWords(arn: string): { name: string; kind: "role" | "user" | "account" | "other" } {
   const m = /^arn:aws:iam::(\d+):(root|user|role)(?:\/(.+))?$/.exec(arn);
   if (!m) return { name: arn, kind: "other" };

@@ -38,7 +38,7 @@ export function toQueries(rows: readonly GM[]): MetricQuery[] {
     .map((r): MetricQuery => (r.expr !== undefined ? { id: r.id, label: r.label || r.id, namespace: "", metric: "", expression: r.expr, hide: !r.shown } : { id: r.id, label: r.label || r.m || r.id, namespace: r.ns ?? "", metric: r.m ?? "", dimensions: dimsOf(r), stat: r.stat, period: r.period, hide: !r.shown }));
 }
 
-/** `2 metrics from Larder/Orders, 5 minute periods, last 3 hours.` */
+/** `2 metrics from Market/Orders, 5 minute periods, last 3 hours.` */
 export function summaryLine(rows: readonly GM[], span: string): string {
   const metrics = rows.filter((r) => r.expr === undefined);
   if (rows.length === 0) return "";

@@ -4,8 +4,8 @@ import { forgetDeleted, GONE_FOR_MS, mentions } from "./forget";
 
 test("a name is found in a key at any depth, in a string, a list or the input of an operation", () => {
   expect(mentions(["resources", "one", "sqs", "queues", "orders"], "orders")).toBe(true);
-  expect(mentions(["resources", "kindop", "eventbridge", "rules", "ListTargetsByRule", { Rule: "nightly", EventBusName: "larder" }], "nightly")).toBe(true);
-  expect(mentions(["resources", "kindop", "eventbridge", "rules", "ListRules", { EventBusName: "larder" }], "nightly")).toBe(false);
+  expect(mentions(["resources", "kindop", "eventbridge", "rules", "ListTargetsByRule", { Rule: "nightly", EventBusName: "market" }], "nightly")).toBe(true);
+  expect(mentions(["resources", "kindop", "eventbridge", "rules", "ListRules", { EventBusName: "market" }], "nightly")).toBe(false);
   expect(mentions(["resources", "one", "sqs", "queues", "orders-2"], "orders")).toBe(false);
   expect(mentions(["resources", "kindop", "apigateway", "rest", { path: "/restapis/a1b2c3/stages" }], "a1b2c3")).toBe(true);
   expect(mentions(["resources", "kindop", "sqs", { arn: "arn:aws:sqs:us-east-1:000000000000:orders" }], "orders")).toBe(true);

@@ -6,9 +6,9 @@ const call = (seq: number, patch: Partial<CallRecord>): CallRecord => ({ seq, at
 const by = (name: string) => ({ by: "eventbridge", request_id: null, name: `rule ${name}` });
 
 describe("what the record says of a bus and a rule", () => {
-  const put = call(5, { action: "PutEvents", resource: "larder" });
+  const put = call(5, { action: "PutEvents", resource: "market" });
   const delivery = call(6, { service: "sns", action: "Publish", resource: "arn:aws:sns:us-east-1:1:orders-created", via: by("order-placed") });
-  const second = call(7, { action: "PutEvents", resource: "larder" });
+  const second = call(7, { action: "PutEvents", resource: "market" });
   const late = call(8, { service: "sqs", action: "SendMessage", resource: "http://x/pick-lists", via: by("payment-settled") });
   const putRule = call(2, { resource: "order-placed" });
   const record = [putRule, put, delivery, second, late];

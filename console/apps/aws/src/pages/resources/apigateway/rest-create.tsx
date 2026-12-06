@@ -57,7 +57,7 @@ export function RestCreate() {
     >
       <FormSection title="API details" testId="section-details">
         <Field label="API name" error={tried ? (problem ?? undefined) : undefined} hint={have !== "" ? <>This Region already has {have}.</> : undefined} help={<><b>Required.</b> Names need not be unique: an API is found by its ID.</>}>
-          {(id) => <Input id={id} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="larder-orders" autoComplete="off" spellCheck={false} className="font-mono" data-testid="api-name" />}
+          {(id) => <Input id={id} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="market-orders" autoComplete="off" spellCheck={false} className="font-mono" data-testid="api-name" />}
         </Field>
         <Field label="Description" optional>{(id) => <Input id={id} value={f.description} onChange={(e) => set({ description: e.target.value })} autoComplete="off" data-testid="api-description" />}</Field>
         <div className="grid gap-2">

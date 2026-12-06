@@ -91,7 +91,7 @@ describe("oneOf", () => {
 
 describe("titleFor", () => {
   test("an API is titled by its name, not the id it is addressed by", () => {
-    expect(titleFor("e8ueqcnny5", [{ label: "Name", value: "larder-public" }])).toBe("larder-public");
+    expect(titleFor("e8ueqcnny5", [{ label: "Name", value: "market-public" }])).toBe("market-public");
   });
   test("what has no name field, or is addressed by an ARN, is titled as its address", () => {
     expect(titleFor("orders", [{ label: "ARN", value: "x" }])).toBe("orders");

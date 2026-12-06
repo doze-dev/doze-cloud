@@ -23,12 +23,12 @@ try {
   run(["sns", "create-topic", "--name", "order-placed"]);
   const topic = `arn:aws:sns:us-east-1:${acct}:order-placed`;
   run(["sns", "subscribe", "--topic-arn", topic, "--protocol", "sqs", "--notification-endpoint", `arn:aws:sqs:us-east-1:${acct}:pick-lists`]);
-  run(["events", "put-rule", "--name", "audit-everything", "--event-pattern", '{"source":["larder.payments"]}']);
+  run(["events", "put-rule", "--name", "audit-everything", "--event-pattern", '{"source":["market.payments"]}']);
   run(["events", "put-targets", "--rule", "audit-everything", "--targets", `Id=1,Arn=arn:aws:sqs:us-east-1:${acct}:audit`]);
   run(["dynamodb", "create-table", "--table-name", "orders", "--attribute-definitions", "AttributeName=id,AttributeType=S", "--key-schema", "AttributeName=id,KeyType=HASH", "--billing-mode", "PAY_PER_REQUEST"]);
   run(["s3api", "create-bucket", "--bucket", "product-images"]);
   for (let i = 0; i < 3; i++) run(["sns", "publish", "--topic-arn", topic, "--message", `order ${i}`]);
-  for (let i = 0; i < 2; i++) run(["events", "put-events", "--entries", JSON.stringify([{ Source: "larder.payments", DetailType: "settled", Detail: JSON.stringify({ n: i }) }])], "AKIAPAYMENTS00000001");
+  for (let i = 0; i < 2; i++) run(["events", "put-events", "--entries", JSON.stringify([{ Source: "market.payments", DetailType: "settled", Detail: JSON.stringify({ n: i }) }])], "AKIAPAYMENTS00000001");
   const url = `${server.endpoint}/${acct}/pick-lists`;
   for (let i = 0; i < 4; i++) run(["sqs", "receive-message", "--queue-url", url]);
   run(["dynamodb", "put-item", "--table-name", "orders", "--item", '{"id":{"S":"o-1"}}']);

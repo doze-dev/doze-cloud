@@ -58,7 +58,7 @@ export function EncryptionChoice({ value, onChange, noun = "these files", headin
             <Radio value="AES256" id="sse-s3" title="Amazon S3 managed key (SSE-S3)" />
             <Radio value="aws:kms" id="sse-kms" title="AWS Key Management Service key (SSE-KMS)" />
           </RadioGroup>
-          {value.sse === "aws:kms" && <Field label="KMS key">{(id) => <Input id={id} value={value.kmsKey} onChange={(e) => set({ kmsKey: e.target.value })} placeholder="alias/larder-app or a key ARN" className="font-mono" data-testid="kms-key" />}</Field>}
+          {value.sse === "aws:kms" && <Field label="KMS key">{(id) => <Input id={id} value={value.kmsKey} onChange={(e) => set({ kmsKey: e.target.value })} placeholder="alias/market-app or a key ARN" className="font-mono" data-testid="kms-key" />}</Field>}
         </div>
       )}
       <LocalStatus state="stored" reason={noun === "these files" ? "The encryption setting is echoed back on the object; the bytes are plain files either way." : "Objects are plain files under the data directory whatever key you name; the setting is echoed back on the object."} />

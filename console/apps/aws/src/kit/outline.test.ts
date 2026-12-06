@@ -3,11 +3,11 @@ import { outlineText } from "./outline";
 
 describe("the call as an outline", () => {
   test("a short member is one line, a long one has its value under its name", () => {
-    expect(outlineText("CreateTopic", { Name: "deliveries-updated", Attributes: { DisplayName: "larder deliveries", RawMessageDelivery: false } })).toBe(
-      "CreateTopic\n  Name = deliveries-updated\n  Attributes\n    DisplayName\n      larder deliveries\n    RawMessageDelivery = false",
+    expect(outlineText("CreateTopic", { Name: "deliveries-updated", Attributes: { DisplayName: "market deliveries", RawMessageDelivery: false } })).toBe(
+      "CreateTopic\n  Name = deliveries-updated\n  Attributes\n    DisplayName\n      market deliveries\n    RawMessageDelivery = false",
     );
   });
-  test("a map is its name over its members", () => expect(outlineText("TagResource", { Tags: { stack: "larder", app: "fulfilment" } })).toBe("TagResource\n  Tags\n    stack = larder\n    app = fulfilment"));
+  test("a map is its name over its members", () => expect(outlineText("TagResource", { Tags: { stack: "market", app: "fulfilment" } })).toBe("TagResource\n  Tags\n    stack = market\n    app = fulfilment"));
   test("a list is its name over its elements, structures set apart", () => {
     expect(outlineText("X", { Names: ["a", "b"] })).toBe("X\n  Names\n    a\n    b");
     expect(outlineText("X", { Rules: [{ Id: "a", Days: 1 }, { Id: "b", Days: 2 }] })).toBe("X\n  Rules\n    Id = a\n    Days = 1\n\n    Id = b\n    Days = 2");

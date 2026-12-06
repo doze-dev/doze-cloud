@@ -1,11 +1,11 @@
-// What the CloudWatch boards' specs share: the real doze-aws each browser gets (seeded as the boards' "larder" world), the photograph
+// What the CloudWatch boards' specs share: the real doze-aws each browser gets (seeded as the boards' "market" world), the photograph
 // of a page light and dark, and the small moves every spec makes.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { aws, start, type Running } from "../server";
 import { expect, test, pickFrom } from "./fixtures";
-import { seedLarderCloudwatch } from "./cloudwatch-seed";
+import { seedMarketCloudwatch } from "./cloudwatch-seed";
 
 const SHOTS = process.env.SHOTS_DIR ?? join(import.meta.dirname, "../../../../../shots-cloudwatch");
 const BASE = Number(process.env.E2E_BASE_PORT ?? 46100);
@@ -20,7 +20,7 @@ export function serveWorld(slot: number) {
     world.browser = browserName;
     const port = BASE + ({ firefox: 10, webkit: 20, chromium: 30 }[browserName] ?? 40) + slot * 4;
     world.server = await start(port, port + 1);
-    seedLarderCloudwatch(world.server.endpoint, world.server.account);
+    seedMarketCloudwatch(world.server.endpoint, world.server.account);
   });
   test.afterAll(async () => {
     await world.server.stop();

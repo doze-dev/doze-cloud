@@ -29,7 +29,7 @@ pub(super) const OPS: &[Op] = &[
 /// How a name filter compares (`DescribeParameters` options a `Name` filter takes).
 const OPTIONS: [&str; 3] = ["Equals", "BeginsWith", "Contains"];
 
-/// The filter tokens of the list (`Name:BeginsWith:/larder/staging|Type:Equals:String`, joined by `|`; a name has no `|`) as the
+/// The filter tokens of the list (`Name:BeginsWith:/market/staging|Type:Equals:String`, joined by `|`; a name has no `|`) as the
 /// `ParameterFilters` of `DescribeParameters`. A token the service has no filter for is left out.
 #[must_use]
 pub(super) fn filters(tokens: &str) -> Value {
@@ -66,10 +66,10 @@ mod tests {
     fn tokens_become_parameter_filters_and_what_the_service_does_not_take_is_dropped() {
         assert_eq!(
             filters(
-                "Name:BeginsWith:/larder/staging|Type:Equals:String|Name:Regex:x|Tier:Equals:Advanced|Name:Equals:"
+                "Name:BeginsWith:/market/staging|Type:Equals:String|Name:Regex:x|Tier:Equals:Advanced|Name:Equals:"
             ),
             json!({"ParameterFilters": [
-                {"Key": "Name", "Option": "BeginsWith", "Values": ["/larder/staging"]},
+                {"Key": "Name", "Option": "BeginsWith", "Values": ["/market/staging"]},
                 {"Key": "Type", "Option": "Equals", "Values": ["String"]},
             ]})
         );

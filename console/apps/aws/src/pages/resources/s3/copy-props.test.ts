@@ -26,8 +26,8 @@ describe("specifyProps", () => {
   });
 
   test("an ACL, an encryption with its key and a checksum are sent when chosen", () => {
-    const p = specifyProps({ ...form, acl: "authenticated-read", encryption: "aws:kms", kmsKey: "alias/larder-app", checksum: "SHA256" });
-    expect(p).toMatchObject({ ACL: "authenticated-read", ServerSideEncryption: "aws:kms", SSEKMSKeyId: "alias/larder-app", ChecksumAlgorithm: "SHA256" });
+    const p = specifyProps({ ...form, acl: "authenticated-read", encryption: "aws:kms", kmsKey: "alias/market-app", checksum: "SHA256" });
+    expect(p).toMatchObject({ ACL: "authenticated-read", ServerSideEncryption: "aws:kms", SSEKMSKeyId: "alias/market-app", ChecksumAlgorithm: "SHA256" });
   });
 });
 
