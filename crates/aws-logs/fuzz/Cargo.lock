@@ -293,7 +293,7 @@ dependencies = [
 [[package]]
 name = "doze-fs"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?rev=c652f1718d59bb47b55062c494c549251e888e6f#c652f1718d59bb47b55062c494c549251e888e6f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.1.0#caec0cc968a2191cb6793fc6f782b28029b65d5e"
 dependencies = [
  "rustix",
 ]
@@ -301,7 +301,7 @@ dependencies = [
 [[package]]
 name = "doze-runtime"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?rev=c652f1718d59bb47b55062c494c549251e888e6f#c652f1718d59bb47b55062c494c549251e888e6f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.1.0#caec0cc968a2191cb6793fc6f782b28029b65d5e"
 dependencies = [
  "thiserror",
  "tokio",
@@ -311,7 +311,7 @@ dependencies = [
 [[package]]
 name = "doze-store"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?rev=c652f1718d59bb47b55062c494c549251e888e6f#c652f1718d59bb47b55062c494c549251e888e6f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.1.0#caec0cc968a2191cb6793fc6f782b28029b65d5e"
 dependencies = [
  "doze-fs",
  "doze-runtime",
