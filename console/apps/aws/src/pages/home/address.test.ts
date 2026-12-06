@@ -23,6 +23,8 @@ describe("dozeName", () => {
     expect(dozeName("http://localhost:4566")).toBeNull();
     expect(dozeName("http://[::1]:4566")).toBeNull();
     expect(dozeName(undefined)).toBeNull();
+    // A name a person advertised is not the doze app's.
+    expect(dozeName("http://aws.internal.example:4566")).toBeNull();
   });
 });
 

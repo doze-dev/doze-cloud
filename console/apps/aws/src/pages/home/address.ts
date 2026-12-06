@@ -15,10 +15,12 @@ export function addressLabel(endpoint: string | undefined): string {
 export const EXAMPLE_NAME = "aws.market.doze";
 
 /** The name this instance answers on under the doze app (`aws.market.doze` for `http://aws.market.doze:4566`), or `null` when it
- * runs on its own: the address it was told to say is then numbers, or localhost. The one test Home's address label makes. */
+ * runs on its own. Under the doze app the address it is told to say is a .doze name (the test Home's address label makes); on
+ * its own it is numbers or localhost, or a name a person gave it, which is not the doze app's. */
 export function dozeName(endpoint: string | undefined): string | null {
   if (addressLabel(endpoint) === ADDRESS.label) return null;
-  return hostOf(endpoint ?? "").replace(/:\d+$/, "");
+  const host = hostOf(endpoint ?? "").replace(/:\d+$/, "");
+  return /\.doze$/i.test(host) ? host : null;
 }
 
 /** What Overview says of itself: "running on its own" only when it is, and the name it answers on when the doze app hosts it. */
