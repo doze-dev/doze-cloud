@@ -1,16 +1,31 @@
 name: ci
 
-# When CI runs (doze's rule, kept here: on purpose, and someone reads the result):
+# When CI runs (as in doze-dev/doze: on purpose, and someone reads the result):
 # - A pull request: add the `ci` label (`gh pr edit <n> --add-label ci`). After a new push, take the label off and put
-#   it back to run again; pushes alone start nothing. Any other label runs nothing and leaves a red `all-green` behind.
-# - The merge queue: GitHub runs CI on main plus the queued changes and merges only if it is green.
-# - A branch by hand: `gh workflow run ci --ref <branch>`.
-# - Every night on main (schedule): the same jobs, with longer fuzzing and today's advisories. It is also the only run
-#   that saves the build caches, so every pull request and merge group starts from main's last night.
+#   it back to run again; pushes alone start nothing. The label `ci-all` starts a run of every job, and while it is on
+#   the pull request every `ci` run is one too (for when the plan is doubted). Any other label runs nothing and leaves a
+#   red `all-green` behind.
+# - The merge queue: GitHub runs CI on main plus the queued changes and merges only if it is green. Every job.
+# - Every night on main (schedule): every job, with longer fuzzing and today's advisories. It is also the only run that
+#   saves the build caches, so every pull request and merge group starts from main's last night.
+# - By hand: `gh workflow run ci --ref <branch>` (every job; `-f full=false` plans from the branch's changes against
+#   main, `-f base=<commit>` from that commit).
 #
-# Every job runs every time: doze-cloud is one product (the aws module), so there is no planner as in doze.
+# What a pull request runs is planned, not fixed (tools/ci-plan/README.md): the `plan` job reads what the change
+# touches, through the crate graph, and each job runs only if the change can reach it. A change to CI itself, xtask, the
+# root manifest or lock, the toolchain, or a file no rule places runs everything. `bun tools/ci-plan/plan.ts` shows the
+# plan for a branch before CI runs it.
 on:
   workflow_dispatch:
+    inputs:
+      full:
+        description: Run every job over every crate (false plans from the branch's changes against main)
+        type: boolean
+        default: true
+      base:
+        description: With full=false, plan from this commit instead of the branch's merge base with main
+        type: string
+        default: ""
   pull_request:
     types: [labeled]
   merge_group:
@@ -20,10 +35,10 @@ on:
 permissions:
   contents: read
 
-# A new run on the same branch or pull request replaces its older one. A label other than `ci` gets a group of its own, so
-# it never cancels a real run.
+# A new run on the same branch or pull request replaces its older one (`ci-all` and `ci` replace each other). Any other
+# label gets a group of its own, so it never cancels a real run.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name || 'run' }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name == 'ci-all' && 'ci' || github.event.label.name || 'run' }}
   cancel-in-progress: true
 
 env:
@@ -34,17 +49,63 @@ env:
   CARGO_PROFILE_TEST_DEBUG: 0
 
 jobs:
-  # Runs only for a manual start, the merge queue, the nightly run or the `ci` label; every job needs it.
+  # Runs only for a manual start, the merge queue, the nightly run or the `ci` or `ci-all` label; every job needs it.
   gate:
-    if: github.event_name != 'pull_request' || github.event.label.name == 'ci'
+    if: github.event_name != 'pull_request' || github.event.label.name == 'ci' || github.event.label.name == 'ci-all'
     runs-on: ubuntu-24.04
     steps:
       - run: echo "CI started by ${{ github.event_name }} on ${{ github.ref }}"
 
-  # The workspace check on Linux (.github/ci/check.sh): fmt, clippy, tests, the generated model crates, sizes, fuzz
-  # markers, docs.
-  check:
+  # What this change needs (tools/ci-plan): the plan is in this job's summary, with the reason each job runs or not.
+  plan:
     needs: gate
+    runs-on: ubuntu-24.04
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+      crates: ${{ steps.plan.outputs.crates }}
+      check_scope: ${{ steps.plan.outputs.check_scope }}
+      fuzz_matrix: ${{ steps.plan.outputs.fuzz_matrix }}
+      run_check: ${{ steps.plan.outputs.run_check }}
+      run_macos_check: ${{ steps.plan.outputs.run_macos_check }}
+      run_windows: ${{ steps.plan.outputs.run_windows }}
+      run_modules: ${{ steps.plan.outputs.run_modules }}
+      run_weight_aws: ${{ steps.plan.outputs.run_weight_aws }}
+      run_console_check: ${{ steps.plan.outputs.run_console_check }}
+      run_console_e2e: ${{ steps.plan.outputs.run_console_e2e }}
+      run_supply_chain: ${{ steps.plan.outputs.run_supply_chain }}
+      run_fuzz: ${{ steps.plan.outputs.run_fuzz }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          FULL: ${{ inputs.full }}
+          BASE: ${{ inputs.base }}
+          CI_ALL: ${{ contains(github.event.pull_request.labels.*.name, 'ci-all') }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          case "$EVENT" in
+            pull_request)
+              if [ "$CI_ALL" = true ]; then bun tools/ci-plan/plan.ts --full "the ci-all label"
+              else bun tools/ci-plan/plan.ts --base "$PR_BASE" --head "$PR_HEAD"; fi ;;
+            merge_group) bun tools/ci-plan/plan.ts --full "the merge queue" ;;
+            schedule) bun tools/ci-plan/plan.ts --full "the nightly run" ;;
+            *)
+              if [ "$FULL" = false ]; then bun tools/ci-plan/plan.ts --base "${BASE:-$(git merge-base origin/main HEAD)}" --head HEAD
+              else bun tools/ci-plan/plan.ts --full "a run started by hand"; fi ;;
+          esac
+
+  # The workspace check on Linux (.github/ci/check.sh), over the crates the change reaches: the planner's own tests, fmt,
+  # clippy, tests, the generated model crates, sizes, fuzz markers, docs.
+  check:
+    needs: plan
+    if: needs.plan.outputs.run_check == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -57,11 +118,18 @@ jobs:
         with:
           shared-key: linux-debug
           save-if: ${{ github.event_name == 'schedule' }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
       - run: .github/ci/check.sh
+        env:
+          CI_SCOPE: ${{ needs.plan.outputs.check_scope }}
+          CI_CRATES: ${{ needs.plan.outputs.crates }}
 
   # The same on macOS, where doze-aws mostly runs: what can differ by platform (lint, tests).
   macos-check:
-    needs: gate
+    needs: plan
+    if: needs.plan.outputs.run_macos_check == 'true'
     runs-on: macos-latest
     timeout-minutes: 120
     steps:
@@ -76,10 +144,14 @@ jobs:
       - run: .github/ci/check.sh
         env:
           CI_PLATFORM_ONLY: true
+          CI_SCOPE: ${{ needs.plan.outputs.check_scope }}
+          CI_CRATES: ${{ needs.plan.outputs.crates }}
 
-  # Windows: every crate must at least compile there (a Windows-only lint in aws-lambda was once caught here alone).
+  # Windows: every crate must at least compile there (a Windows-only lint in aws-lambda was once caught here alone). Runs
+  # when any crate is affected.
   windows:
-    needs: gate
+    needs: plan
+    if: needs.plan.outputs.run_windows == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -93,9 +165,11 @@ jobs:
       - shell: bash
         run: cargo check --workspace --all-targets
 
-  # The aws module's face against the real aws CLI (.github/ci/modules.sh), on every target it ships for.
+  # The aws module's face against the real aws CLI (.github/ci/modules.sh), on every target it ships for. Runs when
+  # doze-aws is affected.
   modules:
-    needs: gate
+    needs: plan
+    if: needs.plan.outputs.run_modules == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -121,9 +195,11 @@ jobs:
       - run: .github/ci/modules.sh ${{ matrix.target }}
 
   # Weight is a feature (docs/port/weight.md): doze-aws's size, packages and idle memory against its
-  # line in xtask/weight-limits.txt, built with its own profile, release-aws.
+  # line in xtask/weight-limits.txt, built with its own profile, release-aws. Runs when a crate doze-aws is built from
+  # changed.
   weight-aws:
-    needs: gate
+    needs: plan
+    if: needs.plan.outputs.run_weight_aws == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -137,9 +213,11 @@ jobs:
       - run: cargo xtask weight doze-aws
 
   # The aws console (console/): its built bundle is committed in crates/aws-console/web-dist so that `cargo build` needs no
-  # bun. This checks the bundle and the API types are the ones the sources build, then lints and tests the sources.
+  # bun. This checks the bundle and the API types are the ones the sources build, then lints and tests the sources. Runs
+  # when console/ or aws-console changed.
   console-check:
-    needs: gate
+    needs: plan
+    if: needs.plan.outputs.run_console_check == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -156,9 +234,12 @@ jobs:
         working-directory: console
 
   # The Playwright gate, one job a browser: the gallery, and the aws console against a real doze-aws (a debug build)
-  # called with the real AWS CLI.
+  # called with the real AWS CLI. About half an hour a browser, so a pull request runs it only when console/ changed or a
+  # crate the console's server is built from did (aws-console, the gateway and what they stand on, doze-aws); the merge
+  # queue and the nightly run always do (tools/ci-plan/README.md).
   console-e2e:
-    needs: gate
+    needs: plan
+    if: needs.plan.outputs.run_console_e2e == 'true'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -201,11 +282,12 @@ jobs:
       - run: bun run --cwd apps/aws e2e --project=${{ matrix.browser }}
         working-directory: console
 
-  # Licences, bans and sources depend on the tree alone, so every run checks them. Advisories change from day to day
-  # without any change here, so only the nightly run checks them (in November one stopped every pull request in doze's
-  # queue at once, none of them the cause).
+  # Licences, bans and sources depend on the manifests and the lock alone, so a run checks them when one changed (and
+  # the merge queue always). Advisories change from day to day without any change here, so only the nightly run checks
+  # them (in November one stopped every pull request in doze's queue at once, none of them the cause).
   supply-chain:
-    needs: gate
+    needs: plan
+    if: needs.plan.outputs.run_supply_chain == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -213,15 +295,17 @@ jobs:
         with:
           command: check ${{ github.event_name == 'schedule' && 'advisories bans licenses sources' || 'bans licenses sources' }}
 
-  # Fuzzing (.github/ci/fuzz.sh): every target of every fuzzed crate, found on disk, in two shards: 15 seconds a target
-  # for a pull request or merge group, a minute at night. All of a shard's targets build into one cached folder.
+  # Fuzzing (.github/ci/fuzz.sh): every target of the fuzzed crates the change reaches (all of them in the merge queue
+  # and at night), found on disk, in two shards: 15 seconds a target for a pull request or merge group, a minute at
+  # night. A crate is always in the same shard (every second fuzzed crate, by name: tools/ci-plan/plan.ts fuzzMatrix), so
+  # all of a shard's targets build into one cached folder; a shard with no crate to fuzz does not start.
   fuzz:
-    needs: gate
+    needs: plan
+    if: needs.plan.outputs.run_fuzz == 'true'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
-      matrix:
-        shard: [1, 2]
+      matrix: ${{ fromJSON(needs.plan.outputs.fuzz_matrix) }}
     name: fuzz (${{ matrix.shard }})
     env:
       # rust-toolchain.toml pins stable and would override the nightly action; cargo-fuzz needs nightly.
@@ -238,29 +322,36 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-fuzz
-      - name: This shard's crates (every second fuzzed crate, by name)
-        id: shard
-        run: echo "crates=$(ls -d crates/*/fuzz | xargs -n1 dirname | xargs -n1 basename | sort | awk -v s=${{ matrix.shard }} 'NR % 2 == s % 2' | xargs)" >> "$GITHUB_OUTPUT"
-      - run: .github/ci/fuzz.sh ${{ github.event_name == 'schedule' && 60 || 15 }} ${{ steps.shard.outputs.crates }}
+      - run: .github/ci/fuzz.sh ${{ github.event_name == 'schedule' && 60 || 15 }} ${{ matrix.crates }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: fuzz-artifacts-${{ matrix.shard }}
           path: crates/*/fuzz/artifacts/
 
-  # The one check main's protection requires: every job passed. A job that was cancelled, failed or skipped fails this,
-  # and so does a run the gate stopped (a label other than `ci`).
+  # The one check main's protection requires. Every job the plan asked for must have passed; every job it did not ask for
+  # must have been skipped. A job that was cancelled, failed, or skipped when the plan wanted it fails this, and so does
+  # a plan that never ran (a label other than `ci` or `ci-all`).
   all-green:
     if: always()
-    needs: [gate, check, macos-check, windows, modules, weight-aws, console-check, console-e2e, supply-chain, fuzz]
+    needs: [gate, plan, check, macos-check, windows, modules, weight-aws, console-check, console-e2e, supply-chain, fuzz]
     runs-on: ubuntu-24.04
     steps:
-      - name: Every job passed
+      - name: Every planned job passed
         env:
           RESULTS: ${{ toJSON(needs) }}
+          PLAN: ${{ needs.plan.outputs.plan }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          jq -n -e --argjson r "$RESULTS" 'all($r | to_entries[]; .value.result == "success")' > /dev/null
+          [ -n "$PLAN" ] || { echo "no plan: CI did not run (a label other than ci or ci-all?)"; exit 1; }
+          jq -n -e --argjson r "$RESULTS" --argjson p "$PLAN" '
+            ($r.gate.result == "success") and ($r.plan.result == "success") and
+            all($r | to_entries[] | select(.key != "gate" and .key != "plan");
+              if $p.jobs[.key].run then .value.result == "success" else .value.result == "skipped" end)
+          ' > /dev/null || {
+            echo "planned jobs:"; echo "$PLAN" | jq -r '.jobs | to_entries[] | "  \(.key): \(if .value.run then "run" else "skip" end) (\(.value.why))"'
+            exit 1
+          }
 
   # The nightly run is red: say so where people look, an issue that stays open until a nightly run is green again.
   nightly-report:
@@ -282,5 +373,5 @@ jobs:
           elif [ -n "$open" ]; then
             gh issue comment "$open" -R "$GITHUB_REPOSITORY" --body "Still red: $RUN"
           else
-            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "The nightly run failed: $RUN. It runs every job with longer fuzzing and today's advisories. This issue closes itself when a nightly run is green."
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "The nightly full run failed: $RUN. It runs every job over every crate, with longer fuzzing and today's advisories, so it finds what a pull request's planned run can miss. This issue closes itself when a nightly run is green."
           fi

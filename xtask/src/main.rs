@@ -6,13 +6,14 @@
 //! - `weight`: release size, package count and idle memory against `xtask/weight-limits.txt`.
 //! - `conformance`: the boto3 harness against a server, scored against the AWS recordings.
 //! - `codegen`: regenerates the `aws-model-*` crates from the models (`--check` fails if they are stale).
-//! - `gates`: the pre-commit checks, in order.
+//! - `gates`: the pre-push checks, in order; a full pass stamps the tree for `.githooks/pre-push`.
 
 mod codegen;
 mod conformance;
 mod fuzz_check;
 mod gates;
 mod lint_size;
+mod stamp;
 mod weight;
 mod weight_use;
 
