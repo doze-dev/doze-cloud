@@ -35,9 +35,13 @@ just weight         # doze-aws's size, packages and idle memory against its line
 just aws-web        # the console: build its bundle, lint, test (bun)
 ```
 
-`just` lists the rest. CI (`.github/workflows/ci.yml`) runs on the `ci` label and in the merge queue; main is changed
-only through the queue. A module release is a `module/aws/vX.Y.Z` tag (`.github/workflows/modules-release.yml`), which
-doze's registry signs from this repository's `aws` release.
+`just` lists the rest. `just hooks` opts in to the committed git hooks (`git config core.hooksPath .githooks`):
+`pre-commit` checks the format, and `pre-push` refuses a tree the gates have not passed (`DOZE_SKIP_GATES=1 git push`
+bypasses it). Pull requests run CI (`.github/workflows/ci.yml`) when they get the `ci` label, only the jobs their
+changes can reach ([tools/ci-plan](tools/ci-plan/README.md)), and merge through the merge queue, which runs every job;
+main is changed only through the queue. [AGENTS.md](AGENTS.md) has the rules a change is held to. A module release is
+a `module/aws/vX.Y.Z` tag (`.github/workflows/modules-release.yml`), which doze's registry signs from this repository's
+`aws` release.
 
 ## Trademarks
 

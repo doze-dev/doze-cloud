@@ -2,11 +2,17 @@
 //! fails fastest: format, lint, the file-size and fuzz-target gates, then the tests. Prints one line per
 //! step with its time. `--quick` skips the tests; `--keep-going` runs every step even after a failure.
 //!
+//! When every step of a full run passes, the tree it checked is stamped (`stamp.rs`): `.githooks/pre-push` lets a commit
+//! of that tree through. `--quick` skips the tests, so it stamps nothing.
+//!
 //! One cargo at a time and few jobs: a loaded machine gave false failures before (see the PLAN log).
 //! `GATES_JOBS` sets the job count (default 4). Run it under `nice -n 19`.
 
+use std::path::Path;
 use std::process::{Command, ExitCode};
 use std::time::Instant;
+
+use crate::stamp;
 
 struct Step {
     name: &'static str,
@@ -34,6 +40,12 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
         .ok()
         .and_then(|j| j.parse::<u32>().ok())
         .unwrap_or(4);
+    // The tree the steps are about to check; a quick run checks too little to vouch for one.
+    let before = if quick {
+        None
+    } else {
+        stamp::tree(Path::new("."))
+    };
     let mut failed = Vec::new();
     for step in steps(jobs).into_iter().filter(|s| !(quick && s.slow)) {
         let started = Instant::now();
@@ -54,7 +66,11 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
             }
         }
     }
-    summary(&failed)
+    let code = summary(&failed);
+    if failed.is_empty() && !quick {
+        return stamp::passed(Path::new("."), before);
+    }
+    code
 }
 
 fn summary(failed: &[&str]) -> ExitCode {

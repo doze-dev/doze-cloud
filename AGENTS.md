@@ -1,0 +1,119 @@
+# doze-cloud: notes for agents and contributors
+
+## What this repository is
+
+doze-cloud is local cloud APIs for development, written in Rust: AWS-compatible services (SQS, S3, DynamoDB, Lambda,
+IAM and more) in one binary, `doze-aws`, that start when a client connects and sleep when nothing uses them. It ships
+as the doze `aws` module (module key `aws`; the same binary, started as `aws-plugin`, is the module doze talks to), with
+a web console whose header says doze-cloud. It is not AWS and not for production.
+
+It is one of several repositories:
+
+| Repository | What |
+|---|---|
+| doze-dev/doze | the platform, and the module SDK this repository uses by git tag (`sdk-vX.Y.Z`) |
+| doze-dev/doze-cloud | this one: the aws module, binary `doze-aws`, module key `aws` |
+| doze-dev/doze-broker | the kafka module, binary `doze-kafka`, module key `kafka` |
+| doze-dev/doze-containers | the container engine |
+| doze-dev/doze-examples | the example stacks (Market, shop) |
+| doze-dev/doze-registry | signs module releases |
+
+In prose the products are doze, doze-cloud and doze-broker. AWS, Kafka and Docker are named only as what a product is
+compatible with; `doze-aws` is the command a person types.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `crates/doze-aws` | the binary: flags and subcommands, the doze module face (`src/module`) |
+| `crates/aws-gateway`, `aws-wire`, `aws-auth`, `aws-peers` | the HTTP front; wire protocols; SigV4; the services' bus |
+| `crates/aws-core`, `aws-schema`, `aws-seal`, `aws-testkit` | helpers; decoding by model; sealed secrets; test support |
+| `crates/aws-sqs`, `aws-s3`, `aws-lambda`, … | one crate a service, with its store |
+| `crates/aws-yaml`, `aws-expr`, `aws-asl`, `aws-cron`, `aws-iam-policy`, … | parsers and engines the services share |
+| `crates/aws-model-*` | **generated**, one a service, from `models/` by `codegen/`; `aws-modelcheck` tests them |
+| `crates/aws-console` | the console's listener and JSON API, and the embedded bundle (`web-dist/`) |
+| `crates/*/fuzz` | fuzz workspaces (nightly toolchain), one per fuzzed crate, with committed seeds |
+| `console/` | the console's bun workspace: `apps/aws` (the app), `apps/gallery`, `packages/ui` (the components) |
+| `models/`, `codegen/` | the vendored service models (`PROVENANCE.md`); the generator |
+| `conformance/` | boto3 scenarios compared with recordings of real AWS (`cargo xtask conformance`, by hand) |
+| `xtask/` | `gates`, `codegen`, `lint-size`, `fuzz-check`, `weight`, `conformance`, and `weight-limits.txt` |
+| `tools/ci-plan` | what CI runs for a change (bun); the rest of `tools/` is recorders and reports run by hand |
+| `.github/ci`, `.github/workflows` | CI's scripts; `ci.yml` and `modules-release.yml` |
+| `docs/aws`, `docs/port` | the compatibility listing; design notes, plans and the weight log |
+
+## Build and check
+
+The toolchain is pinned: Rust in `rust-toolchain.toml`, `just` in `.prototools`, bun 1.4.0 in `ci.yml`. Fuzzing needs
+a nightly toolchain and `cargo-fuzz`. `just` lists every task; each is a name for a command below.
+
+```sh
+cargo xtask gates              # fmt --check, clippy -D warnings, codegen --check, lint-size, fuzz-check, the tests
+cargo xtask gates --quick      # the same without the tests (stamps nothing)
+.github/ci/check.sh            # CI's check job: the planner's tests and guard, the gates' steps, the docs
+cargo xtask codegen            # rewrite crates/aws-model-* from models/ and codegen/overlays (--check only compares)
+cargo xtask weight doze-aws    # release-aws size, package count, idle memory against xtask/weight-limits.txt
+just fuzz aws-yaml fuzz_yaml 60                             # one fuzz target, 60 seconds (`just fuzz-list`)
+cd console && bun install --frozen-lockfile && bun run build && bun run lint && bun run test
+cargo build -p doze-aws && (cd console && bun run e2e)      # the browser tests: Firefox, WebKit, Chromium; slow
+bun test tools/ci-plan && bun tools/ci-plan/guard.ts        # the CI planner's tests and its guard
+just hooks                     # opt in to .githooks (git config core.hooksPath .githooks)
+```
+
+The hooks: `pre-commit` runs `cargo fmt --all --check` and rewrites nothing. `pre-push` refuses a push whose tree has
+not passed the gates: a full `cargo xtask gates` that passes writes the tree's hash to `<git-dir>/doze-gates-ok`, and
+the hook compares the pushed commit's tree with it. `DOZE_SKIP_GATES=1 git push` bypasses it (a docs-only push).
+
+## Rules that will fail a review or CI
+
+- Push only after `cargo xtask gates` exits 0. Afterwards `git status --short` must show only what you meant to change:
+  the gates can rewrite `Cargo.lock`, and they fail, stamping nothing, when the tree changed while they ran.
+- Linux differs from macOS. CI's runners are x86_64 Linux (and macOS, Windows, Linux arm64 for some jobs): run
+  `cargo clippy --workspace --all-targets -- -D warnings` on Linux too when you can, and never let a test assume the
+  host's architecture, path separator or line endings.
+- No `.rs` file under `crates/`, `xtask/` or `codegen/` passes 450 lines (`cargo xtask lint-size`; it lists files over
+  300).
+- Production code does not panic: `unwrap`, `expect`, indexing, `panic!`, `todo!` and `dbg!` are denied by clippy
+  outside tests, `unsafe` is forbidden, and functions stay under 70 lines (`Cargo.toml` lints, `clippy.toml`).
+- Weight is a feature. The `doze-aws` line in `xtask/weight-limits.txt` (20 MB, 310 packages, 16 MB idle) moves only
+  with a written reason in `docs/port/weight.md`. Nothing is built at start that a first request could build: validation
+  tables and the like are made lazily, and idle memory is measured.
+- Never edit `crates/aws-model-*`: change the model, the overlay or the generator and run `cargo xtask codegen`. The
+  gates and CI fail on a stale or hand-edited file (`codegen --check`).
+- `crates/aws-console/web-dist` is rebuilt from `console/` (`bun run build`) and committed with the sources; never edit
+  it. `cargo test -p aws-console` and CI's `console-check` fail on a stale bundle. The same test rewrites
+  `console/apps/aws/src/api/types` when the API's Rust types change: commit them, then rebuild.
+- A parser marked `// fuzz:parser <target>` needs `crates/<crate>/fuzz/fuzz_targets/<target>.rs`
+  (`cargo xtask fuzz-check`).
+- Tooling is bun and TypeScript; no Python. Python appears only as a test subject: the boto3 suite in `conformance/`
+  and the Lambda runtime shims a function runs under.
+- The SDK is pinned by tag in the root `Cargo.toml`'s `[workspace.dependencies]`: one tag for every SDK crate, moved
+  together. A crate may not name the SDK any other way.
+- A crate that reads a file outside its own folder needs a line in `tools/ci-plan/rules.ts` (`guard.ts` says which);
+  a new top-level path with no rule makes CI run everything.
+- Never `git stash` in a shared checkout (the stash is shared by every worktree); use a WIP commit. Commit subjects
+  are imperative and say what changed; the body says why.
+- British spelling in docs and UI text (licence, behaviour, colour). Say what a thing does not do: an operation that
+  is not served is listed as such in `docs/aws/COMPATIBILITY.md`, never claimed.
+
+## How a change lands
+
+Open a pull request. Nothing runs until it has the `ci` label; after each push take the label off and put it back
+(`gh pr edit <n> --remove-label ci && gh pr edit <n> --add-label ci`). A pull request runs the jobs its changes can
+reach (`bun tools/ci-plan/plan.ts` shows the plan; the label `ci-all` runs every job). `main` changes only through the
+merge queue, which runs every job, and `all-green` is the one required check. Never merge red.
+
+## Releases
+
+- A tag `module/aws/v<version>` on main, pushed here, runs `modules-release.yml`: tests and builds per target, then
+  publishes the module archives and index to this repository's rolling `aws` release.
+- Dry run: `gh workflow run modules-release --ref <branch> -f version=<version> -f dry_run=true`, or the label
+  `modules-release-dry-run` on a pull request. It publishes nothing.
+- doze-registry signs what doze installs, from that release.
+
+## Where to read more
+
+- `docs/aws/COMPATIBILITY.md`: which operations of which services are served, and how closely.
+- `docs/port/aws/PLAN.md`, `STATUS.md`, `stages/`: the design, where it stands, and each stage's notes.
+- `docs/port/weight.md`: every weight number and why it moved.
+- `docs/port/aws/console-react-plan.md`, `console/packages/ui/README.md`: the console and its components.
+- `tools/ci-plan/README.md`: CI's plan and its rules; `conformance/README.md`, `models/PROVENANCE.md`.

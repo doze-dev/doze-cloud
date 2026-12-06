@@ -1,0 +1,8 @@
+#!/bin/sh
+# Before a commit: the code is formatted. It only checks (the working tree, as `cargo xtask gates` does); it never
+# rewrites a file. Opt in with `just hooks` (git config core.hooksPath .githooks).
+if ! files=$(cargo fmt --all -- --check -l 2>&1); then
+  echo "pre-commit: not formatted (run \`cargo fmt --all\`; this hook only checks):" >&2
+  echo "$files" >&2
+  exit 1
+fi
