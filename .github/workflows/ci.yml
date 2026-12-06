@@ -120,7 +120,7 @@ jobs:
           save-if: ${{ github.event_name == 'schedule' }}
       - run: .github/ci/modules.sh ${{ matrix.target }}
 
-  # Weight is a feature (docs/port/weight.md in doze-dev/doze): doze-aws's size, packages and idle memory against its
+  # Weight is a feature (docs/port/weight.md): doze-aws's size, packages and idle memory against its
   # line in xtask/weight-limits.txt, built with its own profile, release-aws.
   weight-aws:
     needs: gate
