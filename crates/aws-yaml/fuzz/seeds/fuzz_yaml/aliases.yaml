@@ -1,0 +1,4 @@
+a: &a "0123456789abcdef0123456789abcdef"
+b: &b [*a, *a, *a, *a]
+c: &c {k: *b, [x]: y}
+d: [*c, *c: z]

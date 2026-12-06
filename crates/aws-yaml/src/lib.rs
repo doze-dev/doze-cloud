@@ -1,9 +1,10 @@
 //! A bounded YAML reader: the subset CloudFormation reads of a template, and Systems Manager of a document (YAML 1.1 as SnakeYAML resolves it), into JSON.
 //!
-//! Block and flow collections, plain, quoted and block scalars, comments, anchors and aliases (expansion is counted against a
-//! budget, so a "billion laughs" document is refused), and tags. A tag `!Ref`, `!GetAtt`, `!Condition` or `!<Name>` is the short
-//! form of an intrinsic and becomes `{"Ref": ..}`, `{"Fn::GetAtt": [..]}`, `{"Condition": ..}` or `{"Fn::<Name>": ..}`. Not read:
-//! complex keys (`? `), merge keys (`<<`), and more than one document. Depth and size are bounded, and every refusal carries
+//! Block and flow collections, plain, quoted and block scalars, comments, anchors and aliases (what an anchor keeps and an
+//! alias copies is counted against a budget, nodes and text alike, so a "billion laughs" document is refused), and tags. A
+//! tag `!Ref`, `!GetAtt`, `!Condition` or `!<Name>` is the short form of an intrinsic and becomes `{"Ref": ..}`,
+//! `{"Fn::GetAtt": [..]}`, `{"Condition": ..}` or `{"Fn::<Name>": ..}`. Not read: complex keys (`? `, or a sequence or
+//! mapping as a key), merge keys (`<<`), and more than one document. Depth and size are bounded, and every refusal carries
 //! the line and column (1-based) the way AWS prints them: `YAML not well-formed. (line 1, column 6)`.
 //!
 //! Written here rather than taken from a crate: the reader is about 800 lines, a YAML crate is several times that in binary
@@ -11,7 +12,10 @@
 
 // fuzz:parser fuzz_yaml
 
+mod anchor;
 mod block;
+#[cfg(test)]
+mod bounds;
 mod emit;
 mod flow;
 mod scalar;
@@ -22,11 +26,17 @@ use std::collections::HashMap;
 
 pub use emit::emit;
 
+use anchor::Anchored;
 use serde_json::{Map, Value};
 
-/// How deep collections may nest.
+/// How deep nodes may nest. The reader recurses once per level, so this bounds its stack. Other readers draw the line in the
+/// same place: SnakeYAML (what CloudFormation reads with) refuses past 50 collections, serde_yaml and serde_json past 128
+/// levels. A template nests about ten deep (Resources, a resource, Properties, a policy document, its statements, an
+/// intrinsic or two inside), so 100 leaves room for anything written by hand or by a generator.
 const MAX_DEPTH: usize = 100;
-/// How many nodes a document may expand to, aliases included.
+/// The budget of a document: one for each node read, and for each anchor kept and each alias copied the nodes and the bytes
+/// of text in it (an anchored value is held a second time, an alias is a copy). Memory is then bounded by the text plus this,
+/// whatever the anchors: a megabyte of template, the most CloudFormation takes, is under half a million nodes.
 const MAX_NODES: usize = 2_000_000;
 
 /// Where the reader stopped understanding the text, 1-based.
@@ -69,7 +79,7 @@ pub(crate) struct P<'a> {
     pub(crate) i: usize,
     depth: usize,
     nodes: usize,
-    anchors: HashMap<String, Value>,
+    anchors: HashMap<String, Anchored>,
 }
 
 /// Whether `c` ends a token: a space, a tab, a line break or the end.
@@ -239,7 +249,7 @@ impl P<'_> {
             && (self.at_eol() || self.peek() == Some(b'#'))
         {
             self.skip_comment();
-            self.node_below(parent, seq_ok)?
+            self.node_below(parent, seq_ok, true)?
         } else {
             self.i = save;
             self.block_inner(parent)?
@@ -248,19 +258,28 @@ impl P<'_> {
         self.finish(v, tag, anchor)
     }
 
-    /// The node on the lines below, or null if nothing below is indented enough.
-    pub(crate) fn node_below(&mut self, parent: isize, seq_ok: bool) -> R<Value> {
-        if !self.skip_to_content()? || self.at_document_marker() {
-            return Ok(Value::Null);
-        }
+    /// The node on the lines below, or null if nothing below is indented enough. `counted` when the caller has entered a
+    /// level for this node; otherwise a null, or a sequence at the parent's indentation, is a level counted here, so what is
+    /// read is never deeper than the levels entered.
+    pub(crate) fn node_below(&mut self, parent: isize, seq_ok: bool, counted: bool) -> R<Value> {
+        let below = self.skip_to_content()? && !self.at_document_marker();
         let c = self.col() as isize;
-        if c > parent {
-            self.block_node(parent, seq_ok)
-        } else if c == parent && seq_ok && self.peek() == Some(b'-') && blank(self.peek_at(1)) {
-            self.block_seq(self.col())
-        } else {
-            Ok(Value::Null)
+        if below && c > parent {
+            return self.block_node(parent, seq_ok);
         }
+        if !counted {
+            self.enter()?;
+        }
+        let dash = self.peek() == Some(b'-') && blank(self.peek_at(1));
+        let v = if below && c == parent && seq_ok && dash {
+            self.block_seq(self.col())?
+        } else {
+            Value::Null
+        };
+        if !counted {
+            self.leave();
+        }
+        Ok(v)
     }
 
     fn block_inner(&mut self, parent: isize) -> R<Value> {
@@ -309,7 +328,13 @@ impl P<'_> {
                     while !blank(self.peek()) && !matches!(self.peek(), Some(b',' | b']' | b'}')) {
                         self.i += 1;
                     }
-                    tag = Some(self.s.get(start..self.i).unwrap_or_default().to_owned());
+                    let t = self.s.get(start..self.i).unwrap_or_default();
+                    // What the tag wraps its node in is that many levels more, until `finish`.
+                    self.depth += tag_levels(t);
+                    if self.depth > MAX_DEPTH {
+                        return self.fail();
+                    }
+                    tag = Some(t.to_owned());
                 }
                 Some(b'&') if anchor.is_none() => {
                     self.i += 1;
@@ -321,53 +346,13 @@ impl P<'_> {
             self.skip_space();
         }
     }
-
-    fn anchor_name(&mut self) -> R<String> {
-        let start = self.i;
-        while !blank(self.peek()) && !matches!(self.peek(), Some(b',' | b'[' | b']' | b'{' | b'}'))
-        {
-            self.i += 1;
-        }
-        if self.i == start {
-            return self.fail();
-        }
-        Ok(self.s.get(start..self.i).unwrap_or_default().to_owned())
-    }
-
-    pub(crate) fn alias(&mut self) -> R<Value> {
-        let at = self.i;
-        self.i += 1;
-        let name = self.anchor_name()?;
-        let Some(v) = self.anchors.get(&name).cloned() else {
-            return Err(self.error_at(at));
-        };
-        self.count(size(&v))?;
-        Ok(v)
-    }
-
-    /// Applies a node's tag and remembers its anchor.
-    pub(crate) fn finish(
-        &mut self,
-        v: Value,
-        tag: Option<String>,
-        anchor: Option<String>,
-    ) -> R<Value> {
-        let v = match tag {
-            Some(t) => apply_tag(&t, v).ok_or_else(|| self.error_at(self.i))?,
-            None => v,
-        };
-        if let Some(name) = anchor {
-            self.anchors.insert(name, v.clone());
-        }
-        Ok(v)
-    }
 }
 
-/// The number of nodes in a value (what an alias costs).
-fn size(v: &Value) -> usize {
-    match v {
-        Value::Array(a) => 1 + a.iter().map(size).sum::<usize>(),
-        Value::Object(o) => 1 + o.values().map(size).sum::<usize>(),
+/// How many levels a tag puts around its node: `{"Fn::<Name>": ..}` is one, and `!GetAtt a.b` a list inside that.
+pub(crate) fn tag_levels(tag: &str) -> usize {
+    match tag {
+        "!GetAtt" => 2,
+        t if t == "!" || t.starts_with("!!") => 0,
         _ => 1,
     }
 }

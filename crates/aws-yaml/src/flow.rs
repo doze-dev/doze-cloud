@@ -82,15 +82,20 @@ impl P<'_> {
                 self.i += 1;
                 return Ok(Value::Array(items));
             }
+            let item_at = self.i;
             let item = self.flow_node()?;
             self.skip_flow_space()?;
             // A single pair inside a sequence: `[a: b]`.
             let item = if self.peek() == Some(b':') {
+                let key = key_text(item).ok_or_else(|| self.error_at(item_at))?;
                 self.i += 1;
                 self.skip_flow_space()?;
+                // The pair is a mapping where the item was, and its value a level inside that.
+                self.enter()?;
                 let value = self.flow_node()?;
+                self.leave();
                 let mut m = Map::new();
-                m.insert(key_text(item), value);
+                m.insert(key, value);
                 self.skip_flow_space()?;
                 Value::Object(m)
             } else {
@@ -105,6 +110,13 @@ impl P<'_> {
         }
     }
 
+    /// A value left out: null, and a level like any other value.
+    fn null(&mut self) -> R<Value> {
+        self.enter()?;
+        self.leave();
+        Ok(Value::Null)
+    }
+
     fn flow_map(&mut self) -> R<Value> {
         self.i += 1;
         let mut map = Map::new();
@@ -115,18 +127,18 @@ impl P<'_> {
                 return Ok(Value::Object(map));
             }
             let key_at = self.i;
-            let key = key_text(self.flow_node()?);
+            let key = key_text(self.flow_node()?).ok_or_else(|| self.error_at(key_at))?;
             self.skip_flow_space()?;
             let value = if self.peek() == Some(b':') {
                 self.i += 1;
                 self.skip_flow_space()?;
                 if matches!(self.peek(), Some(b',' | b'}')) {
-                    Value::Null
+                    self.null()?
                 } else {
                     self.flow_node()?
                 }
             } else {
-                Value::Null
+                self.null()?
             };
             if map.insert(key, value).is_some() {
                 return Err(self.error_at(key_at));
@@ -141,11 +153,16 @@ impl P<'_> {
     }
 }
 
-/// A key as text, whatever it resolved to.
-fn key_text(v: Value) -> String {
+/// A scalar key as text, whatever it resolved to. `None` for a collection: a sequence or a mapping is not a key here (JSON
+/// has none, and neither does a template). Writing one out as JSON text to stand in for it doubled the text at every
+/// level of keys inside keys (each level escapes the quotes and backslashes of the one inside), so 45 nested `{` asked for
+/// 2^45 bytes.
+fn key_text(v: Value) -> Option<String> {
     match v {
-        Value::String(s) => s,
-        Value::Null => String::new(),
-        other => other.to_string(),
+        Value::String(s) => Some(s),
+        Value::Null => Some(String::new()),
+        Value::Bool(b) => Some(b.to_string()),
+        Value::Number(n) => Some(n.to_string()),
+        Value::Array(_) | Value::Object(_) => None,
     }
 }

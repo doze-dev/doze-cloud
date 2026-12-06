@@ -12,7 +12,7 @@ impl P<'_> {
             self.skip_space();
             let item = if self.at_eol() || self.peek() == Some(b'#') {
                 self.skip_comment();
-                self.node_below(indent as isize, false)?
+                self.node_below(indent as isize, false, false)?
             } else {
                 self.block_node(indent as isize, false)?
             };
@@ -45,7 +45,7 @@ impl P<'_> {
             self.skip_space();
             let value = if self.at_eol() || self.peek() == Some(b'#') {
                 self.skip_comment();
-                self.node_below(indent as isize, true)?
+                self.node_below(indent as isize, true, false)?
             } else {
                 self.inline_value(indent)?
             };
@@ -97,7 +97,7 @@ impl P<'_> {
             && (self.at_eol() || self.peek() == Some(b'#'))
         {
             self.skip_comment();
-            self.node_below(indent as isize, true)?
+            self.node_below(indent as isize, true, true)?
         } else {
             match self.peek() {
                 Some(b'[' | b'{') => {
