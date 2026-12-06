@@ -168,7 +168,7 @@ export function BucketCreate() {
           help={<>Between <b>3</b> and <b>63</b> characters: lowercase letters, numbers, periods and hyphens, beginning and ending with a letter or number. The name must be unique in the aws partition (all commercial Regions), cannot be changed later, and is visible in object URLs, so keep sensitive information out of it.</>}
           hint={names.length > 0 ? `This account already has ${listWords(names.slice(0, 6))}${names.length > 6 ? ` and ${names.length - 6} more` : ""}.` : undefined}
         >
-          {(id) => <Input id={id} value={name} onChange={(e) => (setName(e.target.value), setFailure(null))} placeholder="larder-exports" autoComplete="off" spellCheck={false} className="font-mono" data-testid="bucket-name" />}
+          {(id) => <Input id={id} value={name} onChange={(e) => (setName(e.target.value), setFailure(null))} placeholder="market-exports" autoComplete="off" spellCheck={false} className="font-mono" data-testid="bucket-name" />}
         </Field>
         <Field label="Copy settings from existing bucket (optional)" hint={copied ? `Copied from ${copied}: its ownership, Block Public Access, versioning, encryption and tags. Check them below.` : "Console only. The bucket policy is not copied."}>
           {(id) => <ResourcePicker id={id} service="s3" kind="buckets" noun="bucket" by="name" value={from} onChange={(v) => void copyFrom(v)} />}

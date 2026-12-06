@@ -71,7 +71,7 @@ export function IntegrationCreate({ api, apiName, route, crumbs, onClose }: { ap
           </>
         ) : (
           <>
-            <Field label="Endpoint URL" error={tried ? (problem ?? undefined) : undefined} help={<>A <span className="font-mono">{"{param}"}</span> placeholder is filled from the request path; <span className="font-mono">{"{proxy}"}</span> is the rest of the path.</>}>{(id) => <Input id={id} value={f.url} onChange={(e) => set({ url: e.target.value })} placeholder="https://orders.larder.example.com/{proxy}" className="font-mono" autoComplete="off" spellCheck={false} data-testid="integration-url" />}</Field>
+            <Field label="Endpoint URL" error={tried ? (problem ?? undefined) : undefined} help={<>A <span className="font-mono">{"{param}"}</span> placeholder is filled from the request path; <span className="font-mono">{"{proxy}"}</span> is the rest of the path.</>}>{(id) => <Input id={id} value={f.url} onChange={(e) => set({ url: e.target.value })} placeholder="https://orders.market.example.com/{proxy}" className="font-mono" autoComplete="off" spellCheck={false} data-testid="integration-url" />}</Field>
             <Field label="Method">
               {(id) => (
                 <Select value={f.method} onValueChange={(method) => set({ method })}>

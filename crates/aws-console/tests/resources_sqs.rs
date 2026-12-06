@@ -152,18 +152,18 @@ async fn the_pages_cross_service_operations_act_on_this_queue_and_no_other() {
     for q in ["pick-lists", "other"] {
         w.app("sqs", "CreateQueue", &json!({"QueueName": q})).await;
     }
-    w.app("events", "CreateEventBus", &json!({"Name": "larder"}))
+    w.app("events", "CreateEventBus", &json!({"Name": "market"}))
         .await;
     w.app(
         "events",
         "PutRule",
-        &json!({"Name": "payment-settled", "EventBusName": "larder", "EventPattern": "{\"source\":[\"pay\"]}"}),
+        &json!({"Name": "payment-settled", "EventBusName": "market", "EventPattern": "{\"source\":[\"pay\"]}"}),
     )
     .await;
     w.app(
         "events",
         "PutTargets",
-        &json!({"Rule": "payment-settled", "EventBusName": "larder",
+        &json!({"Rule": "payment-settled", "EventBusName": "market",
             "Targets": [{"Id": "1", "Arn": arn("pick-lists")}]}),
     )
     .await;
@@ -182,13 +182,13 @@ async fn the_pages_cross_service_operations_act_on_this_queue_and_no_other() {
         .iter()
         .map(|b| b["Name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["default", "larder"]);
-    let (_, rules) = post("ListRuleNamesByTarget", json!({"EventBusName": "larder"})).await;
+    assert_eq!(names, ["default", "market"]);
+    let (_, rules) = post("ListRuleNamesByTarget", json!({"EventBusName": "market"})).await;
     assert_eq!(rules["RuleNames"], json!(["payment-settled"]));
     // The target is this queue's whatever the page sends: another queue's rules are not read through this page.
     let (_, rules) = post(
         "ListRuleNamesByTarget",
-        json!({"EventBusName": "larder", "TargetArn": arn("other")}),
+        json!({"EventBusName": "market", "TargetArn": arn("other")}),
     )
     .await;
     assert_eq!(rules["RuleNames"], json!(["payment-settled"]));
@@ -242,7 +242,7 @@ async fn the_pages_cross_service_operations_act_on_this_queue_and_no_other() {
         assert!(live.iter().any(|l| l == want), "{want} in {live:?}");
     }
     // An operation no page of the queue lists is not made, on any service.
-    let (status, refused) = post("DeleteEventBus", json!({"Name": "larder"})).await;
+    let (status, refused) = post("DeleteEventBus", json!({"Name": "market"})).await;
     assert_eq!((status, refused["code"].as_str()), (404, Some("NOT_FOUND")));
 }
 

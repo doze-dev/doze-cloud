@@ -10,7 +10,7 @@ fn a_queue_with_a_kms_key_does_not_report_sqs_managed_encryption() {
     let plain = w.queue("plain");
     let keyed = w.ok(
         Operation::CreateQueue,
-        &json!({"QueueName": "keyed", "Attributes": {"KmsMasterKeyId": "alias/larder-app"}}),
+        &json!({"QueueName": "keyed", "Attributes": {"KmsMasterKeyId": "alias/market-app"}}),
     )["QueueUrl"]
         .as_str()
         .unwrap()
@@ -24,6 +24,6 @@ fn a_queue_with_a_kms_key_does_not_report_sqs_managed_encryption() {
     };
     assert_eq!(read(&mut w, &plain)["SqsManagedSseEnabled"], "true");
     let attrs = read(&mut w, &keyed);
-    assert_eq!(attrs["KmsMasterKeyId"], "alias/larder-app");
+    assert_eq!(attrs["KmsMasterKeyId"], "alias/market-app");
     assert_eq!(attrs["SqsManagedSseEnabled"], "false");
 }

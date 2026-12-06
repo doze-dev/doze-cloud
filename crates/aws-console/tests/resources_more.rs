@@ -159,13 +159,13 @@ async fn a_stack_made_from_a_template_shows_its_resources_outputs_and_events() {
     w.app(
         "cloudformation",
         "CreateStack",
-        &json!({"StackName": "larder", "TemplateBody": template.to_string()}),
+        &json!({"StackName": "market", "TemplateBody": template.to_string()}),
     )
     .await;
     let mut detail = Value::Null;
     for _ in 0..100 {
         detail = w
-            .get("/api/v1/resources/cloudformation/stacks/larder")
+            .get("/api/v1/resources/cloudformation/stacks/market")
             .await
             .1;
         if field(&detail, "Status")["value"] == "CREATE_COMPLETE" {
@@ -192,7 +192,7 @@ async fn a_stack_made_from_a_template_shows_its_resources_outputs_and_events() {
     let (_, events) = w
         .send(
             "POST",
-            "/api/v1/resources/cloudformation/stacks/larder/op/DescribeStackEvents",
+            "/api/v1/resources/cloudformation/stacks/market/op/DescribeStackEvents",
             &json!({}),
         )
         .await;
@@ -204,7 +204,7 @@ async fn a_stack_made_from_a_template_shows_its_resources_outputs_and_events() {
     let (status, done) = w
         .send(
             "DELETE",
-            "/api/v1/resources/cloudformation/stacks/larder",
+            "/api/v1/resources/cloudformation/stacks/market",
             &json!({}),
         )
         .await;

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { type Alarm, newestSavedFirst, actionOf, actionsExplainer, awsService, byService, conditionWords, periodWords, recentFirst, statisticWords, toMs, transitionOf } from "./model";
 
-const dlq: Alarm = { AlarmName: "dlq-not-empty", StateValue: "ALARM", MetricName: "DlqMessages", Namespace: "Larder/Queues", Statistic: "Maximum", Period: 60, EvaluationPeriods: 1, DatapointsToAlarm: 1, Threshold: 1, ComparisonOperator: "GreaterThanOrEqualToThreshold", StateUpdatedTimestamp: 1_762_588_333 };
+const dlq: Alarm = { AlarmName: "dlq-not-empty", StateValue: "ALARM", MetricName: "DlqMessages", Namespace: "Market/Queues", Statistic: "Maximum", Period: 60, EvaluationPeriods: 1, DatapointsToAlarm: 1, Threshold: 1, ComparisonOperator: "GreaterThanOrEqualToThreshold", StateUpdatedTimestamp: 1_762_588_333 };
 
 describe("alarm words", () => {
   test("the condition is the board's sentence", () => {
@@ -29,7 +29,7 @@ describe("alarm lists", () => {
   const rows: Alarm[] = [dlq, { ...dlq, AlarmName: "a", StateValue: "OK", Namespace: "AWS/Lambda", StateUpdatedTimestamp: 100 }, { ...dlq, AlarmName: "b", StateValue: "INSUFFICIENT_DATA", Namespace: "AWS/ApiGateway", StateUpdatedTimestamp: 200 }];
   test("services group the AWS namespaces only", () => {
     expect(byService(rows)).toEqual([{ service: "AWS Lambda", ALARM: 0, INSUFFICIENT_DATA: 0, OK: 1 }, { service: "Amazon API Gateway", ALARM: 0, INSUFFICIENT_DATA: 1, OK: 0 }].reverse());
-    expect(awsService("Larder/Orders")).toBeNull();
+    expect(awsService("Market/Orders")).toBeNull();
   });
   test("services: one in ALARM first, then the one that changed most recently, then by name", () => {
     const lambda = { ...dlq, AlarmName: "l", StateValue: "OK", Namespace: "AWS/Lambda", StateUpdatedTimestamp: 300 };

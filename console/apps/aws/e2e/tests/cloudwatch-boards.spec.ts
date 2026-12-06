@@ -8,11 +8,11 @@ serveWorld(0);
 test("cloudwatch__overview: alarms by AWS service, the recent alarms, and where to go", async ({ page }) => {
   await go(page, "/resources/cloudwatch", "CloudWatch");
   await expect(page.getByTestId("overview-lead")).toContainText(`account ${world.server.account} in us-east-1`);
-  await expect(page.getByTestId("overview-lead")).toContainText("Larder/Orders and Larder/Queues");
+  await expect(page.getByTestId("overview-lead")).toContainText("Market/Orders and Market/Queues");
   // The board sets the account, the Region and the namespaces apart.
   await expect(page.getByTestId("overview-lead").locator('[data-slot="emphasis-bold"]')).toHaveText(world.server.account);
   await expect(page.getByTestId("overview-lead").locator('[data-slot="emphasis-name"]').filter({ hasText: "us-east-1" })).toHaveCount(1);
-  await expect(page.getByTestId("overview-lead").locator('[data-slot="emphasis-name"]').filter({ hasText: "Larder/Orders" })).toHaveCount(1);
+  await expect(page.getByTestId("overview-lead").locator('[data-slot="emphasis-name"]').filter({ hasText: "Market/Orders" })).toHaveCount(1);
   const service = page.getByRole("table", { name: "Alarms by AWS service" });
   await expect(service.locator("tr[data-row]", { hasText: "AWS Lambda" })).toContainText("1");
   await expect(service.locator("tr[data-row]", { hasText: "Amazon API Gateway" })).toContainText("1");
@@ -57,7 +57,7 @@ test("cloudwatch__alarms-list: the state chips with counts, the condition, a row
 
 
 test("cloudwatch__alarm-delete: the dialog says what stops, then deleting leaves the list without it", async ({ page, refusals }) => {
-  cli(["cloudwatch", "put-metric-alarm", "--alarm-name", "scratch-alarm", "--namespace", "Larder/Queues", "--metric-name", "DlqMessages", "--dimensions", "Name=QueueName,Value=pick-lists-dlq", "--statistic", "Maximum", "--period", "60", "--evaluation-periods", "1", "--threshold", "1", "--comparison-operator", "GreaterThanOrEqualToThreshold", "--alarm-actions", `arn:aws:sns:us-east-1:${world.server.account}:alerts`]);
+  cli(["cloudwatch", "put-metric-alarm", "--alarm-name", "scratch-alarm", "--namespace", "Market/Queues", "--metric-name", "DlqMessages", "--dimensions", "Name=QueueName,Value=pick-lists-dlq", "--statistic", "Maximum", "--period", "60", "--evaluation-periods", "1", "--threshold", "1", "--comparison-operator", "GreaterThanOrEqualToThreshold", "--alarm-actions", `arn:aws:sns:us-east-1:${world.server.account}:alerts`]);
   await go(page, "/resources/cloudwatch/alarms", "Alarms");
   const table = page.getByRole("table", { name: "Alarms" });
   await table.locator("tr[data-row]", { hasText: "dlq-not-empty" }).getByRole("checkbox").check();
@@ -102,7 +102,7 @@ test("cloudwatch__alarm-detail: the state, the graph with its threshold, the det
   await expect(page.getByTestId("alarm-type")).toHaveText("Metric alarm");
   await expect(page.getByTestId("alarm-reason")).toContainText("Threshold Crossed");
   await expect(page.getByTestId("alarm-threshold")).toHaveText("DlqMessages >= 1 for 1 datapoints within 1 minute");
-  await expect(page.getByTestId("alarm-metric-row")).toContainText("Larder/Queues");
+  await expect(page.getByTestId("alarm-metric-row")).toContainText("Market/Queues");
   await expect(page.getByTestId("alarm-metric-row")).toContainText("QueueName = pick-lists-dlq");
   await expect(page.getByTestId("alarm-statistic")).toHaveText("Maximum, 1 minute");
   await expect(page.getByTestId("alarm-datapoints")).toHaveText("1 out of 1");
@@ -148,7 +148,7 @@ test("cloudwatch__alarm-tags and alarm-tags-none: tags to manage, and the state 
   await go(page, alarm("dlq-not-empty", "?tab=tags"), "dlq-not-empty");
   const view = page.getByTestId("tags-view");
   await expect(view).toContainText("3 tags");
-  await expect(view).toContainText("larder");
+  await expect(view).toContainText("market");
   await page.getByTestId("tags-edit-open").click();
   await expect(page.getByTestId("tags-edit")).toContainText("Manage tags");
   await expect(page.getByTestId("tags-edit")).toContainText("Tags are key-value pairs that help you organize and categorize your alarms.");
@@ -176,7 +176,7 @@ test("cloudwatch__alarm-step1 to step4: the wizard, the call each step makes, an
   for (const s of ["Specify metric and conditions", "Configure actions", "Add name and description", "Preview and create"]) await expect(page.getByTestId("alarm-wizard").getByText(s).first()).toBeVisible();
   await press(page);
   await expect(page.getByText("Choose the metric to watch.").first()).toBeVisible();
-  await choose(page, "Namespace", "Larder/Queues");
+  await choose(page, "Namespace", "Market/Queues");
   await choose(page, "Metric name", "DlqMessages");
   await choose(page, "Dimensions", "QueueName=pick-lists-dlq");
   await pick(page, "stat", "Maximum");
@@ -186,7 +186,7 @@ test("cloudwatch__alarm-step1 to step4: the wizard, the call each step makes, an
   await expect(page.getByTestId("wizard-graph")).toBeVisible();
   await expect(page.getByTestId("kind-anomaly")).toBeVisible();
   await expect(page.getByTestId("op-GreaterThanOrEqualToThreshold")).toBeChecked();
-  await expect(code(page)).toContainText('"Namespace": "Larder/Queues"');
+  await expect(code(page)).toContainText('"Namespace": "Market/Queues"');
   await expect(code(page)).toContainText('"Statistic": "Maximum"');
   await expect(code(page)).toContainText('"Period": 60');
   await expect(code(page)).toContainText('"ComparisonOperator": "GreaterThanOrEqualToThreshold"');
@@ -229,7 +229,7 @@ test("cloudwatch__alarm-step1 to step4: the wizard, the call each step makes, an
   await shot(page, "cloudwatch__alarm-step3");
   await advance(page);
   await expect(page.getByText("Step 4 of 4.")).toBeVisible();
-  await expect(page.getByTestId("summary-metric")).toContainText("Larder/Queues · DlqMessages");
+  await expect(page.getByTestId("summary-metric")).toContainText("Market/Queues · DlqMessages");
   await expect(page.getByTestId("summary-metric")).toContainText("DlqMessages >= 1 for 1 datapoints within 1 minute");
   await expect(page.getByTestId("summary-actions")).toContainText("Send a notification to alerts");
   await expect(page.getByTestId("summary-name")).toContainText("pick-lists-dlq-watch");
@@ -264,7 +264,7 @@ test("what the boards do not draw: an anomaly alarm from the wizard, a metric ma
   // A band worked out from the metric's own data in place of a threshold.
   await go(page, "/resources/cloudwatch/alarms", "Alarms");
   await page.getByTestId("create-open").click();
-  await choose(page, "Namespace", "Larder/Orders");
+  await choose(page, "Namespace", "Market/Orders");
   await choose(page, "Metric name", "OrdersPlaced");
   await choose(page, "Dimensions", "Environment=prod");
   // The dimensions list fades out after its choice, and a click while it is still drawn did not land (once in firefox, 2026-11-28):
@@ -298,7 +298,7 @@ test("what the boards do not draw: an anomaly alarm from the wizard, a metric ma
   await expectNoErrorAnswers(page, refusals);
   await expect(page.getByRole("table", { name: "Alarms" }).locator("tr[data-row]", { hasText: "orders-band" })).toHaveCount(0);
   // Metric math, made with the CLI: the page names the expression and draws the one it returns.
-  cli(["cloudwatch", "put-metric-alarm", "--alarm-name", "failure-rate", "--metrics", JSON.stringify([{ Id: "m1", MetricStat: { Metric: { Namespace: "Larder/Orders", MetricName: "OrdersPlaced", Dimensions: [{ Name: "Environment", Value: "prod" }] }, Period: 300, Stat: "Sum" }, ReturnData: false }, { Id: "m2", MetricStat: { Metric: { Namespace: "Larder/Orders", MetricName: "OrdersFailed", Dimensions: [{ Name: "Environment", Value: "prod" }] }, Period: 300, Stat: "Sum" }, ReturnData: false }, { Id: "e1", Expression: "m2 / m1 * 100", Label: "Failure rate", ReturnData: true }]), "--evaluation-periods", "1", "--threshold", "10", "--comparison-operator", "GreaterThanThreshold"]);
+  cli(["cloudwatch", "put-metric-alarm", "--alarm-name", "failure-rate", "--metrics", JSON.stringify([{ Id: "m1", MetricStat: { Metric: { Namespace: "Market/Orders", MetricName: "OrdersPlaced", Dimensions: [{ Name: "Environment", Value: "prod" }] }, Period: 300, Stat: "Sum" }, ReturnData: false }, { Id: "m2", MetricStat: { Metric: { Namespace: "Market/Orders", MetricName: "OrdersFailed", Dimensions: [{ Name: "Environment", Value: "prod" }] }, Period: 300, Stat: "Sum" }, ReturnData: false }, { Id: "e1", Expression: "m2 / m1 * 100", Label: "Failure rate", ReturnData: true }]), "--evaluation-periods", "1", "--threshold", "10", "--comparison-operator", "GreaterThanThreshold"]);
   await go(page, alarm("failure-rate"), "failure-rate");
   await expect(page.getByTestId("alarm-metric")).toContainText("Metric math");
   await expect(page.getByTestId("alarm-metric")).toContainText("e1: m2 / m1 * 100");

@@ -1,7 +1,7 @@
-// The world the EventBridge boards are drawn in ("larder"), made with the real AWS CLI against a doze-aws: the queues and the topic the
-// rules deliver to (with the policies that let EventBridge publish), a KMS alias, the bus larder (tagged) with three archives, and the rules
+// The world the EventBridge boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: the queues and the topic the
+// rules deliver to (with the policies that let EventBridge publish), a KMS alias, the bus market (tagged) with three archives, and the rules
 // order-placed (an SNS target with an input transformer, a retry policy and a dead-letter queue), payment-settled (an SQS target), audit-sweep
-// (no target) and, on the default bus, nightly-export (a cron). The bus larder-audit, the connections, the API destinations and the replays are
+// (no target) and, on the default bus, nightly-export (a cron). The bus market-audit, the connections, the API destinations and the replays are
 // made by the boards' own flows.
 // `bun e2e/tests/eventbridge-seed.ts http://127.0.0.1:45400 [account]` seeds a running one by hand.
 import { aws } from "../server";
@@ -20,14 +20,14 @@ export const queueArn = (account: string, name: string) => `arn:aws:sqs:us-east-
 export const topicArn = (account: string, name: string) => `arn:aws:sns:us-east-1:${account}:${name}`;
 export const busArn = (account: string, name: string) => `arn:aws:events:us-east-1:${account}:event-bus/${name}`;
 
-export const PATTERN = { source: ["larder.orders"], "detail-type": ["OrderPlaced"], detail: { total_cents: [{ numeric: [">", 0] }] } };
-export const PAYMENT_PATTERN = { source: ["larder.payments"], "detail-type": ["PaymentSettled"] };
+export const PATTERN = { source: ["market.orders"], "detail-type": ["OrderPlaced"], detail: { total_cents: [{ numeric: [">", 0] }] } };
+export const PAYMENT_PATTERN = { source: ["market.payments"], "detail-type": ["PaymentSettled"] };
 
-/** Makes the larder world; the account is the one the doze-aws serves. */
-export function seedLarder(endpoint: string, account: string): void {
+/** Makes the market world; the account is the one the doze-aws serves. */
+export function seedMarket(endpoint: string, account: string): void {
   const cli = runner(endpoint);
-  const key = (JSON.parse(cli(["kms", "create-key", "--description", "Larder application data key"])) as { KeyMetadata: { KeyId: string } }).KeyMetadata.KeyId;
-  cli(["kms", "create-alias", "--alias-name", "alias/larder-app", "--target-key-id", key]);
+  const key = (JSON.parse(cli(["kms", "create-key", "--description", "Market application data key"])) as { KeyMetadata: { KeyId: string } }).KeyMetadata.KeyId;
+  cli(["kms", "create-alias", "--alias-name", "alias/market-app", "--target-key-id", key]);
   for (const n of ["invoice-queue", "inventory-queue", "analytics-queue", "pick-lists", "pick-lists-dlq"]) cli(["sqs", "create-queue", "--queue-name", n]);
   const topic = (JSON.parse(cli(["sns", "create-topic", "--name", "orders-created"])) as { TopicArn: string }).TopicArn;
   for (const n of ["invoice-queue", "inventory-queue", "analytics-queue"]) cli(["sns", "subscribe", "--topic-arn", topic, "--protocol", "sqs", "--notification-endpoint", queueArn(account, n)]);
@@ -37,12 +37,12 @@ export function seedLarder(endpoint: string, account: string): void {
   const url = (JSON.parse(cli(["sqs", "get-queue-url", "--queue-name", "pick-lists"])) as { QueueUrl: string }).QueueUrl;
   cli(["sqs", "set-queue-attributes", "--queue-url", url, "--attributes", JSON.stringify({ Policy: allow("sqs:SendMessage", queueArn(account, "pick-lists")) })]);
 
-  cli(["events", "create-event-bus", "--name", "larder", "--description", "Application events for the larder stack", "--tags", "Key=Environment,Value=dev", "Key=Team,Value=platform"]);
-  cli(["events", "create-archive", "--archive-name", "larder-all", "--event-source-arn", busArn(account, "larder"), "--retention-days", "30"]);
-  cli(["events", "create-archive", "--archive-name", "orders-30d", "--event-source-arn", busArn(account, "larder"), "--retention-days", "30", "--event-pattern", JSON.stringify({ source: ["larder.orders"] })]);
-  cli(["events", "create-archive", "--archive-name", "payments-90d", "--event-source-arn", busArn(account, "larder"), "--retention-days", "90", "--event-pattern", JSON.stringify({ source: ["larder.payments"] })]);
+  cli(["events", "create-event-bus", "--name", "market", "--description", "Application events for the market stack", "--tags", "Key=Environment,Value=dev", "Key=Team,Value=platform"]);
+  cli(["events", "create-archive", "--archive-name", "market-all", "--event-source-arn", busArn(account, "market"), "--retention-days", "30"]);
+  cli(["events", "create-archive", "--archive-name", "orders-30d", "--event-source-arn", busArn(account, "market"), "--retention-days", "30", "--event-pattern", JSON.stringify({ source: ["market.orders"] })]);
+  cli(["events", "create-archive", "--archive-name", "payments-90d", "--event-source-arn", busArn(account, "market"), "--retention-days", "90", "--event-pattern", JSON.stringify({ source: ["market.payments"] })]);
 
-  cli(["events", "put-rule", "--name", "order-placed", "--event-bus-name", "larder", "--event-pattern", JSON.stringify(PATTERN), "--description", "Fan each new order out to its queues", "--tags", "Key=Environment,Value=dev", "Key=Team,Value=checkout"]);
+  cli(["events", "put-rule", "--name", "order-placed", "--event-bus-name", "market", "--event-pattern", JSON.stringify(PATTERN), "--description", "Fan each new order out to its queues", "--tags", "Key=Environment,Value=dev", "Key=Team,Value=checkout"]);
   const target = {
     Id: "publish-orders-created",
     Arn: topic,
@@ -50,10 +50,10 @@ export function seedLarder(endpoint: string, account: string): void {
     RetryPolicy: { MaximumRetryAttempts: 20, MaximumEventAgeInSeconds: 3600 },
     DeadLetterConfig: { Arn: queueArn(account, "pick-lists-dlq") },
   };
-  cli(["events", "put-targets", "--rule", "order-placed", "--event-bus-name", "larder", "--targets", JSON.stringify([target])]);
-  cli(["events", "put-rule", "--name", "payment-settled", "--event-bus-name", "larder", "--event-pattern", JSON.stringify(PAYMENT_PATTERN), "--description", "Queue a pick list once a payment settles"]);
-  cli(["events", "put-targets", "--rule", "payment-settled", "--event-bus-name", "larder", "--targets", JSON.stringify([{ Id: "pick-lists", Arn: queueArn(account, "pick-lists") }])]);
-  cli(["events", "put-rule", "--name", "audit-sweep", "--event-bus-name", "larder", "--event-pattern", JSON.stringify({ source: ["larder.audit"] }), "--description", "Sweep what the audit trail should keep"]);
+  cli(["events", "put-targets", "--rule", "order-placed", "--event-bus-name", "market", "--targets", JSON.stringify([target])]);
+  cli(["events", "put-rule", "--name", "payment-settled", "--event-bus-name", "market", "--event-pattern", JSON.stringify(PAYMENT_PATTERN), "--description", "Queue a pick list once a payment settles"]);
+  cli(["events", "put-targets", "--rule", "payment-settled", "--event-bus-name", "market", "--targets", JSON.stringify([{ Id: "pick-lists", Arn: queueArn(account, "pick-lists") }])]);
+  cli(["events", "put-rule", "--name", "audit-sweep", "--event-bus-name", "market", "--event-pattern", JSON.stringify({ source: ["market.audit"] }), "--description", "Sweep what the audit trail should keep"]);
   cli(["events", "put-rule", "--name", "nightly-export", "--schedule-expression", "cron(0 2 * * ? *)", "--description", "Export the day's orders every night"]);
 }
 
@@ -64,7 +64,7 @@ export function putEvent(endpoint: string, bus: string, source: string, detailTy
 
 if (import.meta.main) {
   const [endpoint = "http://127.0.0.1:45400", account = "111122223333"] = process.argv.slice(2);
-  seedLarder(endpoint, account);
-  putEvent(endpoint, "larder", "larder.orders", "OrderPlaced", { order_id: "o-20931", customer_id: "c-1187", total_cents: 4850 });
+  seedMarket(endpoint, account);
+  putEvent(endpoint, "market", "market.orders", "OrderPlaced", { order_id: "o-20931", customer_id: "c-1187", total_cents: 4850 });
   console.log("seeded", endpoint);
 }

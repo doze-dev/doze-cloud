@@ -56,7 +56,7 @@ export function DestCreate({ connection }: { connection?: string }) {
         </Field>
         <Field label="Description" optional help={<>Up to <b>512</b> characters.</>}>{(id) => <Input id={id} value={f.description} onChange={(e) => set({ description: e.target.value })} autoComplete="off" data-testid="dest-description" />}</Field>
         <Field label="API destination endpoint" error={tried ? (endpointProblem(f.endpoint) ?? undefined) : undefined} help={<>AWS requires <span className="font-mono">https</span>; doze-aws also accepts <span className="font-mono">http</span> so a server on localhost can be a destination. A <span className="font-mono">*</span> is a path wildcard that each target fills in from its HTTP parameters.</>}>
-          {(id) => <Input id={id} value={f.endpoint} onChange={(e) => set({ endpoint: e.target.value })} placeholder="https://status.larder.example/v1/incidents/*" autoComplete="off" spellCheck={false} className="font-mono" data-testid="dest-endpoint" />}
+          {(id) => <Input id={id} value={f.endpoint} onChange={(e) => set({ endpoint: e.target.value })} placeholder="https://status.market.example/v1/incidents/*" autoComplete="off" spellCheck={false} className="font-mono" data-testid="dest-endpoint" />}
         </Field>
         <div className="grid items-start gap-4 md:grid-cols-2">
         <Field label="HTTP method" help={<>Any method except CONNECT and TRACE. <b>POST</b> and <b>PUT</b> are the common ones.</>}>{(id) => <Combobox id={id} options={METHODS.map((m) => ({ value: m, label: m }))} value={f.method} onChange={(m) => m && set({ method: m })} aria-label="HTTP method" className="w-full max-w-xs" />}</Field>

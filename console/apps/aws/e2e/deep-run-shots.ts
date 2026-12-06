@@ -16,7 +16,7 @@ const engines = { firefox, webkit, chromium };
 const enc = encodeURIComponent;
 
 function run(args: string[]) {
-  const r = aws(server.endpoint, args, { accessKey: "AKIALARDERAPP0000001" });
+  const r = aws(server.endpoint, args, { accessKey: "AKIAMARKETAPP0000001" });
   if (r.code !== 0) console.warn(`aws ${args.join(" ")}: ${r.out}`);
   return r;
 }
@@ -44,7 +44,7 @@ try {
   run(["iam", "create-role", "--role-name", "lambda-exec", "--assume-role-policy-document", trust]);
   writeFileSync(join(dir, "bootstrap"), BOOTSTRAP, { mode: 0o755 });
   execFileSync("zip", ["-qj", join(dir, "f.zip"), join(dir, "bootstrap")]);
-  run(["lambda", "create-function", "--function-name", "send-email", "--runtime", "provided.al2023", "--handler", "x", "--role", `arn:aws:iam::${acct}:role/lambda-exec`, "--zip-file", `fileb://${join(dir, "f.zip")}`, "--timeout", "30", "--memory-size", "256", "--environment", "Variables={LOG_LEVEL=INFO,FROM_ADDRESS=orders@larder.dev}", "--description", "Sends the order emails"]);
+  run(["lambda", "create-function", "--function-name", "send-email", "--runtime", "provided.al2023", "--handler", "x", "--role", `arn:aws:iam::${acct}:role/lambda-exec`, "--zip-file", `fileb://${join(dir, "f.zip")}`, "--timeout", "30", "--memory-size", "256", "--environment", "Variables={LOG_LEVEL=INFO,FROM_ADDRESS=orders@market.dev}", "--description", "Sends the order emails"]);
   run(["lambda", "publish-version", "--function-name", "send-email", "--description", "first cut"]);
   run(["lambda", "create-alias", "--function-name", "send-email", "--name", "live", "--function-version", "1"]);
   const payload = join(dir, "p.json");
@@ -68,7 +68,7 @@ try {
   const held = run(["stepfunctions", "start-execution", "--state-machine-arn", smArn, "--name", "ord-20261121-0421", "--input", '{"order_id":"ord-0421","hold":true}']);
   const heldArn = (JSON.parse(held.out) as { executionArn: string }).executionArn;
 
-  const group = "/larder/api";
+  const group = "/market/api";
   run(["logs", "create-log-group", "--log-group-name", group]);
   const now = Date.now() - 30 * 60_000;
   for (const [s, n] of [["payments-8c2e1", 40], ["orders-3f9a0", 25]] as const) {
@@ -80,8 +80,8 @@ try {
   }
 
   const template = join(dir, "stack.yaml");
-  writeFileSync(template, "Description: Larder's order pipeline\nResources:\n  Inbox:\n    Type: AWS::SQS::Queue\n    Properties:\n      QueueName: stack-inbox\n  Events:\n    Type: AWS::SNS::Topic\n    Properties:\n      TopicName: stack-events\nOutputs:\n  InboxUrl:\n    Value: !Ref Inbox\n");
-  run(["cloudformation", "create-stack", "--stack-name", "larder-core", "--template-body", `file://${template}`]);
+  writeFileSync(template, "Description: Market's order pipeline\nResources:\n  Inbox:\n    Type: AWS::SQS::Queue\n    Properties:\n      QueueName: stack-inbox\n  Events:\n    Type: AWS::SNS::Topic\n    Properties:\n      TopicName: stack-events\nOutputs:\n  InboxUrl:\n    Value: !Ref Inbox\n");
+  run(["cloudformation", "create-stack", "--stack-name", "market-core", "--template-body", `file://${template}`]);
   await new Promise((r) => setTimeout(r, 1500));
 
   async function settle(p: Page, title: string) {
@@ -168,10 +168,10 @@ try {
       await shot("logs-tail", false);
       await p.getByTestId("tail-stop").click();
       // CloudFormation
-      await page("/resources/cloudformation/stacks/larder-core", "larder-core", "cfn-details");
-      await page("/resources/cloudformation/stacks/larder-core?tab=events", "larder-core", "cfn-events");
-      await page("/resources/cloudformation/stacks/larder-core?tab=template", "larder-core", "cfn-template");
-      await page("/resources/cloudformation/stacks/larder-core?tab=changesets", "larder-core", "cfn-changesets", false);
+      await page("/resources/cloudformation/stacks/market-core", "market-core", "cfn-details");
+      await page("/resources/cloudformation/stacks/market-core?tab=events", "market-core", "cfn-events");
+      await page("/resources/cloudformation/stacks/market-core?tab=template", "market-core", "cfn-template");
+      await page("/resources/cloudformation/stacks/market-core?tab=changesets", "market-core", "cfn-changesets", false);
       await ctx.close();
     }
     await b.close();

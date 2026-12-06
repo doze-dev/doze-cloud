@@ -37,7 +37,7 @@ async fn a_rest_api_is_built_resource_by_resource_and_method_by_method_through_t
         &w,
         "restapis",
         "CreateRestApi",
-        json!({"name": "larder-orders", "description": "Order intake",
+        json!({"name": "market-orders", "description": "Order intake",
             "endpointConfiguration": {"types": ["REGIONAL"], "ipAddressType": "ipv4"}}),
     )
     .await;
@@ -112,7 +112,7 @@ async fn a_rest_api_is_built_resource_by_resource_and_method_by_method_through_t
         "restapis",
         "CreateDeployment",
         json!({"restApiId": id, "stageName": "prod", "description": "First deploy",
-            "variables": {"catalogHost": "catalog.larder.example.com"}}),
+            "variables": {"catalogHost": "catalog.market.example.com"}}),
     )
     .await;
     let stage = make(
@@ -192,7 +192,7 @@ async fn a_rest_api_is_built_resource_by_resource_and_method_by_method_through_t
     );
     // The API's page reads what the generic detail says of it.
     let (_, detail) = w.get(&format!("{BASE}/restapis/{id}")).await;
-    assert_eq!(field(&detail, "Name")["value"], "larder-orders");
+    assert_eq!(field(&detail, "Name")["value"], "market-orders");
     // Deleting the API is the delete endpoint's: an operation the kind does not list is not made, whatever it names.
     let (status, refused) = w
         .send(
@@ -214,7 +214,7 @@ async fn an_http_api_is_made_by_the_wizards_four_calls_and_given_cors_and_an_aut
         &w,
         "apis",
         "CreateApi",
-        json!({"name": "larder-reports", "protocolType": "HTTP"}),
+        json!({"name": "market-reports", "protocolType": "HTTP"}),
     )
     .await;
     let id = api["apiId"].as_str().unwrap().to_owned();
@@ -279,7 +279,7 @@ async fn an_http_api_is_made_by_the_wizards_four_calls_and_given_cors_and_an_aut
     )
     .await;
     // CORS is a part of the API itself.
-    let cors = json!({"allowOrigins": ["https://admin.larder.example.com"], "allowMethods": ["GET", "POST"], "maxAge": 300});
+    let cors = json!({"allowOrigins": ["https://admin.market.example.com"], "allowMethods": ["GET", "POST"], "maxAge": 300});
     let updated = make(
         &w,
         "apis",

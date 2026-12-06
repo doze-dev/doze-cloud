@@ -106,7 +106,7 @@ async fn a_subscription_nothing_is_delivered_to_needs_a_look() {
         .as_str()
         .unwrap()
         .to_owned();
-    for (protocol, endpoint) in [("email", "dev@larder.dev"), ("sms", "+15550100")] {
+    for (protocol, endpoint) in [("email", "dev@market.dev"), ("sms", "+15550100")] {
         w.app(
             "sns",
             "Subscribe",
@@ -188,7 +188,7 @@ async fn gateway_domain_names_and_vpc_links_are_stored_and_say_so() {
     w.app(
         "apigateway",
         "CreateDomainName",
-        &json!({"domainName": "api.larder.dev", "regionalCertificateArn": "arn:aws:acm:us-east-1:000000000000:certificate/c", "endpointConfiguration": {"types": ["REGIONAL"]}}),
+        &json!({"domainName": "api.market.dev", "regionalCertificateArn": "arn:aws:acm:us-east-1:000000000000:certificate/c", "endpointConfiguration": {"types": ["REGIONAL"]}}),
     )
     .await;
     let (status, checks) = w.get("/api/v1/home/checks").await;

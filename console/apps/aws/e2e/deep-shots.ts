@@ -14,7 +14,7 @@ const server = await start(listen, listen + 1);
 const engines = { firefox, webkit, chromium };
 
 function run(args: string[]) {
-  const r = aws(server.endpoint, args, { accessKey: "AKIALARDERAPP0000001" });
+  const r = aws(server.endpoint, args, { accessKey: "AKIAMARKETAPP0000001" });
   if (r.code !== 0) console.warn(`aws ${args.join(" ")}: ${r.out}`);
   return r;
 }

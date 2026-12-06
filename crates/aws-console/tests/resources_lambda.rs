@@ -317,7 +317,7 @@ async fn layers_are_published_listed_and_read_with_their_versions() {
             .send(
                 "POST",
                 "/api/v1/resources/lambda/layers/op/PublishLayerVersion",
-                &json!({"LayerName": "larder-shared", "Description": description,
+                &json!({"LayerName": "market-shared", "Description": description,
                     "Content": {"ZipFile": aws_core::base64::encode(&zip)},
                     "CompatibleRuntimes": ["python3.13"], "CompatibleArchitectures": ["x86_64"]}),
             )
@@ -325,17 +325,17 @@ async fn layers_are_published_listed_and_read_with_their_versions() {
         assert_eq!(s, 200, "{v}");
     }
     let (_, list) = w.get("/api/v1/resources/lambda/layers").await;
-    assert_eq!(list["rows"][0]["name"], "larder-shared");
+    assert_eq!(list["rows"][0]["name"], "market-shared");
     assert_eq!(list["rows"][0]["cells"][0], "2");
     assert_eq!(list["rows"][0]["cells"][1], "two");
-    let (_, d) = w.get("/api/v1/resources/lambda/layers/larder-shared").await;
+    let (_, d) = w.get("/api/v1/resources/lambda/layers/market-shared").await;
     assert_eq!(field(&d, "Latest version")["value"], "2");
     assert_eq!(sub(&d, "Versions")["rows"].as_array().unwrap().len(), 2);
     let (s, versions) = w
         .send(
             "POST",
             "/api/v1/resources/lambda/layers/op/ListLayerVersions",
-            &json!({"LayerName": "larder-shared"}),
+            &json!({"LayerName": "market-shared"}),
         )
         .await;
     assert_eq!(
@@ -345,7 +345,7 @@ async fn layers_are_published_listed_and_read_with_their_versions() {
     let (s, gone) = w
         .send(
             "POST",
-            "/api/v1/resources/lambda/layers/larder-shared/op/DeleteLayerVersion",
+            "/api/v1/resources/lambda/layers/market-shared/op/DeleteLayerVersion",
             &json!({"VersionNumber": 2}),
         )
         .await;

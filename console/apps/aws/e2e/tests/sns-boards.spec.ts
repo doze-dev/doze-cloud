@@ -1,4 +1,4 @@
-// The 32 SNS boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "larder" world with the real
+// The 32 SNS boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "market" world with the real
 // AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR for a person to set beside the board. The flows run in the order the boards
 // tell them: a FIFO topic is made, subscribed, published to; the webhook is a real local server whose SubscribeURL is pasted to confirm; the topics are
 // deleted last, which leaves the empty lists.
@@ -6,7 +6,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { aws, start, type Running } from "../server";
-import { queueArn, seedLarder, startWebhook, topicArn, type Webhook } from "./sns-seed";
+import { queueArn, seedMarket, startWebhook, topicArn, type Webhook } from "./sns-seed";
 import { advance, expect, expectNoErrorAnswers, test } from "./fixtures";
 
 const SHOTS = process.env.SHOTS_DIR ?? join(import.meta.dirname, "../../../../../shots-sns");
@@ -54,7 +54,7 @@ test.beforeAll(async ({ browserName }) => {
   browserKind = browserName;
   server = await start(at(browserName), at(browserName) + 1);
   hook = startWebhook();
-  seedLarder(server.endpoint, server.account);
+  seedMarket(server.endpoint, server.account);
 });
 test.afterAll(async () => {
   hook.stop();
@@ -64,15 +64,15 @@ test.afterAll(async () => {
 test("sns__topic-create: every setting of a topic, the sentence, and the call it will make", async ({ page }) => {
   await go(page, "/resources/sns/topics?create=yes", "Create topic");
   await page.getByTestId("topic-name").fill("deliveries-updated");
-  await page.getByTestId("topic-display").fill("larder deliveries");
+  await page.getByTestId("topic-display").fill("market deliveries");
   await expect(page.getByTestId("create-sentence")).toHaveText("This creates a standard topic named deliveries-updated in us-east-1, with no subscriptions yet.");
   await expect(page.getByTestId("field-name")).toContainText("alerts and orders-created already exist in us-east-1.");
   await expect(page.getByTestId("section-details")).toContainText("Stored, not applied locally. doze-aws sends no email.");
   // Encryption: a key chosen from KMS's aliases, and what is known of it.
   await page.getByTestId("sse-on").click();
   await page.getByRole("combobox", { name: "KMS key" }).click();
-  await page.getByRole("option", { name: "alias/larder-app" }).click();
-  await expect(page.getByTestId("field-kms")).toContainText("alias/larder-app is symmetric and enabled");
+  await page.getByRole("option", { name: "alias/market-app" }).click();
+  await expect(page.getByTestId("field-kms")).toContainText("alias/market-app is symmetric and enabled");
   await expect(page.getByTestId("section-encryption")).toContainText("Stored, not applied locally.");
   // Delivery retry policy says it is applied to HTTP/S; delivery logging says it is only stored; Firehose and mobile push are off with their reasons.
   await expect(page.getByTestId("section-retry")).toContainText("Applied to HTTP and HTTPS subscriptions.");
@@ -82,11 +82,11 @@ test("sns__topic-create: every setting of a topic, the sentence, and the call it
   await expect(page.getByTestId("logging-Firehose")).toContainText("Not available in doze-aws");
   await expect(page.getByTestId("logging-Application")).toContainText("Disabled");
   await expect(page.getByTestId("section-logging")).toContainText("writes no delivery logs");
-  // A delivery logging role is chosen from the roles SNS can assume: larder-fn trusts Lambda, so it is not offered.
+  // A delivery logging role is chosen from the roles SNS can assume: market-fn trusts Lambda, so it is not offered.
   await page.getByTestId("log-SQS").click();
   await page.getByRole("combobox", { name: "SQS success role" }).click();
   await expect(page.getByRole("option", { name: "sns-delivery-logs" })).toBeVisible();
-  await expect(page.getByRole("option", { name: "larder-fn" })).toHaveCount(0);
+  await expect(page.getByRole("option", { name: "market-fn" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("role-trust-note").first()).toContainText("Only roles whose trust policy lets sns.amazonaws.com assume them are listed.");
   await page.getByTestId("log-SQS").click();
@@ -95,21 +95,21 @@ test("sns__topic-create: every setting of a topic, the sentence, and the call it
   await page.getByTestId("section-tags").getByRole("button", { name: "Add tag" }).click();
   const tags = page.getByTestId("form-tags");
   await tags.getByRole("textbox").nth(0).fill("stack");
-  await tags.getByRole("textbox").nth(1).fill("larder");
+  await tags.getByRole("textbox").nth(1).fill("market");
   await page.getByTestId("section-tags").getByRole("button", { name: "Add tag" }).click();
   await tags.getByRole("textbox").nth(2).fill("app");
   await tags.getByRole("textbox").nth(3).fill("fulfilment");
   const call = page.getByTestId("call-panel-code").first();
   await expect(call).toContainText("CreateTopic");
-  await expect(call).toContainText("alias/larder-app");
+  await expect(call).toContainText("alias/market-app");
   await expect(call).toContainText("app = fulfilment");
   await shot(page, "sns__topic-create");
   // It is made: the new topic's page, with its own banner. CreateTopic is idempotent, so the same call again answers the same ARN.
   await advance(page);
   await expect(page.getByTestId("created-banner")).toContainText("Topic deliveries-updated created.");
-  await expect(page.getByTestId("field-Display name")).toHaveText("larder deliveries");
+  await expect(page.getByTestId("field-Display name")).toHaveText("market deliveries");
   expect(cli(["sns", "list-tags-for-resource", "--resource-arn", ARN("deliveries-updated")])).toContain("fulfilment");
-  expect(cli(["sns", "get-topic-attributes", "--topic-arn", ARN("deliveries-updated")])).toContain("alias/larder-app");
+  expect(cli(["sns", "get-topic-attributes", "--topic-arn", ARN("deliveries-updated")])).toContain("alias/market-app");
   cli(["sns", "delete-topic", "--topic-arn", ARN("deliveries-updated")]);
 });
 
@@ -266,12 +266,12 @@ test("sns__subscription-create-lambda: a function in the account is confirmed at
 
 test("sns__topic-alerts: a function confirmed, a webhook and an address waiting, and what a publish reaches", async ({ page }) => {
   await go(page, topicPath("alerts"), "alerts");
-  await expect(page.getByTestId("detail-sentence")).toHaveText(`alerts has 3 subscriptions: the Lambda function send-email is confirmed, the webhook ${hook.url} waits for its confirmation, and ops@larder.example is stored and stays pending because doze-aws sends no email. A publish reaches only the confirmed one.`);
+  await expect(page.getByTestId("detail-sentence")).toHaveText(`alerts has 3 subscriptions: the Lambda function send-email is confirmed, the webhook ${hook.url} waits for its confirmation, and ops@market.example is stored and stays pending because doze-aws sends no email. A publish reaches only the confirmed one.`);
   const table = page.getByRole("table", { name: "Subscriptions" });
   await expect(table.locator("tr[data-row]")).toHaveCount(3);
   await expect(table).toContainText("PendingConfirmation");
   await expect(table).toContainText("Stored: doze-aws sends no email");
-  await expect(table.locator("tr[data-row]", { hasText: "ops@larder.example" })).toContainText("Pending confirmation");
+  await expect(table.locator("tr[data-row]", { hasText: "ops@market.example" })).toContainText("Pending confirmation");
   await expect(table.locator("tr[data-row]", { hasText: "send-email" })).toContainText("AWS Lambda");
   await expect(page.getByTestId("sub-confirm")).toBeDisabled();
   // The webhook's row chosen, as the board has it: Confirm subscription is on.
@@ -304,7 +304,7 @@ test("sns__topics-list and sns__subscriptions-list: three topics, seven subscrip
   cli(["sns", "publish", "--topic-arn", ARN("orders-created"), "--message", "Order 10001 placed", "--message-attributes", JSON.stringify({ event: { DataType: "String", StringValue: "order_placed" } })]);
   cli(["sns", "publish", "--topic-arn", ARN("alerts"), "--message", "disk is full"]);
   await go(page, "/resources/sns/topics", "Topics");
-  await expect(page.getByTestId("list-sentence")).toContainText(`3 topics and 7 subscriptions in us-east-1. 2 are pending, both on alerts: the webhook ${hook.url} and the stored email ops@larder.example, which stays pending. Last publish: alerts at`);
+  await expect(page.getByTestId("list-sentence")).toContainText(`3 topics and 7 subscriptions in us-east-1. 2 are pending, both on alerts: the webhook ${hook.url} and the stored email ops@market.example, which stays pending. Last publish: alerts at`);
   const table = page.getByRole("table", { name: "Topics" });
   await expect(table.locator("tr[data-row]")).toHaveCount(3);
   await expect(table.locator("tr[data-row]", { hasText: FIFO })).toContainText("FIFO");
@@ -324,14 +324,14 @@ test("sns__topics-list and sns__subscriptions-list: three topics, seven subscrip
 
   await page.getByTestId("sns-tab-subscriptions").click();
   await expect(page.locator("h1")).toHaveText("Subscriptions");
-  await expect(page.getByTestId("list-sentence")).toHaveText(`7 subscriptions, 5 confirmed and 2 pending, both on alerts: the webhook ${hook.url} is waiting for its confirmation, and ops@larder.example is stored and stays pending because doze-aws sends no email.`);
+  await expect(page.getByTestId("list-sentence")).toHaveText(`7 subscriptions, 5 confirmed and 2 pending, both on alerts: the webhook ${hook.url} is waiting for its confirmation, and ops@market.example is stored and stays pending because doze-aws sends no email.`);
   const subsTable = page.getByRole("table", { name: "Subscriptions" });
   await expect(subsTable.locator("tr[data-row]")).toHaveCount(7);
   await expect(subsTable.locator("tr[data-row]", { hasText: "Pending confirmation" })).toHaveCount(2);
   await expect(subsTable.locator("tr[data-row]", { hasText: "invoice-queue" })).toContainText("arn:…:orders-created");
   await expect(page.getByTestId("page-line")).toHaveText("7 subscriptions, one ListSubscriptions page (a page holds up to 100)");
   // A subscription that waits cannot be deleted, and the page says why; a link on its row opens its page (it was a broken one).
-  await page.getByTestId(`choose-pending|${ARN("alerts")}|email|ops@larder.example`).click();
+  await page.getByTestId(`choose-pending|${ARN("alerts")}|email|ops@market.example`).click();
   await expect(page.getByTestId("action-delete")).toBeDisabled();
   await expect(page.getByTestId("delete-help")).toContainText("You can't delete a subscription that's pending confirmation.");
   await expect(page.getByTestId("delete-help")).toContainText("alerts has two");
@@ -349,7 +349,7 @@ test("sns__topic-detail: the strip from publisher to queues, the Details card, t
   await expect(strip).toContainText("SQS queues");
   await expect(strip.getByTestId("wired-link")).toHaveCount(3);
   await expect(page.getByTestId("field-Name")).toHaveText("orders-created");
-  await expect(page.getByTestId("field-Display name")).toHaveText("larder orders");
+  await expect(page.getByTestId("field-Display name")).toHaveText("market orders");
   await expect(page.getByTestId("field-Topic owner")).toHaveText(server.account);
   for (const tab of ["subscriptions", "access", "retry", "logging", "encryption", "tags"]) await expect(page.getByTestId(`tab-${tab}`)).toBeVisible();
   await expect(page.getByTestId("tab-archive")).toHaveCount(0);
@@ -400,11 +400,11 @@ test("sns__topic-logging: per protocol, the roles and the rate, and that nothing
 
 test("sns__topic-encryption: the key, what it is, and that nothing is encrypted", async ({ page }) => {
   await go(page, topicPath("orders-created", "?tab=encryption"), "orders-created");
-  await expect(page.getByTestId("detail-sentence")).toHaveText("orders-created records the KMS key alias/larder-app as its encryption key. Nothing is encrypted locally; the setting round-trips for templates and apps that read it.");
+  await expect(page.getByTestId("detail-sentence")).toHaveText("orders-created records the KMS key alias/market-app as its encryption key. Nothing is encrypted locally; the setting round-trips for templates and apps that read it.");
   await expect(page.getByTestId("field-Encryption status")).toHaveText("Enabled");
-  await expect(page.getByTestId("field-Customer managed key")).toContainText("alias/larder-app");
+  await expect(page.getByTestId("field-Customer managed key")).toContainText("alias/market-app");
   await expect(page.getByTestId("field-Customer managed key ARN")).toContainText("arn:aws:kms:us-east-1:");
-  await expect(page.getByTestId("field-Description")).toHaveText("Larder application data key");
+  await expect(page.getByTestId("field-Description")).toHaveText("Market application data key");
   await expect(page.getByTestId("encryption-tab")).toContainText("Stored, not applied locally.");
   // One strip, the tab's own (publisher, topic, key): the page's Wired to strip would say the same publisher and topic again.
   await expect(page.getByTestId("kms-strip")).toHaveCount(1);
@@ -416,7 +416,7 @@ test("sns__topic-tags and sns__topic-tags-none: the tags a topic carries, and a 
   await go(page, topicPath("orders-created", "?tab=tags"), "orders-created");
   await expect(page.getByTestId("detail-sentence")).toContainText("orders-created carries 2 tags: app and stack. Tags change nothing about how it delivers");
   await expect(page.getByTestId("tags-count")).toHaveText("2 tags");
-  await expect(page.getByRole("table", { name: "Tags" })).toContainText("larder");
+  await expect(page.getByRole("table", { name: "Tags" })).toContainText("market");
   await expect(page.getByTestId("tags-note")).toContainText("A topic cannot take more than 50 tags (TagLimitExceeded).");
   await shot(page, "sns__topic-tags");
   await go(page, topicPath("alerts", "?tab=tags"), "alerts");

@@ -33,7 +33,7 @@ export function ConfigMode({ name, setName, cfg, set, taken, where, definition, 
   const [rows, setRows] = useState<KeyValueRow[]>(() => rowsOf(cfg.tags));
   const roleOptions: { value: RoleChoice; title: string; body: string }[] = [
     ...(editing ? [] : [{ value: "create" as const, title: "Create new role", body: "Step Functions creates an execution role for this state machine using least privileges." }]),
-    { value: "existing", title: "Choose an existing role", body: "Pick one from your account, such as larder-admin." },
+    { value: "existing", title: "Choose an existing role", body: "Pick one from your account, such as market-admin." },
     { value: "arn", title: "Enter a role ARN", body: "Use a role by its ARN." },
   ];
   return (

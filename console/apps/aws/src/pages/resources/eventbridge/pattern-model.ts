@@ -4,7 +4,7 @@ export const SAMPLE_OWN = `{
   "version": "0",
   "id": "5f1c2d4e-9b7a-4c33-8a10-0e6f3b2a7d11",
   "detail-type": "OrderPlaced",
-  "source": "larder.orders",
+  "source": "market.orders",
   "account": "123456789012",
   "time": "2026-11-08T08:13:41Z",
   "region": "us-east-1",

@@ -24,14 +24,14 @@ describe("S3 words", () => {
   });
 
   test("a name is checked against the naming rules and a better one is offered", () => {
-    expect(nameProblems("larder-exports")).toEqual([]);
-    expect(nameProblems("Larder_Exports")).toEqual(["has an uppercase letter and an underscore"]);
+    expect(nameProblems("market-exports")).toEqual([]);
+    expect(nameProblems("Market_Exports")).toEqual(["has an uppercase letter and an underscore"]);
     expect(nameProblems("ab")).toContain("is shorter than 3 characters");
     expect(nameProblems("a..b")).toContain("has two periods in a row");
     expect(nameProblems("-abc")).toContain("does not begin with a letter or a number");
-    expect(suggestName("Larder_Exports")).toBe("larder-exports");
-    expect(nameRefusal("Larder_Exports")).toEqual({ why: "Larder_Exports has an uppercase letter and an underscore, which the naming rules do not allow.", suggestion: "Change the name, for example to larder-exports." });
-    expect(nameRefusal("larder-exports")).toBeNull();
+    expect(suggestName("Market_Exports")).toBe("market-exports");
+    expect(nameRefusal("Market_Exports")).toEqual({ why: "Market_Exports has an uppercase letter and an underscore, which the naming rules do not allow.", suggestion: "Change the name, for example to market-exports." });
+    expect(nameRefusal("market-exports")).toBeNull();
   });
 
   test("a copy's source is encoded as S3 reads it", () => {

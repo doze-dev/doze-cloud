@@ -157,17 +157,17 @@ async fn the_account_alias_is_the_users_kinds_and_a_kind_makes_only_what_it_list
         &w,
         "users",
         "CreateAccountAlias",
-        json!({"AccountAlias": "larder-dev"}),
+        json!({"AccountAlias": "market-dev"}),
     )
     .await;
     let aliases = ok(&w, "users", "ListAccountAliases", json!({})).await;
-    assert_eq!(aliases["AccountAliases"], json!(["larder-dev"]));
+    assert_eq!(aliases["AccountAliases"], json!(["market-dev"]));
     // An account has one alias: a second is IAM's refusal, so a new alias replaces the old by deleting it first.
     let (status, again) = op(
         &w,
         "users",
         "CreateAccountAlias",
-        &json!({"AccountAlias": "larder-prod"}),
+        &json!({"AccountAlias": "market-prod"}),
     )
     .await;
     assert_eq!(
@@ -179,23 +179,23 @@ async fn the_account_alias_is_the_users_kinds_and_a_kind_makes_only_what_it_list
         &w,
         "users",
         "DeleteAccountAlias",
-        json!({"AccountAlias": "larder-dev"}),
+        json!({"AccountAlias": "market-dev"}),
     )
     .await;
     ok(
         &w,
         "users",
         "CreateAccountAlias",
-        json!({"AccountAlias": "larder-prod"}),
+        json!({"AccountAlias": "market-prod"}),
     )
     .await;
     let aliases = ok(&w, "users", "ListAccountAliases", json!({})).await;
-    assert_eq!(aliases["AccountAliases"], json!(["larder-prod"]));
+    assert_eq!(aliases["AccountAliases"], json!(["market-prod"]));
     ok(
         &w,
         "users",
         "DeleteAccountAlias",
-        json!({"AccountAlias": "larder-prod"}),
+        json!({"AccountAlias": "market-prod"}),
     )
     .await;
     // What a kind does not list is not made: a delete, another kind's call, the account's calls on the roles.

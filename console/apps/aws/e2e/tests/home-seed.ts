@@ -1,4 +1,4 @@
-// The world the Home, Connect, Live and direction boards are drawn in ("larder"): the apps are IAM users with an access key of
+// The world the Home, Connect, Live and direction boards are drawn in ("market"): the apps are IAM users with an access key of
 // their own (payments, fulfilment, catalog, report-job, admin-cli), each calling as its own SDK (Go, Python, the AWS CLI), so a
 // row says who made it. `bun e2e/tests/home-seed.ts http://127.0.0.1:45860 [account]` seeds a running doze-aws by hand.
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -69,16 +69,16 @@ export function seedHome(endpoint: string, account: string): Apps {
   cli(["sqs", "send-message", "--queue-url", url("pick-lists-dlq"), "--message-body", JSON.stringify({ pick_list: "PL-4301" })]);
 
   // EventBridge: the rule that feeds pick-lists.
-  cli(["events", "create-event-bus", "--name", "larder"]);
-  cli(["events", "put-rule", "--name", "payment-settled", "--event-bus-name", "larder", "--event-pattern", JSON.stringify({ source: ["larder.pay"] })]);
-  cli(["events", "put-targets", "--rule", "payment-settled", "--event-bus-name", "larder", "--targets", `Id=1,Arn=${arn("sqs", account, "pick-lists")}`]);
+  cli(["events", "create-event-bus", "--name", "market"]);
+  cli(["events", "put-rule", "--name", "payment-settled", "--event-bus-name", "market", "--event-pattern", JSON.stringify({ source: ["market.pay"] })]);
+  cli(["events", "put-targets", "--rule", "payment-settled", "--event-bus-name", "market", "--targets", `Id=1,Arn=${arn("sqs", account, "pick-lists")}`]);
 
   // SNS: orders-created delivers to two queues; alerts has an email subscription nothing is delivered to.
   const topic = (n: string) => (JSON.parse(cli(["sns", "create-topic", "--name", n])) as { TopicArn: string }).TopicArn;
   const created = topic("orders-created");
   const alerts = topic("alerts");
   for (const n of ["invoice-queue", "inventory-queue"]) cli(["sns", "subscribe", "--topic-arn", created, "--protocol", "sqs", "--notification-endpoint", arn("sqs", account, n)]);
-  cli(["sns", "subscribe", "--topic-arn", alerts, "--protocol", "email", "--notification-endpoint", "alerts@larder.dev"]);
+  cli(["sns", "subscribe", "--topic-arn", alerts, "--protocol", "email", "--notification-endpoint", "alerts@market.dev"]);
 
   // S3 and Lambda: product-images notifies resize-product-image when an object is created; a reports bucket; receipts.
   const dir = mkdtempSync(join(tmpdir(), "home-seed-"));
@@ -90,8 +90,8 @@ export function seedHome(endpoint: string, account: string): Apps {
   writeFileSync(join(dir, "bad", "index.py"), 'def handler(event, context):\n    raise TypeError("cannot read width of undefined")\n');
   const badZip = join(dir, "bad.zip");
   if (Bun.spawnSync(["zip", "-q", "-j", badZip, join(dir, "bad", "index.py")]).exitCode !== 0) throw new Error("zip failed");
-  cli(["iam", "create-role", "--role-name", "larder-fn", "--assume-role-policy-document", JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }] })]);
-  for (const [name, file] of [["resize-product-image", badZip], ["send-email", zip]] as const) cli(["lambda", "create-function", "--function-name", name, "--runtime", "python3.12", "--role", `arn:aws:iam::${account}:role/larder-fn`, "--handler", "index.handler", "--zip-file", `fileb://${file}`]);
+  cli(["iam", "create-role", "--role-name", "market-fn", "--assume-role-policy-document", JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }] })]);
+  for (const [name, file] of [["resize-product-image", badZip], ["send-email", zip]] as const) cli(["lambda", "create-function", "--function-name", name, "--runtime", "python3.12", "--role", `arn:aws:iam::${account}:role/market-fn`, "--handler", "index.handler", "--zip-file", `fileb://${file}`]);
   for (const b of ["product-images", "reports", "receipts"]) cli(["s3api", "create-bucket", "--bucket", b]);
   writeFileSync(join(dir, "r.txt"), "receipt");
   cli(["s3api", "put-object", "--bucket", "receipts", "--key", "r-8841.pdf", "--body", join(dir, "r.txt")]);
@@ -100,7 +100,7 @@ export function seedHome(endpoint: string, account: string): Apps {
   cli(["s3api", "put-bucket-notification-configuration", "--bucket", "product-images", "--notification-configuration", JSON.stringify({ LambdaFunctionConfigurations: [{ LambdaFunctionArn: arn("lambda", account, "function:resize-product-image"), Events: ["s3:ObjectCreated:*"] }] })]);
 
   // API Gateway: a custom domain name, which is stored and routes nothing here.
-  cli(["apigateway", "create-domain-name", "--domain-name", "api.larder.dev", "--regional-certificate-arn", `arn:aws:acm:us-east-1:${account}:certificate/larder`, "--endpoint-configuration", "types=REGIONAL"]);
+  cli(["apigateway", "create-domain-name", "--domain-name", "api.market.dev", "--regional-certificate-arn", `arn:aws:acm:us-east-1:${account}:certificate/market`, "--endpoint-configuration", "types=REGIONAL"]);
 
   // DynamoDB: the orders table; a table nothing calls.
   cli(["dynamodb", "create-table", "--table-name", "orders-table", "--attribute-definitions", "AttributeName=id,AttributeType=S", "--key-schema", "AttributeName=id,KeyType=HASH", "--billing-mode", "PAY_PER_REQUEST"]);
@@ -116,7 +116,7 @@ export async function trafficHome(endpoint: string, account: string, k: Apps): P
   await rawJson(endpoint, k.fulfilment, "sqs", "AmazonSQS.DeleteMessage", { QueueUrl: url("pick-lists"), ReceiptHandle: "x" }, PY);
   await rawJson(endpoint, k.fulfilment, "sqs", "AmazonSQS.CreateQueue", { QueueName: "pick lists!" }, PY);
   // payments (Go) puts events and sends to pick-lists; catalog (Go) writes an item and an object.
-  await rawJson(endpoint, k.payments, "events", "AWSEvents.PutEvents", { Entries: [{ EventBusName: "larder", Source: "larder.pay", DetailType: "settled", Detail: "{}" }] }, GO, "1.1");
+  await rawJson(endpoint, k.payments, "events", "AWSEvents.PutEvents", { Entries: [{ EventBusName: "market", Source: "market.pay", DetailType: "settled", Detail: "{}" }] }, GO, "1.1");
   await rawJson(endpoint, k.payments, "sqs", "AmazonSQS.SendMessage", { QueueUrl: url("pick-lists"), MessageBody: "{}" }, GO);
   await rawJson(endpoint, k.catalog, "dynamodb", "DynamoDB_20120810.PutItem", { TableName: "orders-table", Item: { id: { S: "o-1" } } }, GO, "1.0");
   await rawPut(endpoint, k.catalog, "product-images/sku-FV-TOM-V.jpg", "jpg", GO);

@@ -29,7 +29,7 @@ pub(super) const OPS: &[Op] = &[
 /// The keys of `ListSecrets` filters a search token may carry.
 const KEYS: [&str; 5] = ["name", "description", "tag-key", "tag-value", "all"];
 
-/// The search tokens of the list (`name:larder/prod/|tag-key:app`, joined by `|`) as the `Filters` of `ListSecrets`. A token with a
+/// The search tokens of the list (`name:market/prod/|tag-key:app`, joined by `|`) as the `Filters` of `ListSecrets`. A token with a
 /// key the service does not have, or no text, is left out.
 #[must_use]
 pub(super) fn filters(tokens: &str) -> Value {
@@ -65,9 +65,9 @@ mod tests {
     #[test]
     fn tokens_become_filters_and_what_the_service_does_not_have_is_dropped() {
         assert_eq!(
-            filters("name:larder/prod/|tag-key:app|nope:x|description:"),
+            filters("name:market/prod/|tag-key:app|nope:x|description:"),
             json!({"Filters": [
-                {"Key": "name", "Values": ["larder/prod/"]},
+                {"Key": "name", "Values": ["market/prod/"]},
                 {"Key": "tag-key", "Values": ["app"]},
             ]})
         );

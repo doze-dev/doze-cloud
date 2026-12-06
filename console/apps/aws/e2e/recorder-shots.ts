@@ -39,7 +39,7 @@ try {
   run(["dynamodb", "scan", "--table-name", "orders"]);
   run(["kinesis", "create-stream", "--stream-name", "clicks", "--shard-count", "1"]);
   run(["kinesis", "put-record", "--stream-name", "clicks", "--data", "aGk=", "--partition-key", "p"]);
-  run(["events", "put-events", "--entries", JSON.stringify([{ Source: "larder.payments", DetailType: "settled", Detail: "{}" }, { Source: "larder.payments", DetailType: "settled", Detail: "{}" }])], "AKIAPAYMENTS00000001");
+  run(["events", "put-events", "--entries", JSON.stringify([{ Source: "market.payments", DetailType: "settled", Detail: "{}" }, { Source: "market.payments", DetailType: "settled", Detail: "{}" }])], "AKIAPAYMENTS00000001");
   run(["logs", "create-log-group", "--log-group-name", "api"]);
   run(["logs", "create-log-stream", "--log-group-name", "api", "--log-stream-name", "s1"]);
   run(["logs", "put-log-events", "--log-group-name", "api", "--log-stream-name", "s1", "--log-events", ...[1, 2, 3].map((n) => `timestamp=${Date.now()},message=line ${n}`)]);

@@ -64,7 +64,7 @@ export function rolesSentence(roles: readonly RoleFacts[]): string {
 
 export type PolicyFacts = { name: string; attached: { kind: "user" | "role" | "group"; name: string }[] };
 
-/** `2 customer managed policies are attached: report-job-readonly to the role report-job, larder-queues-rw to the user ci-bot.` */
+/** `2 customer managed policies are attached: report-job-readonly to the role report-job, market-queues-rw to the user ci-bot.` */
 export function policiesSentence(policies: readonly PolicyFacts[], scope: "Local" | "AWS"): string {
   const noun = scope === "Local" ? "customer managed polic" : "AWS managed polic";
   const plural = (n: number) => `${n} ${noun}${n === 1 ? "y" : "ies"}`;

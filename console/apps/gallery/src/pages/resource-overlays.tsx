@@ -7,8 +7,8 @@ import { Input } from "@doze/ui/components/ui/input";
 import { type Blockers as BlockersData, BlockersList, DeletionWindow, Field, SectionEdit } from "@aws-kit";
 import { Section, Specimen } from "../specimen";
 
-const ROLE: BlockersData = { blockers: [{ title: "Attached policies", items: [{ name: "AdministratorAccess", link: { service: "iam", kind: "policies", name: "AdministratorAccess" } }], clears: true, blocks: true, more: false }], kept: ["The policy itself stays."], words: "larder-admin" };
-const BUCKET: BlockersData = { blockers: [{ title: "Objects", items: [{ name: "invoices/2026-10.pdf", link: null }, { name: "invoices/2026-11.pdf", link: null }], clears: false, blocks: true, more: true }], kept: [], words: "larder-exports" };
+const ROLE: BlockersData = { blockers: [{ title: "Attached policies", items: [{ name: "AdministratorAccess", link: { service: "iam", kind: "policies", name: "AdministratorAccess" } }], clears: true, blocks: true, more: false }], kept: ["The policy itself stays."], words: "market-admin" };
+const BUCKET: BlockersData = { blockers: [{ title: "Objects", items: [{ name: "invoices/2026-10.pdf", link: null }, { name: "invoices/2026-11.pdf", link: null }], clears: false, blocks: true, more: true }], kept: [], words: "market-exports" };
 const FN: BlockersData = { blockers: [{ title: "Event source mappings", items: [{ name: "pick-lists", link: { service: "sqs", kind: "queues", name: "pick-lists" } }], clears: true, blocks: false, more: false }, { title: "Aliases", items: [{ name: "live", link: null }], clears: false, blocks: true, more: false }, { title: "Layers", items: [{ name: "shared-deps", link: null }], clears: false, blocks: false, more: false }], kept: ["The log group the function wrote to stays.", "The role it ran as stays."], words: "resize-images" };
 
 export function Blockers() {
@@ -47,10 +47,10 @@ function RoleDelete() {
   return (
     <>
       <Button variant="outline" className="border-bad/40 bg-card text-bad hover:text-bad" onClick={() => setOpen(true)} data-testid="open-role-delete">
-        Delete larder-admin…
+        Delete market-admin…
       </Button>
-      {gone && <span className="text-[13px] text-muted-foreground" data-testid="role-deleted">larder-admin deleted.</span>}
-      <TypedConfirm open={open} onOpenChange={setOpen} title="Delete role" description="This deletes larder-admin." words="larder-admin" noun="role name" verb="Delete" onConfirm={() => { setGone(true); setOpen(false); }} testId="role-confirm">
+      {gone && <span className="text-[13px] text-muted-foreground" data-testid="role-deleted">market-admin deleted.</span>}
+      <TypedConfirm open={open} onOpenChange={setOpen} title="Delete role" description="This deletes market-admin." words="market-admin" noun="role name" verb="Delete" onConfirm={() => { setGone(true); setOpen(false); }} testId="role-confirm">
         <BlockersList data={ROLE} />
       </TypedConfirm>
     </>
@@ -62,14 +62,14 @@ function BucketDelete() {
   return (
     <>
       <Button variant="outline" className="border-bad/40 bg-card text-bad hover:text-bad" onClick={() => setOpen(true)} data-testid="open-bucket-delete">
-        Delete larder-exports…
+        Delete market-exports…
       </Button>
       <TypedConfirm
         open={open}
         onOpenChange={setOpen}
         title="Delete bucket"
-        description="This deletes larder-exports."
-        words="larder-exports"
+        description="This deletes market-exports."
+        words="market-exports"
         noun="bucket name"
         verb="Delete bucket"
         onConfirm={() => undefined}
@@ -92,9 +92,9 @@ function KeyDelete() {
   return (
     <>
       <Button variant="outline" className="border-bad/40 bg-card text-bad hover:text-bad" onClick={() => setOpen(true)} data-testid="open-key-delete">
-        Schedule deletion of alias/larder-app…
+        Schedule deletion of alias/market-app…
       </Button>
-      <TypedConfirm open={open} onOpenChange={setOpen} title="Schedule key deletion" description="The key cannot be used while it waits, and what it encrypted cannot be read after it is gone." words="alias/larder-app" noun="key alias" verb="Schedule deletion" onConfirm={() => undefined} testId="key-confirm">
+      <TypedConfirm open={open} onOpenChange={setOpen} title="Schedule key deletion" description="The key cannot be used while it waits, and what it encrypted cannot be read after it is gone." words="alias/market-app" noun="key alias" verb="Schedule deletion" onConfirm={() => undefined} testId="key-confirm">
         <DeletionWindow mode="choose" noun="key" days={days} onDays={setDays} now={Date.UTC(2026, 10, 8, 9, 0)} />
       </TypedConfirm>
     </>
@@ -146,7 +146,7 @@ function Cors() {
       <Button variant="outline" className="bg-card" onClick={() => setOpen(true)} data-testid="open-cors">
         Edit CORS…
       </Button>
-      <SectionEdit open={open} onOpenChange={setOpen} wide title="Edit cross-origin resource sharing" request={{ service: "s3", operation: "PutBucketCors", input: { Bucket: "larder-exports", CORSConfiguration: { CORSRules: JSON.parse(text) as unknown } } }} onSave={() => setOpen(false)} error={new Error("The CORS configuration could not be saved.")} testId="cors-edit">
+      <SectionEdit open={open} onOpenChange={setOpen} wide title="Edit cross-origin resource sharing" request={{ service: "s3", operation: "PutBucketCors", input: { Bucket: "market-exports", CORSConfiguration: { CORSRules: JSON.parse(text) as unknown } } }} onSave={() => setOpen(false)} error={new Error("The CORS configuration could not be saved.")} testId="cors-edit">
         <JsonEditor value={text} onChange={setText} label="CORS rules" rows={12} />
       </SectionEdit>
     </>

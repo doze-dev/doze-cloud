@@ -81,7 +81,7 @@ pub(super) static SECRETS: Descriptor = Descriptor {
             inputs: &[
                 Input {
                     required: true,
-                    placeholder: "larder/prod/stripe-key",
+                    placeholder: "market/prod/stripe-key",
                     ..input(
                         "Name",
                         "Name",
@@ -140,7 +140,7 @@ pub(super) static SECRETS: Descriptor = Descriptor {
             },
         )),
         ops: OPS,
-        // The list's search tokens (`name:larder/prod/|tag-key:app`) are ListSecrets' filters; `name` matches the beginning of a
+        // The list's search tokens (`name:market/prod/|tag-key:app`) are ListSecrets' filters; `name` matches the beginning of a
         // name, the others a word of the text, whatever the case.
         params: &[
             Param {

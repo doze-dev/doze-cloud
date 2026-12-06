@@ -1,5 +1,5 @@
 // What the API Gateway pages share: a sentence with its names in bold, the chip navigation of the boards (`ACCOUNT  APIs  Usage plans`,
-// `LARDER-PUBLIC  Resources  Stages  Authorizers`), a section's heading, the details card, and where the console is.
+// `MARKET-PUBLIC  Resources  Stages  Authorizers`), a section's heading, the details card, and where the console is.
 import { Link } from "@tanstack/react-router";
 import { ChartNoAxesColumnIcon, Share2Icon } from "lucide-react";
 import { Emphasis } from "@doze/ui/components/app/emphasis";
@@ -116,7 +116,7 @@ export function Card({ title, sub, action, children, className, testId }: { titl
 export const Mono = ({ children }: { children: React.ReactNode }) => <span className="font-mono text-[13px] break-all">{children}</span>;
 export const Dim = ({ children = "–" }: { children?: React.ReactNode }) => <span className="text-muted-foreground">{children}</span>;
 
-/** The chips between the sections of one API (`LARDER-PUBLIC  Resources  Stages  Authorizers`): each a `?tab=` of the API's page. */
+/** The chips between the sections of one API (`MARKET-PUBLIC  Resources  Stages  Authorizers`): each a `?tab=` of the API's page. */
 export function ApiChips({ kind, id, name, sections, current }: { kind: "restapis" | "apis"; id: string; name: string; sections: readonly { id: string; label: string }[]; current: string }) {
   return <ChipNav label={name} current={current} chips={sections.map((s) => ({ id: s.id, label: s.label, to: { kind, name: id, search: { tab: s.id } } }))} testId="api-sections" />;
 }

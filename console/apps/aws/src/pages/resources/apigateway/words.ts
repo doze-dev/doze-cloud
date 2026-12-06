@@ -85,7 +85,7 @@ export function stageOfDeployment(stages: readonly Stage[], id: string): Stage |
   return stages.find((s) => s.deploymentId === id);
 }
 
-/** `larder-public has 3 resources and 3 methods, and one stage: prod, pointing at deployment d4h7n2 from <time>.` */
+/** `market-public has 3 resources and 3 methods, and one stage: prod, pointing at deployment d4h7n2 from <time>.` */
 export function restSentence(name: string, resources: readonly RestResource[], stages: readonly Stage[], deployments: readonly Deployment[]): string {
   const methods = resources.reduce((n, r) => n + Object.keys(r.resourceMethods ?? {}).length, 0);
   const head = `${name} has ${count(resources.length, "resource")} and ${count(methods, "method")}`;
@@ -103,7 +103,7 @@ const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven
 export const numberWord = (n: number): string => NUMBER_WORDS[n] ?? String(n);
 const capital = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
-/** `larder-admin has 3 routes on one stage, $default. Two routes run the Lambda function export-report behind the Lambda authorizer admin-request-auth; ANY /orders/{proxy+} has no integration yet.` */
+/** `market-admin has 3 routes on one stage, $default. Two routes run the Lambda function export-report behind the Lambda authorizer admin-request-auth; ANY /orders/{proxy+} has no integration yet.` */
 export function routesSentence(name: string, routes: readonly { routeKey: string; target?: string; authorizerId?: string }[], stages: readonly HttpStage[], info: { fn: (target: string | undefined) => string | null; authorizer: (id: string | undefined) => string | null }): string {
   const names = stages.map((s) => s.stageName);
   const where = names.length === 0 ? "no stage" : names.length === 1 ? `one stage, ${names[0]}` : `${numberWord(names.length)} stages, ${list(names)}`;
@@ -147,7 +147,7 @@ export function quotaWords(q: UsagePlan["quota"]): string {
   if (!q || q.limit === undefined) return "Not set";
   return `${q.limit.toLocaleString("en-US")} per ${(q.period ?? "month").toLowerCase()}`;
 }
-/** `larder-public:prod`. */
+/** `market-public:prod`. */
 export const stageWords = (s: { apiId: string; stage: string }, names: ReadonlyMap<string, string>): string => `${names.get(s.apiId) ?? s.apiId}:${s.stage}`;
 
 /** A deployment of an HTTP API as the Stages sentence says it. */
@@ -179,7 +179,7 @@ export const variableProblem = (k: string, v: string): string | null => (!/^[A-Z
 /** A stage as the one-line summary of the list needs it. */
 export type Answering = { stage: string; auto: boolean; deployed: string | null };
 
-/** `larder-public answers through its prod stage, deployed …. larder-admin answers at its $default stage, which deploys every change you save.` */
+/** `market-public answers through its prod stage, deployed …. market-admin answers at its $default stage, which deploys every change you save.` */
 export function apisSentence(apis: readonly AnyApi[], by: Readonly<Record<string, readonly Answering[]>>, most = 4): string {
   const one = (a: AnyApi): string => {
     const st = by[a.id];
@@ -219,7 +219,7 @@ export function backendName(i: Integration | undefined): string {
   try { return new URL((i.uri ?? "").replace(/\{[^}]+\}/g, "x")).host; } catch { return i.uri ?? "HTTP endpoint"; }
 }
 
-/** `A GET to /products needs no authorization and no API key. It accepts two query strings, category and page, and the catalog.larder.example.com backend answers.` */
+/** `A GET to /products needs no authorization and no API key. It accepts two query strings, category and page, and the catalog.market.example.com backend answers.` */
 export function methodSentence(m: RestMethod, path: string, authorizer: string | undefined): string {
   const auth = m.authorizationType === "AWS_IAM" ? "needs IAM authorization" : m.authorizationType === "CUSTOM" || m.authorizationType === "COGNITO_USER_POOLS" ? `is checked by the authorizer ${authorizer ?? "named on it"}` : "needs no authorization";
   const queries = Object.keys(m.requestParameters ?? {}).filter((k) => k.startsWith("method.request.querystring.")).map((k) => k.slice("method.request.querystring.".length));
@@ -230,7 +230,7 @@ export function methodSentence(m: RestMethod, path: string, authorizer: string |
   return `A ${m.httpMethod} to ${path} ${auth}${m.apiKeyRequired ? " and an API key" : " and no API key"}. ${q}, and ${answers}.`;
 }
 
-/** What the Region already has, as the create forms say it: `a REST API, larder-public, and an HTTP API, larder-admin`. */
+/** What the Region already has, as the create forms say it: `a REST API, market-public, and an HTTP API, market-admin`. */
 export function haveApis(rest: readonly string[], http: readonly string[]): string {
   const one = (all: readonly string[], a: string, many: string) => { const names = [...all].sort(); return (names.length === 0 ? "" : names.length === 1 ? `${a}, ${names[0]}` : `${names.length} ${many}, ${list(names)}`); };
   return [one(rest, "a REST API", "REST APIs"), one(http, "an HTTP API", "HTTP APIs")].filter(Boolean).join(", and ");

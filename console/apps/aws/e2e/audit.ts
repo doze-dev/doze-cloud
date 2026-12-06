@@ -15,11 +15,11 @@ import { aws, start } from "./server";
 const [out = "audit", only = "firefox,webkit,chromium", sizes = "1024,1280,1440,1920", ...flags] = process.argv.slice(2);
 const listen = Number(process.env.DOZE_AWS_SHOTS_PORT ?? 42630);
 const engines = { firefox, webkit, chromium };
-const APP = "AKIALARDERAPP0000001";
+const APP = "AKIAMARKETAPP0000001";
 const server = await start(listen, listen + 1);
 const acct = server.account;
 const enc = encodeURIComponent;
-const LONG = "larder-fulfilment-pick-lists-for-the-north-warehouse-priority-orders-v2";
+const LONG = "market-fulfilment-pick-lists-for-the-north-warehouse-priority-orders-v2";
 
 function run(args: string[]) {
   const r = aws(server.endpoint, args, { accessKey: APP });
@@ -58,8 +58,8 @@ async function seed() {
   writeFileSync(file, "hello ".repeat(400));
   for (const key of ["banners/hero.jpg", "banners/spring/hero@2x.jpg", `catalogue/${LONG}/${LONG}-front-view-original.jpg`, "README.txt"]) run(["s3api", "put-object", "--bucket", "product-images", "--key", key, "--body", file, "--content-type", "image/jpeg"]);
   run(["kms", "create-key", "--description", "Signs the order receipts"]);
-  run(["secretsmanager", "create-secret", "--name", "larder/db-password", "--secret-string", "s3cret"]);
-  run(["ssm", "put-parameter", "--name", `/larder/${LONG}/endpoint`, "--type", "String", "--value", "https://api.larder.dev"]);
+  run(["secretsmanager", "create-secret", "--name", "market/db-password", "--secret-string", "s3cret"]);
+  run(["ssm", "put-parameter", "--name", `/market/${LONG}/endpoint`, "--type", "String", "--value", "https://api.market.dev"]);
   run(["sns", "create-topic", "--name", "order-events"]);
   run(["sns", "subscribe", "--topic-arn", `arn:aws:sns:us-east-1:${acct}:order-events`, "--protocol", "sqs", "--notification-endpoint", `arn:aws:sqs:us-east-1:${acct}:pick-lists`]);
   const trust = JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }] });
@@ -72,16 +72,16 @@ async function seed() {
   const sm = run(["stepfunctions", "create-state-machine", "--name", "order-fulfilment", "--definition", JSON.stringify(machine), "--role-arn", `arn:aws:iam::${acct}:role/lambda-exec`]);
   const smArn = (JSON.parse(sm.out) as { stateMachineArn: string }).stateMachineArn;
   run(["stepfunctions", "start-execution", "--state-machine-arn", smArn, "--name", "ord-0420", "--input", '{"order_id":"ord-0420"}']);
-  run(["logs", "create-log-group", "--log-group-name", "/larder/api"]);
-  run(["logs", "create-log-stream", "--log-group-name", "/larder/api", "--log-stream-name", "orders-3f9a0"]);
+  run(["logs", "create-log-group", "--log-group-name", "/market/api"]);
+  run(["logs", "create-log-stream", "--log-group-name", "/market/api", "--log-stream-name", "orders-3f9a0"]);
   const lines = Array.from({ length: 30 }, (_, i) => ({ timestamp: Date.now() - (30 - i) * 20_000, message: i % 7 ? JSON.stringify({ level: "info", msg: "request done", ms: 12 + i }) : `ERROR ${LONG} ${"x".repeat(300)}` }));
   writeFileSync(join(dir, "lines.json"), JSON.stringify(lines));
-  run(["logs", "put-log-events", "--log-group-name", "/larder/api", "--log-stream-name", "orders-3f9a0", "--log-events", `file://${join(dir, "lines.json")}`]);
+  run(["logs", "put-log-events", "--log-group-name", "/market/api", "--log-stream-name", "orders-3f9a0", "--log-events", `file://${join(dir, "lines.json")}`]);
   const template = { Resources: { Queue: { Type: "AWS::SQS::Queue", Properties: { QueueName: "stack-queue" } } }, Outputs: { QueueUrl: { Value: { Ref: "Queue" } } } };
-  run(["cloudformation", "create-stack", "--stack-name", "larder-api", "--template-body", JSON.stringify(template)]);
+  run(["cloudformation", "create-stack", "--stack-name", "market-api", "--template-body", JSON.stringify(template)]);
   run(["kinesis", "create-stream", "--stream-name", "clicks", "--shard-count", "2"]);
   run(["cloudwatch", "put-metric-alarm", "--alarm-name", "dlq-not-empty", "--metric-name", "ApproximateNumberOfMessagesVisible", "--namespace", "AWS/SQS", "--statistic", "Sum", "--period", "60", "--evaluation-periods", "1", "--threshold", "1", "--comparison-operator", "GreaterThanOrEqualToThreshold"]);
-  run(["events", "put-rule", "--name", "order-placed", "--event-pattern", '{"source":["larder.orders"]}']);
+  run(["events", "put-rule", "--name", "order-placed", "--event-pattern", '{"source":["market.orders"]}']);
 }
 
 const PAGES: [string, string][] = [
@@ -100,8 +100,8 @@ const PAGES: [string, string][] = [
   ["ddb-items", "/resources/dynamodb/tables/orders?tab=items"],
   ["lambda", "/resources/lambda/functions/send-email"],
   ["sfn", "/resources/stepfunctions/machines/order-fulfilment"],
-  ["logs-streams", `/resources/logs/groups/${enc("/larder/api")}?tab=streams`],
-  ["cfn", "/resources/cloudformation/stacks/larder-api"],
+  ["logs-streams", `/resources/logs/groups/${enc("/market/api")}?tab=streams`],
+  ["cfn", "/resources/cloudformation/stacks/market-api"],
   ["kms", "/resources/kms/keys"],
   ["ssm", "/resources/ssm/parameters"],
   ["iam-roles", "/resources/iam/roles"],

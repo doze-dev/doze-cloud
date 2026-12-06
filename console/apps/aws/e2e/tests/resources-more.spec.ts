@@ -70,7 +70,7 @@ test("a state machine lists its executions, the newest first", async ({ page, cl
 });
 
 test("a stack made with the CLI shows the resources it made and its outputs", async ({ page, cli, browserName }) => {
-  const stack = unique("larder", browserName);
+  const stack = unique("market", browserName);
   const queue = unique("stack-inbox", browserName);
   const template = JSON.stringify({ Resources: { Inbox: { Type: "AWS::SQS::Queue", Properties: { QueueName: queue } } }, Outputs: { InboxUrl: { Value: { Ref: "Inbox" }, Description: "Where orders arrive" } } });
   expect(cli(["cloudformation", "create-stack", "--stack-name", stack, "--template-body", template]).code).toBe(0);

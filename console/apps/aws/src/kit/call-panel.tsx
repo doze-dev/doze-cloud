@@ -31,7 +31,7 @@ const SMALL_OBJECT = 100;
 
 const scalar = (x: unknown): boolean => typeof x !== "object" || x === null;
 
-/** `{ "Key": "app", "Value": "larder" }` when `v` is a flat object that fits a line; else null. */
+/** `{ "Key": "app", "Value": "market" }` when `v` is a flat object that fits a line; else null. */
 function smallObject(v: unknown): string | null {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
   const e = Object.entries(v);

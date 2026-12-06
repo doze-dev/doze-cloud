@@ -150,9 +150,9 @@ test("TypedConfirm: off until the name is typed, Esc and Cancel close it to its 
   await expect(dialog.getByTestId("blocker-Attached policies")).toContainText("1 attached policy is cleared with it");
   const submit = dialog.getByTestId("role-confirm-submit");
   await expect(submit).toBeDisabled();
-  await dialog.getByTestId("role-confirm-input").fill("larder-admi");
+  await dialog.getByTestId("role-confirm-input").fill("market-admi");
   await expect(submit).toBeDisabled();
-  await dialog.getByTestId("role-confirm-input").fill("Larder-admin");
+  await dialog.getByTestId("role-confirm-input").fill("Market-admin");
   await expect(submit).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -160,7 +160,7 @@ test("TypedConfirm: off until the name is typed, Esc and Cancel close it to its 
   await opener.click();
   // What was typed before is not kept.
   await expect(dialog.getByTestId("role-confirm-input")).toHaveValue("");
-  await dialog.getByTestId("role-confirm-input").fill("larder-admin ");
+  await dialog.getByTestId("role-confirm-input").fill("market-admin ");
   await expect(submit).toBeEnabled();
   await dialog.getByTestId("role-confirm-input").press("Enter");
   await expect(dialog).toBeHidden();
@@ -178,7 +178,7 @@ test("TypedConfirm for a key: the waiting period is part of the dialog", async (
   await page.getByTestId("open-key-delete").click();
   const d = page.getByTestId("key-confirm");
   await expect(d.getByTestId("deletion-window")).toBeVisible();
-  await d.getByTestId("key-confirm-input").fill("alias/larder-app");
+  await d.getByTestId("key-confirm-input").fill("alias/market-app");
   await expect(d.getByTestId("key-confirm-submit")).toBeEnabled();
 });
 

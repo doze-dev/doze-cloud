@@ -2,7 +2,7 @@
 import type { PutEventsAnswer, RuleItem } from "./types";
 
 export type SendForm = { bus: string; source: string; detailType: string; detail: string };
-export const emptySend = (bus: string): SendForm => ({ bus, source: "larder.orders", detailType: "OrderPlaced", detail: '{\n  "order_id": "o-20931",\n  "customer_id": "c-1187",\n  "total_cents": 4850\n}' });
+export const emptySend = (bus: string): SendForm => ({ bus, source: "market.orders", detailType: "OrderPlaced", detail: '{\n  "order_id": "o-20931",\n  "customer_id": "c-1187",\n  "total_cents": 4850\n}' });
 
 /** What is wrong with the entry, said on its field: a source, a detail type of at most 128 characters, and a detail that is a JSON object. */
 export function sendProblems(f: SendForm): { source?: string; detailType?: string; detail?: string } {

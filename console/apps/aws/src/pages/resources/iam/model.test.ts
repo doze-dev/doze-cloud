@@ -13,7 +13,7 @@ describe("words", () => {
     expect(list(["a", "b", "c"])).toBe("a, b and c");
   });
   test("a key is cut for a strip and aged in whole days", () => {
-    expect(shortKey("AKIAQ4HZLARDER7DEV2K")).toBe("AKIA...7DEV2K");
+    expect(shortKey("AKIAQ4HZMARKET7DEV2K")).toBe("AKIA...7DEV2K");
     const now = Date.UTC(2026, 10, 8, 12);
     expect(daysSince(now / 1000 - 3600, now)).toBe("0 days");
     expect(daysSince(now / 1000 - 86_400, now)).toBe("1 day");
@@ -39,11 +39,11 @@ describe("names", () => {
     expect(sameIgnoringCase("dev", ["dev"])).toEqual([]);
   });
   test("an alias is 3 to 63 of lowercase, digits and single hyphens, with a letter or digit at each end", () => {
-    expect(aliasProblem("larder-dev")).toBeNull();
+    expect(aliasProblem("market-dev")).toBeNull();
     expect(aliasProblem("ab")).toContain("3 to 63");
-    expect(aliasProblem("Larder")).toContain("lowercase");
-    expect(aliasProblem("-larder")).toContain("starts and ends");
-    expect(aliasProblem("larder-")).toContain("starts and ends");
+    expect(aliasProblem("Market")).toContain("lowercase");
+    expect(aliasProblem("-market")).toContain("starts and ends");
+    expect(aliasProblem("market-")).toContain("starts and ends");
     expect(aliasProblem("lar--der")).toContain("two hyphens");
     expect(aliasProblem("a".repeat(64))).toContain("3 to 63");
   });
@@ -65,7 +65,7 @@ describe("trust policies", () => {
   test("the sentence says who is named and what they may do", () => {
     expect(trustSentence("report-job", both, ACCOUNT)).toBe("report-job names two principals in this account, ci-bot and dev, and one action, sts:AssumeRole.");
     expect(trustSentence("lambda-exec", trust({ Service: "lambda.amazonaws.com" }), ACCOUNT)).toBe("lambda-exec names the service lambda, and one action, sts:AssumeRole.");
-    expect(trustSentence("larder-admin", trust({ AWS: `arn:aws:iam::${ACCOUNT}:root` }), ACCOUNT)).toBe(`larder-admin names the whole account ${ACCOUNT}, and one action, sts:AssumeRole.`);
+    expect(trustSentence("market-admin", trust({ AWS: `arn:aws:iam::${ACCOUNT}:root` }), ACCOUNT)).toBe(`market-admin names the whole account ${ACCOUNT}, and one action, sts:AssumeRole.`);
     expect(trustSentence("x", JSON.stringify({ Statement: [] }), ACCOUNT)).toContain("names no principal");
     expect(trustActions(both)).toEqual(["sts:AssumeRole"]);
   });
@@ -159,7 +159,7 @@ describe("the federated trust policies", () => {
     expect(providerName(oidc)).toBe("token.actions.githubusercontent.com");
     expect(providerName(saml)).toBe("okta");
     expect(audienceKey(oidc)).toBe("token.actions.githubusercontent.com:aud");
-    expect(audienceKey(`arn:aws:iam::${ACCOUNT}:oidc-provider/idp.example.com/realms/larder`)).toBe("idp.example.com/realms/larder:aud");
+    expect(audienceKey(`arn:aws:iam::${ACCOUNT}:oidc-provider/idp.example.com/realms/market`)).toBe("idp.example.com/realms/market:aud");
   });
   test("web identity trusts the provider to AssumeRoleWithWebIdentity for the audience", () => {
     const doc = JSON.parse(trustDocument({ ...blankTrust, type: "web", provider: oidc, audience: " sts.amazonaws.com " }, ACCOUNT)) as { Version: string; Statement: unknown[] };

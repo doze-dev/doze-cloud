@@ -58,7 +58,7 @@ async fn a_key_is_made_with_its_policy_and_tags_an_alias_is_added_and_the_page_r
         "CreateKey",
         json!({"KeySpec": "SYMMETRIC_DEFAULT", "KeyUsage": "ENCRYPT_DECRYPT",
             "Description": "Encrypts report-job output", "Policy": policy,
-            "Tags": [{"TagKey": "Project", "TagValue": "larder"}]}),
+            "Tags": [{"TagKey": "Project", "TagValue": "market"}]}),
     )
     .await;
     let id = made["KeyMetadata"]["KeyId"].as_str().unwrap().to_owned();
@@ -66,7 +66,7 @@ async fn a_key_is_made_with_its_policy_and_tags_an_alias_is_added_and_the_page_r
         &w,
         "kms/aliases",
         "CreateAlias",
-        json!({"AliasName": "alias/larder-reports", "TargetKeyId": id}),
+        json!({"AliasName": "alias/market-reports", "TargetKeyId": id}),
     )
     .await;
 
@@ -80,9 +80,9 @@ async fn a_key_is_made_with_its_policy_and_tags_an_alias_is_added_and_the_page_r
         .collect();
     assert_eq!(badges, ["Enabled", "Symmetric"]);
     let (_, tags) = w.get(&format!("{BASE}/kms/keys/{id}/tags")).await;
-    assert_eq!(tags["tags"], json!([{"key": "Project", "value": "larder"}]));
+    assert_eq!(tags["tags"], json!([{"key": "Project", "value": "market"}]));
     let aliases = ok(&w, "kms/aliases", "ListAliases", json!({"KeyId": id})).await;
-    assert_eq!(aliases["Aliases"][0]["AliasName"], "alias/larder-reports");
+    assert_eq!(aliases["Aliases"][0]["AliasName"], "alias/market-reports");
 
     // The policy is read and written as given.
     let got = ok(&w, "kms/keys", "GetKeyPolicy", json!({"KeyId": id})).await;
@@ -173,13 +173,13 @@ async fn a_secret_is_made_with_its_tags_and_key_versions_move_labels_and_the_pol
         &w,
         "secretsmanager/secrets",
         "CreateSecret",
-        json!({"Name": "larder/prod/search-key", "Description": "Search provider API key.",
+        json!({"Name": "market/prod/search-key", "Description": "Search provider API key.",
             "SecretString": "{\"api_key\":\"a\"}",
             "Tags": [{"Key": "app", "Value": "search-indexer"}]}),
     )
     .await;
     assert!(made["VersionId"].is_string(), "{made}");
-    let name = "larder/prod/search-key";
+    let name = "market/prod/search-key";
     let one = format!("{BASE}/secretsmanager/secrets/{}", encode(name));
     let (_, tags) = w.get(&format!("{one}/tags")).await;
     assert_eq!(
@@ -268,9 +268,9 @@ async fn a_secret_is_made_with_its_tags_and_key_versions_move_labels_and_the_pol
 async fn the_secrets_list_searches_by_name_word_and_tag_and_shows_scheduled_ones_only_when_asked() {
     let w = world("kmsetc-secrets-list", Mode::Soft, &[]);
     for (name, description, tag) in [
-        ("larder/prod/stripe-key", "Stripe live key", "payments"),
+        ("market/prod/stripe-key", "Stripe live key", "payments"),
         (
-            "larder/prod/db-credentials",
+            "market/prod/db-credentials",
             "Postgres credentials",
             "orders",
         ),
@@ -286,17 +286,17 @@ async fn the_secrets_list_searches_by_name_word_and_tag_and_shows_scheduled_ones
         .await;
     }
     let by = |q: &str| format!("{BASE}/secretsmanager/secrets?p.filter={}", encode(q));
-    let (_, by_name) = w.get(&by("name:larder/prod/")).await;
+    let (_, by_name) = w.get(&by("name:market/prod/")).await;
     assert_eq!(
         names(&by_name),
-        ["larder/prod/db-credentials", "larder/prod/stripe-key"]
+        ["market/prod/db-credentials", "market/prod/stripe-key"]
     );
-    let (_, case) = w.get(&by("name:Larder/prod/")).await;
+    let (_, case) = w.get(&by("name:Market/prod/")).await;
     assert!(names(&case).is_empty(), "the name filter is case-sensitive");
     let (_, by_tag) = w.get(&by("tag-value:payments")).await;
-    assert_eq!(names(&by_tag), ["larder/prod/stripe-key"]);
+    assert_eq!(names(&by_tag), ["market/prod/stripe-key"]);
     let (_, by_word) = w.get(&by("all:credentials")).await;
-    assert_eq!(names(&by_word), ["larder/prod/db-credentials"]);
+    assert_eq!(names(&by_word), ["market/prod/db-credentials"]);
 
     let marked = ok(
         &w,

@@ -1,12 +1,12 @@
 // The DynamoDB boards (29 of the canvas), each reached against a real doze-aws (one per browser, with its own data, seeded as the
-// boards' "larder" world with the real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR for a person to set beside
+// boards' "market" world with the real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR for a person to set beside
 // the board. The tests run in order: each leaves the world as the next board needs it.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { start, type Running, aws } from "../server";
 import { keyParam } from "../../src/pages/resources/dynamodb/item-rows";
-import { seedLarder } from "./dynamodb-seed";
+import { seedMarket } from "./dynamodb-seed";
 import { expectCopy } from "./callpanel-kit";
 import { expectCrumbsEnd } from "./crumbs-kit";
 import { advance, expect, expectNoErrorAnswers, test } from "./fixtures";
@@ -52,7 +52,7 @@ const code = (page: Page) => page.getByTestId("call-panel-code");
 test.beforeAll(async ({ browserName }) => {
   browserKind = browserName;
   server = await start(at(browserName), at(browserName) + 1);
-  seedLarder(server.endpoint);
+  seedMarket(server.endpoint);
 });
 test.afterAll(async () => {
   await server.stop();
@@ -125,7 +125,7 @@ test("dynamodb__table-create-custom and table-created: capacity, encryption and 
   await expect(page.getByTestId("section-Read/write capacity settings")).toContainText("Stored, not applied locally.");
   await expect(page.getByTestId("section-Encryption at rest")).toContainText("Owned by Amazon DynamoDB");
   await page.getByTestId("create-tags-key-0").fill("app");
-  await page.getByTestId("create-tags-value-0").fill("larder");
+  await page.getByTestId("create-tags-value-0").fill("market");
   await page.getByTestId("create-tags-add").click();
   await page.getByTestId("create-tags-key-1").fill("owner");
   await page.getByTestId("create-tags-value-1").fill("fulfilment");
@@ -268,8 +268,8 @@ test("dynamodb__table-exports and exports-none: the stream, an export to S3 and 
   await page.getByTestId("pitr-on").click();
   await expect(page.getByTestId("pitr-off")).toHaveCount(0);
   await page.getByRole("combobox", { name: "Choose a bucket" }).click();
-  await page.getByRole("option", { name: "larder-exports" }).click();
-  await expect(page.getByTestId("export-dialog-call-code")).toContainText('"S3Bucket": "larder-exports"');
+  await page.getByRole("option", { name: "market-exports" }).click();
+  await expect(page.getByTestId("export-dialog-call-code")).toContainText('"S3Bucket": "market-exports"');
   await page.getByTestId("export-dialog-save").click();
   await expect(page.getByTestId("exports-done")).toContainText("The export");
   await expect(page.getByRole("table", { name: "Exports" })).toContainText("COMPLETED");

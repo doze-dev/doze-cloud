@@ -10,7 +10,7 @@ import { Value } from "../value";
 
 const chip = "inline-flex min-w-0 max-w-full items-center gap-2 rounded-lg border bg-well px-3 py-1.5 font-mono text-[13px] text-bright outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
-/** `Used by [pick-lists, SQS queue] → [larder-app] Aliases [larder-app] [larder-queues]`: what the key encrypts, the key, its aliases. */
+/** `Used by [pick-lists, SQS queue] → [market-app] Aliases [market-app] [market-queues]`: what the key encrypts, the key, its aliases. */
 export function KeyStrip({ name, uses, aliases }: { name: string; uses: readonly Use[]; aliases: readonly string[] }) {
   if (uses.length === 0 && aliases.length === 0) return null;
   return (

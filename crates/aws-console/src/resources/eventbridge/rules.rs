@@ -102,7 +102,7 @@ pub(super) const RULES: Kind = Kind {
                 )
             },
             Input {
-                placeholder: r#"{"source": ["larder.orders"]}"#,
+                placeholder: r#"{"source": ["market.orders"]}"#,
                 ..input(
                     "EventPattern",
                     "Event pattern",

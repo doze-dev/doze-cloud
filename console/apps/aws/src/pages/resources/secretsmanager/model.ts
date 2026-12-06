@@ -18,7 +18,7 @@ export const PROPS: { value: Prop; label: string }[] = [
 ];
 export type Token = { prop: string; text: string };
 
-/** The tokens as the address keeps them (`name:larder/prod/|tag-key:app`, which ListSecrets' filters are made of). */
+/** The tokens as the address keeps them (`name:market/prod/|tag-key:app`, which ListSecrets' filters are made of). */
 export const tokensToQuery = (tokens: readonly Token[]): string => tokens.filter((t) => t.text !== "").map((t) => `${t.prop}:${t.text.replaceAll("|", " ")}`).join("|");
 export function tokensFromQuery(q: string): Token[] {
   return q.split("|").flatMap((t) => {

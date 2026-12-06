@@ -183,12 +183,12 @@ async fn a_bucket_shows_its_objects_and_a_table_its_keys() {
 #[tokio::test]
 async fn a_secret_and_a_secure_parameter_stay_hidden_until_revealed() {
     let w = world("secrets", Mode::Enforce, &[]);
-    let form = json!({"Name": "larder/prod/stripe", "SecretString": "sk_live_1", "Description": "the key"});
+    let form = json!({"Name": "market/prod/stripe", "SecretString": "sk_live_1", "Description": "the key"});
     let name = w
         .round_trip(
             "/api/v1/resources/secretsmanager/secrets",
             &form,
-            "larder/prod/stripe",
+            "market/prod/stripe",
         )
         .await;
     let one = format!("/api/v1/resources/secretsmanager/secrets/{}", encode(&name));
@@ -215,9 +215,9 @@ async fn a_secret_and_a_secure_parameter_stay_hidden_until_revealed() {
     let (status, _) = w.send("DELETE", &one, &json!({})).await;
     assert_eq!(status, 200);
 
-    let form = json!({"Name": "/larder/db", "Type": "SecureString", "Value": "hunter2"});
+    let form = json!({"Name": "/market/db", "Type": "SecureString", "Value": "hunter2"});
     let name = w
-        .round_trip("/api/v1/resources/ssm/parameters", &form, "/larder/db")
+        .round_trip("/api/v1/resources/ssm/parameters", &form, "/market/db")
         .await;
     let one = format!("/api/v1/resources/ssm/parameters/{}", encode(&name));
     let (_, detail) = w.get(&one).await;
@@ -230,7 +230,7 @@ async fn a_secret_and_a_secure_parameter_stay_hidden_until_revealed() {
         .await;
     let (_, detail) = w.get("/api/v1/resources/ssm/parameters/plain").await;
     assert_eq!(field(&detail, "Value")["value"], "visible");
-    w.delete("/api/v1/resources/ssm/parameters", "/larder/db")
+    w.delete("/api/v1/resources/ssm/parameters", "/market/db")
         .await;
 }
 

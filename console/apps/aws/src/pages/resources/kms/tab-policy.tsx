@@ -12,7 +12,7 @@ import { policySections, principalWords } from "./model";
 
 const chip = "rounded-full border bg-well px-2.5 py-0.5 font-mono text-[12.5px] text-bright";
 
-/** `[larder-admin] role`, `[lambda-exec] [report-job] roles in this account`. */
+/** `[market-admin] role`, `[lambda-exec] [report-job] roles in this account`. */
 export function Principals({ arns, suffix = "" }: { arns: readonly string[]; suffix?: string }) {
   if (arns.length === 0) return <span className="text-muted-foreground">None</span>;
   const words = arns.map(principalWords);

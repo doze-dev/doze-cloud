@@ -15,7 +15,7 @@ describe("a method's calls", () => {
     expect(methodCalls({ ...emptyMethod, kind: "lambda", proxy: false, fn: "f" }, w)[1]!.input).toMatchObject({ type: "AWS" });
   });
   test("HTTP uses the method's own verb unless told otherwise; an AWS service names its action", () => {
-    expect(methodCalls({ ...emptyMethod, kind: "http", url: "https://catalog.larder.example.com/v1/products" }, w)[1]!.input).toMatchObject({ type: "HTTP_PROXY", httpMethod: "GET" });
+    expect(methodCalls({ ...emptyMethod, kind: "http", url: "https://catalog.market.example.com/v1/products" }, w)[1]!.input).toMatchObject({ type: "HTTP_PROXY", httpMethod: "GET" });
     expect(methodCalls({ ...emptyMethod, kind: "aws", service: "sqs", action: "SendMessage", role: "gw" }, w)[1]!.input).toMatchObject({ type: "AWS", uri: "arn:aws:apigateway:us-east-1:sqs:action/SendMessage", credentials: "arn:aws:iam::111122223333:role/gw" });
   });
   test("what is wrong, first", () => {

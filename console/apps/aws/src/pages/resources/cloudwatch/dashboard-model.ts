@@ -64,7 +64,7 @@ export const titleOf = (w: Widget): string => prop<string>(w, "title") ?? (w.typ
 
 type Options = { stat?: string; period?: number; label?: string; id?: string; expression?: string; visible?: boolean };
 
-/** The queries of a metric widget's `metrics` rows (`["Larder/Orders", "OrdersPlaced", "Environment", "prod", {"stat": "Sum"}]`, `["...", "Errors"]`
+/** The queries of a metric widget's `metrics` rows (`["Market/Orders", "OrdersPlaced", "Environment", "prod", {"stat": "Sum"}]`, `["...", "Errors"]`
  * to repeat the namespace of the row above, `[{"expression": "m1/m2"}]` for math). */
 export function queriesOf(w: Widget): MetricQuery[] {
   const rows = prop<unknown[][]>(w, "metrics") ?? [];

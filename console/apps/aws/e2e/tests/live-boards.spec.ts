@@ -16,7 +16,7 @@ test("LiveA: apps on the left, the resources they called and what those are wire
   for (const app of ["fulfilment", "payments", "catalog", "report-job", "admin-cli"]) await expect(map.locator('[data-testid="map-app"]', { hasText: app })).toHaveCount(1);
   await expect(node(page, "sqs/queues/pick-lists")).toContainText("3 waiting · 2 in flight");
   await expect(node(page, "sqs/queues/pick-lists-dlq")).toContainText("1 dead letter");
-  await expect(node(page, "eventbridge/buses/larder")).toContainText("1 rule · 1 target");
+  await expect(node(page, "eventbridge/buses/market")).toContainText("1 rule · 1 target");
   await expect(node(page, "s3/buckets/product-images")).toContainText("notifies 1 target");
   // The wires: a rule's target, the redrive with its limit, a bucket's notification.
   const labels = page.getByTestId("wire-label");
@@ -39,7 +39,7 @@ test("LiveA: apps on the left, the resources they called and what those are wire
   await expect(panel.getByTestId("panel-sentence")).toHaveText("2 in flight");
   expect(Number.parseFloat(await panel.getByTestId("panel-count").evaluate((e) => getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(56);
   await expect(panel).toContainText("Fed by");
-  await expect(panel).toContainText("larder");
+  await expect(panel).toContainText("market");
   await expect(panel).toContainText("Dead letters to");
   await expect(panel).toContainText("pick-lists-dlq");
   await expect(panel).toContainText("after 5 receives");

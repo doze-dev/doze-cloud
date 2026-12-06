@@ -15,7 +15,7 @@ const server = await start(listen, listen + 1);
 const engines = { firefox, webkit, chromium };
 
 function run(args: string[]) {
-  const r = aws(server.endpoint, args, { accessKey: "AKIALARDERAPP0000001" });
+  const r = aws(server.endpoint, args, { accessKey: "AKIAMARKETAPP0000001" });
   if (r.code !== 0) console.warn(`aws ${args.join(" ")}: ${r.out}`);
   return r;
 }
@@ -41,11 +41,11 @@ try {
     run(["logs", "put-log-events", "--log-group-name", "/aws/lambda/orders-handler", "--log-stream-name", s, "--log-events", `timestamp=${Date.now()},message=START`]);
   }
   run(["kinesis", "create-stream", "--stream-name", "clickstream", "--shard-count", "2"]);
-  run(["cloudwatch", "put-metric-data", "--namespace", "Larder", "--metric-name", "OrdersPlaced", "--value", "3", "--dimensions", "env=dev"]);
+  run(["cloudwatch", "put-metric-data", "--namespace", "Market", "--metric-name", "OrdersPlaced", "--value", "3", "--dimensions", "env=dev"]);
   run(["cloudwatch", "put-metric-alarm", "--alarm-name", "orders-backlog", "--metric-name", "ApproximateNumberOfMessagesVisible", "--namespace", "AWS/SQS", "--statistic", "Maximum", "--period", "60", "--evaluation-periods", "2", "--threshold", "100", "--comparison-operator", "GreaterThanThreshold", "--dimensions", "Name=QueueName,Value=orders"]);
   run(["sqs", "create-queue", "--queue-name", "orders"]);
   run(["events", "create-event-bus", "--name", "orders"]);
-  run(["events", "put-rule", "--name", "on-order-placed", "--event-bus-name", "orders", "--event-pattern", '{"source":["larder.orders"]}']);
+  run(["events", "put-rule", "--name", "on-order-placed", "--event-bus-name", "orders", "--event-pattern", '{"source":["market.orders"]}']);
   run(["events", "put-targets", "--rule", "on-order-placed", "--event-bus-name", "orders", "--targets", `Id=queue,Arn=arn:aws:sqs:us-east-1:${acct}:orders`]);
   run(["events", "put-rule", "--name", "nightly-cleanup", "--schedule-expression", "rate(1 day)"]);
   run(["scheduler", "create-schedule", "--name", "nightly-report", "--schedule-expression", "cron(0 2 * * ? *)", "--flexible-time-window", "Mode=OFF", "--target", `Arn=arn:aws:sqs:us-east-1:${acct}:orders,RoleArn=arn:aws:iam::${acct}:role/checkout-flow`]);
@@ -56,14 +56,14 @@ try {
   run(["apigateway", "create-rest-api", "--name", "orders-api", "--description", "Orders, REST"]);
   run(["apigatewayv2", "create-api", "--name", "orders-http", "--protocol-type", "HTTP"]);
   const template = join(mkdirSafe(), "stack.json");
-  writeFileSync(template, JSON.stringify({ Description: "Larder's order pipeline", Resources: { Inbox: { Type: "AWS::SQS::Queue", Properties: { QueueName: "stack-inbox" } }, Events: { Type: "AWS::SNS::Topic", Properties: { TopicName: "stack-events" } } }, Outputs: { InboxUrl: { Value: { Ref: "Inbox" }, Description: "Where orders arrive" }, EventsArn: { Value: { Ref: "Events" }, Export: { Name: "larder-events" } } } }));
-  run(["cloudformation", "create-stack", "--stack-name", "larder-pipeline", "--template-body", `file://${template}`]);
+  writeFileSync(template, JSON.stringify({ Description: "Market's order pipeline", Resources: { Inbox: { Type: "AWS::SQS::Queue", Properties: { QueueName: "stack-inbox" } }, Events: { Type: "AWS::SNS::Topic", Properties: { TopicName: "stack-events" } } }, Outputs: { InboxUrl: { Value: { Ref: "Inbox" }, Description: "Where orders arrive" }, EventsArn: { Value: { Ref: "Events" }, Export: { Name: "market-events" } } } }));
+  run(["cloudformation", "create-stack", "--stack-name", "market-pipeline", "--template-body", `file://${template}`]);
   run(["sns", "create-topic", "--name", "order-placed"]);
   run(["s3api", "create-bucket", "--bucket", "product-images"]);
-  run(["kms", "create-key", "--description", "larder app key"]);
-  run(["kms", "create-alias", "--alias-name", "alias/larder", "--target-key-id", JSON.parse(run(["kms", "list-keys"]).out).Keys[0].KeyId]);
+  run(["kms", "create-key", "--description", "market app key"]);
+  run(["kms", "create-alias", "--alias-name", "alias/market", "--target-key-id", JSON.parse(run(["kms", "list-keys"]).out).Keys[0].KeyId]);
   // A secret with no key of its own: Secrets Manager makes the AWS managed aws/secretsmanager key.
-  run(["secretsmanager", "create-secret", "--name", "larder/db", "--secret-string", "x"]);
+  run(["secretsmanager", "create-secret", "--name", "market/db", "--secret-string", "x"]);
   await new Promise((r) => setTimeout(r, 800));
 
   async function settle(p: Page, title: string) {
@@ -105,7 +105,7 @@ try {
       await page("/resources/stepfunctions/machines/checkout", "checkout", "machine");
       await page("/resources/stepfunctions/machines", "State machines", "machines", false);
       await page("/resources/apigateway/apis", "HTTP and WebSocket APIs", "http-apis", false);
-      await page("/resources/cloudformation/stacks/larder-pipeline", "larder-pipeline", "stack");
+      await page("/resources/cloudformation/stacks/market-pipeline", "market-pipeline", "stack");
       await page("/resources/kms/keys", "Keys", "kms-keys", false);
       await page("/resources/kms/keys?all=yes", "Keys", "kms-keys-all", false);
       await page("/resources/s3/buckets", "Buckets", "buckets", false);

@@ -6,7 +6,7 @@ use super::super::{Page, Read, Verb};
 use super::pattern::{pattern_words, targets_words};
 use crate::model::{Badge, ResourceRow, Tone};
 
-/// The bus a rule is on: `larder` for `larder/order-placed`, `default` for a rule named without one.
+/// The bus a rule is on: `market` for `market/order-placed`, `default` for a rule named without one.
 fn bus_of(r: &Read<'_>) -> String {
     r.text("EventBusName")
         .unwrap_or_else(|| "default".to_owned())
@@ -25,7 +25,7 @@ fn targets(r: &Read<'_>) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// `order-placed matches events from larder.orders with detail type OrderPlaced and a total_cents above 0, and publishes it to the orders-created topic.` A pattern that names none of those, or a rule that is disabled, keeps to the plain form: `order-placed is enabled on the larder bus and sends what matches its pattern to 1 target: orders-created.`
+/// `order-placed matches events from market.orders with detail type OrderPlaced and a total_cents above 0, and publishes it to the orders-created topic.` A pattern that names none of those, or a rule that is disabled, keeps to the plain form: `order-placed is enabled on the market bus and sends what matches its pattern to 1 target: orders-created.`
 fn rule_sentence(r: &Read<'_>) -> Option<String> {
     let state = r.text("State")?;
     let on = if state == "ENABLED" {
@@ -104,7 +104,7 @@ fn enabled(r: &Read<'_>) -> bool {
     r.text("State").is_some_and(|s| s == "ENABLED")
 }
 
-/// `2 rules on larder, 1 enabled.`
+/// `2 rules on market, 1 enabled.`
 fn rules_summary(rows: &[ResourceRow]) -> Option<String> {
     if rows.is_empty() {
         return None;
@@ -153,7 +153,7 @@ fn custom(r: &Read<'_>) -> bool {
     !is_default(r)
 }
 
-/// `larder has 2 rules and 3 archives. Events sent to this bus by name reach only its rules, never the ones on default.`
+/// `market has 2 rules and 3 archives. Events sent to this bus by name reach only its rules, never the ones on default.`
 fn bus_sentence(r: &Read<'_>) -> Option<String> {
     let rules = i64::try_from(r.rows("Rules")?).ok()?;
     let mut out = format!("{} has {}", r.name, plural(rules, "rule", "rules"));

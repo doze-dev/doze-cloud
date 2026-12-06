@@ -31,7 +31,7 @@ async fn a_dashboard_is_made_listed_read_and_deleted_as_the_console() {
         &w,
         "dashboards",
         "PutDashboard",
-        json!({"DashboardName": "larder-ops", "DashboardBody": body}),
+        json!({"DashboardName": "market-ops", "DashboardBody": body}),
     )
     .await;
     assert_eq!(status, 200, "{made}");
@@ -40,18 +40,18 @@ async fn a_dashboard_is_made_listed_read_and_deleted_as_the_console() {
     let (_, list) = w.get(&format!("{BASE}/dashboards")).await;
     let rows = list["rows"].as_array().unwrap();
     assert_eq!(rows.len(), 1, "{list}");
-    assert_eq!(rows[0]["name"], "larder-ops");
+    assert_eq!(rows[0]["name"], "market-ops");
 
     // The body comes back as it was written, from the kind's own GetDashboard and on the resource's page.
     let (_, got) = op(
         &w,
         "dashboards",
         "GetDashboard",
-        json!({"DashboardName": "larder-ops"}),
+        json!({"DashboardName": "market-ops"}),
     )
     .await;
     assert_eq!(got["DashboardBody"], body);
-    let (status, detail) = w.get(&format!("{BASE}/dashboards/larder-ops")).await;
+    let (status, detail) = w.get(&format!("{BASE}/dashboards/market-ops")).await;
     assert_eq!(status, 200, "{detail}");
     assert_eq!(world::field(&detail, "Body")["value"], body);
 
@@ -90,7 +90,7 @@ async fn a_dashboard_is_made_listed_read_and_deleted_as_the_console() {
         &w,
         "dashboards",
         "DeleteDashboards",
-        json!({"DashboardNames": ["larder-ops"]}),
+        json!({"DashboardNames": ["market-ops"]}),
     )
     .await;
     assert_eq!(status, 200, "{gone}");
@@ -105,7 +105,7 @@ async fn an_alarm_is_made_read_with_its_history_and_deleted_as_the_console_and_n
         &w,
         "alarms",
         "PutMetricAlarm",
-        json!({"AlarmName": "dlq-not-empty", "Namespace": "Larder/Queues", "MetricName": "DlqMessages",
+        json!({"AlarmName": "dlq-not-empty", "Namespace": "Market/Queues", "MetricName": "DlqMessages",
             "Dimensions": [{"Name": "QueueName", "Value": "pick-lists-dlq"}], "Statistic": "Maximum", "Period": 60,
             "ComparisonOperator": "GreaterThanOrEqualToThreshold", "Threshold": 1.0, "EvaluationPeriods": 1,
             "DatapointsToAlarm": 1, "TreatMissingData": "missing"}),
@@ -120,7 +120,7 @@ async fn an_alarm_is_made_read_with_its_history_and_deleted_as_the_console_and_n
     )
     .await;
     let alarm = &seen["MetricAlarms"][0];
-    assert_eq!(alarm["Namespace"], "Larder/Queues");
+    assert_eq!(alarm["Namespace"], "Market/Queues");
     assert_eq!(alarm["StateValue"], "INSUFFICIENT_DATA");
     let (_, history) = op(
         &w,
@@ -173,7 +173,7 @@ async fn the_metrics_page_lists_by_namespace_with_the_services_own_listmetrics()
     w.app(
         "monitoring",
         "PutMetricData",
-        &json!({"Namespace": "Larder/Orders", "MetricData": [{"MetricName": "OrdersPlaced", "Value": 3.0,
+        &json!({"Namespace": "Market/Orders", "MetricData": [{"MetricName": "OrdersPlaced", "Value": 3.0,
             "Dimensions": [{"Name": "Environment", "Value": "prod"}]}]}),
     )
     .await;
@@ -181,7 +181,7 @@ async fn the_metrics_page_lists_by_namespace_with_the_services_own_listmetrics()
         &w,
         "metrics",
         "ListMetrics",
-        json!({"Namespace": "Larder/Orders"}),
+        json!({"Namespace": "Market/Orders"}),
     )
     .await;
     assert_eq!(status, 200, "{listed}");
@@ -195,12 +195,12 @@ async fn the_dashboards_page_lists_with_the_services_own_listdashboards() {
         &w,
         "dashboards",
         "PutDashboard",
-        json!({"DashboardName": "larder-api", "DashboardBody": "{}"}),
+        json!({"DashboardName": "market-api", "DashboardBody": "{}"}),
     )
     .await;
     let (status, listed) = op(&w, "dashboards", "ListDashboards", json!({})).await;
     assert_eq!(status, 200, "{listed}");
-    assert_eq!(listed["DashboardEntries"][0]["DashboardName"], "larder-api");
+    assert_eq!(listed["DashboardEntries"][0]["DashboardName"], "market-api");
     assert!(listed["DashboardEntries"][0]["LastModified"].is_number());
 }
 
@@ -211,7 +211,7 @@ async fn a_dashboards_page_lists_the_calls_that_touched_it() {
     w.app(
         "monitoring",
         "PutDashboard",
-        &json!({"DashboardName": "larder-ops", "DashboardBody": "{}"}),
+        &json!({"DashboardName": "market-ops", "DashboardBody": "{}"}),
     )
     .await;
     w.app(
@@ -223,10 +223,10 @@ async fn a_dashboards_page_lists_the_calls_that_touched_it() {
     w.app(
         "monitoring",
         "GetDashboard",
-        &json!({"DashboardName": "larder-ops"}),
+        &json!({"DashboardName": "market-ops"}),
     )
     .await;
-    let (_, detail) = w.get(&format!("{BASE}/dashboards/larder-ops")).await;
+    let (_, detail) = w.get(&format!("{BASE}/dashboards/market-ops")).await;
     let calls: Vec<(String, String)> = detail["calls"]
         .as_array()
         .unwrap()
@@ -240,7 +240,7 @@ async fn a_dashboards_page_lists_the_calls_that_touched_it() {
         .filter(|(a, _)| a == "PutDashboard" || a == "GetDashboard")
         .collect();
     assert!(
-        calls.iter().all(|(_, r)| r == "larder-ops"),
+        calls.iter().all(|(_, r)| r == "market-ops"),
         "another dashboard's call is not listed: {calls:?}"
     );
     assert!(

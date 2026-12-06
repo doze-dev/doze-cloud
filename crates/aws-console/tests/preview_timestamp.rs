@@ -24,7 +24,7 @@ async fn a_timestamp_written_as_text_is_one_word_on_the_command_line() {
         "EventSourceArn": "arn:aws:events:us-east-1:000000000000:archive/a",
         "EventStartTime": "2026-11-07T00:00:00Z",
         "EventEndTime": "2026-11-08T00:00:00Z",
-        "Destination": {"Arn": "arn:aws:events:us-east-1:000000000000:event-bus/larder"}
+        "Destination": {"Arn": "arn:aws:events:us-east-1:000000000000:event-bus/market"}
     });
     let (status, p) = w
         .send(

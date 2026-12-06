@@ -1,5 +1,5 @@
 // The usage plan boards of API Gateway (the list, create, a plan with its stages and API keys, and the empty states), each reached against a real doze-aws
-// (one per browser, seeded as the boards' "larder" world) and, in Chromium, photographed light and dark. The REST boards are apigateway-boards.spec.ts, the
+// (one per browser, seeded as the boards' "market" world) and, in Chromium, photographed light and dark. The REST boards are apigateway-boards.spec.ts, the
 // HTTP boards apigateway-boards-http.spec.ts.
 import { advance, expect, expectNoErrorAnswers, test } from "./fixtures";
 import { apiPath, begin, choose, cli, ctx, end, go, json, shot } from "./apigateway-kit";
@@ -11,14 +11,14 @@ test.afterAll(end);
 
 test("apigateway__rest-usage-plans: the plans with their throttle, quota and stages, and that doze-aws enforces them", async ({ page }) => {
   await go(page, "/resources/apigateway/usageplans", "Usage plans");
-  await expect(page.getByTestId("list-sentence")).toContainText("partners-basic covers larder-public:prod. A method that requires an API key is served only with a key from a plan like this one.");
+  await expect(page.getByTestId("list-sentence")).toContainText("partners-basic covers market-public:prod. A method that requires an API key is served only with a key from a plan like this one.");
   await expect(page.getByTestId("account-nav")).toContainText("APIs");
   const table = page.getByRole("table", { name: "Usage plans" });
   await expect(table).toContainText("partners-basic");
   await expect(table).toContainText("Partner storefronts, basic tier");
   await expect(table).toContainText("50 per second, burst 100");
   await expect(table).toContainText("10,000 per month");
-  await expect(table).toContainText("larder-public:prod");
+  await expect(table).toContainText("market-public:prod");
   await expect(page.getByText("Enforced here.")).toBeVisible();
   await expect(page.getByText("Stored, not applied locally")).toBeHidden();
   await shot(page, "rest-usage-plans");
@@ -53,9 +53,9 @@ test("apigateway__rest-usage-plan-create: a name, a throttle and a quota, the ca
 
 test("apigateway__rest-usage-plan: the plan's stages and keys, and a key added to it", async ({ page, refusals }) => {
   await go(page, apiPath("usageplans", ctx.ids.plan, "?tab=keys"), "partners-basic");
-  await expect(page.getByTestId("plan-page")).toContainText("partners-basic covers larder-public:prod, and holds 3 API keys. A method that requires an API key is served only with one of them.");
+  await expect(page.getByTestId("plan-page")).toContainText("partners-basic covers market-public:prod, and holds 3 API keys. A method that requires an API key is served only with one of them.");
   const details = page.getByTestId("plan-details");
-  await expect(details).toContainText("larder-public:prod");
+  await expect(details).toContainText("market-public:prod");
   await expect(details).toContainText("50 requests per second, burst 100");
   await expect(details).toContainText("10,000 requests per month");
   await expect(page.getByTestId("keys-count")).toHaveText("3");
@@ -100,10 +100,10 @@ test("apigateway: a stage is added to a plan and taken off it, and the plan's li
   await go(page, apiPath("usageplans", ctx.ids.trial, "?tab=stages"), "partners-trial");
   await expect(page.getByTestId("no-stages")).toContainText("covers no stage yet");
   await page.getByTestId("add-stage").click();
-  await choose(page, "stage-api", "larder-public");
+  await choose(page, "stage-api", "market-public");
   await expect(page.getByTestId("stage-pick")).toContainText("prod");
   await page.getByTestId("stage-add-submit").click();
-  await expect(page.getByRole("table", { name: "Associated stages" })).toContainText("larder-public");
+  await expect(page.getByRole("table", { name: "Associated stages" })).toContainText("market-public");
   expect(cli(["apigateway", "get-usage-plans"])).toContain('"stage": "prod"');
   await page.getByTestId("remove-prod").click();
   await page.getByTestId("plan-remove-submit").click();

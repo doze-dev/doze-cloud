@@ -1,4 +1,4 @@
-// The world the CloudWatch Logs and Kinesis boards are drawn in ("larder"), made with the real AWS CLI against a doze-aws: log groups with their
+// The world the CloudWatch Logs and Kinesis boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: log groups with their
 // retention, streams, events and metric filters, a Lambda function that is a subscription's destination, and Kinesis streams with tags, a consumer and
 // records. `bun e2e/tests/logskinesis-seed.ts http://127.0.0.1:45030 [account]` seeds a running one by hand.
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -16,7 +16,7 @@ function runner(endpoint: string): Cli {
   };
 }
 
-/** The streams of /larder/api and what each wrote lately (minutes back, the message). */
+/** The streams of /market/api and what each wrote lately (minutes back, the message). */
 const API: Record<string, [number, string][]> = {
   "payments-8c2e1": [
     [8, '{"level":"info","msg":"payment settled","order_id":"ord_91c7"}'],
@@ -31,8 +31,8 @@ const API: Record<string, [number, string][]> = {
   "search-indexer-6a2d7": [[40, '{"level":"info","msg":"index compacted"}']],
 };
 
-/** Makes the larder world. */
-export function seedLarder(endpoint: string, account: string): void {
+/** Makes the market world. */
+export function seedMarket(endpoint: string, account: string): void {
   const cli = runner(endpoint);
   const now = Date.now();
   // The function a subscription filter sends to.
@@ -41,29 +41,29 @@ export function seedLarder(endpoint: string, account: string): void {
   const zip = join(dir, "fn.zip");
   if (Bun.spawnSync(["zip", "-q", "-j", zip, join(dir, "index.py")]).exitCode !== 0) throw new Error("zip failed");
   const trust = JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }] });
-  cli(["iam", "create-role", "--role-name", "larder-fn", "--assume-role-policy-document", trust]);
+  cli(["iam", "create-role", "--role-name", "market-fn", "--assume-role-policy-document", trust]);
   for (const fn of ["send-email", "resize-product-image"]) {
-    cli(["lambda", "create-function", "--function-name", fn, "--runtime", "python3.13", "--role", `arn:aws:iam::${account}:role/larder-fn`, "--handler", "index.handler", "--timeout", "10", "--zip-file", `fileb://${zip}`]);
+    cli(["lambda", "create-function", "--function-name", fn, "--runtime", "python3.13", "--role", `arn:aws:iam::${account}:role/market-fn`, "--handler", "index.handler", "--timeout", "10", "--zip-file", `fileb://${zip}`]);
   }
 
-  for (const g of ["/aws/lambda/export-report", "/aws/lambda/resize-product-image", "/aws/lambda/send-email", "/larder/api", "/larder/scratch", "/larder/worker"]) cli(["logs", "create-log-group", "--log-group-name", g]);
+  for (const g of ["/aws/lambda/export-report", "/aws/lambda/resize-product-image", "/aws/lambda/send-email", "/market/api", "/market/scratch", "/market/worker"]) cli(["logs", "create-log-group", "--log-group-name", g]);
   cli(["logs", "put-retention-policy", "--log-group-name", "/aws/lambda/resize-product-image", "--retention-in-days", "14"]);
   cli(["logs", "put-retention-policy", "--log-group-name", "/aws/lambda/send-email", "--retention-in-days", "14"]);
-  cli(["logs", "put-retention-policy", "--log-group-name", "/larder/api", "--retention-in-days", "30"]);
+  cli(["logs", "put-retention-policy", "--log-group-name", "/market/api", "--retention-in-days", "30"]);
   for (const [stream, events] of Object.entries(API)) {
-    cli(["logs", "create-log-stream", "--log-group-name", "/larder/api", "--log-stream-name", stream]);
-    cli(["logs", "put-log-events", "--log-group-name", "/larder/api", "--log-stream-name", stream, "--log-events", JSON.stringify(events.map(([m, message]) => ({ timestamp: now - m * 60_000, message })))]);
+    cli(["logs", "create-log-stream", "--log-group-name", "/market/api", "--log-stream-name", stream]);
+    cli(["logs", "put-log-events", "--log-group-name", "/market/api", "--log-stream-name", stream, "--log-events", JSON.stringify(events.map(([m, message]) => ({ timestamp: now - m * 60_000, message })))]);
   }
   const filter = (group: string, name: string, pattern: string, ns: string, metric: string) =>
     cli(["logs", "put-metric-filter", "--log-group-name", group, "--filter-name", name, "--filter-pattern", pattern, "--metric-transformations", `metricName=${metric},metricNamespace=${ns},metricValue=1,unit=Count`]);
-  filter("/larder/api", "api-errors", '{ $.level = "error" }', "Larder/Api", "ApiErrors");
-  filter("/larder/api", "orders-placed", '{ $.msg = "order placed" }', "Larder/Orders", "OrdersPlaced");
-  filter("/aws/lambda/resize-product-image", "resize-errors", "ERROR", "Larder/Images", "ResizeErrors");
+  filter("/market/api", "api-errors", '{ $.level = "error" }', "Market/Api", "ApiErrors");
+  filter("/market/api", "orders-placed", '{ $.msg = "order placed" }', "Market/Orders", "OrdersPlaced");
+  filter("/aws/lambda/resize-product-image", "resize-errors", "ERROR", "Market/Images", "ResizeErrors");
 
   // Kinesis: clickstream (provisioned, 2 shards, 3 tags, a consumer, records), orders-feed (on demand, no tags), inventory-feed (provisioned).
   cli(["kinesis", "create-stream", "--stream-name", "clickstream", "--shard-count", "2"]);
   cli(["kinesis", "wait", "stream-exists", "--stream-name", "clickstream"]);
-  cli(["kinesis", "add-tags-to-stream", "--stream-name", "clickstream", "--tags", "stack=larder,env=dev,owner=catalog"]);
+  cli(["kinesis", "add-tags-to-stream", "--stream-name", "clickstream", "--tags", "stack=market,env=dev,owner=catalog"]);
   const arn = (JSON.parse(cli(["kinesis", "describe-stream-summary", "--stream-name", "clickstream"])) as { StreamDescriptionSummary: { StreamARN: string } }).StreamDescriptionSummary.StreamARN;
   cli(["kinesis", "register-stream-consumer", "--stream-arn", arn, "--consumer-name", "search-indexer"]);
   const events = ['{"event":"page_view","sku":"FV-TOM-V","session":"s-0a3d"}', '{"event":"add_to_cart","sku":"DA-MLK-1L","qty":2,"session":"s-0a3d"}', '{"event":"search","q":"tomatoes","session":"s-91b7"}', '{"event":"page_view","sku":"BK-SOU-500","session":"s-91b7"}', '{"event":"checkout_start","cart":"c-20371","session":"s-0a3d"}', '{"event":"page_view","sku":"FV-TOM-V","session":"s-33f0"}'];
@@ -72,12 +72,12 @@ export function seedLarder(endpoint: string, account: string): void {
   cli(["kinesis", "create-stream", "--stream-name", "orders-feed", "--stream-mode-details", "StreamMode=ON_DEMAND"]);
   cli(["kinesis", "create-stream", "--stream-name", "inventory-feed", "--shard-count", "2"]);
   cli(["iam", "create-role", "--role-name", "report-job", "--assume-role-policy-document", JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Principal: { AWS: `arn:aws:iam::${account}:root` }, Action: "sts:AssumeRole" }] })]);
-  const key = (JSON.parse(cli(["kms", "create-key", "--description", "Larder application data key"])) as { KeyMetadata: { KeyId: string } }).KeyMetadata.KeyId;
-  cli(["kms", "create-alias", "--alias-name", "alias/larder-app", "--target-key-id", key]);
+  const key = (JSON.parse(cli(["kms", "create-key", "--description", "Market application data key"])) as { KeyMetadata: { KeyId: string } }).KeyMetadata.KeyId;
+  cli(["kms", "create-alias", "--alias-name", "alias/market-app", "--target-key-id", key]);
 }
 
 if (import.meta.main) {
   const [endpoint = "http://127.0.0.1:45030", account = "111122223333"] = process.argv.slice(2);
-  seedLarder(endpoint, account);
+  seedMarket(endpoint, account);
   console.log(`seeded ${endpoint}`);
 }

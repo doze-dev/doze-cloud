@@ -1,4 +1,4 @@
-// What the Home, Connect, Live and direction boards' specs share: a real doze-aws for each browser (seeded as the boards' "larder"
+// What the Home, Connect, Live and direction boards' specs share: a real doze-aws for each browser (seeded as the boards' "market"
 // world, its apps called), the photograph of a page light and dark, and the small moves every spec makes.
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

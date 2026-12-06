@@ -1,11 +1,11 @@
-// The 35 IAM and STS boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "larder" world with the
+// The 35 IAM and STS boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "market" world with the
 // real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR for a person to set beside the board. The flows run in the order the
 // boards tell them; the deletes come after the boards they would empty, and the three "none left" lists are read from a second, empty doze-aws.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { aws, start, type Running } from "../server";
-import { seedLarder, trust, type World } from "./iam-seed";
+import { seedMarket, trust, type World } from "./iam-seed";
 import { advance, press, expect, expectNoErrorAnswers, test } from "./fixtures";
 
 const SHOTS = process.env.SHOTS_DIR ?? join(import.meta.dirname, "../../../../../shots-iam");
@@ -53,7 +53,7 @@ const policyArn = (name: string) => `arn:aws:iam::${server.account}:policy/${nam
 test.beforeAll(async ({ browserName }) => {
   browserKind = browserName;
   server = await start(at(browserName), at(browserName) + 1);
-  world = seedLarder(server.endpoint, server.account);
+  world = seedMarket(server.endpoint, server.account);
 });
 test.afterAll(async () => {
   await empty?.stop();
@@ -62,31 +62,31 @@ test.afterAll(async () => {
 
 test("iam__dashboard and iam__alias-edit: the counts, the account, and the alias form with its rule and its calls", async ({ page }) => {
   await go(page, "/resources/iam", "IAM Dashboard");
-  await expect(page.getByTestId("dashboard-sentence")).toContainText("larder-dev has 4 users, 2 groups, 4 roles and 2 customer managed policies.");
+  await expect(page.getByTestId("dashboard-sentence")).toContainText("market-dev has 4 users, 2 groups, 4 roles and 2 customer managed policies.");
   await expect(page.getByTestId("count-users-n")).toHaveText("4 in this account");
   await expect(page.getByTestId("count-policies")).toContainText("customer managed");
   await expect(page.getByTestId("count-providers")).toContainText("0 OpenID Connect and 0 SAML in this account");
-  await expect(page.getByTestId("fact-Account Alias")).toContainText("larder-dev");
+  await expect(page.getByTestId("fact-Account Alias")).toContainText("market-dev");
   await expect(page.getByTestId("alias-note")).toContainText("only one alias");
   await shot(page, "iam__dashboard");
   await page.getByTestId("alias-edit").click();
   await expect(page.getByTestId("alias-edit-dialog")).toBeVisible();
   await expect(page.locator("h1").first()).toHaveText("IAM Dashboard");
   await expect(page.getByTestId("field-alias")).toContainText("3 to 63 characters");
-  await expect(page.getByTestId("field-alias")).toContainText("overwrites larder-dev");
+  await expect(page.getByTestId("field-alias")).toContainText("overwrites market-dev");
   await shot(page, "iam__alias-edit");
   // The rule is said before any call; a valid new alias deletes the old and makes the new.
-  await page.getByTestId("alias-input").fill("Larder");
+  await page.getByTestId("alias-input").fill("Market");
   await expect(page.getByTestId("field-alias")).toContainText("only lowercase letters");
   await expect(page.getByTestId("alias-edit-dialog-save")).toBeDisabled();
-  await page.getByTestId("alias-input").fill("larder-dev-2");
+  await page.getByTestId("alias-input").fill("market-dev-2");
   await expect(page.getByTestId("alias-edit-dialog-call")).toContainText("CreateAccountAlias");
   await page.getByTestId("alias-edit-dialog-save").click();
   await expect(page.getByTestId("alias-edit-dialog")).toHaveCount(0);
-  await expect(page.getByTestId("fact-Account Alias")).toContainText("larder-dev-2");
-  expect(JSON.parse(cli(["iam", "list-account-aliases"])).AccountAliases).toEqual(["larder-dev-2"]);
-  cli(["iam", "delete-account-alias", "--account-alias", "larder-dev-2"]);
-  cli(["iam", "create-account-alias", "--account-alias", "larder-dev"]);
+  await expect(page.getByTestId("fact-Account Alias")).toContainText("market-dev-2");
+  expect(JSON.parse(cli(["iam", "list-account-aliases"])).AccountAliases).toEqual(["market-dev-2"]);
+  cli(["iam", "delete-account-alias", "--account-alias", "market-dev-2"]);
+  cli(["iam", "create-account-alias", "--account-alias", "market-dev"]);
 });
 
 test("iam__users-list and iam__user-delete: the keys by user, the sentence, and the dialog that names what goes", async ({ page, refusals }) => {
@@ -235,12 +235,12 @@ test("iam__groups-list, group-detail, group-members-none and group-create: the g
 
 test("iam__roles-list, role-detail, role-trust and role-policies-none: the roles, what each may do, and who may assume it", async ({ page }) => {
   await go(page, iam("roles"), "Roles");
-  await expect(page.getByTestId("list-sentence")).toContainText("4 roles. report-job was assumed 2 times in the last hour, each time with ci-bot's key; dispatch-role is for Step Functions; lambda-exec is for Lambda functions; larder-admin was not assumed in the Live record.");
+  await expect(page.getByTestId("list-sentence")).toContainText("4 roles. report-job was assumed 2 times in the last hour, each time with ci-bot's key; dispatch-role is for Step Functions; lambda-exec is for Lambda functions; market-admin was not assumed in the Live record.");
   await expect(page.getByRole("row", { name: /report-job AWS account: / })).toBeVisible();
   await expect(page.getByRole("row", { name: /lambda-exec AWS service: lambda/ })).toBeVisible();
-  await page.getByTestId("select-larder-admin").click();
+  await page.getByTestId("select-market-admin").click();
   await shot(page, "iam__roles-list");
-  await page.getByTestId("select-larder-admin").click();
+  await page.getByTestId("select-market-admin").click();
   await go(page, iam("roles", "report-job"), "report-job");
   await expect(page.getByTestId("detail-sentence")).toContainText("report-job was assumed 2 times in the last hour, all with ci-bot's key. Its only permission is s3:GetObject on reports/*, through report-job-readonly.");
   await expect(page.getByTestId("wired-strip")).toContainText("reports bucket");
@@ -294,7 +294,7 @@ test("iam__role-create, role-create-permissions and role-create-review: the trus
   await expect(page.getByTestId("trust-panel")).toContainText("Stored, not applied locally.");
   await shot(page, "iam__role-create");
   await page.getByTestId("trust-external").click();
-  await page.getByTestId("trust-external-id").fill("larder-ext");
+  await page.getByTestId("trust-external-id").fill("market-ext");
   await expect(page.getByTestId("trust-json")).toContainText("sts:ExternalId");
   await page.getByTestId("trust-external").click();
   await advance(page);
@@ -306,16 +306,16 @@ test("iam__role-create, role-create-permissions and role-create-review: the trus
   await shot(page, "iam__role-create-permissions");
   await advance(page);
   await expect(page.locator("h1").first()).toHaveText("Name, review, and create");
-  await page.getByTestId("role-name").fill("larder-readonly");
-  await page.getByTestId("role-description").fill("Read-only look at the larder queues and buckets.");
+  await page.getByTestId("role-name").fill("market-readonly");
+  await page.getByTestId("role-description").fill("Read-only look at the market queues and buckets.");
   await expect(page.getByTestId("field-name")).toContainText("already exist");
   await expect(page.getByTestId("review-policies")).toContainText("AmazonSQSReadOnlyAccess");
   await expect(page.getByTestId("review-trust")).toContainText("sts:AssumeRole");
   await shot(page, "iam__role-create-review");
-  expect(aws(server.endpoint, ["iam", "get-role", "--role-name", "larder-readonly"]).code).not.toBe(0);
+  expect(aws(server.endpoint, ["iam", "get-role", "--role-name", "market-readonly"]).code).not.toBe(0);
   await advance(page);
-  await expect(page.getByTestId("created-banner")).toContainText("Role larder-readonly created.");
-  const held = JSON.parse(cli(["iam", "list-attached-role-policies", "--role-name", "larder-readonly"])).AttachedPolicies.map((p: { PolicyName: string }) => p.PolicyName).sort();
+  await expect(page.getByTestId("created-banner")).toContainText("Role market-readonly created.");
+  const held = JSON.parse(cli(["iam", "list-attached-role-policies", "--role-name", "market-readonly"])).AttachedPolicies.map((p: { PolicyName: string }) => p.PolicyName).sort();
   expect(held).toEqual(["AmazonS3ReadOnlyAccess", "AmazonSQSReadOnlyAccess"]);
 });
 
@@ -378,24 +378,24 @@ test("iam__role-create: web identity and SAML federation build their trust polic
 
 test("iam__role-delete: the dialog names what is detached, and the role goes with it", async ({ page, refusals }) => {
   await go(page, iam("roles"), "Roles");
-  await page.getByTestId("select-larder-admin").click();
+  await page.getByTestId("select-market-admin").click();
   await page.getByTestId("action-delete").click();
-  await expect(page.getByTestId("delete-dialog")).toContainText("This deletes larder-admin.");
-  await expect(page.getByTestId("delete-group-Attached policies")).toContainText("1 policy will be detached. AdministratorAccess is attached to larder-admin; the policy itself stays.");
+  await expect(page.getByTestId("delete-dialog")).toContainText("This deletes market-admin.");
+  await expect(page.getByTestId("delete-group-Attached policies")).toContainText("1 policy will be detached. AdministratorAccess is attached to market-admin; the policy itself stays.");
   await expect(page.getByTestId("delete-how")).toContainText("DeleteRole answers DeleteConflict while the role still has an attached managed policy, an inline policy or an instance profile.");
-  await page.getByTestId("delete-dialog-input").fill("larder-admin");
+  await page.getByTestId("delete-dialog-input").fill("market-admin");
   await shot(page, "iam__role-delete");
-  await page.getByTestId("delete-dialog-input").fill("larder-admin");
+  await page.getByTestId("delete-dialog-input").fill("market-admin");
   await page.getByTestId("delete-dialog-submit").click();
-  await expect(page.getByTestId("deleted-banner")).toContainText("Role larder-admin deleted.");
+  await expect(page.getByTestId("deleted-banner")).toContainText("Role market-admin deleted.");
   await expectNoErrorAnswers(page, refusals);
-  await expect(page.getByTestId("select-larder-admin")).toHaveCount(0);
-  expect(aws(server.endpoint, ["iam", "get-role", "--role-name", "larder-admin"]).code).not.toBe(0);
+  await expect(page.getByTestId("select-market-admin")).toHaveCount(0);
+  expect(aws(server.endpoint, ["iam", "get-role", "--role-name", "market-admin"]).code).not.toBe(0);
 });
 
 test("iam__policies-list, policy-detail: the policies, the filter, what each is attached to, and one policy's document", async ({ page }) => {
   await go(page, iam("policies"), "Policies");
-  await expect(page.getByTestId("list-sentence")).toContainText("2 customer managed policies are attached: larder-queues-rw to the user ci-bot, report-job-readonly to the role report-job. AWS managed policies are not counted here.");
+  await expect(page.getByTestId("list-sentence")).toContainText("2 customer managed policies are attached: market-queues-rw to the user ci-bot, report-job-readonly to the role report-job. AWS managed policies are not counted here.");
   await expect(page.getByRole("row", { name: /report-job-readonly Customer managed 1 Read objects/ })).toBeVisible();
   await expect(page.getByTestId("page-line")).toHaveText("1 of 1 page, 2 policies");
   await shot(page, "iam__policies-list");
@@ -511,12 +511,12 @@ test("iam__policy-create: the Visual editor builds the same document as the JSON
 });
 
 test("sts__switch-role and sts__role-session: AssumeRole through the form, and the identity menu that holds the session", async ({ page }) => {
-  await page.goto(`${server.console}/resources/sts?account=larder-dev&roleName=report-job`);
+  await page.goto(`${server.console}/resources/sts?account=market-dev&roleName=report-job`);
   await expect(page.locator("h1").first()).toHaveText("Switch Role");
   await expect(page.getByTestId("last-assumed")).toContainText("The role report-job was last assumed at");
   await expect(page.getByTestId("last-assumed")).toContainText("ci-bot's key");
-  await expect(page.getByTestId("field-account")).toContainText("larder-dev is the alias of");
-  await expect(page.getByTestId("switch-display")).toHaveValue("report-job @ larder-dev");
+  await expect(page.getByTestId("field-account")).toContainText("market-dev is the alias of");
+  await expect(page.getByTestId("switch-display")).toHaveValue("report-job @ market-dev");
   await expect(page.getByTestId("call-panel")).toContainText("arn:aws:iam::" + server.account + ":role/report-job");
   // DurationSeconds is a number in the call, as an SDK takes it (not the form's text).
   await expect(page.getByTestId("call-panel")).toContainText('"DurationSeconds": 3600');
@@ -524,9 +524,9 @@ test("sts__switch-role and sts__role-session: AssumeRole through the form, and t
   await page.getByTestId("switch-color-green").click();
   await advance(page);
   await expect(page.getByTestId("identity-sheet")).toBeVisible();
-  await expect(page.getByTestId("identity-name")).toHaveText("report-job @ larder-dev");
+  await expect(page.getByTestId("identity-name")).toHaveText("report-job @ market-dev");
   await expect(page.getByTestId("identity-credentials")).toContainText("AWS_SESSION_TOKEN=");
-  await expect(page.getByTestId("identity-recent")).toContainText("report-job @ larder-dev");
+  await expect(page.getByTestId("identity-recent")).toContainText("report-job @ market-dev");
   await shot(page, "sts__role-session");
   // Switch back ends the session: the menu closes and the chip is the person's own again.
   await page.getByTestId("switch-back").click();
@@ -534,7 +534,7 @@ test("sts__switch-role and sts__role-session: AssumeRole through the form, and t
   await expect(page.getByTestId("chip-identity")).toContainText("Switch role");
   // A role that needs an external ID is refused before the call.
   cli(["iam", "create-role", "--role-name", "partner-role", "--assume-role-policy-document", JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Principal: { AWS: `arn:aws:iam::${server.account}:root` }, Action: "sts:AssumeRole", Condition: { StringEquals: { "sts:ExternalId": "abc" } } }] })]);
-  await page.goto(`${server.console}/resources/sts?account=larder-dev&roleName=partner-role`);
+  await page.goto(`${server.console}/resources/sts?account=market-dev&roleName=partner-role`);
   await expect(page.getByTestId("field-role")).toContainText("requires an external ID");
 });
 
@@ -545,7 +545,7 @@ test("sts__switch-role: an account with no alias is its 12-digit ID in the role'
   await expect(page.getByTestId("switch-account")).toHaveValue(server.account);
   await expect(page.getByTestId("switch-role-name")).toHaveValue("report-job");
   // The role's own link with no alias to name the account by.
-  cli(["iam", "delete-account-alias", "--account-alias", "larder-dev"]);
+  cli(["iam", "delete-account-alias", "--account-alias", "market-dev"]);
   try {
     await page.goto(`${server.console}${iam("roles", "report-job")}`);
     await expect(page.locator("h1").first()).toHaveText("report-job");
@@ -557,7 +557,7 @@ test("sts__switch-role: an account with no alias is its 12-digit ID in the role'
     await page.goto(`${server.console}/resources/sts?account=${server.account}&roleName=2024`);
     await expect(page.getByTestId("switch-role-name")).toHaveValue("2024");
   } finally {
-    cli(["iam", "create-account-alias", "--account-alias", "larder-dev"]);
+    cli(["iam", "create-account-alias", "--account-alias", "market-dev"]);
   }
 });
 

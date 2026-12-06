@@ -79,7 +79,7 @@ export function StageEdit({ kind, stage, api, onClose }: { kind: EditKind; stage
         <Toggle id="stage-access" label="Custom access logging" checked={l.access} onChange={(access) => setL({ ...l, access })} />
         {l.access && (
           <>
-            <Field label="Access log destination ARN">{(id) => <Input id={id} value={l.destination} onChange={(e) => setL({ ...l, destination: e.target.value })} placeholder="arn:aws:logs:us-east-1:…:log-group:/larder/api" className="font-mono" data-testid="stage-destination" />}</Field>
+            <Field label="Access log destination ARN">{(id) => <Input id={id} value={l.destination} onChange={(e) => setL({ ...l, destination: e.target.value })} placeholder="arn:aws:logs:us-east-1:…:log-group:/market/api" className="font-mono" data-testid="stage-destination" />}</Field>
             <Field label="Log format">{(id) => <Input id={id} value={l.format} onChange={(e) => setL({ ...l, format: e.target.value })} placeholder="$context.requestId $context.status" className="font-mono" data-testid="stage-format" />}</Field>
           </>
         )}

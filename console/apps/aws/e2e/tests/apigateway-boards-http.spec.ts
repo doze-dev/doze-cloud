@@ -1,5 +1,5 @@
 // The HTTP boards of API Gateway (the four-step create, routes, integrations, authorization, CORS, stages, and their empty states), each reached against
-// a real doze-aws (one per browser, seeded as the boards' "larder" world) and, in Chromium, photographed light and dark. The REST boards are
+// a real doze-aws (one per browser, seeded as the boards' "market" world) and, in Chromium, photographed light and dark. The REST boards are
 // apigateway-boards.spec.ts, the usage plans apigateway-boards-plans.spec.ts.
 import { advance, expect, expectNoErrorAnswers, test } from "./fixtures";
 import { apiPath, begin, choose, cli, ctx, end, go, json, pick, shot } from "./apigateway-kit";
@@ -17,8 +17,8 @@ test("apigateway__http-create (and its routes, stage and review steps): four ste
   await expect(page.getByTestId("http-wizard")).toContainText("Step 1 of 4");
   await pick(page, /Choose a function/, "export-report");
   await expect(page.getByTestId("section-integrations")).toContainText("export-report runs python3.13");
-  await page.getByTestId("api-name").fill("larder-reports");
-  await expect(page.getByTestId("section-api")).toContainText("This Region already has 2 REST APIs, larder-internal and larder-public, and 2 HTTP APIs, larder-admin and larder-hooks.");
+  await page.getByTestId("api-name").fill("market-reports");
+  await expect(page.getByTestId("section-api")).toContainText("This Region already has 2 REST APIs, market-internal and market-public, and 2 HTTP APIs, market-admin and market-hooks.");
   await expect(page.getByTestId("section-api")).toContainText("Stored, not applied locally.");
   await expect(page.getByTestId("function-region")).toContainText("us-east-1");
   // The footers are the boards': Cancel and Review and create on the first step, Previous and Next after it.
@@ -31,14 +31,14 @@ test("apigateway__http-create (and its routes, stage and review steps): four ste
   await expect(page.getByTestId("integration-2")).toContainText("Integration 2");
   await page.getByTestId("integration-kind-2").click();
   await page.getByRole("option", { name: "HTTP URI" }).click();
-  await page.getByTestId("integration-url-2").fill("https://orders.larder.example.com/{proxy}");
+  await page.getByTestId("integration-url-2").fill("https://orders.market.example.com/{proxy}");
   await next(page);
   await expect(page.locator("h1")).toHaveText("Configure routes");
   await expect(page.getByTestId("route-path")).toHaveValue("/export-report");
   await expect(page.getByTestId("section-match")).toContainText("The console names each route after its Lambda function.");
   await choose(page, "route-method-2", "POST");
   await page.getByTestId("route-path-2").fill("/orders/{proxy+}");
-  await expect(page.getByTestId("section-match")).toContainText("larder-admin already has GET /reports, POST /reports/run and ANY /orders/{proxy+}; this new API is separate.");
+  await expect(page.getByTestId("section-match")).toContainText("market-admin already has GET /reports, POST /reports/run and ANY /orders/{proxy+}; this new API is separate.");
   await expect(page.getByTestId("form-back")).toBeVisible();
   await expect(page.getByTestId("form-cancel")).toHaveCount(0);
   await expect(page.getByTestId("form-review")).toHaveCount(0);
@@ -51,7 +51,7 @@ test("apigateway__http-create (and its routes, stage and review steps): four ste
   await next(page);
   await expect(page.locator("h1")).toHaveText("Review and create");
   const summary = page.getByTestId("section-summary");
-  await expect(summary).toContainText("larder-reports");
+  await expect(summary).toContainText("market-reports");
   await expect(summary).toContainText("ANY /export-report");
   await expect(summary).toContainText("POST /orders/{proxy+}");
   const code = page.getByTestId("call-panel-code");
@@ -71,9 +71,9 @@ test("apigateway__http-create (and its routes, stage and review steps): four ste
   await next(page);
   await next(page);
   await advance(page);
-  await expect(page.getByTestId("created-banner")).toContainText("HTTP API larder-reports created.");
+  await expect(page.getByTestId("created-banner")).toContainText("HTTP API market-reports created.");
   await expect(page.locator("h1")).toHaveText("Routes");
-  const made = json<{ Items: { Name: string; ApiId: string }[] }>(["apigatewayv2", "get-apis"]).Items.find((a) => a.Name === "larder-reports")!;
+  const made = json<{ Items: { Name: string; ApiId: string }[] }>(["apigatewayv2", "get-apis"]).Items.find((a) => a.Name === "market-reports")!;
   expect(cli(["apigatewayv2", "get-routes", "--api-id", made.ApiId])).toContain("ANY /export-report");
   expect(cli(["apigatewayv2", "get-routes", "--api-id", made.ApiId])).toContain("POST /orders/{proxy+}");
   expect(json<{ Items: unknown[] }>(["apigatewayv2", "get-integrations", "--api-id", made.ApiId]).Items).toHaveLength(2);
@@ -84,7 +84,7 @@ test("apigateway__http-routes: the routes with their integration and authorizati
   await go(page, apiPath("apis", http()), "Routes");
   await expect(page.getByTestId("chip-kind")).toHaveText("HTTP");
   const sentence = page.getByTestId("list-sentence");
-  await expect(sentence).toContainText("larder-admin has 3 routes on two stages, $default and beta. Two routes run the Lambda function export-report behind the Lambda authorizer admin-request-auth; ANY /orders/{proxy+} has no integration yet.");
+  await expect(sentence).toContainText("market-admin has 3 routes on two stages, $default and beta. Two routes run the Lambda function export-report behind the Lambda authorizer admin-request-auth; ANY /orders/{proxy+} has no integration yet.");
   const table = page.getByRole("table", { name: "Routes" });
   await expect(table).toContainText("GET /reports");
   await expect(table).toContainText("CUSTOM");
@@ -102,8 +102,8 @@ test("apigateway__http-route-integration: attach an integration to a route, the 
   await go(page, apiPath("apis", http(), "?tab=integrations"), "Integrations");
   await page.getByTestId("route-key").filter({ hasText: "ANY /orders" }).click();
   await expect(page.getByTestId("attach")).toContainText("Attach an integration to ANY /orders/{proxy+}");
-  await choose(page, "attach-pick", /orders\.larder\.example\.com/);
-  await expect(page.getByTestId("attach")).toContainText("HTTP proxy to https://orders.larder.example.com/{proxy}. A {param} placeholder is filled from the request path");
+  await choose(page, "attach-pick", /orders\.market\.example\.com/);
+  await expect(page.getByTestId("attach")).toContainText("HTTP proxy to https://orders.market.example.com/{proxy}. A {param} placeholder is filled from the request path");
   const call = page.getByTestId("call-panel");
   await expect(call).toContainText("UpdateRoute");
   await expect(call).toContainText(`"routeId": "${ctx.ids.ordersRoute}"`);
@@ -154,8 +154,8 @@ test("apigateway__http-authorizer-create: a JWT authorizer is built, not refused
   await go(page, apiPath("apis", http(), "?do=create-authorizer"), "Create authorizer");
   await page.getByTestId("kind-jwt").click();
   await page.getByTestId("authorizer-name-input").fill("admin-jwt");
-  await page.getByTestId("authorizer-issuer").fill("https://idp.larder.example.com/");
-  await page.getByTestId("authorizer-audience").fill("larder-admin");
+  await page.getByTestId("authorizer-issuer").fill("https://idp.market.example.com/");
+  await page.getByTestId("authorizer-audience").fill("market-admin");
   await expect(page.getByTestId("call-panel")).toContainText('"authorizerType": "JWT"');
   await advance(page);
   await expect(page.getByTestId("authorizer-banner")).toContainText("Authorizer admin-jwt created.");
@@ -165,9 +165,9 @@ test("apigateway__http-authorizer-create: a JWT authorizer is built, not refused
 test("apigateway__http-cors: the origins, headers, methods and max age, saved with UpdateApi", async ({ page }) => {
   await go(page, apiPath("apis", http(), "?tab=cors"), "Configure CORS");
   await expect(page.getByTestId("chip-kind")).toHaveText("HTTP");
-  await expect(page.getByTestId("cors-form")).toContainText("larder-admin has GET /reports, POST /reports/run and ANY /orders/{proxy+}.");
+  await expect(page.getByTestId("cors-form")).toContainText("market-admin has GET /reports, POST /reports/run and ANY /orders/{proxy+}.");
   const add = async (id: string, values: string[]) => { for (const v of values) { await page.getByTestId(`${id}-input`).fill(v); await page.getByTestId(`${id}-add`).click(); } };
-  await add("cors-origins", ["https://admin.larder.example.com"]);
+  await add("cors-origins", ["https://admin.market.example.com"]);
   await add("cors-headers", ["authorization", "content-type"]);
   await add("cors-methods", ["GET", "POST"]);
   await add("cors-expose", ["x-api-id"]);
@@ -181,9 +181,9 @@ test("apigateway__http-cors: the origins, headers, methods and max age, saved wi
   await page.getByTestId("cors-save").click();
   await expect(page.getByTestId("cors-banner")).toContainText("CORS configuration saved.");
   const api = json<{ CorsConfiguration: { AllowOrigins: string[]; MaxAge: number } }>(["apigatewayv2", "get-api", "--api-id", http()]);
-  expect(api.CorsConfiguration).toMatchObject({ AllowOrigins: ["https://admin.larder.example.com"], MaxAge: 300 });
+  expect(api.CorsConfiguration).toMatchObject({ AllowOrigins: ["https://admin.market.example.com"], MaxAge: 300 });
   // A preflight is answered by the API itself.
-  const res = await page.request.fetch(`${ctx.server.endpoint}/_aws/execute-api/${http()}/reports`, { method: "OPTIONS", headers: { origin: "https://admin.larder.example.com", "access-control-request-method": "GET" } });
+  const res = await page.request.fetch(`${ctx.server.endpoint}/_aws/execute-api/${http()}/reports`, { method: "OPTIONS", headers: { origin: "https://admin.market.example.com", "access-control-request-method": "GET" } });
   expect(res.status()).toBe(204);
 });
 
@@ -248,7 +248,7 @@ test("apigateway__http-stages: a stage and a deployment are deleted by typing th
   await page.getByTestId("stage-name-cell").filter({ hasText: "canary" }).click();
   await page.getByTestId("delete-stage").click();
   const stage = page.getByTestId("stage-delete");
-  await expect(stage).toContainText("Delete the stage canary of larder-admin?");
+  await expect(stage).toContainText("Delete the stage canary of market-admin?");
   await expect(stage.getByTestId("stage-delete-submit")).toBeDisabled();
   await stage.getByTestId("stage-delete-input").fill("canary");
   await stage.getByTestId("stage-delete-submit").click();
@@ -265,11 +265,11 @@ test("apigateway__http-routes-none, http-integrations-none and http-stages-none:
   await shot(page, "http-routes-none");
   await go(page, apiPath("apis", ctx.ids.hooks, "?tab=integrations"), "Integrations");
   await expect(page.getByRole("heading", { name: "No integrations" })).toBeVisible();
-  await expect(page.getByTestId("http-page")).toContainText("larder-hooks has no integrations. An integration connects a route to a backend such as a Lambda function or an HTTP endpoint.");
+  await expect(page.getByTestId("http-page")).toContainText("market-hooks has no integrations. An integration connects a route to a backend such as a Lambda function or an HTTP endpoint.");
   await shot(page, "http-integrations-none");
   await go(page, apiPath("apis", ctx.ids.hooks, "?tab=stages"), "Stages");
   await expect(page.getByRole("heading", { name: "No stages" })).toBeVisible();
-  await expect(page.getByTestId("http-page")).toContainText("larder-hooks has no stage, so it cannot be invoked. A stage is a named reference to a deployment.");
+  await expect(page.getByTestId("http-page")).toContainText("market-hooks has no stage, so it cannot be invoked. A stage is a named reference to a deployment.");
   await shot(page, "http-stages-none");
 });
 
@@ -295,10 +295,10 @@ test("apigateway: a route and an integration are made on the pages, and a WebSoc
   await expect(page.getByTestId("integration-banner")).not.toContainText("Attach it to a route below");
   expect(cli(["apigatewayv2", "get-routes", "--api-id", ctx.ids.hooks])).toContain("integrations/");
   await go(page, "/resources/apigateway/restapis?do=create-websocket", "Create WebSocket API");
-  await page.getByTestId("api-name").fill("larder-live");
+  await page.getByTestId("api-name").fill("market-live");
   await expect(page.getByTestId("call-panel")).toContainText('"protocolType": "WEBSOCKET"');
   await advance(page);
-  await expect(page.getByTestId("created-banner")).toContainText("WebSocket API larder-live created.");
+  await expect(page.getByTestId("created-banner")).toContainText("WebSocket API market-live created.");
   await expect(page.getByTestId("chip-kind")).toHaveText("WebSocket");
   // It is said as it is: nothing was made but the API, a WebSocket API has no CORS, and its routes and address are its own.
   await expect(page.getByTestId("created-banner")).toContainText("The API has no route, integration or stage yet");
@@ -306,7 +306,7 @@ test("apigateway: a route and an integration are made on the pages, and a WebSoc
   await expect(page.getByTestId("chip-routes")).toBeVisible();
   await expect(page.getByTestId("chip-cors")).toHaveCount(0);
   await expect(page.getByTestId("http-page")).toContainText("A route is chosen for each message a client sends, by the API's route selection expression $request.body.action");
-  const live = json<{ Items: { Name: string; ApiId: string }[] }>(["apigatewayv2", "get-apis"]).Items.find((a) => a.Name === "larder-live")!;
+  const live = json<{ Items: { Name: string; ApiId: string }[] }>(["apigatewayv2", "get-apis"]).Items.find((a) => a.Name === "market-live")!;
   cli(["apigatewayv2", "create-stage", "--api-id", live.ApiId, "--stage-name", "prod"]);
   await go(page, apiPath("apis", live.ApiId, "?tab=stages"), "Stages");
   const details = page.getByTestId("stage-details");

@@ -194,18 +194,18 @@ async fn config_identity_and_flow_resources_are_tagged_through_their_own_calls()
 #[tokio::test]
 async fn events_workflows_alarms_and_stacks_are_tagged_through_their_own_calls() {
     let w = world("tags-c", Mode::Enforce, &[]);
-    w.app("events", "CreateEventBus", &json!({"Name": "larder"}))
+    w.app("events", "CreateEventBus", &json!({"Name": "market"}))
         .await;
-    round_trip(&w, "eventbridge/buses/larder").await;
+    round_trip(&w, "eventbridge/buses/market").await;
     w.app(
         "events",
         "PutRule",
-        &json!({"Name": "on-order", "EventBusName": "larder", "EventPattern": "{\"source\":[\"x\"]}"}),
+        &json!({"Name": "on-order", "EventBusName": "market", "EventPattern": "{\"source\":[\"x\"]}"}),
     )
     .await;
     round_trip(
         &w,
-        &format!("eventbridge/rules/{}", encode("larder/on-order")),
+        &format!("eventbridge/rules/{}", encode("market/on-order")),
     )
     .await;
     // The default bus's rules are named by themselves.
@@ -249,18 +249,18 @@ async fn events_workflows_alarms_and_stacks_are_tagged_through_their_own_calls()
     w.app(
         "cloudformation",
         "CreateStack",
-        &json!({"StackName": "larder", "TemplateBody": template.to_string(),
+        &json!({"StackName": "market", "TemplateBody": template.to_string(),
             "Parameters": [{"ParameterKey": "Env", "ParameterValue": "dev"}]}),
     )
     .await;
     for _ in 0..100 {
-        let (_, d) = w.get(&format!("{BASE}/cloudformation/stacks/larder")).await;
+        let (_, d) = w.get(&format!("{BASE}/cloudformation/stacks/market")).await;
         if d["fields"][1]["value"] == "CREATE_COMPLETE" {
             break;
         }
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     }
-    round_trip(&w, "cloudformation/stacks/larder").await;
+    round_trip(&w, "cloudformation/stacks/market").await;
 }
 
 #[tokio::test]

@@ -93,8 +93,8 @@ async fn a_secret_marked_for_deletion_offers_neither_reveal_nor_delete_but_a_way
     let name = w
         .round_trip(
             base,
-            &json!({"Name": "larder/stripe", "SecretString": "sk_live_1"}),
-            "larder/stripe",
+            &json!({"Name": "market/stripe", "SecretString": "sk_live_1"}),
+            "market/stripe",
         )
         .await;
     let one = format!("{base}/{}", encode(&name));
@@ -109,7 +109,7 @@ async fn a_secret_marked_for_deletion_offers_neither_reveal_nor_delete_but_a_way
     assert!(list["rows"].as_array().unwrap().is_empty(), "{list}");
     let (_, list) = w.get(&format!("{base}?p.deleted=yes")).await;
     let row = &list["rows"][0];
-    assert_eq!(row["name"], "larder/stripe");
+    assert_eq!(row["name"], "market/stripe");
     assert!(row["cells"][4].is_string(), "{row}");
     let (status, marked) = w.get(&one).await;
     assert_eq!(status, 200, "{marked}");
@@ -193,7 +193,7 @@ async fn an_event_pattern_a_target_transformer_and_an_open_ended_archive_read_as
     w.app(
         "events",
         "PutRule",
-        &json!({"Name": "on-order", "EventPattern": r#"{"source":["larder.orders"],"detail-type":["OrderPlaced"]}"#}),
+        &json!({"Name": "on-order", "EventPattern": r#"{"source":["market.orders"],"detail-type":["OrderPlaced"]}"#}),
     )
     .await;
     w.app("sqs", "CreateQueue", &json!({"QueueName": "inbox"}))
@@ -213,7 +213,7 @@ async fn an_event_pattern_a_target_transformer_and_an_open_ended_archive_read_as
     // The pattern: one member to a line, each short list on its line.
     assert_eq!(
         field(&rule, "Event pattern")["value"],
-        "{\n  \"source\": [\"larder.orders\"],\n  \"detail-type\": [\"OrderPlaced\"]\n}"
+        "{\n  \"source\": [\"market.orders\"],\n  \"detail-type\": [\"OrderPlaced\"]\n}"
     );
     let targets = &sub(&rule, "Targets")["rows"];
     let input_at = sub(&rule, "Targets")["columns"]

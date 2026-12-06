@@ -43,7 +43,7 @@ export function WsCreate() {
       testId="ws-create"
     >
       <FormSection title="API details" testId="section-details">
-        <Field label="API name" error={tried ? (apiNameProblem(name) ?? undefined) : undefined} hint={taken.length > 0 ? <>This Region already has a WebSocket API, {taken[0]}.</> : undefined}>{(id) => <Input id={id} value={name} onChange={(e) => { setName(e.target.value); make.reset(); }} placeholder="larder-live" className="font-mono" autoComplete="off" spellCheck={false} data-testid="api-name" />}</Field>
+        <Field label="API name" error={tried ? (apiNameProblem(name) ?? undefined) : undefined} hint={taken.length > 0 ? <>This Region already has a WebSocket API, {taken[0]}.</> : undefined}>{(id) => <Input id={id} value={name} onChange={(e) => { setName(e.target.value); make.reset(); }} placeholder="market-live" className="font-mono" autoComplete="off" spellCheck={false} data-testid="api-name" />}</Field>
         <Field label="Route selection expression" error={tried && expression.trim() === "" ? "Enter the route selection expression." : undefined} help={<>Evaluated against each message, such as <span className="font-mono">$request.body.action</span>. Its value names a route; a message that selects none goes to <span className="font-mono">$default</span>. Set at creation.</>}>{(id) => <Input id={id} value={expression} onChange={(e) => setExpression(e.target.value)} className="font-mono" autoComplete="off" spellCheck={false} data-testid="api-expression" />}</Field>
       </FormSection>
     </FormPage>

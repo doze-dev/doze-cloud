@@ -21,8 +21,8 @@ describe("lists", () => {
     expect(rolesSentence([{ name: "x", trusted: [], assumed: 2, inLastHour: 1, assumedBy: [] }])).toContain("in the Live record");
   });
   test("the policies say what each customer managed one is attached to", () => {
-    const s = policiesSentence([{ name: "report-job-readonly", attached: [{ kind: "role", name: "report-job" }] }, { name: "larder-queues-rw", attached: [{ kind: "user", name: "ci-bot" }] }], "Local");
-    expect(s).toBe("2 customer managed policies are attached: report-job-readonly to the role report-job, larder-queues-rw to the user ci-bot. AWS managed policies are not counted here.");
+    const s = policiesSentence([{ name: "report-job-readonly", attached: [{ kind: "role", name: "report-job" }] }, { name: "market-queues-rw", attached: [{ kind: "user", name: "ci-bot" }] }], "Local");
+    expect(s).toBe("2 customer managed policies are attached: report-job-readonly to the role report-job, market-queues-rw to the user ci-bot. AWS managed policies are not counted here.");
     expect(policiesSentence([{ name: "p", attached: [] }], "Local")).toContain("1 customer managed policy not attached to anything: p");
     expect(policiesSentence([], "AWS")).toContain("No AWS managed policy is attached to anything yet");
   });

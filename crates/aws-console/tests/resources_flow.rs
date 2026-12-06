@@ -19,21 +19,21 @@ use world::{encode, field, firsts, sub, world};
 #[tokio::test]
 async fn a_log_group_shows_its_streams_newest_first_and_a_missing_one_is_refused() {
     let w = world("logs", Mode::Soft, &[]);
-    let form = json!({"logGroupName": "/larder/api", "logGroupClass": "STANDARD"});
-    w.round_trip("/api/v1/resources/logs/groups", &form, "/larder/api")
+    let form = json!({"logGroupName": "/market/api", "logGroupClass": "STANDARD"});
+    w.round_trip("/api/v1/resources/logs/groups", &form, "/market/api")
         .await;
     // A group whose name the first begins with is not the first's.
     w.app(
         "logs",
         "CreateLogGroup",
-        &json!({"logGroupName": "/larder/api-v2"}),
+        &json!({"logGroupName": "/market/api-v2"}),
     )
     .await;
     for s in ["older", "newer"] {
         w.app(
             "logs",
             "CreateLogStream",
-            &json!({"logGroupName": "/larder/api", "logStreamName": s}),
+            &json!({"logGroupName": "/market/api", "logStreamName": s}),
         )
         .await;
         let now = std::time::SystemTime::now()
@@ -43,12 +43,12 @@ async fn a_log_group_shows_its_streams_newest_first_and_a_missing_one_is_refused
         w.app(
             "logs",
             "PutLogEvents",
-            &json!({"logGroupName": "/larder/api", "logStreamName": s, "logEvents": [{"timestamp": now, "message": s}]}),
+            &json!({"logGroupName": "/market/api", "logStreamName": s, "logEvents": [{"timestamp": now, "message": s}]}),
         )
         .await;
         tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     }
-    let one = format!("/api/v1/resources/logs/groups/{}", encode("/larder/api"));
+    let one = format!("/api/v1/resources/logs/groups/{}", encode("/market/api"));
     let (_, detail) = w.get(&one).await;
     // Its streams are a page of their own: the page reads them through the group.
     let (status, streams) = w
@@ -71,21 +71,21 @@ async fn a_log_group_shows_its_streams_newest_first_and_a_missing_one_is_refused
         field(&detail, "ARN")["value"]
             .as_str()
             .unwrap()
-            .ends_with(":log-group:/larder/api:*")
+            .ends_with(":log-group:/market/api:*")
             || field(&detail, "ARN")["value"]
                 .as_str()
                 .unwrap()
-                .ends_with(":log-group:/larder/api"),
+                .ends_with(":log-group:/market/api"),
         "{detail}"
     );
     let (status, missing) = w
         .get(&format!(
             "/api/v1/resources/logs/groups/{}",
-            encode("/larder")
+            encode("/market")
         ))
         .await;
     assert_eq!((status, missing["code"].as_str()), (404, Some("NOT_FOUND")));
-    w.delete("/api/v1/resources/logs/groups", "/larder/api")
+    w.delete("/api/v1/resources/logs/groups", "/market/api")
         .await;
 }
 
@@ -120,7 +120,7 @@ async fn a_stream_shows_its_shards_and_an_alarm_is_read_and_deleted() {
     w.app(
         "monitoring",
         "PutMetricData",
-        &json!({"Namespace": "Larder", "MetricData": [{"MetricName": "Orders", "Value": 1.0, "Dimensions": [{"Name": "env", "Value": "dev"}]}]}),
+        &json!({"Namespace": "Market", "MetricData": [{"MetricName": "Orders", "Value": 1.0, "Dimensions": [{"Name": "env", "Value": "dev"}]}]}),
     )
     .await;
     let (_, metrics) = w.get("/api/v1/resources/cloudwatch/metrics").await;
@@ -131,7 +131,7 @@ async fn a_stream_shows_its_shards_and_an_alarm_is_read_and_deleted() {
         .iter()
         .find(|r| r["label"] == "Orders")
         .unwrap_or_else(|| panic!("{metrics}"));
-    assert_eq!(row["cells"], json!(["Larder", "env=dev"]));
+    assert_eq!(row["cells"], json!(["Market", "env=dev"]));
 }
 
 #[tokio::test]
@@ -143,7 +143,7 @@ async fn a_rule_on_a_custom_bus_is_named_with_its_bus_and_lists_its_targets() {
         "orders",
     )
     .await;
-    let form = json!({"Name": "on-order", "EventBusName": "orders", "EventPattern": r#"{"source":["larder"]}"#, "State": "ENABLED"});
+    let form = json!({"Name": "on-order", "EventBusName": "orders", "EventPattern": r#"{"source":["market"]}"#, "State": "ENABLED"});
     let (status, made) = w
         .send("POST", "/api/v1/resources/eventbridge/rules", &form)
         .await;

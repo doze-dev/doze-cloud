@@ -8,6 +8,6 @@ describe("a place in the rail", () => {
 
   test("keeps any other name as it is", () => {
     expect(shownName("pick-lists")).toBe("pick-lists");
-    expect(shownName("/larder/prod/db/password")).toBe("/larder/prod/db/password");
+    expect(shownName("/market/prod/db/password")).toBe("/market/prod/db/password");
   });
 });

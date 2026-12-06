@@ -108,7 +108,7 @@ export function MetricFilterCreate({ group }: { group: string }) {
             <div className="grid gap-5 md:grid-cols-2">
               <div className="grid content-start gap-1.5">
                 <Field label="Metric namespace" error={tried ? (p2.namespace ?? undefined) : undefined}>
-                  {(id) => fresh || namespaces.length === 0 ? <Input id={id} value={f.namespace} onChange={(e) => set({ namespace: e.target.value })} placeholder="Larder/Payments" autoComplete="off" spellCheck={false} className="font-mono" data-testid="mf-namespace" /> : (
+                  {(id) => fresh || namespaces.length === 0 ? <Input id={id} value={f.namespace} onChange={(e) => set({ namespace: e.target.value })} placeholder="Market/Payments" autoComplete="off" spellCheck={false} className="font-mono" data-testid="mf-namespace" /> : (
                     <Select value={f.namespace} onValueChange={(v) => set({ namespace: v })}><SelectTrigger id={id} className="w-full bg-card" data-testid="mf-namespace-select"><SelectValue placeholder="Choose a namespace" /></SelectTrigger><SelectContent>{namespaces.map((n) => <SelectItem key={n} value={n}>{n}</SelectItem>)}</SelectContent></Select>
                   )}
                 </Field>

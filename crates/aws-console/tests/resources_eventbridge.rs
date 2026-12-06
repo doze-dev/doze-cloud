@@ -41,22 +41,22 @@ async fn a_rule_is_made_with_its_tags_and_targets_and_a_bus_with_its_settings_by
         .send(
             "POST",
             &op("buses", "CreateEventBus"),
-            &json!({"Name": "larder", "Description": "the stack", "KmsKeyIdentifier": "alias/app",
+            &json!({"Name": "market", "Description": "the stack", "KmsKeyIdentifier": "alias/app",
                 "Tags": [{"Key": "Environment", "Value": "dev"}]}),
         )
         .await;
     assert_eq!(status, 200, "{bus}");
-    let (_, detail) = w.get(&format!("{BASE}/buses/larder")).await;
+    let (_, detail) = w.get(&format!("{BASE}/buses/market")).await;
     assert_eq!(field(&detail, "KMS key")["value"], "alias/app");
     assert_eq!(detail["tags"], true);
-    let (_, tags) = w.get(&format!("{BASE}/buses/larder/tags")).await;
+    let (_, tags) = w.get(&format!("{BASE}/buses/market/tags")).await;
     assert_eq!(tags["tags"][0]["key"], "Environment");
     // The archive of a bus is its own call, after the bus exists.
     let (status, archive) = w
         .send(
             "POST",
             &op("buses", "CreateArchive"),
-            &json!({"ArchiveName": "larder-all", "EventSourceArn": bus["EventBusArn"]}),
+            &json!({"ArchiveName": "market-all", "EventSourceArn": bus["EventBusArn"]}),
         )
         .await;
     assert_eq!(status, 200, "{archive}");
@@ -65,7 +65,7 @@ async fn a_rule_is_made_with_its_tags_and_targets_and_a_bus_with_its_settings_by
         .send(
             "POST",
             &op("rules", "PutRule"),
-            &json!({"Name": "on-order", "EventBusName": "larder", "EventPattern": r#"{"source":["larder.orders"]}"#,
+            &json!({"Name": "on-order", "EventBusName": "market", "EventPattern": r#"{"source":["market.orders"]}"#,
                 "State": "ENABLED", "Tags": [{"Key": "Team", "Value": "checkout"}]}),
         )
         .await;
@@ -74,7 +74,7 @@ async fn a_rule_is_made_with_its_tags_and_targets_and_a_bus_with_its_settings_by
         .send(
             "POST",
             &op("rules", "PutTargets"),
-            &json!({"Rule": "on-order", "EventBusName": "larder", "Targets": [{"Id": "inbox", "Arn": SQS,
+            &json!({"Rule": "on-order", "EventBusName": "market", "Targets": [{"Id": "inbox", "Arn": SQS,
                 "RetryPolicy": {"MaximumRetryAttempts": 3, "MaximumEventAgeInSeconds": 600}}]}),
         )
         .await;
@@ -87,7 +87,7 @@ async fn a_rule_is_made_with_its_tags_and_targets_and_a_bus_with_its_settings_by
         .send(
             "POST",
             &op("rules", "ListTargetsByRule"),
-            &json!({"Rule": "on-order", "EventBusName": "larder"}),
+            &json!({"Rule": "on-order", "EventBusName": "market"}),
         )
         .await;
     assert_eq!(
@@ -95,21 +95,21 @@ async fn a_rule_is_made_with_its_tags_and_targets_and_a_bus_with_its_settings_by
         3
     );
     // Disable and enable are the kind's.
-    let one = format!("{BASE}/rules/{}", encode("larder/on-order"));
-    let off = json!({"Name": "on-order", "EventBusName": "larder"});
+    let one = format!("{BASE}/rules/{}", encode("market/on-order"));
+    let off = json!({"Name": "on-order", "EventBusName": "market"});
     let (status, _) = w.send("POST", &op("rules", "DisableRule"), &off).await;
     assert_eq!(status, 200);
     let (_, rule) = w.get(&one).await;
     assert_eq!(texts(&rule, "badges"), ["Disabled"]);
     assert_eq!(texts(&rule, "verbs"), ["enable", "delete"]);
     // The pattern is tested against a sample event without a rule.
-    let event = json!({"id": "1", "account": "000000000000", "source": "larder.orders", "time": "2026-11-08T08:13:41Z",
+    let event = json!({"id": "1", "account": "000000000000", "source": "market.orders", "time": "2026-11-08T08:13:41Z",
         "region": "us-east-1", "resources": [], "detail-type": "OrderPlaced", "detail": {}});
     let (status, tested) = w
         .send(
             "POST",
             &op("rules", "TestEventPattern"),
-            &json!({"EventPattern": r#"{"source":["larder.orders"]}"#, "Event": event.to_string()}),
+            &json!({"EventPattern": r#"{"source":["market.orders"]}"#, "Event": event.to_string()}),
         )
         .await;
     assert_eq!((status, &tested["Result"]), (200, &json!(true)), "{tested}");
@@ -118,7 +118,7 @@ async fn a_rule_is_made_with_its_tags_and_targets_and_a_bus_with_its_settings_by
         .send(
             "POST",
             &op("rules", "DeleteEventBus"),
-            &json!({"Name": "larder"}),
+            &json!({"Name": "market"}),
         )
         .await;
     assert_eq!(
@@ -130,9 +130,9 @@ async fn a_rule_is_made_with_its_tags_and_targets_and_a_bus_with_its_settings_by
 #[tokio::test]
 async fn a_rule_a_bus_and_an_archive_say_what_they_do() {
     let w = world("eb-says", Mode::Soft, &[]);
-    w.app("events", "CreateEventBus", &json!({"Name": "larder"}))
+    w.app("events", "CreateEventBus", &json!({"Name": "market"}))
         .await;
-    w.app("events", "PutRule", &json!({"Name": "on-order", "EventBusName": "larder", "EventPattern": r#"{"source":["a"]}"#}))
+    w.app("events", "PutRule", &json!({"Name": "on-order", "EventBusName": "market", "EventPattern": r#"{"source":["a"]}"#}))
         .await;
     w.app(
         "events",
@@ -141,21 +141,21 @@ async fn a_rule_a_bus_and_an_archive_say_what_they_do() {
     )
     .await;
     let (_, bare) = w
-        .get(&format!("{BASE}/rules/{}", encode("larder/on-order")))
+        .get(&format!("{BASE}/rules/{}", encode("market/on-order")))
         .await;
     assert_eq!(
         bare["sentence"],
-        "on-order is enabled on the larder bus and matches events by its pattern. It has no target yet, so it does nothing."
+        "on-order is enabled on the market bus and matches events by its pattern. It has no target yet, so it does nothing."
     );
     assert_eq!(texts(&bare, "verbs"), ["disable", "delete"]);
     w.app(
         "events",
         "PutTargets",
-        &json!({"Rule": "on-order", "EventBusName": "larder", "Targets": [{"Id": "t", "Arn": SQS}]}),
+        &json!({"Rule": "on-order", "EventBusName": "market", "Targets": [{"Id": "t", "Arn": SQS}]}),
     )
     .await;
     let (_, fed) = w
-        .get(&format!("{BASE}/rules/{}", encode("larder/on-order")))
+        .get(&format!("{BASE}/rules/{}", encode("market/on-order")))
         .await;
     assert_eq!(
         fed["sentence"],
@@ -170,17 +170,17 @@ async fn a_rule_a_bus_and_an_archive_say_what_they_do() {
         "{tick}"
     );
     // A bus counts its rules and its archives, and a custom one says what names reach it.
-    let arn = "arn:aws:events:us-east-1:000000000000:event-bus/larder";
+    let arn = "arn:aws:events:us-east-1:000000000000:event-bus/market";
     w.app(
         "events",
         "CreateArchive",
         &json!({"ArchiveName": "all", "EventSourceArn": arn, "RetentionDays": 30}),
     )
     .await;
-    let (_, bus) = w.get(&format!("{BASE}/buses/larder")).await;
+    let (_, bus) = w.get(&format!("{BASE}/buses/market")).await;
     assert_eq!(
         bus["sentence"],
-        "larder has 1 rule and 1 archive. Events sent to this bus by name reach only its rules, never the ones on default."
+        "market has 1 rule and 1 archive. Events sent to this bus by name reach only its rules, never the ones on default."
     );
     assert_eq!(texts(&bus, "badges"), ["Custom event bus"]);
     assert_eq!(texts(&bus, "verbs"), ["send", "delete"]);
@@ -191,7 +191,7 @@ async fn a_rule_a_bus_and_an_archive_say_what_they_do() {
     let (_, archive) = w.get(&format!("{BASE}/archives/all")).await;
     assert_eq!(
         archive["sentence"],
-        "all keeps every event from the larder bus for 30 days and holds 0 events."
+        "all keeps every event from the market bus for 30 days and holds 0 events."
     );
     // An archive is replayed from its page, and deleted.
     assert_eq!(texts(&archive, "verbs"), ["replay", "delete"]);
@@ -260,14 +260,14 @@ async fn replays_and_api_destinations_are_kinds_with_pages_of_their_own() {
 #[tokio::test]
 async fn events_put_on_a_bus_are_among_its_recent_calls() {
     let w = world("eb-calls", Mode::Soft, &[]);
-    w.app("events", "CreateEventBus", &json!({"Name": "larder"}))
+    w.app("events", "CreateEventBus", &json!({"Name": "market"}))
         .await;
-    for bus in ["larder", "default"] {
+    for bus in ["market", "default"] {
         let (status, put) = w
             .send(
                 "POST",
                 &op("buses", "PutEvents"),
-                &json!({"Entries": [{"EventBusName": bus, "Source": "larder.orders", "DetailType": "OrderPlaced", "Detail": "{}"}]}),
+                &json!({"Entries": [{"EventBusName": bus, "Source": "market.orders", "DetailType": "OrderPlaced", "Detail": "{}"}]}),
             )
             .await;
         assert_eq!(
@@ -283,8 +283,8 @@ async fn events_put_on_a_bus_are_among_its_recent_calls() {
         &json!({"Entries": [{"Source": "a", "DetailType": "b", "Detail": "{}"}]}),
     )
     .await;
-    let (_, larder) = w.get(&format!("{BASE}/buses/larder")).await;
-    let calls: Vec<String> = larder["calls"]
+    let (_, market) = w.get(&format!("{BASE}/buses/market")).await;
+    let calls: Vec<String> = market["calls"]
         .as_array()
         .unwrap()
         .iter()

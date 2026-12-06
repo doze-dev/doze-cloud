@@ -2,10 +2,10 @@ import { expect, test } from "bun:test";
 import { unflatten } from "./wire-json";
 
 test("a map's entries and a list's members come out nested", () => {
-  expect(unflatten({ Name: "t", "Attributes.entry.1.key": "DisplayName", "Attributes.entry.1.value": "x", "Attributes.entry.2.key": "FifoTopic", "Attributes.entry.2.value": "true", "Tags.member.1.Key": "stack", "Tags.member.1.Value": "larder", "Tags.member.2.Key": "app", "Tags.member.2.Value": "fulfilment" })).toEqual({
+  expect(unflatten({ Name: "t", "Attributes.entry.1.key": "DisplayName", "Attributes.entry.1.value": "x", "Attributes.entry.2.key": "FifoTopic", "Attributes.entry.2.value": "true", "Tags.member.1.Key": "stack", "Tags.member.1.Value": "market", "Tags.member.2.Key": "app", "Tags.member.2.Value": "fulfilment" })).toEqual({
     Name: "t",
     Attributes: { DisplayName: "x", FifoTopic: "true" },
-    Tags: [{ Key: "stack", Value: "larder" }, { Key: "app", Value: "fulfilment" }],
+    Tags: [{ Key: "stack", Value: "market" }, { Key: "app", Value: "fulfilment" }],
   });
 });
 

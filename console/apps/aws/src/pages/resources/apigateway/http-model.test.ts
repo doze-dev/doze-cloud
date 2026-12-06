@@ -6,7 +6,7 @@ const c = { region: "us-east-1", account: "111122223333" };
 describe("an integration", () => {
   test("a Lambda function is AWS_PROXY with the payload version, an HTTP endpoint HTTP_PROXY", () => {
     expect(integrationInput("q8m", { ...emptyIntegration, fn: "export-report" }, c)).toEqual({ ApiId: "q8m", integrationType: "AWS_PROXY", integrationUri: "arn:aws:lambda:us-east-1:111122223333:function:export-report", payloadFormatVersion: "2.0" });
-    expect(integrationInput("q8m", { ...emptyIntegration, kind: "http", url: "https://orders.larder.example.com/{proxy}" }, c)).toMatchObject({ integrationType: "HTTP_PROXY", integrationMethod: "ANY", payloadFormatVersion: "1.0" });
+    expect(integrationInput("q8m", { ...emptyIntegration, kind: "http", url: "https://orders.market.example.com/{proxy}" }, c)).toMatchObject({ integrationType: "HTTP_PROXY", integrationMethod: "ANY", payloadFormatVersion: "1.0" });
   });
 });
 
@@ -25,17 +25,17 @@ describe("a route", () => {
 
 describe("the wizard", () => {
   test("four calls, the route named after the function, an automatic $default stage (the board's)", () => {
-    const w = { ...emptyWizard, name: "larder-reports", backends: [{ ...emptyBackend(), integration: { ...emptyIntegration, fn: "export-report" } }] };
+    const w = { ...emptyWizard, name: "market-reports", backends: [{ ...emptyBackend(), integration: { ...emptyIntegration, fn: "export-report" } }] };
     const calls = wizardCalls(w, c);
     expect(calls.map((x) => x.operation)).toEqual(["CreateApi", "CreateIntegration", "CreateRoute", "CreateStage"]);
-    expect(calls[0]!.input).toEqual({ name: "larder-reports", protocolType: "HTTP" });
+    expect(calls[0]!.input).toEqual({ name: "market-reports", protocolType: "HTTP" });
     expect(calls[2]!.input).toEqual({ ApiId: "<API ID>", routeKey: "ANY /export-report", target: "integrations/<integration ID>" });
     expect(calls[3]!.input).toEqual({ ApiId: "<API ID>", stageName: "$default", autoDeploy: true });
     expect(defaultPath(w.backends[0]!.integration)).toBe("/export-report");
     expect(wizardCalls(w, c, { api: "a1", integrations: ["i1"] })[2]!.input).toMatchObject({ ApiId: "a1", target: "integrations/i1" });
   });
   test("more than one integration: each with its own route, the stage last", () => {
-    const w = { ...emptyWizard, name: "larder-reports", backends: [{ ...emptyBackend(), integration: { ...emptyIntegration, fn: "export-report" } }, { ...emptyBackend(), method: "POST", path: "/hooks", integration: { ...emptyIntegration, kind: "http" as const, url: "https://orders.example.com/{proxy}" } }] };
+    const w = { ...emptyWizard, name: "market-reports", backends: [{ ...emptyBackend(), integration: { ...emptyIntegration, fn: "export-report" } }, { ...emptyBackend(), method: "POST", path: "/hooks", integration: { ...emptyIntegration, kind: "http" as const, url: "https://orders.example.com/{proxy}" } }] };
     const calls = wizardCalls(w, c, { api: "a1", integrations: ["i1", "i2"] });
     expect(calls.map((x) => x.operation)).toEqual(["CreateApi", "CreateIntegration", "CreateRoute", "CreateIntegration", "CreateRoute", "CreateStage"]);
     expect(calls[2]!.input).toEqual({ ApiId: "a1", routeKey: "ANY /export-report", target: "integrations/i1" });
@@ -59,8 +59,8 @@ describe("the wizard", () => {
 
 describe("CORS", () => {
   test("the configuration leaves out the lists the form leaves empty, and says allowCredentials", () => {
-    const f = { ...corsOf(undefined), origins: ["https://admin.larder.example.com"], methods: ["GET", "POST"], maxAge: "300" };
-    expect(corsConfiguration(f)).toEqual({ allowOrigins: ["https://admin.larder.example.com"], allowMethods: ["GET", "POST"], maxAge: 300, allowCredentials: false });
+    const f = { ...corsOf(undefined), origins: ["https://admin.market.example.com"], methods: ["GET", "POST"], maxAge: "300" };
+    expect(corsConfiguration(f)).toEqual({ allowOrigins: ["https://admin.market.example.com"], allowMethods: ["GET", "POST"], maxAge: 300, allowCredentials: false });
   });
   test("reads what the API has, and refuses what AWS refuses", () => {
     expect(corsOf({ corsConfiguration: { allowOrigins: ["*"], maxAge: 5 } })).toMatchObject({ origins: ["*"], maxAge: "5" });

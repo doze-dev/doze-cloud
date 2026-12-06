@@ -1,4 +1,4 @@
-// The 37 Lambda boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "larder" world
+// The 37 Lambda boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "market" world
 // with the real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR for a person to set beside the board.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -7,7 +7,7 @@ import { start, type Running, aws } from "../server";
 import { expectCopy } from "./callpanel-kit";
 import { expectCrumbsEnd } from "./crumbs-kit";
 import { advance, expect, expectNoErrorAnswers, test, pickFrom } from "./fixtures";
-import { invoke, seedLarder, zipOf } from "./lambda-seed";
+import { invoke, seedMarket, zipOf } from "./lambda-seed";
 
 const SHOTS = process.env.SHOTS_DIR ?? join(import.meta.dirname, "../../../../../shots-lambda");
 const BASE = Number(process.env.E2E_BASE_PORT ?? 44940);
@@ -53,7 +53,7 @@ const choose = async (page: Page, combobox: string, option: string | RegExp) => 
 test.beforeAll(async ({ browserName }) => {
   browserKind = browserName;
   server = await start(at(browserName), at(browserName) + 1);
-  seedLarder(server.endpoint, server.account);
+  seedMarket(server.endpoint, server.account);
 });
 test.afterAll(async () => {
   await server.stop();
@@ -124,7 +124,7 @@ test("lambda__function-code: the code, its explorer, the environment, the runtim
   await expect(page.getByTestId("code-env").locator("dt")).toHaveText(["LOG_LEVEL", "MAIL_FROM", "SMTP_HOST"]);
   await expect(page.getByTestId("runtime-settings")).toContainText("lambda_function.lambda_handler");
   await expect(page.getByTestId("runtime-settings")).toContainText("x86_64");
-  await expect(page.getByTestId("layers-none")).toContainText("send-email does not use a layer. larder-shared version 3 is the newest in this account.");
+  await expect(page.getByTestId("layers-none")).toContainText("send-email does not use a layer. market-shared version 3 is the newest in this account.");
   await expect(page.getByTestId("code-deploy")).toBeDisabled();
   await expect(page.getByTestId("recent-calls")).toBeVisible();
   await shot(page, "lambda__function-code");
@@ -284,9 +284,9 @@ test("lambda__function-config and lambda__config-edit: the general settings, and
 test("lambda__function-env, lambda__env-edit and lambda__env-none: the variables, the form with its rules, and a function with none", async ({ page }) => {
   await go(page, fn("send-email", "?tab=configuration&p=env"), "send-email");
   await expect(page.getByTestId("env-key")).toHaveText(["LOG_LEVEL", "MAIL_FROM", "SMTP_HOST"]);
-  await expect(page.getByTestId("env-value")).toHaveText(["INFO", "alerts@larder.dev", "smtp.larder.dev"]);
+  await expect(page.getByTestId("env-value")).toHaveText(["INFO", "alerts@market.dev", "smtp.market.dev"]);
   await expect(page.getByTestId("env-teach")).toContainText("locked when you publish");
-  await expect(page.getByTestId("env-teach")).toContainText("Keep secrets in Secrets Manager, such as larder/prod/stripe-key, rather than here.");
+  await expect(page.getByTestId("env-teach")).toContainText("Keep secrets in Secrets Manager, such as market/prod/stripe-key, rather than here.");
   await shot(page, "lambda__function-env");
   await page.getByTestId("env-edit").click();
   await expect(page.locator("h1").first()).toHaveText("Edit environment variables");
@@ -510,7 +510,7 @@ test("lambda__function-url, lambda__url-create and lambda__function-url-created:
   await expect(page.locator("h1").first()).toHaveText("Create function URL");
   await expect(page.getByTestId("auth-AWS_IAM")).toBeChecked();
   await page.getByTestId("url-cors").click();
-  await page.getByTestId("url-origins").fill("https://admin.larder.dev");
+  await page.getByTestId("url-origins").fill("https://admin.market.dev");
   await page.getByTestId("url-methods").fill("POST");
   await page.getByTestId("url-headers").fill("content-type");
   await page.getByTestId("url-max-age").fill("5");
@@ -518,7 +518,7 @@ test("lambda__function-url, lambda__url-create and lambda__function-url-created:
   await expect(page.getByTestId("url-form")).toContainText("An AWS_IAM URL needs a SigV4 signature for lambda, as on AWS; a request with no signature gets 403 Forbidden.");
   await expect(page.getByTestId("url-form")).not.toContainText("served unsigned");
   await expect(code(page)).toContainText('"AllowOrigins": [');
-  await expect(code(page)).toContainText('"https://admin.larder.dev"');
+  await expect(code(page)).toContainText('"https://admin.market.dev"');
   await expect(code(page)).toContainText('"MaxAge": 5');
   await expect(page.getByTestId("call-panel").getByText("No Qualifier, so the URL is for $LATEST.")).toBeVisible();
   await shot(page, "lambda__url-create");
@@ -528,7 +528,7 @@ test("lambda__function-url, lambda__url-create and lambda__function-url-created:
   const card = page.getByTestId("url-card");
   await expect(card).toContainText("AWS_IAM");
   await expect(card).toContainText("$LATEST, the unpublished version");
-  await expect(card).toContainText("https://admin.larder.dev");
+  await expect(card).toContainText("https://admin.market.dev");
   await expect(card).toContainText("5 seconds");
   await expect(card).toContainText(`${server.endpoint}/_aws/lambda-url/us-east-1/`);
   await expect(page.getByTestId("url-teach")).toContainText("Once you create a function URL, its URL endpoint never changes.");
@@ -663,10 +663,10 @@ test("lambda__function-code: an edit is deployed with the files it did not touch
 
 test("lambda__layers-list: the account's layers and whether a function uses one", async ({ page }) => {
   await go(page, "/resources/lambda/layers", "Layers");
-  await expect(page.getByTestId("list-sentence")).toHaveText("1 layer here, larder-shared, with 3 versions. No function uses it yet.");
+  await expect(page.getByTestId("list-sentence")).toHaveText("1 layer here, market-shared, with 3 versions. No function uses it yet.");
   const row = page.getByRole("table", { name: "Layers" }).locator("tr[data-row]");
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText("larder-shared");
+  await expect(row).toContainText("market-shared");
   await expect(row).toContainText("Logging and mail helpers");
   await expect(row).toContainText("python3.13, nodejs22.x");
   await expect(row).toContainText("x86_64");
@@ -675,7 +675,7 @@ test("lambda__layers-list: the account's layers and whether a function uses one"
   await expectCrumbsEnd(page, ["Event Functions", "Layers"]);
   await shot(page, "lambda__layers-list");
   // The layer's own page writes its date as the app does and its lists as words, not as JSON.
-  await go(page, "/resources/lambda/layers/larder-shared", "larder-shared");
+  await go(page, "/resources/lambda/layers/market-shared", "market-shared");
   await expect(page.getByTestId("field-Created")).toHaveText(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC$/);
   await expect(page.getByTestId("field-Compatible runtimes")).toHaveText("python3.13, nodejs22.x");
   await expect(page.getByTestId("field-Compatible architectures")).toHaveText("x86_64");
@@ -686,16 +686,16 @@ test("lambda__layer-add: a layer of this account and one of its versions, set on
   await page.getByTestId("layer-add").click();
   await expect(page.locator("h1").first()).toHaveText("Add a layer");
   await expect(page.getByTestId("layer-aws-off")).toContainText("Not available in doze-aws: AWS-managed extension layers are hosted by AWS.");
-  await expect(page.getByTestId("field-layer")).toContainText("larder-shared is the only layer in this account.");
+  await expect(page.getByTestId("field-layer")).toContainText("market-shared is the only layer in this account.");
   await expect(page.getByTestId("layer-version")).toContainText("3");
-  await expect(page.getByTestId("field-version")).toContainText("Version 3 is the newest of larder-shared.");
-  await expect(code(page)).toContainText(`"arn:aws:lambda:us-east-1:${server.account}:layer:larder-shared:3"`);
+  await expect(page.getByTestId("field-version")).toContainText("Version 3 is the newest of market-shared.");
+  await expect(code(page)).toContainText(`"arn:aws:lambda:us-east-1:${server.account}:layer:market-shared:3"`);
   await expect(code(page)).toContainText('"Layers": [');
   await expect(page.getByTestId("layer-limits")).toContainText("up to five layers");
   await shot(page, "lambda__layer-add");
   await advance(page);
   await expect(page.getByTestId("done-banner")).toContainText("Layer added.");
-  await expect(page.getByTestId("layers-list")).toContainText("larder-shared");
+  await expect(page.getByTestId("layers-list")).toContainText("market-shared");
   await expect(page.getByTestId("layers-list")).toContainText("version 3");
   // A function that uses a layer says so in the list of layers.
   await go(page, "/resources/lambda/layers", "Layers");
@@ -704,8 +704,8 @@ test("lambda__layer-add: a layer of this account and one of its versions, set on
 
 test("lambda__layer-create: a name, a .zip, its compatibility, and the call", async ({ page }) => {
   await go(page, "/resources/lambda/layers?create=yes", "Create layer");
-  await page.getByTestId("layer-name").fill("larder-shared");
-  await expect(page.getByTestId("field-name")).toContainText("Publishing under the name larder-shared again would make version 4.");
+  await page.getByTestId("layer-name").fill("market-shared");
+  await expect(page.getByTestId("field-name")).toContainText("Publishing under the name market-shared again would make version 4.");
   await page.getByTestId("layer-name").fill("mail-templates");
   await page.getByTestId("layer-description").fill("HTML and text templates for outgoing mail");
   // "Upload a .zip file" is said once (the radio), not again over the button.
@@ -740,7 +740,7 @@ test("lambda__layers-none: the empty list once every layer version is deleted", 
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByTestId("deleted-banner")).toContainText("mail-templates was deleted.");
   await expectNoErrorAnswers(page, refusals);
-  for (const v of ["1", "2", "3"]) cli(["lambda", "delete-layer-version", "--layer-name", "larder-shared", "--version-number", v]);
+  for (const v of ["1", "2", "3"]) cli(["lambda", "delete-layer-version", "--layer-name", "market-shared", "--version-number", v]);
   await go(page, "/resources/lambda/layers", "Layers");
   await expect(page.getByTestId("list-empty")).toContainText("No layers");
   await expect(page.getByTestId("list-empty")).toContainText("A layer packages libraries or data that functions share.");

@@ -68,7 +68,7 @@ export function StepConfigure({ f, set, show, taken, openPolicy, setOpenPolicy }
     <>
       <FormSection title="Secret name and description" testId="section-name">
         <Field label="Secret name" error={show || f.name !== "" ? (problem ?? undefined) : undefined} help={<><b>1 to 512</b> characters: letters, digits and /_+=.@-. Don&apos;t end the name with a hyphen and six characters, because Secrets Manager adds a hyphen and six random characters to the ARN and a partial-ARN search could confuse the two.{taken.length > 0 && <> Existing secrets: {taken.slice(0, 4).join(", ")}{taken.length > 4 ? ` and ${taken.length - 4} more` : ""}.</>}</>} testId="field-name">
-          {(id) => <Input id={id} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="larder/prod/search-key" autoComplete="off" spellCheck={false} className="max-w-xl bg-card font-mono" data-testid="secret-name" />}
+          {(id) => <Input id={id} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="market/prod/search-key" autoComplete="off" spellCheck={false} className="max-w-xl bg-card font-mono" data-testid="secret-name" />}
         </Field>
         <Field label="Description" optional error={f.description.length > 2048 ? "A description is at most 2,048 characters." : undefined} help="Up to 2,048 characters.">
           {(id) => <Textarea id={id} value={f.description} onChange={(e) => set({ description: e.target.value })} rows={2} className="bg-card" data-testid="secret-description" />}

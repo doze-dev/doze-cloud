@@ -21,7 +21,7 @@ export const purgedSentence = (name: string, available: number, inFlight: number
 /** What flows into a queue (the rest of its Wired to strip flows out of it). */
 export const UPSTREAM = ["Fed by", "Queues that use it"];
 
-/** A chip's words, as the board sets them: `payment-settled rule, bus larder`, `alias/larder-app key`. */
+/** A chip's words, as the board sets them: `payment-settled rule, bus market`, `alias/market-app key`. */
 export const chipWords = (w: Pick<Wired, "label" | "to">): string => (w.label === "Fed by" ? ruleWords(w.to.name) : w.label === "KMS key" ? `${w.to.name} key` : w.to.name);
 const ruleWords = (n: string): string => (n.includes("/") ? `${n.slice(n.indexOf("/") + 1)} rule, bus ${n.slice(0, n.indexOf("/"))}` : `${n} rule`);
 

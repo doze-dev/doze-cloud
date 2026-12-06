@@ -6,16 +6,16 @@ import { blankSecret, cadenceOf, cadenceProblem, dayOf, expressionOf, durationPr
 
 const col = (title: string): ColumnSpec => ({ title, format: "text", badge: null });
 const COLUMNS = ["Description", "Rotation", "Last changed", "Last retrieved", "Marked for deletion", "Encryption key"].map(col);
-const row = (name: string, rotation: string, deleted: string | null = null): ResourceRow => ({ name, label: name, id: name, cells: ["d", rotation, null, null, deleted, "alias/larder-app"], link: null });
+const row = (name: string, rotation: string, deleted: string | null = null): ResourceRow => ({ name, label: name, id: name, cells: ["d", rotation, null, null, deleted, "alias/market-app"], link: null });
 
 describe("the list", () => {
   test("search tokens go to the address and back, and what is not a token is dropped", () => {
-    const tokens = [{ prop: "name" as const, text: "larder/prod/" }, { prop: "tag-key" as const, text: "app" }];
-    expect(tokensToQuery(tokens)).toBe("name:larder/prod/|tag-key:app");
-    expect(tokensFromQuery("name:larder/prod/|tag-key:app")).toEqual(tokens);
+    const tokens = [{ prop: "name" as const, text: "market/prod/" }, { prop: "tag-key" as const, text: "app" }];
+    expect(tokensToQuery(tokens)).toBe("name:market/prod/|tag-key:app");
+    expect(tokensFromQuery("name:market/prod/|tag-key:app")).toEqual(tokens);
     expect(tokensFromQuery("nope:x|name:|justtext")).toEqual([]);
     expect(tokensToQuery([{ prop: "all", text: "a|b" }])).toBe("all:a b");
-    expect(tokenWords(tokens[0]!)).toBe("Name: larder/prod/");
+    expect(tokenWords(tokens[0]!)).toBe("Name: market/prod/");
   });
   test("the sentence counts the secrets and what some of them have", () => {
     const rows = secretRows([row("a", "On"), row("b", "Off", "1"), row("c", "Off")], COLUMNS);
@@ -75,17 +75,17 @@ describe("the wizard", () => {
     expect(nameProblem("", [])).toBe("Enter a name.");
     expect(nameProblem("has space", [])).toMatch(/letters/);
     expect(nameProblem("a", ["a"])).toMatch(/already exists/);
-    expect(nameProblem("larder/prod/x", ["a"])).toBeNull();
+    expect(nameProblem("market/prod/x", ["a"])).toBeNull();
   });
   test("Store makes CreateSecret, then the policy and the rotation when there are some, the value masked for the preview", () => {
-    const f = { ...blankSecret(), name: "larder/prod/search-key", description: "Search provider API key.", pairs: [newRow("api_key", "x")], key: "alias/larder-app", tags: [newRow("app", "search-indexer")] };
+    const f = { ...blankSecret(), name: "market/prod/search-key", description: "Search provider API key.", pairs: [newRow("api_key", "x")], key: "alias/market-app", tags: [newRow("app", "search-indexer")] };
     const calls = secretCalls(f, { masked: true });
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.input).toEqual({ Name: "larder/prod/search-key", Description: "Search provider API key.", SecretString: "(masked)", KmsKeyId: "alias/larder-app", Tags: [{ Key: "app", Value: "search-indexer" }] });
+    expect(calls[0]!.input).toEqual({ Name: "market/prod/search-key", Description: "Search provider API key.", SecretString: "(masked)", KmsKeyId: "alias/market-app", Tags: [{ Key: "app", Value: "search-indexer" }] });
     expect(secretValue(f)).toBe('{"api_key":"x"}');
     const more = secretCalls({ ...f, policy: "{}", rotate: true, fn: "arn:aws:lambda:us-east-1:1:function:rot", duration: "3h" }, { masked: false });
     expect(more.map((c) => c.operation)).toEqual(["CreateSecret", "PutResourcePolicy", "RotateSecret"]);
-    expect(more[2]!.input).toEqual({ SecretId: "larder/prod/search-key", RotationLambdaARN: "arn:aws:lambda:us-east-1:1:function:rot", RotationRules: { ScheduleExpression: "rate(30 days)", Duration: "3h" }, RotateImmediately: false });
+    expect(more[2]!.input).toEqual({ SecretId: "market/prod/search-key", RotationLambdaARN: "arn:aws:lambda:us-east-1:1:function:rot", RotationRules: { ScheduleExpression: "rate(30 days)", Duration: "3h" }, RotateImmediately: false });
     expect(secretValue({ ...f, mode: "text", text: "plain" })).toBe("plain");
   });
 });

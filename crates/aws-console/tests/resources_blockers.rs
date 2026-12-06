@@ -26,25 +26,25 @@ async fn an_event_bus_and_a_rule_are_cleared_of_their_rules_and_targets() {
     let w = world("blockers-events", Mode::Enforce, &[]);
     w.app("sqs", "CreateQueue", &json!({"QueueName": "inbox"}))
         .await;
-    w.app("events", "CreateEventBus", &json!({"Name": "larder"}))
+    w.app("events", "CreateEventBus", &json!({"Name": "market"}))
         .await;
     for rule in ["a", "b"] {
         w.app(
             "events",
             "PutRule",
-            &json!({"Name": rule, "EventBusName": "larder", "EventPattern": "{\"source\":[\"x\"]}"}),
+            &json!({"Name": rule, "EventBusName": "market", "EventPattern": "{\"source\":[\"x\"]}"}),
         )
         .await;
         w.app(
             "events",
             "PutTargets",
-            &json!({"Rule": rule, "EventBusName": "larder", "Targets": [
+            &json!({"Rule": rule, "EventBusName": "market", "Targets": [
                 {"Id": "t1", "Arn": "arn:aws:sqs:us-east-1:000000000000:inbox"},
                 {"Id": "t2", "Arn": "arn:aws:sqs:us-east-1:000000000000:inbox"}]}),
         )
         .await;
     }
-    let rule = format!("{BASE}/eventbridge/rules/{}", encode("larder/a"));
+    let rule = format!("{BASE}/eventbridge/rules/{}", encode("market/a"));
     let (_, b) = w.get(&format!("{rule}/blockers")).await;
     assert_eq!(titles(&b), ["Targets"]);
     assert_eq!(names(&b, "Targets"), ["t1", "t2"]);
@@ -57,14 +57,14 @@ async fn an_event_bus_and_a_rule_are_cleared_of_their_rules_and_targets() {
     assert_eq!(done["cleared"], json!(["Removed 2 targets"]));
     // The bus: its remaining rule, and that rule's targets, go before it.
     let (_, b) = w
-        .get(&format!("{BASE}/eventbridge/buses/larder/blockers"))
+        .get(&format!("{BASE}/eventbridge/buses/market/blockers"))
         .await;
     assert_eq!(titles(&b), ["Rules"]);
     assert_eq!(names(&b, "Rules"), ["b"]);
     let (status, done) = w
         .send(
             "DELETE",
-            &format!("{BASE}/eventbridge/buses/larder?clear=yes"),
+            &format!("{BASE}/eventbridge/buses/market?clear=yes"),
             &json!({}),
         )
         .await;
@@ -79,7 +79,7 @@ async fn an_event_bus_and_a_rule_are_cleared_of_their_rules_and_targets() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|r| r["name"] == "larder"),
+            .any(|r| r["name"] == "market"),
         "{buses}"
     );
 }
@@ -159,11 +159,11 @@ async fn a_stack_says_what_its_template_retains_and_a_kind_with_nothing_in_the_w
     w.app(
         "cloudformation",
         "CreateStack",
-        &json!({"StackName": "larder", "TemplateBody": template.to_string()}),
+        &json!({"StackName": "market", "TemplateBody": template.to_string()}),
     )
     .await;
     let (status, b) = w
-        .get(&format!("{BASE}/cloudformation/stacks/larder/blockers"))
+        .get(&format!("{BASE}/cloudformation/stacks/market/blockers"))
         .await;
     assert_eq!(status, 200, "{b}");
     assert_eq!(b["blockers"], json!([]));
@@ -171,7 +171,7 @@ async fn a_stack_says_what_its_template_retains_and_a_kind_with_nothing_in_the_w
         b["kept"],
         json!(["Data (AWS::SQS::Queue) is retained: its DeletionPolicy is Retain."])
     );
-    assert_eq!(b["words"], "larder");
+    assert_eq!(b["words"], "market");
     // A queue has nothing in the way; a kind the console cannot delete has no blockers to read.
     w.app("sqs", "CreateQueue", &json!({"QueueName": "q"}))
         .await;

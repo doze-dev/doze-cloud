@@ -96,7 +96,7 @@ export function UrlCreate(p: FormProps) {
         {cors && (
           <>
             <Field label={<>AllowOrigins <span className="font-normal text-muted-foreground">Optional</span></>} help="Use * to allow every origin. Sent as the Access-Control-Allow-Origin header." testId="field-origins">
-              {(id) => <Input id={id} value={u.origins} onChange={(e) => set({ origins: e.target.value })} placeholder="https://admin.larder.dev" autoComplete="off" spellCheck={false} className="font-mono" data-testid="url-origins" />}
+              {(id) => <Input id={id} value={u.origins} onChange={(e) => set({ origins: e.target.value })} placeholder="https://admin.market.dev" autoComplete="off" spellCheck={false} className="font-mono" data-testid="url-origins" />}
             </Field>
             <Field label={<>AllowMethods <span className="font-normal text-muted-foreground">Optional</span></>} help="For example GET, POST, DELETE, or *." testId="field-methods">
               {(id) => <Input id={id} value={u.methods} onChange={(e) => set({ methods: e.target.value })} autoComplete="off" spellCheck={false} className="max-w-[16rem] font-mono" data-testid="url-methods" />}

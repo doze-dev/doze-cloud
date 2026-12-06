@@ -18,8 +18,8 @@ test("a subscription waiting for its endpoint is named by what tells it apart", 
   expect(s).toMatchObject({ pending: true, topic: "alerts", protocol: "http", endpoint: "http://127.0.0.1:9000/in", id: null });
   expect(shortId(s.id)).toBe("PendingConfirmation");
   expect(pendingWhy("email")).toBe("Stored: doze-aws sends no email");
-  const t = topicSubRow({ cells: ["PendingConfirmation", "email", "ops@larder.example"], link: { name: "pending|arn:aws:sns:us-east-1:1:alerts|email|ops@larder.example" } }, "arn:aws:sns:us-east-1:1:alerts");
-  expect(t).toMatchObject({ pending: true, protocol: "email", endpoint: "ops@larder.example" });
+  const t = topicSubRow({ cells: ["PendingConfirmation", "email", "ops@market.example"], link: { name: "pending|arn:aws:sns:us-east-1:1:alerts|email|ops@market.example" } }, "arn:aws:sns:us-east-1:1:alerts");
+  expect(t).toMatchObject({ pending: true, protocol: "email", endpoint: "ops@market.example" });
 });
 
 test("five of the nine protocols are off here, and each says why", () => {
@@ -32,5 +32,5 @@ test("five of the nine protocols are off here, and each says why", () => {
 
 test("the palette names a subscription by its topic and what tells it apart, not by its ARN", () => {
   expect(subscriptionLabel("arn:aws:sns:us-east-1:111122223333:orders-created:5f2a91c4-9a47-4c05-b6e1-7d0f2a58c931")).toBe("orders-created · 5f2a91c4…");
-  expect(subscriptionLabel("pending|arn:aws:sns:us-east-1:1:alerts|email|ops@larder.example")).toBe("alerts · email ops@larder.example");
+  expect(subscriptionLabel("pending|arn:aws:sns:us-east-1:1:alerts|email|ops@market.example")).toBe("alerts · email ops@market.example");
 });

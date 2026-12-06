@@ -5,7 +5,7 @@ const SERVICES: Record<string, string> = { "events.amazonaws.com": "EventBridge"
 
 const list = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
-/** `arn:aws:events:us-east-1:1:rule/larder/payment-settled` as `the rule payment-settled`; a topic, queue or bucket likewise. */
+/** `arn:aws:events:us-east-1:1:rule/market/payment-settled` as `the rule payment-settled`; a topic, queue or bucket likewise. */
 export function sourceWords(arn: string): string {
   const m = /^arn:aws[^:]*:([a-z0-9-]+):[^:]*:[^:]*:(.+)$/.exec(arn);
   if (!m) return arn;

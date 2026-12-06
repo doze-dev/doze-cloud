@@ -38,7 +38,7 @@ export function HttpCors({ id, api }: { id: string; api: HttpApi }) {
           <section className="grid gap-6 rounded-[var(--radius-card)] border bg-card p-6 lg:p-7" aria-label="CORS configuration">
             <h2 className="text-[19px] leading-7 font-semibold text-bright">CORS configuration</h2>
             <Field label="Access-Control-Allow-Origin" help={<>An origin, <span className="font-mono">*</span> for any origin, or a prefix such as <span className="font-mono">https://*</span>.</>}>
-              {() => <ListEditor values={f.origins} onChange={(origins) => set({ origins })} placeholder="https://admin.larder.example.com" label="Allowed origin" testId="cors-origins" />}
+              {() => <ListEditor values={f.origins} onChange={(origins) => set({ origins })} placeholder="https://admin.market.example.com" label="Allowed origin" testId="cors-origins" />}
             </Field>
             <Field label="Access-Control-Allow-Headers">{() => <ListEditor values={f.headers} onChange={(headers) => set({ headers })} placeholder="authorization" label="Allowed header" testId="cors-headers" />}</Field>
             <Field label="Access-Control-Allow-Methods" help={<>Methods the browser may use. {api.name} has {keys.length === 0 ? "no route yet" : <span className="font-mono">{list(keys)}</span>}.</>}>

@@ -110,7 +110,7 @@ export function MethodCreate({ api, apiName, resource, crumbs, onClose }: { api:
         {f.kind === "http" && (
           <>
             <Field label="Endpoint URL" error={tried && problem?.startsWith("Enter the endpoint") ? problem : undefined} help="A {param} placeholder is filled from the request path.">
-              {(id) => <Input id={id} value={f.url} onChange={(e) => set({ url: e.target.value })} placeholder="https://catalog.larder.example.com/v1/products" className="font-mono" autoComplete="off" spellCheck={false} data-testid="method-url" />}
+              {(id) => <Input id={id} value={f.url} onChange={(e) => set({ url: e.target.value })} placeholder="https://catalog.market.example.com/v1/products" className="font-mono" autoComplete="off" spellCheck={false} data-testid="method-url" />}
             </Field>
             <Field label="HTTP method" hint="The verb the endpoint is called with; the method's own when left as it is.">
               {(id) => (

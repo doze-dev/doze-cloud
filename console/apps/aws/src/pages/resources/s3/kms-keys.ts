@@ -20,7 +20,7 @@ export function whyNot(cells: readonly (string | null)[]): string | null {
 }
 
 /** `keys`: the key rows (name = key ID); `aliases`: the alias rows (name = `alias/x`, first cell = its key's ID). A key with an alias is
- * chosen by the alias's ARN (`arn:aws:kms:us-east-1:111122223333:alias/larder-app`), one without by its own ARN. */
+ * chosen by the alias's ARN (`arn:aws:kms:us-east-1:111122223333:alias/market-app`), one without by its own ARN. */
 export function kmsKeys(keys: readonly ResourceRow[], aliases: readonly ResourceRow[], region: string, account: string): KmsKeys {
   const out: KmsKeys = { usable: [], unusable: [] };
   for (const k of keys) {
@@ -40,7 +40,7 @@ export function kmsKeys(keys: readonly ResourceRow[], aliases: readonly Resource
   return out;
 }
 
-/** `Only a symmetric encryption key in the bucket's Region can be used, and the console lists the first 100. alias/larder-app qualifies; alias/larder-signing is RSA_2048 for signing, so S3 cannot use it.` */
+/** `Only a symmetric encryption key in the bucket's Region can be used, and the console lists the first 100. alias/market-app qualifies; alias/market-signing is RSA_2048 for signing, so S3 cannot use it.` */
 export function kmsHint(k: KmsKeys): string {
   const head = "Only a symmetric encryption key in the bucket's Region can be used, and the console lists the first 100.";
   const yes = k.usable.slice(0, 3).map((u) => u.label);

@@ -1,4 +1,4 @@
-// The world the SQS boards are drawn in ("larder"), made with the real AWS CLI against a doze-aws: seven queues (one FIFO, one
+// The world the SQS boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: seven queues (one FIFO, one
 // dead-letter queue with a message, one with tags, a KMS key and an access policy), two SNS topics, a bus with the rule that
 // feeds pick-lists, and Lambda functions to poll with. `bun e2e/tests/sqs-seed.ts http://127.0.0.1:44500 [account]` seeds a
 // running one by hand.
@@ -31,21 +31,21 @@ export const rulePolicy = (account: string) =>
         Principal: { Service: "events.amazonaws.com" },
         Action: "sqs:SendMessage",
         Resource: arn(account, "pick-lists"),
-        Condition: { ArnEquals: { "aws:SourceArn": `arn:aws:events:us-east-1:${account}:rule/larder/payment-settled` } },
+        Condition: { ArnEquals: { "aws:SourceArn": `arn:aws:events:us-east-1:${account}:rule/market/payment-settled` } },
       },
     ],
   });
 
-/** Makes the larder world; the account is the one the doze-aws serves. */
-export function seedLarder(endpoint: string, account: string): void {
+/** Makes the market world; the account is the one the doze-aws serves. */
+export function seedMarket(endpoint: string, account: string): void {
   const cli = runner(endpoint);
   const url = (n: string) => queueUrl(endpoint, account, n);
   const key = (JSON.parse(cli(["kms", "create-key"])) as { KeyMetadata: { KeyId: string } }).KeyMetadata.KeyId;
-  cli(["kms", "create-alias", "--alias-name", "alias/larder-app", "--target-key-id", key]);
+  cli(["kms", "create-alias", "--alias-name", "alias/market-app", "--target-key-id", key]);
 
   cli(["sqs", "create-queue", "--queue-name", "pick-lists-dlq", "--attributes", JSON.stringify({ MessageRetentionPeriod: "1209600" })]);
   const redrive = JSON.stringify({ deadLetterTargetArn: arn(account, "pick-lists-dlq"), maxReceiveCount: 5 });
-  cli(["sqs", "create-queue", "--queue-name", "pick-lists", "--attributes", JSON.stringify({ RedrivePolicy: redrive, KmsMasterKeyId: "alias/larder-app", KmsDataKeyReusePeriodSeconds: "300", Policy: rulePolicy(account) }), "--tags", "app=fulfilment,env=dev,stack=larder"]);
+  cli(["sqs", "create-queue", "--queue-name", "pick-lists", "--attributes", JSON.stringify({ RedrivePolicy: redrive, KmsMasterKeyId: "alias/market-app", KmsDataKeyReusePeriodSeconds: "300", Policy: rulePolicy(account) }), "--tags", "app=fulfilment,env=dev,stack=market"]);
   for (const n of ["analytics-queue", "inventory-queue", "invoice-queue"]) cli(["sqs", "create-queue", "--queue-name", n]);
   cli(["sqs", "create-queue", "--queue-name", "email-outbox"]);
   cli(["sqs", "create-queue", "--queue-name", "orders-events.fifo", "--attributes", JSON.stringify({ FifoQueue: "true", ContentBasedDeduplication: "true" })]);
@@ -71,9 +71,9 @@ export function seedLarder(endpoint: string, account: string): void {
   for (const n of ["invoice-queue", "inventory-queue", "analytics-queue"]) cli(["sns", "subscribe", "--topic-arn", created, "--protocol", "sqs", "--notification-endpoint", arn(account, n)]);
 
   // EventBridge: the rule that feeds pick-lists.
-  cli(["events", "create-event-bus", "--name", "larder"]);
-  cli(["events", "put-rule", "--name", "payment-settled", "--event-bus-name", "larder", "--event-pattern", JSON.stringify({ source: ["larder.pay"] })]);
-  cli(["events", "put-targets", "--rule", "payment-settled", "--event-bus-name", "larder", "--targets", `Id=1,Arn=${arn(account, "pick-lists")}`]);
+  cli(["events", "create-event-bus", "--name", "market"]);
+  cli(["events", "put-rule", "--name", "payment-settled", "--event-bus-name", "market", "--event-pattern", JSON.stringify({ source: ["market.pay"] })]);
+  cli(["events", "put-targets", "--rule", "payment-settled", "--event-bus-name", "market", "--targets", `Id=1,Arn=${arn(account, "pick-lists")}`]);
 
   // Lambda: three functions, send-email with a ten-second timeout, the others longer than a 30-second queue allows.
   const dir = mkdtempSync(join(tmpdir(), "sqs-seed-"));
@@ -81,15 +81,15 @@ export function seedLarder(endpoint: string, account: string): void {
   const zip = join(dir, "fn.zip");
   const made = Bun.spawnSync(["zip", "-q", "-j", zip, join(dir, "index.py")]);
   if (made.exitCode !== 0) throw new Error("zip failed");
-  cli(["iam", "create-role", "--role-name", "larder-fn", "--assume-role-policy-document", JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }] })]);
+  cli(["iam", "create-role", "--role-name", "market-fn", "--assume-role-policy-document", JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }] })]);
   for (const [name, timeout] of [["send-email", "10"], ["resize-product-image", "60"], ["export-report", "120"]] as const) {
-    cli(["lambda", "create-function", "--function-name", name, "--runtime", "python3.12", "--role", `arn:aws:iam::${account}:role/larder-fn`, "--handler", "index.handler", "--timeout", timeout, "--zip-file", `fileb://${zip}`]);
+    cli(["lambda", "create-function", "--function-name", name, "--runtime", "python3.12", "--role", `arn:aws:iam::${account}:role/market-fn`, "--handler", "index.handler", "--timeout", timeout, "--zip-file", `fileb://${zip}`]);
   }
 }
 
 if (import.meta.main) {
   const [endpoint = "http://127.0.0.1:44500", account = "123456789012"] = process.argv.slice(2);
-  seedLarder(endpoint, account);
+  seedMarket(endpoint, account);
   console.log(`seeded ${endpoint}`);
 }
 

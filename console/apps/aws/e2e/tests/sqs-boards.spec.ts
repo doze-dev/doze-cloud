@@ -1,10 +1,10 @@
-// The 34 SQS boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "larder" world
+// The 34 SQS boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "market" world
 // with the real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR for a person to set beside the board.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { start, type Running, aws } from "../server";
-import { deadLettered, queueUrl, seedLarder } from "./sqs-seed";
+import { deadLettered, queueUrl, seedMarket } from "./sqs-seed";
 import { expectCopy } from "./callpanel-kit";
 import { advance, expect, expectNoErrorAnswers, test } from "./fixtures";
 import { expectCrumbsEnd } from "./crumbs-kit";
@@ -50,7 +50,7 @@ const go = async (page: Page, path: string, title: string | RegExp) => {
 test.beforeAll(async ({ browserName }) => {
   browserKind = browserName;
   server = await start(at(browserName), at(browserName) + 1);
-  seedLarder(server.endpoint, server.account);
+  seedMarket(server.endpoint, server.account);
 });
 test.afterAll(async () => {
   await server.stop();
@@ -143,13 +143,13 @@ test("sqs__queue-create-fifo and sqs__queue-created: a FIFO queue with its own s
   await page.getByTestId("form-tags-add").click();
   await expect(page.getByTestId("section-tags").getByRole("button", { name: "Remove" })).toHaveCount(1);
   await page.getByTestId("form-tags-key-0").fill("stack");
-  await page.getByTestId("form-tags-value-0").fill("larder");
+  await page.getByTestId("form-tags-value-0").fill("market");
   await page.getByTestId("form-tags-add").click();
   await page.getByTestId("form-tags-key-1").fill("app");
   await page.getByTestId("form-tags-value-1").fill("fulfilment");
   await expect(page.getByTestId("call-panel-code")).toContainText('"FifoQueue": "true"');
   await expect(page.getByTestId("call-panel-code")).toContainText('"ContentBasedDeduplication": "true"');
-  await expect(page.getByTestId("call-panel-code")).toContainText('"stack": "larder"');
+  await expect(page.getByTestId("call-panel-code")).toContainText('"stack": "market"');
   await expect(page.getByText("FIFO throughput limit is validated and returned; nothing is throttled.")).toBeVisible();
   // No FIFO queue is a dead-letter queue yet: the note says there is no good target.
   await expect(page.getByTestId("section-dlq")).toContainText("none is a dead-letter queue yet, so there is no good target. Create one first; SQS does not create it for you.");
@@ -166,9 +166,9 @@ test("sqs__queue-create-fifo and sqs__queue-created: a FIFO queue with its own s
 test("sqs__queue-detail: the sentence, what the queue is wired to, its verbs, details and the dead-letter queue", async ({ page }) => {
   await go(page, "/resources/sqs/queues/pick-lists", "pick-lists");
   await expect(page.getByTestId("detail-sentence")).toContainText("pick-lists has 2 messages waiting and 1 in flight. A message received more than 5 times moves to pick-lists-dlq, which holds 1 now.");
-  await expect(page.getByTestId("wired-strip")).toContainText("payment-settled rule, bus larder");
+  await expect(page.getByTestId("wired-strip")).toContainText("payment-settled rule, bus market");
   await expect(page.getByTestId("wired-strip")).toContainText("pick-lists-dlq");
-  await expect(page.getByTestId("wired-strip")).toContainText("alias/larder-app key");
+  await expect(page.getByTestId("wired-strip")).toContainText("alias/market-app key");
   await expect(page.getByTestId("wired-self")).toHaveText("pick-lists");
   for (const verb of ["edit", "delete", "purge", "messages"]) await expect(page.getByTestId(`verb-${verb}`)).toBeVisible();
   // The verbs are outlined buttons as drawn: Edit with a pencil, Delete in red with a bin, Purge plain.
@@ -204,7 +204,7 @@ test("sqs__queue-access-policy and sqs__queue-encryption: what the policy lets i
   await page.goto(`${server.console}/resources/sqs/queues/pick-lists?tab=encryption`);
   await expect(page.getByTestId("sse-state")).toContainText("Enabled");
   await expect(page.getByTestId("sse-state")).toContainText("AWS Key Management Service key (SSE-KMS)");
-  await expect(page.getByTestId("encryption-tab")).toContainText("alias/larder-app");
+  await expect(page.getByTestId("encryption-tab")).toContainText("alias/market-app");
   await expect(page.getByTestId("encryption-tab")).toContainText("Customer managed, symmetric, enabled");
   await expect(page.getByTestId("encryption-tab")).toContainText("5 minutes");
   await expect(page.getByTestId("encryption-tab")).toContainText("Stored, not applied locally.");

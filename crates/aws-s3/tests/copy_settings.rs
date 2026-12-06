@@ -15,7 +15,7 @@ use support::lab::{Lab, lab};
 const KMS: (&str, &str) = ("x-amz-server-side-encryption", "aws:kms");
 const KEY: (&str, &str) = (
     "x-amz-server-side-encryption-aws-kms-key-id",
-    "alias/larder-app",
+    "alias/market-app",
 );
 
 async fn copy(lab: &Lab, to: &str, from: &str, extra: &[(&str, &str)]) {
@@ -55,7 +55,7 @@ async fn a_storage_class_and_a_key_are_the_requests_whichever_directive_it_gives
     copy(&lab, "/dst/kms", "/src/k", &[KMS, KEY]).await;
     let r = head(&lab, "/dst/kms").await;
     assert_eq!(r.header(KMS.0), Some("aws:kms"));
-    assert_eq!(r.header(KEY.0), Some("alias/larder-app"));
+    assert_eq!(r.header(KEY.0), Some("alias/market-app"));
     assert_eq!(r.header("x-amz-meta-source"), Some("catalog"));
 
     // A copy that names none is encrypted as the destination bucket is, not as the source was.
@@ -66,7 +66,7 @@ async fn a_storage_class_and_a_key_are_the_requests_whichever_directive_it_gives
     assert_eq!(r.header(KEY.0), None);
 
     // Naming AES256 over a destination whose default is KMS leaves no key on the copy.
-    let kms_default = "<ServerSideEncryptionConfiguration><Rule><ApplyServerSideEncryptionByDefault><SSEAlgorithm>aws:kms</SSEAlgorithm><KMSMasterKeyID>alias/larder-app</KMSMasterKeyID></ApplyServerSideEncryptionByDefault></Rule></ServerSideEncryptionConfiguration>";
+    let kms_default = "<ServerSideEncryptionConfiguration><Rule><ApplyServerSideEncryptionByDefault><SSEAlgorithm>aws:kms</SSEAlgorithm><KMSMasterKeyID>alias/market-app</KMSMasterKeyID></ApplyServerSideEncryptionByDefault></Rule></ServerSideEncryptionConfiguration>";
     assert_eq!(
         lab.call("PUT", "/dst?encryption", &[], kms_default)
             .await
@@ -76,7 +76,7 @@ async fn a_storage_class_and_a_key_are_the_requests_whichever_directive_it_gives
     copy(&lab, "/dst/inherits", "/src/k", &[]).await;
     let r = head(&lab, "/dst/inherits").await;
     assert_eq!(r.header(KMS.0), Some("aws:kms"));
-    assert_eq!(r.header(KEY.0), Some("alias/larder-app"));
+    assert_eq!(r.header(KEY.0), Some("alias/market-app"));
     copy(
         &lab,
         "/dst/s3",

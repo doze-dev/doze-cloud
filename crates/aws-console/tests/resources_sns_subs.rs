@@ -74,7 +74,7 @@ async fn a_subscription_is_made_with_its_attributes_changed_one_at_a_time_and_co
     w.app(
         "sns",
         "Subscribe",
-        &json!({"TopicArn": arn, "Protocol": "email", "Endpoint": "ops@larder.example"}),
+        &json!({"TopicArn": arn, "Protocol": "email", "Endpoint": "ops@market.example"}),
     )
     .await;
     let (_, topic) = w.get(&format!("{BASE}/sns/topics/orders-created")).await;
@@ -85,7 +85,7 @@ async fn a_subscription_is_made_with_its_attributes_changed_one_at_a_time_and_co
     assert_eq!(rows.len(), 2);
     assert!(
         rows.iter().any(
-            |r| r["cells"][0] == "PendingConfirmation" && r["cells"][2] == "ops@larder.example"
+            |r| r["cells"][0] == "PendingConfirmation" && r["cells"][2] == "ops@market.example"
         ),
         "{topic}"
     );

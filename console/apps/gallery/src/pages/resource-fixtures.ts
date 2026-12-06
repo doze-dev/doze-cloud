@@ -20,7 +20,7 @@ export const QUEUE: ResourceDetail = {
   wired: [
     { label: "Fed by", to: { service: "events", kind: "rules", name: "payment-settled" }, note: "The rule sends matching events here." },
     { label: "Dead letters to", to: { service: "sqs", kind: "queues", name: "pick-lists-dlq" }, note: null },
-    { label: "Encrypted with", to: { service: "kms", kind: "keys", name: "alias/larder-app" }, note: null },
+    { label: "Encrypted with", to: { service: "kms", kind: "keys", name: "alias/market-app" }, note: null },
   ],
   tags: true,
   verbs: [
@@ -41,8 +41,8 @@ export const BARE: ResourceDetail = {
   kind: "parameters",
   kind_title: "Parameters",
   one: "parameter",
-  name: "/larder/prod/a-parameter-whose-name-is-long-enough-to-wrap-the-title-of-the-page-on-a-narrow-window",
-  id: "/larder/prod/db-url",
+  name: "/market/prod/a-parameter-whose-name-is-long-enough-to-wrap-the-title-of-the-page-on-a-narrow-window",
+  id: "/market/prod/db-url",
   fields: [
     { label: "Type", value: "SecureString", format: "text", hidden: false, link: null },
     { label: "Value", value: null, format: "text", hidden: true, link: null },

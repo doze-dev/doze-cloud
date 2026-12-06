@@ -1,4 +1,4 @@
-// The 13 Parameter Store boards, each reached against a real doze-aws (one per browser, seeded as the boards' "larder" world with the
+// The 13 Parameter Store boards, each reached against a real doze-aws (one per browser, seeded as the boards' "market" world with the
 // real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR.
 import { advance, expect, test } from "./fixtures";
 import { start, type Running } from "../server";
@@ -12,7 +12,7 @@ let server: Running;
 let browser = "";
 let cli: (a: string[]) => string;
 const shot = (page: Parameters<typeof shoot>[0], board: string) => shoot(page, browser, board);
-const PASSWORD = "%2Flarder%2Fprod%2Fdb%2Fpassword";
+const PASSWORD = "%2Fmarket%2Fprod%2Fdb%2Fpassword";
 const at = (name: string, q = "") => `/resources/ssm/parameters/${name}${q}`;
 
 test.beforeAll(async ({ browserName }) => {
@@ -29,8 +29,8 @@ test.afterAll(async () => {
 test("ssm__parameters-list: the parameters with their tier, type, version and description, and a sentence", async ({ page }) => {
   await open(page, server.console, "/resources/ssm/parameters", "Parameter Store");
   await expect(page.getByTestId("list-sentence")).toContainText("There are 8 parameters in us-east-1: 7 Standard and 1 Advanced.");
-  await expect(page.getByTestId("list-sentence")).toContainText("/larder/prod/db/password is the only SecureString.");
-  await expect(page.getByTestId("list-sentence")).toContainText("The newest change is /larder/staging/feature/new-checkout, saved as version 2");
+  await expect(page.getByTestId("list-sentence")).toContainText("/market/prod/db/password is the only SecureString.");
+  await expect(page.getByTestId("list-sentence")).toContainText("The newest change is /market/staging/feature/new-checkout, saved as version 2");
   await expect(page.getByRole("table", { name: "Parameters" }).locator("tbody tr[data-row]")).toHaveCount(8);
   await expect(page.getByRole("table", { name: "Parameters" })).toContainText("Origins the public API accepts");
   await expect(page.getByTestId("page-line")).toHaveText("1 to 8 of 8 parameters");
@@ -39,9 +39,9 @@ test("ssm__parameters-list: the parameters with their tier, type, version and de
 
 test("ssm__parameters-staging: a name filter that begins with a path narrows the list on the server", async ({ page }) => {
   await open(page, server.console, "/resources/ssm/parameters", "Parameter Store");
-  await page.getByTestId("filter-text").fill("/larder/staging");
+  await page.getByTestId("filter-text").fill("/market/staging");
   await page.getByTestId("filter-add").click();
-  await expect(page.getByTestId("filter-chip")).toContainText("Name begins with: /larder/staging");
+  await expect(page.getByTestId("filter-chip")).toContainText("Name begins with: /market/staging");
   await expect(page.getByTestId("list-sentence")).toContainText("The filter matches 2 of 8 parameters, all Standard String parameters.");
   await expect(page.getByRole("table", { name: "Parameters" }).locator("tbody tr[data-row]")).toHaveCount(2);
   await shot(page, "ssm__parameters-staging");
@@ -57,39 +57,39 @@ test("ssm__parameter-create, create-exists, created: a form with the call beside
   // The refusal of a name that exists is the service's own 400.
   refusals.allow(/400 POST .*\/ssm\/parameters\/op\/PutParameter$/);
   await open(page, server.console, "/resources/ssm/parameters?create=yes", "Create parameter");
-  await page.getByTestId("parameter-name").fill("/larder/prod/db/password");
+  await page.getByTestId("parameter-name").fill("/market/prod/db/password");
   await expect(page.getByTestId("field-name")).toContainText("already exists in us-east-1");
   await page.getByTestId("tier-Standard").click();
   await page.getByTestId("type-SecureString").click();
   await page.getByRole("combobox", { name: "Encryption key" }).click();
-  await page.getByRole("option", { name: "alias/larder-app" }).click();
+  await page.getByRole("option", { name: "alias/market-app" }).click();
   await page.getByTestId("parameter-description").fill("Read replica password");
   await page.getByTestId("parameter-value").fill("r3plica-Kx82-vQ0m-ZT19");
   await page.getByTestId("parameter-tags").getByRole("button", { name: "Add tag" }).click();
   await page.getByTestId("parameter-tags").getByRole("textbox").nth(0).fill("app");
-  await page.getByTestId("parameter-tags").getByRole("textbox").nth(1).fill("larder");
-  await expect(page.getByTestId("call-panel")).toContainText('"KeyId": "alias/larder-app"');
+  await page.getByTestId("parameter-tags").getByRole("textbox").nth(1).fill("market");
+  await expect(page.getByTestId("call-panel")).toContainText('"KeyId": "alias/market-app"');
   await expect(page.getByTestId("call-panel")).toContainText('"Tier": "Standard"');
   await shot(page, "ssm__parameter-create");
   await advance(page);
   await expect(page.getByTestId("put-refused")).toContainText("PutParameter was refused with ParameterAlreadyExists (HTTP 400).");
-  await expect(page.getByTestId("field-name")).toContainText("choose Edit on /larder/prod/db/password");
+  await expect(page.getByTestId("field-name")).toContainText("choose Edit on /market/prod/db/password");
   await expect(page.getByTestId("call-panel")).toContainText("The call that was refused");
   await shot(page, "ssm__parameter-create-exists");
-  await page.getByTestId("parameter-name").fill("/larder/prod/db/replica-password");
+  await page.getByTestId("parameter-name").fill("/market/prod/db/replica-password");
   await advance(page);
-  await expect(page.getByTestId("created-banner")).toContainText("PutParameter returned version 1 for /larder/prod/db/replica-password, a SecureString.");
+  await expect(page.getByTestId("created-banner")).toContainText("PutParameter returned version 1 for /market/prod/db/replica-password, a SecureString.");
   await expect(page.getByTestId("list-sentence")).toContainText("There are 9 parameters");
-  await expect(page.getByRole("table", { name: "Parameters" })).toContainText("/larder/prod/db/replica-password");
+  await expect(page.getByRole("table", { name: "Parameters" })).toContainText("/market/prod/db/replica-password");
   await shot(page, "ssm__parameter-created");
-  expect(JSON.parse(cli(["ssm", "get-parameter", "--name", "/larder/prod/db/replica-password", "--with-decryption"])).Parameter.Value).toBe("r3plica-Kx82-vQ0m-ZT19");
+  expect(JSON.parse(cli(["ssm", "get-parameter", "--name", "/market/prod/db/replica-password", "--with-decryption"])).Parameter.Value).toBe("r3plica-Kx82-vQ0m-ZT19");
 });
 
 test("ssm__parameter-detail, parameter-detail-revealed: a parameter's page, its value masked until Show", async ({ page }) => {
-  await open(page, server.console, at(PASSWORD), "/larder/prod/db/password");
+  await open(page, server.console, at(PASSWORD), "/market/prod/db/password");
   await expect(page.getByTestId("detail-sentence")).toContainText("is a SecureString at version 3");
   await expect(page.getByTestId("parameter-details")).toContainText("Database password for the prod stack");
-  await expect(page.getByTestId("parameter-details")).toContainText("alias/larder-app");
+  await expect(page.getByTestId("parameter-details")).toContainText("alias/market-app");
   await expect(page.getByTestId("tab-history")).toContainText("3");
   await expect(page.getByTestId("tab-tags")).toContainText("3");
   await expect(page.getByTestId("parameter-value-card")).not.toContainText("kq7Vz");
@@ -108,7 +108,7 @@ test("ssm__parameter-detail, parameter-detail-revealed: a parameter's page, its 
 });
 
 test("ssm__parameter-history, parameter-labels: the versions with their labels, and Manage labels moving one", async ({ page }) => {
-  await open(page, server.console, at(PASSWORD, "?tab=history"), "/larder/prod/db/password");
+  await open(page, server.console, at(PASSWORD, "?tab=history"), "/market/prod/db/password");
   await expect(page.getByRole("table", { name: "Versions" })).toContainText("canary");
   await expect(page.getByRole("table", { name: "Versions" })).toContainText("current");
   await expect(page.getByTestId("labels-open")).toBeDisabled();
@@ -123,15 +123,15 @@ test("ssm__parameter-history, parameter-labels: the versions with their labels, 
   await page.getByTestId("label-confirm").fill("Confirm");
   await shot(page, "ssm__parameter-labels");
   await page.getByTestId("labels-save").click();
-  await expect(page.getByTestId("labels-saved")).toContainText("Version 3 of /larder/prod/db/password now has current.");
+  await expect(page.getByTestId("labels-saved")).toContainText("Version 3 of /market/prod/db/password now has current.");
   await expect(page.getByRole("table", { name: "Versions" }).locator("tr[data-row]", { hasText: "3" }).first()).toContainText("current");
-  const hist = JSON.parse(cli(["ssm", "get-parameter-history", "--name", "/larder/prod/db/password"])).Parameters;
+  const hist = JSON.parse(cli(["ssm", "get-parameter-history", "--name", "/market/prod/db/password"])).Parameters;
   expect(hist.find((p: { Version: number }) => p.Version === 3).Labels).toEqual(["current"]);
   expect(hist.find((p: { Version: number }) => p.Version === 2).Labels).toEqual([]);
 });
 
 test("ssm__parameter-tags: the tags of a parameter, edited in place", async ({ page }) => {
-  await open(page, server.console, at(PASSWORD, "?tab=tags"), "/larder/prod/db/password");
+  await open(page, server.console, at(PASSWORD, "?tab=tags"), "/market/prod/db/password");
   // The board: the tab is the editor itself, a heading and a line over rows with Remove, a footnote that says what is new, and Save.
   await expect(page.getByTestId("tags-edit")).toBeVisible();
   await expect(page.getByTestId("tags-edit")).toContainText("Key and value pairs on this parameter. Add a pair, or remove one, then save.");
@@ -139,17 +139,17 @@ test("ssm__parameter-tags: the tags of a parameter, edited in place", async ({ p
   await expect(page.getByTestId("tags-cancel")).toHaveCount(0);
   await page.getByTestId("tags-kv").getByRole("button", { name: /Add tag/ }).click();
   await page.getByTestId("tags-kv").getByRole("textbox").nth(6).fill("owner-team");
-  await page.getByTestId("tags-kv").getByRole("textbox").nth(7).fill("larder-core");
+  await page.getByTestId("tags-kv").getByRole("textbox").nth(7).fill("market-core");
   await expect(page.getByTestId("tags-rules")).toContainText("One pair is new here: owner-team.");
   await shot(page, "ssm__parameter-tags");
   await page.getByTestId("tags-save").click();
   await expect(page.getByTestId("tags-saved")).toContainText("The resource now has 4 tags.");
   await expect(page.getByTestId("tags-kv").getByRole("button", { name: "Remove" })).toHaveCount(4);
-  expect(JSON.parse(cli(["ssm", "list-tags-for-resource", "--resource-type", "Parameter", "--resource-id", "/larder/prod/db/password"])).TagList).toHaveLength(4);
+  expect(JSON.parse(cli(["ssm", "list-tags-for-resource", "--resource-type", "Parameter", "--resource-id", "/market/prod/db/password"])).TagList).toHaveLength(4);
 });
 
 test("ssm__parameter-edit: Edit saves the next version with Overwrite", async ({ page }) => {
-  await open(page, server.console, at(PASSWORD), "/larder/prod/db/password");
+  await open(page, server.console, at(PASSWORD), "/market/prod/db/password");
   await page.getByTestId("verb-edit").click();
   await expect(page.locator("h1").first()).toHaveText("Edit");
   await expect(page.getByTestId("parameter-name")).toHaveAttribute("readonly", "");
@@ -186,20 +186,20 @@ test("ssm__parameter-edit: Edit saves the next version with Overwrite", async ({
   await shot(page, "ssm__parameter-edit");
   await advance(page);
   await expect(page.getByTestId("saved-banner")).toContainText("PutParameter returned version 4");
-  expect(JSON.parse(cli(["ssm", "get-parameter", "--name", "/larder/prod/db/password", "--with-decryption"])).Parameter.Value).toBe("Zt3Mw-8cQd-Hn5Rb-Ve62");
+  expect(JSON.parse(cli(["ssm", "get-parameter", "--name", "/market/prod/db/password", "--with-decryption"])).Parameter.Value).toBe("Zt3Mw-8cQd-Hn5Rb-Ve62");
 });
 
 test("ssm__parameters-delete, parameters-deleted: tick two, Delete parameters, and the list says what DeleteParameters returned", async ({ page }) => {
   await open(page, server.console, "/resources/ssm/parameters", "Parameter Store");
-  await page.getByTestId("filter-text").fill("/larder/staging");
+  await page.getByTestId("filter-text").fill("/market/staging");
   await page.getByTestId("filter-add").click();
   await page.getByTestId("select-all").click();
   await page.getByTestId("delete-selected").click();
-  await expect(page.getByTestId("delete-names")).toContainText("/larder/staging/db/host");
-  await expect(page.getByTestId("delete-names")).toContainText("/larder/staging/feature/new-checkout");
+  await expect(page.getByTestId("delete-names")).toContainText("/market/staging/db/host");
+  await expect(page.getByTestId("delete-names")).toContainText("/market/staging/feature/new-checkout");
   await shot(page, "ssm__parameters-delete");
   await page.getByTestId("delete-parameters-submit").click();
-  await expect(page.getByTestId("deleted-banner")).toContainText("DeleteParameters returned 2 deleted names, /larder/staging/db/host and /larder/staging/feature/new-checkout, and no invalid parameters.");
+  await expect(page.getByTestId("deleted-banner")).toContainText("DeleteParameters returned 2 deleted names, /market/staging/db/host and /market/staging/feature/new-checkout, and no invalid parameters.");
   await expect(page.getByTestId("deleted-banner")).toContainText("Now 7 parameters are left in us-east-1.");
   await expect(page.getByText("0 parameters match")).toBeVisible();
   await shot(page, "ssm__parameters-deleted");

@@ -132,7 +132,7 @@ pub(super) static LOGS: Descriptor = Descriptor {
             inputs: &[
                 Input {
                     required: true,
-                    placeholder: "/larder/api",
+                    placeholder: "/market/api",
                     ..input(
                         "logGroupName",
                         "Name",

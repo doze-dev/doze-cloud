@@ -47,7 +47,7 @@ fn arn(service: &str, name: &str) -> String {
     format!("arn:aws:{service}:us-east-1:000000000000:{name}")
 }
 
-async fn larder(w: &World) {
+async fn market(w: &World) {
     w.app("sqs", "CreateQueue", &json!({"QueueName": "jobs-dlq"}))
         .await;
     let policy =
@@ -97,7 +97,7 @@ async fn the_resources_apps_called_and_how_they_are_wired() {
     let w = world("wiring", Mode::Soft, &[]);
     w.state.recorder.record(&wire("sqs"), 1);
     w.state.recorder.record(&wire("sns"), 2);
-    larder(&w).await;
+    market(&w).await;
     let (status, g) = w.get("/api/v1/live/wiring").await;
     assert_eq!(status, 200, "{g}");
     assert_eq!(keys(&g), ts_keys("Wiring"));
@@ -152,7 +152,7 @@ async fn the_resources_apps_called_and_how_they_are_wired() {
 async fn a_service_no_app_called_is_not_looked_in() {
     let w = world("wiring-asleep", Mode::Soft, &[]);
     w.state.recorder.record(&wire("sqs"), 1);
-    larder(&w).await;
+    market(&w).await;
     let (_, g) = w.get("/api/v1/live/wiring").await;
     assert_eq!(g["looked"], json!(["sqs"]));
     assert!(
