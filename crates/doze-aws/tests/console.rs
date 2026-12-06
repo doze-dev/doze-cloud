@@ -105,7 +105,7 @@ fn sees_the_page(console: &str) {
     );
     assert!(lower.contains("x-frame-options: deny"), "{page}");
     assert!(
-        page.contains("<title>doze-aws</title>") && page.contains(r#"<div id="root">"#),
+        page.contains("<title>doze-cloud</title>") && page.contains(r#"<div id="root">"#),
         "{page}"
     );
 }
