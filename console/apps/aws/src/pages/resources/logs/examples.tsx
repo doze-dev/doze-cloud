@@ -7,7 +7,7 @@ const code = (t: string) => <span className="font-mono text-[12.5px] text-foregr
 export const PATTERN_TEACHING = (what: string) => (
   <>
     {what} is a <b>filter pattern</b>, not a free-text search: {code("ERROR ARGUMENTS")} needs both terms, {code("?ERROR ?ARGUMENTS")} either, {code("ERROR -ARGUMENTS")} excludes the second, and {code('{ $.level = "error" }')} reads a JSON field. Patterns are case-sensitive.{" "}
-    <span className="text-muted-foreground">Regular-expression ({code("%…%")}) and space-delimited ({code("[…]")}) patterns work in doze-aws within AWS's limits; a pattern it cannot read is refused with InvalidParameterException.</span>
+    <span className="text-muted-foreground">Regular-expression ({code("%…%")}) and space-delimited ({code("[…]")}) patterns work in doze-cloud within AWS's limits; a pattern it cannot read is refused with InvalidParameterException.</span>
   </>
 );
 
@@ -21,5 +21,5 @@ export const EXAMPLES: [string, string][] = [
 
 /** The note under the search page's examples. */
 export const EXAMPLES_NOTE = (
-  <>Patterns are case-sensitive. <span className="text-muted-foreground">Regular expressions ({code("%…%")}) and space-delimited patterns ({code("[…]")}) work in doze-aws within AWS's limits.</span></>
+  <>Patterns are case-sensitive. <span className="text-muted-foreground">Regular expressions ({code("%…%")}) and space-delimited patterns ({code("[…]")}) work in doze-cloud within AWS's limits.</span></>
 );

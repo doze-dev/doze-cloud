@@ -58,10 +58,10 @@ export function AuthorizerCreate({ api, apiName, crumbs, onClose }: { api: strin
         </div>
         {lambda ? (
           <>
-            <Field label="Lambda function" help={<>The function the authorizer calls. doze-aws invokes it directly.</>}>
+            <Field label="Lambda function" help={<>The function the authorizer calls. doze-cloud invokes it directly.</>}>
               {(id) => <FunctionPicker id={id} by="name" value={f.fn} onChange={(fn) => set({ fn })} />}
             </Field>
-            <Field label="Lambda invoke role" optional hint={<>A role name or ARN API Gateway would assume to invoke the function. Leave it blank: doze-aws calls the function directly, does not read the function's resource policy and does not assume a role, so a role entered here is stored, not applied locally.</>}>
+            <Field label="Lambda invoke role" optional hint={<>A role name or ARN API Gateway would assume to invoke the function. Leave it blank: doze-cloud calls the function directly, does not read the function's resource policy and does not assume a role, so a role entered here is stored, not applied locally.</>}>
               {(id) => <Input id={id} value={f.role ?? ""} onChange={(e) => set({ role: e.target.value || null })} placeholder="Leave blank" className="bg-card font-mono" autoComplete="off" spellCheck={false} data-testid="authorizer-role" />}
             </Field>
             <div className="grid gap-2">
@@ -92,7 +92,7 @@ export function AuthorizerCreate({ api, apiName, crumbs, onClose }: { api: strin
               {(id) => <div className="flex items-center gap-3"><Input id={id} value={f.ttl} onChange={(e) => set({ ttl: e.target.value })} inputMode="numeric" className="w-32 font-mono" data-testid="authorizer-ttl" /><span className="text-[13.5px] text-muted-foreground">seconds</span></div>}
             </Field>
           )}
-          <RuleHelp>An authorizer&apos;s result is cached in memory by doze-aws, so a restart clears it.</RuleHelp>
+          <RuleHelp>An authorizer&apos;s result is cached in memory by doze-cloud, so a restart clears it.</RuleHelp>
         </div>
       </FormSection>
     </FormPage>

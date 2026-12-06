@@ -198,7 +198,7 @@ export function callKey(bucket: string, resource: string | null | undefined): st
  * that has had versioning on or off before, that does not apply. doze-aws applies it at once. */
 export function firstEnableWords(bucket: string, current: string | undefined): string {
   const wait = "The first time you enable versioning it can take up to 15 minutes to reach every part of S3; until then a GET for a new object may return 404 NoSuchKey, so wait before writing or deleting.";
-  return current === undefined ? `${wait} In doze-aws it applies at once, so there is nothing to wait for.` : `${wait} ${bucket} has had versioning ${current.toLowerCase()} already, so this does not apply.`;
+  return current === undefined ? `${wait} In doze-cloud it applies at once, so there is nothing to wait for.` : `${wait} ${bucket} has had versioning ${current.toLowerCase()} already, so this does not apply.`;
 }
 
 /** The SQS queue hint of an event notification: a FIFO queue is not a destination, so the ones that exist are named and are

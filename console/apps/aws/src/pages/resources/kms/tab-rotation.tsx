@@ -69,7 +69,7 @@ export function TabRotation({ id, kind, state, status, rotations, loading, go }:
           </Card>
         </>
       )}
-      <Note testId="rotation-note">Rotation changes only the <b>current key material</b>. The key ID, ARN, aliases and policies stay the same, and KMS keeps the older material to decrypt what it encrypted. AWS limits on-demand rotation to 25 times per key; doze-aws does not count or enforce that limit. The automatic setting and period are stored, not applied locally: nothing on this machine rotates on a schedule, so Rotate now is the switch.</Note>
+      <Note testId="rotation-note">Rotation changes only the <b>current key material</b>. The key ID, ARN, aliases and policies stay the same, and KMS keeps the older material to decrypt what it encrypted. AWS limits on-demand rotation to 25 times per key; doze-cloud does not count or enforce that limit. The automatic setting and period are stored, not applied locally: nothing on this machine rotates on a schedule, so Rotate now is the switch.</Note>
     </div>
   );
 }

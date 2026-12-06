@@ -109,7 +109,7 @@ test("eventbridge__rule-create: Create rule's five steps, each reached in turn, 
   await expect(page.getByTestId("fanout-1")).toContainText("orders-created already fans out to");
   // The input is one select, with a sentence naming the choices it is not on; Input transformer brings the button that opens the dialog, and the
   // Execution role paragraph says why that section is not drawn.
-  await expect(page.getByTestId("execution-role-1")).toContainText("doze-aws assumes no role, so that section is not drawn.");
+  await expect(page.getByTestId("execution-role-1")).toContainText("doze-cloud assumes no role, so that section is not drawn.");
   await expect(page.getByTestId("input-choices-1")).toContainText("The other choices are Part of the matched events (a JSON path), Constant (JSON text) and Input transformer (a template filled from the event).");
   await expect(page.getByTestId("transformer-open-1")).toHaveCount(0);
   await page.getByTestId("input-mode-1").click();

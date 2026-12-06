@@ -64,7 +64,7 @@ export function InfoTab({ stack, d }: { stack: Stack; d: ResourceDetail }) {
           {stack.RollbackConfiguration?.RollbackTriggers?.length ? (
             <ul className="grid gap-1">{stack.RollbackConfiguration.RollbackTriggers.map((t) => <li key={t.Arn} className="font-mono text-[13px] break-all">{t.Arn} <span className="text-muted-foreground">{t.Type}</span></li>)}</ul>
           ) : <p className="text-muted-foreground">No rollback trigger is set.</p>}
-          <p className="border-l-2 pl-3 text-[13px] leading-5 text-muted-foreground"><b className="font-semibold text-foreground">Not kept in doze-aws.</b> A call that sends a RollbackConfiguration is accepted and the stack answers an empty one, so no alarm is watched during an update.</p>
+          <p className="border-l-2 pl-3 text-[13px] leading-5 text-muted-foreground"><b className="font-semibold text-foreground">Not kept in doze-cloud.</b> A call that sends a RollbackConfiguration is accepted and the stack answers an empty one, so no alarm is watched during an update.</p>
         </Block>
         <Block title="Notification options" lede="Topics for stack events." testId="notify-block">
           {topics.length === 0 ? <p className="text-muted-foreground">No topic receives this stack's events.</p> : <ul className="grid gap-1">{topics.map((a) => <li key={a} className="flex flex-wrap gap-x-4"><span className="text-muted-foreground">Amazon SNS topic</span><ResourceTo to={{ service: "sns", kind: "topics", name: a.split(":").pop() ?? a }} className="font-mono text-[13px] break-all">{a}</ResourceTo></li>)}</ul>}

@@ -92,7 +92,7 @@ export function UserCreate() {
     { id: "name", header: "Group name", size: 320, accessorFn: (r) => r.name, cell: (c) => <span className="font-mono text-[13px] font-medium text-bright">{c.row.original.name}</span> },
     { id: "policies", header: "Attached policies", accessorFn: (r) => (byGroup.get(r.name) ?? []).map((p) => p.PolicyName).join(", "), cell: (c) => { const p = byGroup.get(c.row.original.name) ?? []; return p.length === 0 ? <span className="text-muted-foreground">None</span> : <span className="font-mono text-[13px]">{p.map((x) => x.PolicyName).join(", ")}</span>; } },
   ];
-  const modeWords = mode === "enforce" ? "A user with no permissions is denied: IAM is enforcing here." : mode === "off" ? "IAM is off here, so permissions are not checked." : "A user with no permissions is denied in enforce mode; in soft mode, the default, doze-aws records the would-be denial and lets the call through.";
+  const modeWords = mode === "enforce" ? "A user with no permissions is denied: IAM is enforcing here." : mode === "off" ? "IAM is off here, so permissions are not checked." : "A user with no permissions is denied in enforce mode; in soft mode, the default, doze-cloud records the would-be denial and lets the call through.";
   return (
     <FormPage
       title={TITLES[step]!}
@@ -121,7 +121,7 @@ export function UserCreate() {
             <Checkbox disabled aria-label="Provide user access to the AWS Management Console" className="mt-0.5" />
             <div className="grid gap-0.5 text-[14px] leading-5">
               <span className="font-medium text-bright">Provide user access to the AWS Management Console <span className="font-normal text-muted-foreground">optional</span></span>
-              <span className="text-[13px] text-muted-foreground">Not available in doze-aws: there is no console sign-in locally. A user here works through access keys.</span>
+              <span className="text-[13px] text-muted-foreground">Not available in doze-cloud: there is no console sign-in locally. A user here works through access keys.</span>
             </div>
           </div>
         </FormSection>

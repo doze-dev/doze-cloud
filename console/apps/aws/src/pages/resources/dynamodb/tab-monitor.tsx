@@ -69,7 +69,7 @@ export function MonitorTab({ name, indexes }: { name: string; indexes: string[] 
             </tbody>
           </table>
         )}
-        <LocalStatus state="stored" reason="doze-aws has no CloudWatch Contributor Insights rule behind the setting: DescribeContributorInsights reports what was set, and no most-accessed or most-throttled keys are computed." />
+        <LocalStatus state="stored" reason="doze-cloud has no CloudWatch Contributor Insights rule behind the setting: DescribeContributorInsights reports what was set, and no most-accessed or most-throttled keys are computed." />
       </div>
     </Card>
   );

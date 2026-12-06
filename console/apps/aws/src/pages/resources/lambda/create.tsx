@@ -23,8 +23,8 @@ import { familyOf, HELLO, roleArn, runtimeName, RUNTIMES, tailOf } from "./model
 import { buildZip, toBase64 } from "./zip";
 
 const OFF = [
-  { icon: BoxIcon, title: "Container image", why: "Not available in doze-aws: functions run as local processes and no images are pulled." },
-  { icon: LayoutTemplateIcon, title: "Use a blueprint", why: "Not available in doze-aws: blueprints come from a catalog the AWS console hosts." },
+  { icon: BoxIcon, title: "Container image", why: "Not available in doze-cloud: functions run as local processes and no images are pulled." },
+  { icon: LayoutTemplateIcon, title: "Use a blueprint", why: "Not available in doze-cloud: blueprints come from a catalog the AWS console hosts." },
 ];
 
 /** The archive of the Hello world example for a runtime, as the page sends it. */
@@ -183,7 +183,7 @@ export function FunctionCreate() {
           <Expander title="Enable tags" summary={filled.length ? `${filled.length} ${filled.length === 1 ? "tag" : "tags"}.` : "No tags."} testId="section-tags">
             <KeyValueEditor rows={tags} onChange={setTags} rules={{ maxKey: 128, maxValue: 256, maxRows: 50 }} addLabel="Add new tag" testId="fn-tags" />
           </Expander>
-          <Expander title="Enable VPC" summary="Not available in doze-aws: there is no VPC network to attach a function to." disabled testId="section-vpc" />
+          <Expander title="Enable VPC" summary="Not available in doze-cloud: there is no VPC network to attach a function to." disabled testId="section-vpc" />
         </div>
       </section>
     </FormPage>

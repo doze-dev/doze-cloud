@@ -3,7 +3,7 @@ import { CopyButton } from "@doze/ui/components/app/copy-button";
 import { StatusDot } from "@doze/ui/components/app/status-dot";
 import type { About } from "../../api/types/About";
 import { CodeBlock, Section } from "../card";
-import { addressLabel, hostOf } from "./address";
+import { addressLabel, dozeName, EXAMPLE_NAME, hostOf } from "./address";
 import { CheckCard } from "./connect-check";
 import { credsFor, envBlock } from "./snippets";
 import { urlShapes } from "./url-shapes";
@@ -78,10 +78,19 @@ function Shapes({ a }: { a: About }) {
 /** Overview: the one address, the environment, the two settings an IP needs, the URLs that come back, and the check. */
 export function Overview({ a, goTo }: { a: About; goTo: (tab: "code" | "services") => void }) {
   const creds = credsFor(a.auth);
+  const name = dozeName(a.endpoint);
   return (
     <div className="grid grid-cols-1">
       <Callout tone="note" lead="One address, every service." testId="connect-one" className="mb-10">
-        Names such as <span className="font-mono">aws.market.doze</span> exist only when the doze app hosts doze-aws as a module. Run on its own, an instance is reached by IP and port, and every service answers there.
+        {name === null ? (
+          <>
+            Names such as <span className="font-mono">{EXAMPLE_NAME}</span> exist only when the doze app hosts doze-cloud as a module. Run on its own, an instance is reached by IP and port, and every service answers there.
+          </>
+        ) : (
+          <>
+            The doze app hosts this doze-cloud as a module, so it answers on the name <span className="font-mono">{name}</span>, and every service answers there. Run on its own, an instance is reached by IP and port.
+          </>
+        )}
       </Callout>
       <Section title="Address" testId="connect-address">
         <div className="grid gap-6 md:grid-cols-2">
@@ -97,7 +106,7 @@ export function Overview({ a, goTo }: { a: About; goTo: (tab: "code" | "services
               <CopyButton text={a.endpoint} what="Endpoint copied" className="bg-card" />
             </div>
             <p className="mt-4 text-[13.5px] text-muted-foreground">
-              Needs no DNS. Every service arrives on this one address and the instance tells them apart by the request. URLs it hands back use path form, such as <span className="font-mono text-foreground">{hostOf(a.endpoint)}/{a.account}/pick-lists</span>.
+              {name === null ? "Needs no DNS. " : ""}Every service arrives on this one address and the instance tells them apart by the request. URLs it hands back use path form, such as <span className="font-mono text-foreground">{hostOf(a.endpoint)}/{a.account}/pick-lists</span>.
             </p>
           </div>
           <div className={panel} data-testid="connect-doze">
@@ -106,7 +115,15 @@ export function Overview({ a, goTo }: { a: About; goTo: (tab: "code" | "services
               <span className="text-[13px] font-semibold text-link">macOS and Linux</span>
             </div>
             <p className="mt-5 text-[13.5px] text-muted-foreground" data-testid="connect-doze-note">
-              When the doze app hosts doze-aws as a module, the same instance also answers on a <span className="font-mono text-foreground">.doze</span> name, and every URL it hands back follows the name you asked with.
+              {name === null ? (
+                <>
+                  When the doze app hosts doze-cloud as a module, the same instance also answers on a <span className="font-mono text-foreground">.doze</span> name, and every URL it hands back follows the name you asked with.
+                </>
+              ) : (
+                <>
+                  The doze app hosts this doze-cloud as a module: it answers on <span className="font-mono text-foreground">{name}</span>, and every URL it hands back follows the name you asked with.
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -116,7 +133,7 @@ export function Overview({ a, goTo }: { a: About; goTo: (tab: "code" | "services
         {/* The board's two callouts, side by side. */}
         <div className="mt-5 grid gap-5 md:grid-cols-2">
           <Callout tone="note" testId="connect-keys" lead={a.auth === "trust" ? "Credentials are not checked." : "Signatures are checked."}>
-            {a.auth === "trust" ? "Any non-empty key and secret work. " : "Use the keys doze-aws was started with (--access-key, --secret-key); this console does not show the secret. "}
+            {a.auth === "trust" ? "Any non-empty key and secret work. " : "Use the keys doze-cloud was started with (--access-key, --secret-key); this console does not show the secret. "}
             {a.iam === "off" ? "IAM is off: no policy is checked." : a.iam === "soft" ? "IAM runs in soft mode: it evaluates and records every request and never blocks one." : "IAM is enforced: a key IAM issued is refused what its policies do not allow."}
           </Callout>
           <Callout tone="note" testId="connect-env-cmd" lead="Or let the instance print it.">

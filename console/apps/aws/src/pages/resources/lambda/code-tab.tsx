@@ -69,7 +69,7 @@ export function CodeTab({ d, f, go }: { d: ResourceDetail; f: Fn; go: (to: Go) =
     <div className="grid gap-6" data-testid="code-tab">
       <Card title="Code source" lede="Edit the code here, then choose Deploy to update your function's code." testId="code-source">
         {f.pkg === "Image" ? (
-          <EmptyTab title="A container image" testId="code-image">{d.name} is deployed as a container image, which doze-aws stores and never runs: there is no code to show.</EmptyTab>
+          <EmptyTab title="A container image" testId="code-image">{d.name} is deployed as a container image, which doze-cloud stores and never runs: there is no code to show.</EmptyTab>
         ) : pkg.isPending ? (
           <Skeleton className="h-64 rounded-[var(--radius-panel)]" data-testid="code-loading" />
         ) : pkg.error || !current ? (
@@ -132,7 +132,7 @@ export function CodeTab({ d, f, go }: { d: ResourceDetail; f: Fn; go: (to: Go) =
           <Row k="Architecture" v={f.arch} mono />
         </dl>
         <p className="mt-4 max-w-[46rem] border-l-2 pl-3.5 text-[13px] leading-5 text-foreground">
-          {interpreter ? <>A .zip function&apos;s code runs as a local process: the runtime names the interpreter, and the <span className="font-mono">{interpreter}</span> on this machine runs it.</> : <>A .zip function&apos;s code runs as a local process: this runtime brings its own, a <span className="font-mono">bootstrap</span> file that doze-aws starts.</>}
+          {interpreter ? <>A .zip function&apos;s code runs as a local process: the runtime names the interpreter, and the <span className="font-mono">{interpreter}</span> on this machine runs it.</> : <>A .zip function&apos;s code runs as a local process: this runtime brings its own, a <span className="font-mono">bootstrap</span> file that doze-cloud starts.</>}
         </p>
       </Card>
       <Card title="Layers" lede="A function can use up to five layers; their contents are merged in the order listed." actions={<Button type="button" variant="outline" className="bg-card" onClick={() => go({ tab: "code", view: "layer-add" })} data-testid="layer-add"><PlusIcon /> Add a layer</Button>} testId="layers-card">

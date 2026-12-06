@@ -203,7 +203,7 @@ precedence, seeded shares), `record.rs`, `words.rs` (the sentences), `teach.rs` 
   fires. Operations are checked against the models of the services named; resource patterns fit the whole text or the last name.
 - *Replacement* is by matcher and kind of effect (a throttle replaces an unavailable), as the Kafka Lab does; the replaced rule is history.
 - *Errors.* One table per API (`lab/codes.rs`), a modelled shape where the vendored model carries one, the Common Errors elsewhere. Messages say
-  `(made by doze-aws Lab rule N)` so a log shows the fault was made.
+  `(made by doze-cloud Lab rule N)` so a log shows the fault was made.
 - *`--lab`.* A text setting `lab` (`on` by default; bare `--lab` is on; `--lab=false` off; `DOZE_AWS_LAB`; `lab = "off"`), decided by
   `doze-aws/src/lab.rs` against where the console listens. Module mode (doze runs doze-aws) has the Lab on: the console is on loopback there too.
 - *The Live tag.* A compact flask and the rule's number (hover or focus says what the rule did), the Lab-only chip that appears once a Lab call is

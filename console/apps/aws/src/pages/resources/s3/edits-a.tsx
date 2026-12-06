@@ -106,7 +106,7 @@ function WebsiteForm({ name, start }: { name: string; start: ReturnType<typeof w
   const input = on ? { WebsiteConfiguration: websiteConfig({ mode, index, error, host, protocol }) } : null;
   return (
     <SettingForm name={name} callBelow tab="properties" title="Edit static website hosting" sub={`Serve ${name} as a website. Visitors get the index document at the root and in every folder.`} operation={on ? "PutBucketWebsite" : "DeleteBucketWebsite"} input={on ? (bad ? null : input) : {}} saved={on ? "Static website hosting is on." : "Static website hosting is off."} disabled={bad} disabledWhy={mode === "host" ? "The index document cannot be empty or contain a slash." : "Name the host to redirect to."}
-      note="Turning on hosting is not enough on AWS: to make the site public you must also turn off Block Public Access and add a bucket policy that grants everyone s3:GetObject. doze-aws refuses a public bucket policy while BlockPublicPolicy is on.">
+      note="Turning on hosting is not enough on AWS: to make the site public you must also turn off Block Public Access and add a bucket policy that grants everyone s3:GetObject. doze-cloud refuses a public bucket policy while BlockPublicPolicy is on.">
       <FormSection title="Static website hosting">
         <RadioCards name="website-on" value={on ? "on" : "off"} onChange={(v) => setOn(v === "on")} options={[{ value: "off", title: "Disable" }, { value: "on", title: "Enable" }]} />
       </FormSection>

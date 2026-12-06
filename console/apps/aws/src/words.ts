@@ -48,8 +48,8 @@ export function outcomeSentence(call: Pick<CallRecord, "outcome" | "status" | "e
     case "denied":
       return "IAM refused it: the caller's policies do not allow this (--iam enforce).";
     case "not-built":
-      if (call.error_code === "OptInRequired") return "doze-aws was started without this service (--services), so it answers every call to it with how to turn it on.";
-      return "doze-aws does not do this yet: the operation is not built.";
+      if (call.error_code === "OptInRequired") return "doze-cloud was started without this service (--services), so it answers every call to it with how to turn it on.";
+      return "doze-cloud does not do this yet: the operation is not built.";
     case "error":
       if (call.status === 0) return "The connection was closed with no answer: no HTTP status was sent.";
       return call.status >= 500 ? "The server answered with an error of its own." : "The request was answered with an error: the caller's to fix.";
@@ -94,4 +94,29 @@ export const POLICY_KIND: Record<string, string> = {
 /** The sentence under a call's `allowed by` words: which policy let it through and what kind it is, in the order IAM reads them. */
 export function allowedBySentence(by: { policy: string; kind: string }): string {
   return `Allowed by ${by.policy}, ${POLICY_KIND[by.kind] ?? by.kind}: the first policy that allowed it, reading the caller's own inline policies, then its attached ones, then each group's.`;
+}
+
+const NO_POLICY = "No identity policy is named: the caller is the account root (any key IAM did not issue), which is allowed everything, or only a resource-based policy allowed it";
+
+/** A call's `Allowed by` field, said for the mode this run is in (`--iam`): the policy when one is named (`value`), else why none is
+ * (`none`), and a line under it (`note`). Off checks nothing; soft lets every call through and says what enforce would have done,
+ * as far as the record knows it; enforce allowed the call or refused it. A mode not known (yet) claims none of them. */
+export function allowedByWords(mode: string | undefined, call: Pick<CallRecord, "allowed_by" | "would_be_denied" | "outcome">): { value: string | null; none: string; note?: string } {
+  const by = call.allowed_by;
+  switch (mode) {
+    case "off":
+      return { value: null, none: "IAM is off: no call is checked against a policy, so no policy is named." };
+    case "soft":
+      if (by) return { value: by.policy, none: "", note: `IAM is soft: the call was let through, and IAM would have allowed it under --iam enforce. ${allowedBySentence(by)}` };
+      if (call.would_be_denied) return { value: null, none: "IAM is soft: the call was let through. IAM would have denied it under --iam enforce: the caller's policies refuse it, so no policy is named." };
+      if (call.outcome === "ok") return { value: null, none: `IAM is soft: the call was let through, and IAM would have allowed it under --iam enforce. ${NO_POLICY}.` };
+      return { value: null, none: `IAM is soft: it blocks no call. ${NO_POLICY}, or the call was answered before IAM read it.` };
+    case "enforce":
+      if (by) return { value: by.policy, none: "", note: `IAM is enforced, and it allowed the call. ${allowedBySentence(by)}` };
+      if (call.outcome === "denied") return { value: null, none: "IAM is enforced: the call was refused, so no policy allowed it." };
+      if (call.outcome === "ok") return { value: null, none: `IAM is enforced, and it allowed the call. ${NO_POLICY}.` };
+      return { value: null, none: `IAM is enforced. ${NO_POLICY}, or the call was answered before IAM read it.` };
+    default:
+      return { value: by?.policy ?? null, none: `${NO_POLICY}, or IAM is off, or it was refused.`, note: by ? allowedBySentence(by) : undefined };
+  }
 }

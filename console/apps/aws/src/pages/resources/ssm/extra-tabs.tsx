@@ -93,7 +93,7 @@ export function PublicParameters() {
           </div>
         </div>
       )}
-      <Note className="mt-5" testId="public-note">These come from GetParametersByPath. doze-aws serves a small table of the names in common use (Amazon Linux, ECS and EKS images, Bottlerocket, Ubuntu, Windows Server, and the Regions and services of <span className="font-mono">global-infrastructure</span>). The image ids are placeholders shaped like AWS&apos;s: they are not real images and launch nothing, so a template or a CDK app that looks one up deploys.</Note>
+      <Note className="mt-5" testId="public-note">These come from GetParametersByPath. doze-cloud serves a small table of the names in common use (Amazon Linux, ECS and EKS images, Bottlerocket, Ubuntu, Windows Server, and the Regions and services of <span className="font-mono">global-infrastructure</span>). The image ids are placeholders shaped like AWS&apos;s: they are not real images and launch nothing, so a template or a CDK app that looks one up deploys.</Note>
     </>
   );
 }
@@ -102,8 +102,8 @@ type Setting = { SettingId: string; SettingValue?: string; Status?: string; Last
 
 /** The two settings of Parameter Store, and what each takes. */
 const SETTINGS: { id: string; title: string; values: string[]; about: string }[] = [
-  { id: "/ssm/parameter-store/default-parameter-tier", title: "Default parameter tier", values: ["Standard", "Advanced", "Intelligent-Tiering"], about: "The tier of a parameter written without one. doze-aws applies it." },
-  { id: "/ssm/parameter-store/high-throughput-enabled", title: "Parameter Store throughput", values: ["true", "false"], about: "Whether higher throughput is on. doze-aws keeps the setting and answers it, and does not throttle either way." },
+  { id: "/ssm/parameter-store/default-parameter-tier", title: "Default parameter tier", values: ["Standard", "Advanced", "Intelligent-Tiering"], about: "The tier of a parameter written without one. doze-cloud applies it." },
+  { id: "/ssm/parameter-store/high-throughput-enabled", title: "Parameter Store throughput", values: ["true", "false"], about: "Whether higher throughput is on. doze-cloud keeps the setting and answers it, and does not throttle either way." },
 ];
 
 const useSetting = (id: string) => useQuery({ queryKey: ["resources", "kindop", "ssm", "parameters", "GetServiceSetting", id], queryFn: ({ signal }) => callKindOp<{ ServiceSetting?: Setting }>(PARAMETERS, "GetServiceSetting", { SettingId: id }, signal), retry: false });

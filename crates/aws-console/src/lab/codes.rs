@@ -242,7 +242,7 @@ fn plain_words(fail: &Fail, ask: &Ask<'_>, code: &str) -> String {
 pub fn failure(fail: &Fail, ask: &Ask<'_>, tag: Tag) -> Failure {
     let (shape, status, code) = row_of(ask.signing_name, ask.sdk_id).answer(fail);
     let message = format!(
-        "{} (made by doze-aws Lab rule {})",
+        "{} (made by doze-cloud Lab rule {})",
         plain_words(fail, ask, &code),
         tag.rule
     );

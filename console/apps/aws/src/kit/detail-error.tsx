@@ -13,7 +13,7 @@ import { forget, markAbsent } from "../shell/pins";
 import { serviceTrail, withCurrent } from "./crumbs";
 
 /** Said when the console could not reach doze-aws, or it failed: the service did not answer, so "is it running" is the advice. */
-export const HINT = "Check that doze-aws is still running, then try again. Nothing was changed.";
+export const HINT = "Check that doze-cloud is still running, then try again. Nothing was changed.";
 
 /** Whether the service answered that the thing is not there (the codes the services use for it: `ResourceNotFoundException`,
  * `NonExistentQueue`, `NoSuchBucket`, `NotFound`, `does not exist`), as against a read that failed. */

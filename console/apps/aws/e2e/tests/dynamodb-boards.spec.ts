@@ -76,7 +76,7 @@ test("dynamodb__tables-list and table-delete: every table with its keys, indexes
   await expect(page.getByTestId("select-orders-table")).toHaveAttribute("aria-checked", "false");
   await expect(page.getByTestId("selected-count")).toHaveText("1 table selected");
   await expect(page.getByTestId("list-sentence")).toContainText("deliveries is ticked.");
-  await expect(page.getByTestId("list-sentence")).toContainText("doze-aws counts live");
+  await expect(page.getByTestId("list-sentence")).toContainText("doze-cloud counts live");
   await shot(page, "dynamodb__tables-list");
   await page.getByTestId("table-delete").click();
   await expect(page.getByTestId("delete-dialog")).toContainText("You are about to delete deliveries and its 6 items.");
@@ -152,7 +152,7 @@ test("a table that is not there: one page for a missing name, with the way back 
   await expect(err).toContainText("There is no table named no-such-table");
   await expect(err).toContainText("There is no table of that name in this account and Region.");
   await expect(err).toContainText("ResourceNotFoundException");
-  await expect(err).not.toContainText("Check that doze-aws is still running");
+  await expect(err).not.toContainText("Check that doze-cloud is still running");
   // Nothing to pin on a page of what is not there.
   await expect(page.getByTestId("pin-toggle")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link")).toContainText(["Resources", "DynamoDB", "Tables"]);

@@ -184,7 +184,7 @@ export function ActivityCreate() {
               <Switch checked={kms} onCheckedChange={setKms} aria-label="Customer managed KMS key encryption" data-testid="activity-kms" />
               <span>Customer managed KMS key <span className="font-mono text-[12.5px] text-muted-foreground">encryptionConfiguration</span></span>
             </div>
-            <p className="border-l-2 pl-3 text-[13px] text-muted-foreground">doze-aws keeps the setting and returns it, and does not encrypt an activity's task input with it. <span className="text-muted-foreground/80">{LOCAL_WORDS.stored}.</span></p>
+            <p className="border-l-2 pl-3 text-[13px] text-muted-foreground">doze-cloud keeps the setting and returns it, and does not encrypt an activity's task input with it. <span className="text-muted-foreground/80">{LOCAL_WORDS.stored}.</span></p>
             {kms && (
               <div className="grid gap-5 sm:grid-cols-2">
                 <Field label="KMS key" hint={noKeys ? "There is no KMS key in this Region yet. Make one in KMS first, or turn the switch off." : undefined}>{(id) => <KeyPicker id={id} value={kmsKey} onChange={setKmsKey} by="id" />}</Field>

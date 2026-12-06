@@ -56,7 +56,7 @@ export function ByService({ a }: { a: About }) {
       </Callout>
       <div data-testid="connect-by-service">
         {services.isError && !rows ? (
-          <ErrorBlock what="The services could not be loaded" error={services.error} hint="Check that doze-aws is still running, then try again." onRetry={() => void services.refetch()} retrying={services.isFetching} testId="by-service-error" />
+          <ErrorBlock what="The services could not be loaded" error={services.error} hint="Check that doze-cloud is still running, then try again." onRetry={() => void services.refetch()} retrying={services.isFetching} testId="by-service-error" />
         ) : rows ? (
           <DataTable aria-label="Where each service answers" data={rows} columns={columns} rowId={(r) => r.name} maxHeight={900} empty="This build serves no service." />
         ) : (

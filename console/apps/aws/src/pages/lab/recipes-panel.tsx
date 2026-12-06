@@ -98,7 +98,7 @@ export function Recipes({ onRehearse }: { onRehearse?: (r: Recipe) => void }) {
   return (
     <Section title="Try it with your own things" testId="lab-recipes" lede="A call made from what you already have, with its input filled in. It opens in Send a call, where you can change it before it goes; or rehearse a failure of just those calls.">
       {index.isError && !index.data ? (
-        <ErrorBlock what="Your resources could not be read" error={index.error} hint="Check that doze-aws is still running." onRetry={() => void index.refetch()} retrying={index.isFetching} testId="lab-recipes-error" />
+        <ErrorBlock what="Your resources could not be read" error={index.error} hint="Check that doze-cloud is still running." onRetry={() => void index.refetch()} retrying={index.isFetching} testId="lab-recipes-error" />
       ) : !services ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-busy aria-label="Loading">
           {[0, 1, 2].map((i) => <Skeleton key={i} className="h-44 rounded-xl" />)}

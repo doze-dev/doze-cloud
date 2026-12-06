@@ -40,7 +40,7 @@ export function ConfirmSubscription({ sub, topic, onClose, onDone }: { sub: SubR
           <DialogHeader>
             <DialogTitle className="text-[21px] font-semibold">Confirm subscription</DialogTitle>
             <DialogDescription className="text-[14px] leading-[22px] text-foreground">
-              {sub && (mail ? <>The address <b className="font-semibold text-bright">{sub.endpoint}</b> was subscribed to <b className="font-semibold text-bright">{topic}</b>. doze-aws sends no email, so no one has a link to paste: this subscription stays pending.</> : <>The {delivers(sub.protocol) ? "webhook" : "endpoint"} <b className="font-semibold text-bright">{sub.endpoint}</b> was subscribed to <b className="font-semibold text-bright">{topic}</b>. SNS posted it a confirmation message that carries a <b className="font-semibold text-bright">SubscribeURL</b>. Paste the subscription confirmation link to confirm on the endpoint's behalf.</>)}
+              {sub && (mail ? <>The address <b className="font-semibold text-bright">{sub.endpoint}</b> was subscribed to <b className="font-semibold text-bright">{topic}</b>. doze-cloud sends no email, so no one has a link to paste: this subscription stays pending.</> : <>The {delivers(sub.protocol) ? "webhook" : "endpoint"} <b className="font-semibold text-bright">{sub.endpoint}</b> was subscribed to <b className="font-semibold text-bright">{topic}</b>. SNS posted it a confirmation message that carries a <b className="font-semibold text-bright">SubscribeURL</b>. Paste the subscription confirmation link to confirm on the endpoint's behalf.</>)}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-1.5">

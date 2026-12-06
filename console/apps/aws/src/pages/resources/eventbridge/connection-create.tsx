@@ -35,7 +35,7 @@ export function ConnectionCreate() {
   return (
     <FormPage
       title="Create connection"
-      sub="Name it, choose how to authorize, and give the credentials. On AWS they go into a Secrets Manager secret; doze-aws keeps them in the connection record and never returns them."
+      sub="Name it, choose how to authorize, and give the credentials. On AWS they go into a Secrets Manager secret; doze-cloud keeps them in the connection record and never returns them."
       crumbs={[...crumbs, { label: "API destinations", to: "/resources/eventbridge/api-destinations" }, { label: "Create API destination", to: "/resources/eventbridge/api-destinations?create=yes" }, { label: "Create connection", to: "" }]}
       request={{ service: "events", operation: "CreateConnection", input: shown }}
       refusal={refused}
@@ -59,7 +59,7 @@ export function ConnectionCreate() {
         <Field label="Description" optional help={<>Up to <b>512</b> characters.</>}>{(id) => <Input id={id} value={f.description} onChange={(e) => set({ description: e.target.value })} autoComplete="off" data-testid="conn-description" />}</Field>
         <div className="grid gap-1.5">
           <Label>Destination type</Label>
-          <RadioCards<"public" | "private"> name="dest-type" label="Destination type" value="public" onChange={() => undefined} options={[{ value: "public", title: "Public", body: "A public HTTPS endpoint." }, { value: "private", title: "Private", body: "Not available in doze-aws: private APIs need VPC Lattice.", disabled: true }]} />
+          <RadioCards<"public" | "private"> name="dest-type" label="Destination type" value="public" onChange={() => undefined} options={[{ value: "public", title: "Public", body: "A public HTTPS endpoint." }, { value: "private", title: "Private", body: "Not available in doze-cloud: private APIs need VPC Lattice.", disabled: true }]} />
         </div>
       </FormSection>
       <FormSection title="Authorization" description="EventBridge builds the authorization headers for Basic and API key. For OAuth it also swaps the client ID and secret for a token and keeps it fresh." testId="section-auth">

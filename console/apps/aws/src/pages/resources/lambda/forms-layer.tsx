@@ -47,7 +47,7 @@ export function LayerAdd(p: FormProps) {
         <div className="grid gap-1.5">
           <Label>Choose a layer</Label>
           <RadioGroup value={mode} onValueChange={(v) => setMode(v as "custom" | "arn")} className="grid gap-3" aria-label="Where the layer comes from">
-            <div className="flex items-start gap-3 text-[13.5px] opacity-70" data-testid="layer-aws-off"><RadioGroupItem value="aws" disabled className="mt-0.5" /><span className="grid gap-0.5"><span className="text-bright">AWS layers</span><span className="text-muted-foreground">Not available in doze-aws: AWS-managed extension layers are hosted by AWS.</span></span></div>
+            <div className="flex items-start gap-3 text-[13.5px] opacity-70" data-testid="layer-aws-off"><RadioGroupItem value="aws" disabled className="mt-0.5" /><span className="grid gap-0.5"><span className="text-bright">AWS layers</span><span className="text-muted-foreground">Not available in doze-cloud: AWS-managed extension layers are hosted by AWS.</span></span></div>
             {[["custom", "Custom layers", "Layers created in this account."], ["arn", "Specify an ARN", "Use a layer from a different AWS account by its Amazon Resource Name (ARN)."]].map(([v, t, text]) => (
               <Label key={v} htmlFor={`mode-${v}`} className="flex cursor-pointer items-start gap-3 font-normal leading-5">
                 <RadioGroupItem id={`mode-${v}`} value={v!} className="mt-0.5" data-testid={`layer-mode-${v}`} />

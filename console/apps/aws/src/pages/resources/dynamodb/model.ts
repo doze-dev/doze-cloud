@@ -158,7 +158,7 @@ export function listRows(rows: readonly ResourceRow[]): TableRow[] {
 export function listSentence(rows: readonly TableRow[], region: string, ticked: string | null): string {
   const items = rows.reduce((a, r) => a + r.items, 0);
   const head = `${plural(rows.length, "table")} in ${region} ${rows.length === 1 ? "holds" : "hold"} ${items === rows.length ? "" : "about "}${plural(items, "item")}.`.replace("about 1 item", "1 item");
-  return `${head}${ticked ? ` ${ticked} is ticked.` : ""} On AWS an item count is refreshed about every six hours; doze-aws counts live.`;
+  return `${head}${ticked ? ` ${ticked} is ticked.` : ""} On AWS an item count is refreshed about every six hours; doze-cloud counts live.`;
 }
 
 /** The rules of a table's name, as CreateTable states them: 3 to 255 of letters, digits, underscore, hyphen and period. */

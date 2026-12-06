@@ -54,7 +54,7 @@ export function SubscriptionCreate({ group }: { group: string }) {
         </Field>
       </FormSection>
       <FormSection title="Subscription filter">
-        <Field label="Subscription filter pattern" error={tried ? (p.pattern ?? undefined) : undefined} help="Only matching events are sent. An empty pattern matches every event. Regular-expression and space-delimited patterns work in doze-aws within AWS's limits.">
+        <Field label="Subscription filter pattern" error={tried ? (p.pattern ?? undefined) : undefined} help="Only matching events are sent. An empty pattern matches every event. Regular-expression and space-delimited patterns work in doze-cloud within AWS's limits.">
           {(id) => <Input id={id} value={pattern} onChange={(e) => setPattern(e.target.value)} placeholder='{ $.level = "error" }' autoComplete="off" spellCheck={false} className="font-mono" data-testid="sub-pattern" />}
         </Field>
         <Field label="Filter name" error={tried ? (p.name ?? undefined) : undefined} help={<>filterName: up to <b>512</b> characters, no <span className="font-mono">:</span> or <span className="font-mono">*</span>. Saving under an existing name updates that filter. A group holds up to <b>2</b> subscription filters.</>}>
@@ -62,7 +62,7 @@ export function SubscriptionCreate({ group }: { group: string }) {
         </Field>
       </FormSection>
       <Callout tone="note" className="max-w-[44rem]" testId="sub-teaching">
-        Lambda receives each batch gzip-compressed and base64-encoded in <span className="font-mono">awslogs.data</span>. Delivery to a destination is one attempt in doze-aws; a failure is logged with the group, the filter and the destination.
+        Lambda receives each batch gzip-compressed and base64-encoded in <span className="font-mono">awslogs.data</span>. Delivery to a destination is one attempt in doze-cloud; a failure is logged with the group, the filter and the destination.
       </Callout>
     </FormPage>
   );

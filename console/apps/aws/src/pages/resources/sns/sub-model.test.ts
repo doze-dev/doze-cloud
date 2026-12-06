@@ -17,7 +17,7 @@ test("a subscription waiting for its endpoint is named by what tells it apart", 
   const s = subRow(row("pending|arn:aws:sns:us-east-1:1:alerts|http|http://127.0.0.1:9000/in", ["alerts", "http", "http://127.0.0.1:9000/in"]));
   expect(s).toMatchObject({ pending: true, topic: "alerts", protocol: "http", endpoint: "http://127.0.0.1:9000/in", id: null });
   expect(shortId(s.id)).toBe("PendingConfirmation");
-  expect(pendingWhy("email")).toBe("Stored: doze-aws sends no email");
+  expect(pendingWhy("email")).toBe("Stored: doze-cloud sends no email");
   const t = topicSubRow({ cells: ["PendingConfirmation", "email", "ops@market.example"], link: { name: "pending|arn:aws:sns:us-east-1:1:alerts|email|ops@market.example" } }, "arn:aws:sns:us-east-1:1:alerts");
   expect(t).toMatchObject({ pending: true, protocol: "email", endpoint: "ops@market.example" });
 });
@@ -27,7 +27,7 @@ test("five of the nine protocols are off here, and each says why", () => {
   expect(disabledCount()).toBe(5);
   expect(countWord(disabledCount())).toBe("Five");
   expect(protocolLabel("lambda")).toBe("AWS Lambda");
-  expect(PROTOCOLS.filter((p) => !p.active).every((p) => p.about.startsWith("Not available in doze-aws"))).toBe(true);
+  expect(PROTOCOLS.filter((p) => !p.active).every((p) => p.about.startsWith("Not available in doze-cloud"))).toBe(true);
 });
 
 test("the palette names a subscription by its topic and what tells it apart, not by its ARN", () => {

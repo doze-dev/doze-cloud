@@ -64,8 +64,8 @@ export function RestCreate() {
           <span className="text-[14px] leading-none font-medium text-bright">API endpoint type</span>
           <RadioCards<"regional" | "edge" | "private"> name="endpoint" label="API endpoint type" value="regional" onChange={() => undefined} className="sm:grid-cols-3" options={[
             { value: "regional", title: "Regional", body: "For clients in the same Region." },
-            { value: "edge", title: <>Edge-optimized <span className="ml-1 text-[12px] font-normal text-muted-foreground">Not available</span></>, body: "Not available in doze-aws: there is no CloudFront locally.", disabled: true },
-            { value: "private", title: <>Private <span className="ml-1 text-[12px] font-normal text-muted-foreground">Not available</span></>, body: "Not available in doze-aws: there is no VPC locally.", disabled: true },
+            { value: "edge", title: <>Edge-optimized <span className="ml-1 text-[12px] font-normal text-muted-foreground">Not available</span></>, body: "Not available in doze-cloud: there is no CloudFront locally.", disabled: true },
+            { value: "private", title: <>Private <span className="ml-1 text-[12px] font-normal text-muted-foreground">Not available</span></>, body: "Not available in doze-cloud: there is no VPC locally.", disabled: true },
           ]} />
           <RuleHelp>The console form starts on Regional. A Regional API is for clients in the same Region; here that is this machine.</RuleHelp>
         </div>
@@ -76,7 +76,7 @@ export function RestCreate() {
             { value: "dualstack", title: "Dualstack", body: "Both IPv4 and IPv6 addresses can invoke the API." },
           ]} />
           <p className="text-[13px] leading-5 text-muted-foreground">The default for a Regional API is IPv4. You can change it later.</p>
-          <LocalStatus state="stored" reason={<>doze-aws serves {region}&apos;s APIs on one local address and reads no IP address type, so the setting is only kept.</>} />
+          <LocalStatus state="stored" reason={<>doze-cloud serves {region}&apos;s APIs on one local address and reads no IP address type, so the setting is only kept.</>} />
         </div>
       </FormSection>
     </FormPage>

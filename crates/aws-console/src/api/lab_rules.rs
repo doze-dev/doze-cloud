@@ -56,7 +56,7 @@ fn table(s: &Shared) -> Result<&Arc<LabTable>, Box<Response>> {
                 .lab
                 .off_why
                 .as_deref()
-                .unwrap_or("The Lab is off: doze-aws was started with --lab=false."),
+                .unwrap_or("The Lab is off: doze-cloud was started with --lab=false."),
         ))
     })
 }
@@ -81,7 +81,7 @@ fn no_rule(id: u32) -> Response {
     error(
         StatusCode::NOT_FOUND,
         "NOT_FOUND",
-        &format!("No rule is numbered {id}: it may have been forgotten, or doze-aws restarted."),
+        &format!("No rule is numbered {id}: it may have been forgotten, or doze-cloud restarted."),
     )
 }
 

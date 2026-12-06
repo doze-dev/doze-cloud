@@ -140,7 +140,7 @@ impl AddError {
                     LONGEST_WORD
                 }
             ),
-            Self::UnknownService(s) => format!("doze-aws has no service called {s}."),
+            Self::UnknownService(s) => format!("doze-cloud has no service called {s}."),
             Self::UnknownOperation(o) => {
                 format!("None of the services this rule names has an operation called {o}.")
             }

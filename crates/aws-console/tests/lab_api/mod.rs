@@ -53,7 +53,7 @@ pub(crate) fn lab(on: bool) -> Lab {
     } else {
         LabFacts {
             table: None,
-            off_why: Some("The Lab is off: doze-aws was started with --lab=false.".to_owned()),
+            off_why: Some("The Lab is off: doze-cloud was started with --lab=false.".to_owned()),
             open: false,
         }
     };

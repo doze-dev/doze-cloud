@@ -23,7 +23,7 @@ export function CapacityEdit({ s, onClose }: Edit) {
       request={{ service: "kinesis", operation: "UpdateStreamMode", input: { StreamARN: s.arn, StreamModeDetails: { StreamMode: mode } } }}
       onSave={() => w.mutate({ stream: s.name, input: { StreamModeDetails: { StreamMode: mode } } }, { onSuccess: onClose })} pending={w.isPending} error={w.error} disabled={modeWords(s.mode) === modeWords(mode)} disabledWhy={`It already is ${modeWords(mode)}.`} testId="capacity-dialog">
       <RadioCards<Mode> name="cap" label="Capacity mode" value={mode} onChange={setMode} className="sm:grid-cols-1" options={[{ value: "ON_DEMAND", title: "On-demand", body: "Kinesis manages the shards." }, { value: "PROVISIONED", title: "Provisioned", body: "You manage the shard count." }]} />
-      <RuleHelp>{mode === "PROVISIONED" ? `Switching keeps the ${count(s.shards, "shard")} the stream has; from then on, in provisioned mode you adjust the shard count yourself.` : `Switching keeps the ${count(s.shards, "shard")} the stream has; doze-aws does not resize them, and it throttles nothing in either mode.`}</RuleHelp>
+      <RuleHelp>{mode === "PROVISIONED" ? `Switching keeps the ${count(s.shards, "shard")} the stream has; from then on, in provisioned mode you adjust the shard count yourself.` : `Switching keeps the ${count(s.shards, "shard")} the stream has; doze-cloud does not resize them, and it throttles nothing in either mode.`}</RuleHelp>
     </SectionEdit>
   );
 }
@@ -100,7 +100,7 @@ export function EncryptionEdit({ s, onClose }: Edit) {
           {(id) => <Select value={key} onValueChange={setKey}><SelectTrigger id={id} className="w-full bg-card font-mono" data-testid="sse-key"><SelectValue placeholder="Choose a key" /></SelectTrigger><SelectContent>{options.map((o) => <SelectItem key={o} value={o} className="font-mono">{o}</SelectItem>)}</SelectContent></Select>}
         </Field>
       )}
-      <RuleHelp><b>Stored, not applied locally.</b> On calls StartStreamEncryption with the key, off calls StopStreamEncryption. The key id is kept and shown, but records are not encrypted with it. doze-aws takes any key id here and does not look the key up, so a key that does not exist is not refused.</RuleHelp>
+      <RuleHelp><b>Stored, not applied locally.</b> On calls StartStreamEncryption with the key, off calls StopStreamEncryption. The key id is kept and shown, but records are not encrypted with it. doze-cloud takes any key id here and does not look the key up, so a key that does not exist is not refused.</RuleHelp>
     </SectionEdit>
   );
 }
@@ -135,7 +135,7 @@ export function MetricsEdit({ s, now, onClose }: Edit & { now: string[] }) {
           </div>
         ))}
       </div>
-      <RuleHelp><b>Stored, not applied locally.</b> The names are kept and shown. Nothing produces AWS/Kinesis metrics in doze-aws, so no data follows.</RuleHelp>
+      <RuleHelp><b>Stored, not applied locally.</b> The names are kept and shown. Nothing produces AWS/Kinesis metrics in doze-cloud, so no data follows.</RuleHelp>
     </SectionEdit>
   );
 }

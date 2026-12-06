@@ -63,7 +63,7 @@ export const statusOf = (s: Pick<SubRow, "pending">): "Confirmed" | "Pending con
 
 /** What can be said of why a pending subscription is pending, by its protocol. */
 export function pendingWhy(protocol: string): string {
-  if (protocol === "email" || protocol === "email-json") return "Stored: doze-aws sends no email";
+  if (protocol === "email" || protocol === "email-json") return "Stored: doze-cloud sends no email";
   if (protocol === "http" || protocol === "https") return "Waiting for the endpoint to confirm";
   return "Waiting for confirmation";
 }

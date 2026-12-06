@@ -27,13 +27,13 @@ export function StepTemplate({ w, set, problem, refused = false, stackName }: { 
             options={[
               { value: "existing", title: "Use existing template", body: "Keep the template as it is and change only parameters or options." },
               { value: "replace", title: "Replace existing template", body: "Point to a changed copy of the template." },
-              { value: "studio", off: true, title: "Open in template studio", body: "Not available in doze-aws: template studio is an editor hosted in the AWS console." },
+              { value: "studio", off: true, title: "Open in template studio", body: "Not available in doze-cloud: template studio is an editor hosted in the AWS console." },
             ]} />
         ) : (
           <Choices name="prepare" label="Prepare template" value="existing" onChange={() => undefined}
             options={[
               { value: "existing", title: "Choose an existing template", body: "Specify a template you have already written." },
-              { value: "studio", off: true, title: "Build with template studio", body: "Not available in doze-aws: template studio is an editor hosted in the AWS console." },
+              { value: "studio", off: true, title: "Build with template studio", body: "Not available in doze-cloud: template studio is an editor hosted in the AWS console." },
             ]} />
         )}
       </FormSection>
@@ -62,7 +62,7 @@ export function StepTemplate({ w, set, problem, refused = false, stackName }: { 
           )}
           {w.source === "file" && <RuleHelp>The file must be {(BODY_MAX / 1024).toFixed(1).replace(/\.0$/, "")} KB or less: it goes to CloudFormation as the call's TemplateBody, which the API limits to {BODY_MAX.toLocaleString("en-US")} bytes. {w.file && bytes <= BODY_MAX ? `This one is ${(bytes / 1024).toFixed(1)} KB, so the size is not the problem.` : "A bigger template goes in an S3 bucket and is read from its URL."}</RuleHelp>}
           {update && <Note testId="update-note">Properties that can't be updated must keep their current values, and changing some properties interrupts or replaces a resource. The last step previews the changes.</Note>}
-          <Note testId="check-note">When you choose Next, CloudFormation checks the file as JSON first and, if that fails, as YAML; it also catches some semantic mistakes such as circular dependencies. If both fail you get a template validation error before the wizard continues.{w.source === "url" && bucket ? ` The file is read from the ${bucket} bucket of this doze-aws's S3.` : ""}</Note>
+          <Note testId="check-note">When you choose Next, CloudFormation checks the file as JSON first and, if that fails, as YAML; it also catches some semantic mistakes such as circular dependencies. If both fail you get a template validation error before the wizard continues.{w.source === "url" && bucket ? ` The file is read from the ${bucket} bucket of this doze-cloud's S3.` : ""}</Note>
         </FormSection>
       )}
       {update && w.keepTemplate && <Alert tone="info" title={`${stackName} keeps its template.`} testId="keep-note">Next reads the template the stack has now, for its parameters. The update will send UsePreviousTemplate true instead of a URL.</Alert>}

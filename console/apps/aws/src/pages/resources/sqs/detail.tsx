@@ -88,7 +88,7 @@ function QueueView({ d, updatedAt, fetching, refresh }: { d: ResourceDetail; upd
     : search.done === "trigger-created" ? <ResultBanner title="Lambda trigger configured." returned={`CreateEventSourceMapping made a mapping that polls ${q.name}.`} onDismiss={() => go(undefined, undefined, "lambda")} testId="trigger-banner" />
     : search.done === "subscribed" ? <ResultBanner title="Subscribed to the topic." returned={`Subscribe returned a subscription for ${q.name}, and the topic may send to it.`} onDismiss={() => go(undefined, undefined, "sns")} testId="subscribed-banner" />
     : redrive ? <ResultBanner title={redrive.title} returned={redrive.returned} onDismiss={() => go()} testId={redrive.title === "Redrive task started." ? "redrive-started-banner" : "redrive-completed-banner"} />
-    : notice?.kind === "purged" ? <ResultBanner title={`${q.name} purged.`} returned={goneWords(notice.count)} left={<>AWS refuses a second purge inside 60 seconds (PurgeQueueInProgress); doze-aws does the same unless started with <span className="font-mono">--sqs-skip-60s-waits</span>.</>} tone="good" onDismiss={() => setNotice(null)} testId="purged-banner" />
+    : notice?.kind === "purged" ? <ResultBanner title={`${q.name} purged.`} returned={goneWords(notice.count)} left={<>AWS refuses a second purge inside 60 seconds (PurgeQueueInProgress); doze-cloud does the same unless started with <span className="font-mono">--sqs-skip-60s-waits</span>.</>} tone="good" onDismiss={() => setNotice(null)} testId="purged-banner" />
     : undefined;
   const onVerb = (v: Verb) => {
     if (v.id === "edit") go("edit");

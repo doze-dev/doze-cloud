@@ -106,7 +106,7 @@ export function SampleCode({ name }: { name: string }) {
     cli: `aws secretsmanager get-secret-value \\\n  --endpoint-url ${endpoint} \\\n  --secret-id ${name}`,
   }[lang];
   return (
-    <Card title="Sample code" testId="sample-code" lede="Choose a programming language and copy the code snippet that reads this secret with GetSecretValue. The endpoint line points the SDK at doze-aws instead of AWS.">
+    <Card title="Sample code" testId="sample-code" lede="Choose a programming language and copy the code snippet that reads this secret with GetSecretValue. The endpoint line points the SDK at doze-cloud instead of AWS.">
       <div className="flex items-center justify-between gap-3">
         <Select value={lang} onValueChange={(v) => setLang(v as typeof lang)}>
           <SelectTrigger aria-label="Language" className="w-64 bg-card" data-testid="sample-lang"><SelectValue /></SelectTrigger>

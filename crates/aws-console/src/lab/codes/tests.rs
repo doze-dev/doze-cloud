@@ -269,7 +269,7 @@ fn a_failure_carries_the_rule_and_says_it_was_made_by_one() {
     ] {
         let f = failure(&fail, &call, tag());
         assert!(
-            f.message.ends_with("(made by doze-aws Lab rule 12)"),
+            f.message.ends_with("(made by doze-cloud Lab rule 12)"),
             "{}",
             f.message
         );

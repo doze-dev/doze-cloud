@@ -87,7 +87,7 @@ export function WidgetPage({ name, mode }: { name: string; mode: string | undefi
         </div>
       </Tabs>
       <p className="mt-6 max-w-[46rem] border-l-2 pl-3.5 text-[13px] leading-5 text-muted-foreground" data-testid="persist-words"><b className="font-semibold text-foreground">Persist time range</b> keeps this widget on the time range you pick, even if the time range of the rest of the dashboard changes later.</p>
-      <p className="mt-3 max-w-[46rem] border-l-2 pl-3.5 text-[13px] leading-5 text-muted-foreground" data-testid="dashboard-local"><b className="font-semibold text-foreground">Stored, not applied locally.</b> doze-aws keeps the dashboard body exactly as written and never interprets it; this console draws it.</p>
+      <p className="mt-3 max-w-[46rem] border-l-2 pl-3.5 text-[13px] leading-5 text-muted-foreground" data-testid="dashboard-local"><b className="font-semibold text-foreground">Stored, not applied locally.</b> doze-cloud keeps the dashboard body exactly as written and never interprets it; this console draws it.</p>
       <div className="mt-8 flex flex-wrap items-center justify-end gap-3 border-t pt-5" data-slot="form-footer">
         <Button type="button" variant="outline" className="bg-card" onClick={back} data-testid="widget-cancel">Cancel</Button>
         <Button type="button" disabled={rows.length === 0 || !dashboard.data} onClick={create} data-testid="widget-create">Create widget</Button>

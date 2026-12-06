@@ -41,7 +41,7 @@ export function SharingTab({ s, create }: { s: Stream; create: () => void }) {
         </dl>
         <p className="mt-3 text-[13.5px] text-muted-foreground">No resource policy is attached, so no other account or principal has been given access to this stream.</p>
         <div className="mt-4"><Button type="button" onClick={create} data-testid="sharing-create"><PlusIcon /> Create sharing policy</Button></div>
-        <RuleHelp className="mt-4">A policy you attach is stored and GetResourcePolicy reads it back. <span className="text-muted-foreground">doze-aws's IAM does not evaluate a stream's resource policy, so it neither grants nor denies a call here, whichever IAM mode the top bar shows.</span></RuleHelp>
+        <RuleHelp className="mt-4">A policy you attach is stored and GetResourcePolicy reads it back. <span className="text-muted-foreground">doze-cloud's IAM does not evaluate a stream's resource policy, so it neither grants nor denies a call here, whichever IAM mode the top bar shows.</span></RuleHelp>
       </section>
     );
   }
@@ -66,7 +66,7 @@ export function SharingTab({ s, create }: { s: Stream; create: () => void }) {
           ))}
         </ol>
         <div className="mt-4"><CodeBlock text={shown} max="max-h-[32rem]" testId="sharing-json" json /></div>
-        <RuleHelp className="mt-4">The policy is stored and GetResourcePolicy reads it back. <span className="text-muted-foreground">doze-aws's IAM does not evaluate a stream's resource policy, so it neither grants nor denies a call here.</span></RuleHelp>
+        <RuleHelp className="mt-4">The policy is stored and GetResourcePolicy reads it back. <span className="text-muted-foreground">doze-cloud's IAM does not evaluate a stream's resource policy, so it neither grants nor denies a call here.</span></RuleHelp>
       </section>
       <PlainConfirm open={asking} onOpenChange={setAsking} title="Delete sharing policy" call="DeleteResourcePolicy" pending={del.isPending} error={del.error} testId="sharing-delete-dialog" onConfirm={() => del.mutate({ stream: s.name, input: {} }, { onSuccess: () => setAsking(false) })}
         description={<>DeleteResourcePolicy removes the policy from <b className="font-mono font-semibold text-bright">{s.name}</b>. No other account or principal keeps the access it gave.</>} />

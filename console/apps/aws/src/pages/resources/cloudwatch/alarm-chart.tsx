@@ -15,7 +15,7 @@ export function AlarmChart({ alarm }: { alarm: Alarm }) {
   const threshold = alarm.Threshold === undefined || alarm.ThresholdMetricId ? undefined : { value: alarm.Threshold, label: `${metricName(alarm)} ${signOf(alarm.ComparisonOperator)} ${alarm.Threshold}`, bad: above ? ("above" as const) : ("below" as const) };
   return (
     <Card title={metricName(alarm)} actions={<RangeBar state={state} onChange={patch} compact />} testId="alarm-chart">
-      <Chart series={m.series.map((s) => ({ ...s, area: true }))} from={range.from} to={range.to} height={260} threshold={threshold} unit={unit} loading={m.isPending && queries.length > 0} aria-label={`${conditionWords(alarm)}, graphed over the range`} empty="No data points in this range. doze-aws keeps samples for 24 hours." testId="alarm-graph" />
+      <Chart series={m.series.map((s) => ({ ...s, area: true }))} from={range.from} to={range.to} height={260} threshold={threshold} unit={unit} loading={m.isPending && queries.length > 0} aria-label={`${conditionWords(alarm)}, graphed over the range`} empty="No data points in this range. doze-cloud keeps samples for 24 hours." testId="alarm-graph" />
     </Card>
   );
 }

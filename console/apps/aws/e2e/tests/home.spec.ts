@@ -2,7 +2,7 @@
 // facts of the instance are on Settings now; the refresh test reads them there).
 import { about, CUT, expect, open, services, test } from "./fixtures";
 
-test("Home says what this doze-aws is, as /about says it", async ({ page }) => {
+test("Home says what this doze-cloud is, as /about says it", async ({ page }) => {
   await open(page, "/", "Home");
   const a = await about(page);
   expect(a.account).toBe("111122223333");
@@ -61,8 +61,8 @@ test.describe("a fetch that fails", () => {
     await expect(block).toBeVisible({ timeout: 15_000 });
     await expect(block).toHaveAttribute("role", "alert");
     await expect(block).toContainText("The services could not be loaded");
-    await expect(block).toContainText("doze-aws did not answer. Is it still running?");
-    await expect(block).toContainText("Check that doze-aws is still running, then try again.");
+    await expect(block).toContainText("doze-cloud did not answer. Is it still running?");
+    await expect(block).toContainText("Check that doze-cloud is still running, then try again.");
     await expect(block).toContainText("UNREACHABLE");
     // The rest of the page is not blank: what did load is shown.
     await expect(page.getByTestId("endpoint")).toBeVisible();
@@ -84,7 +84,7 @@ test.describe("a fetch that fails", () => {
     await open(page, "/", "Home");
     const block = page.getByTestId("about-error");
     await expect(block).toBeVisible({ timeout: 15_000 });
-    await expect(block).toContainText("What this doze-aws is could not be loaded");
+    await expect(block).toContainText("What this doze-cloud is could not be loaded");
     await expect(block).toContainText("answers only its own pages");
     await expect(block).toContainText("FORBIDDEN · HTTP 403");
     // No chip is made up while the server's answer is not known.

@@ -129,7 +129,7 @@ function Groups({ service, kind, gone }: { service: string; kind: string; gone?:
           />
           <Pagination className="mt-3" shown={rows.length} total={rows.length} more={list.hasNextPage} onMore={() => void list.fetchNextPage()} loading={list.isFetchingNextPage} noun={rows.length === 1 ? "log group" : "log groups"} />
           <p className="mt-8 max-w-[44rem] text-[13px] leading-5 text-muted-foreground" data-testid="list-teaching">
-            The columns are fields that DescribeLogGroups returns (logGroupName, logGroupClass, retentionInDays, metricFilterCount, creationTime). Never Expire means no retention policy is set: on AWS the events are then kept indefinitely, and doze-aws drops those older than its <span className="font-mono">--logs-retention-days</span> (7 by default).
+            The columns are fields that DescribeLogGroups returns (logGroupName, logGroupClass, retentionInDays, metricFilterCount, creationTime). Never Expire means no retention policy is set: on AWS the events are then kept indefinitely, and doze-cloud drops those older than its <span className="font-mono">--logs-retention-days</span> (7 by default).
           </p>
         </>
       )}

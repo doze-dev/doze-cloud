@@ -17,7 +17,7 @@ export function Overview({ t, d }: { t: TableInfo; d: ResourceDetail }) {
           <Facts rows={[["TableStatus", <StatusDot key="s" tone={t.status === "ACTIVE" ? "ok" : "warn"}>{t.status.charAt(0) + t.status.slice(1).toLowerCase()}</StatusDot>], ["ItemCount", number(t.items)], ["Deletion protection", t.protect ? "On" : "Off"]]} />
         </div>
         <RuleHelp className="mt-4 max-w-[40rem]">
-          On AWS the item count is <b>not live</b>: DynamoDB updates it about every six hours, so recent writes may not be counted yet. doze-aws counts live.
+          On AWS the item count is <b>not live</b>: DynamoDB updates it about every six hours, so recent writes may not be counted yet. doze-cloud counts live.
         </RuleHelp>
       </Card>
       <Card title="Additional details" testId="table-additional">

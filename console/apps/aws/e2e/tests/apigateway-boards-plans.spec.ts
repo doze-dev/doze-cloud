@@ -9,7 +9,7 @@ test.describe.configure({ mode: "serial" });
 test.beforeAll(async ({ browserName }) => begin(browserName));
 test.afterAll(end);
 
-test("apigateway__rest-usage-plans: the plans with their throttle, quota and stages, and that doze-aws enforces them", async ({ page }) => {
+test("apigateway__rest-usage-plans: the plans with their throttle, quota and stages, and that doze-cloud enforces them", async ({ page }) => {
   await go(page, "/resources/apigateway/usageplans", "Usage plans");
   await expect(page.getByTestId("list-sentence")).toContainText("partners-basic covers market-public:prod. A method that requires an API key is served only with a key from a plan like this one.");
   await expect(page.getByTestId("account-nav")).toContainText("APIs");

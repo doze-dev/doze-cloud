@@ -49,7 +49,7 @@ export function CreateType() {
         ))}
       </div>
       <section className="mt-12" aria-labelledby="expect">
-        <Heading title="What to expect from each type here" id="expect">API Gateway&apos;s developer guide page &quot;Choose between REST APIs and HTTP APIs&quot; compares them; this is how they differ in doze-aws.</Heading>
+        <Heading title="What to expect from each type here" id="expect">API Gateway&apos;s developer guide page &quot;Choose between REST APIs and HTTP APIs&quot; compares them; this is how they differ in doze-cloud.</Heading>
         <div className="overflow-x-auto rounded-[var(--radius-card)] border bg-card" data-testid="expect-table">
           <table className="w-full min-w-[40rem] text-left text-[14px]">
             <thead>

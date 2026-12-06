@@ -19,7 +19,7 @@ import { durationProblem, MAX_VALUE, nameProblem, replicaProblem, replicaRegions
 const REGIONS = ["us-east-1", "us-east-2", "us-west-1", "us-west-2", "eu-west-1", "eu-west-2", "eu-west-3", "eu-central-1", "eu-north-1", "ap-south-1", "ap-southeast-1", "ap-southeast-2", "ap-northeast-1", "ap-northeast-2", "ca-central-1", "sa-east-1"];
 
 export type StepProps = { f: SecretForm; set: (patch: Partial<SecretForm>) => void; show: boolean };
-const OFF = (what: string) => `Not available in doze-aws: there is no ${what} to choose.`;
+const OFF = (what: string) => `Not available in doze-cloud: there is no ${what} to choose.`;
 const PAIRS = { caseSensitive: true, maxKey: 256, emptyValue: true };
 
 export function StepType({ f, set, show }: StepProps) {
@@ -38,7 +38,7 @@ export function StepType({ f, set, show }: StepProps) {
             { value: "docdb", title: "Amazon DocumentDB database", body: OFF("Amazon DocumentDB database"), disabled: true },
             { value: "redshift", title: "Amazon Redshift data warehouse", body: OFF("Amazon Redshift data warehouse"), disabled: true },
             { value: "other", title: "Other type of secret", body: "API keys, access tokens, credentials that aren't for databases." },
-            { value: "partner", title: "Partner secret", body: "Not available in doze-aws: it needs a third-party partner to hold and rotate the secret.", disabled: true },
+            { value: "partner", title: "Partner secret", body: "Not available in doze-cloud: it needs a third-party partner to hold and rotate the secret.", disabled: true },
           ]}
         />
       </FormSection>
@@ -52,7 +52,7 @@ export function StepType({ f, set, show }: StepProps) {
         <RuleHelp>The console stores the pairs as one JSON string, which is the shape a Lambda rotation function can parse.</RuleHelp>
       </FormSection>
       <FormSection title="Encryption key" testId="section-key">
-        <Field label="Encryption key" help={<>Without a choice, Secrets Manager uses <span className="font-mono">aws/secretsmanager</span>. doze-aws encrypts every version with the key you pick, through KMS, so the key must exist and be enabled to store or read the secret.</>}>
+        <Field label="Encryption key" help={<>Without a choice, Secrets Manager uses <span className="font-mono">aws/secretsmanager</span>. doze-cloud encrypts every version with the key you pick, through KMS, so the key must exist and be enabled to store or read the secret.</>}>
           {(id) => <KeyAliasPicker id={id} value={f.key} onChange={(key) => set({ key })} defaultLabel="aws/secretsmanager" />}
         </Field>
       </FormSection>
@@ -113,20 +113,20 @@ export function StepRotation({ f, set, show, lambdaServed }: StepProps & { lambd
         <div className="flex items-center gap-3"><Switch id="rotate" checked={f.rotate} onCheckedChange={(rotate) => set({ rotate })} data-testid="rotate-on" /><Label htmlFor="rotate" className="grid gap-0.5 font-normal"><span className="font-medium text-bright">{f.rotate ? "Automatic rotation is on" : "Automatic rotation is off"}</span>{!f.rotate && <span className="text-[13px] text-muted-foreground">Turn it on from the Rotation tab of the secret whenever you are ready.</span>}</Label></div>
         {f.rotate && (
           <>
-            <Field label="Rotation function" error={show && !f.fn ? "Choose the Lambda function that rotates this secret." : undefined} help="doze-aws invokes this Lambda function for each of the four rotation steps.">
-              {(id) => (lambdaServed ? <FunctionPicker id={id} value={f.fn} onChange={(fn) => set({ fn })} by="name" /> : <p className="text-[13px] text-muted-foreground">Lambda is not running in this doze-aws, so there is no function to choose.</p>)}
+            <Field label="Rotation function" error={show && !f.fn ? "Choose the Lambda function that rotates this secret." : undefined} help="doze-cloud invokes this Lambda function for each of the four rotation steps.">
+              {(id) => (lambdaServed ? <FunctionPicker id={id} value={f.fn} onChange={(fn) => set({ fn })} by="name" /> : <p className="text-[13px] text-muted-foreground">Lambda is not running in this doze-cloud, so there is no function to choose.</p>)}
             </Field>
-            <Field label="Schedule expression" error={show ? (sp ?? undefined) : undefined} help={<>UTC, written as rate() or cron(), for example <span className="font-mono">rate(30 days)</span>. doze-aws starts a rotation when the schedule opens its window.</>}>
+            <Field label="Schedule expression" error={show ? (sp ?? undefined) : undefined} help={<>UTC, written as rate() or cron(), for example <span className="font-mono">rate(30 days)</span>. doze-cloud starts a rotation when the schedule opens its window.</>}>
               {(id) => <Input id={id} value={f.schedule} onChange={(e) => set({ schedule: e.target.value })} className="max-w-xl bg-card font-mono" data-testid="rotation-schedule" />}
             </Field>
-            <Field label="Window duration" optional error={show ? (dp ?? undefined) : undefined} help="The length of the rotation window in hours, for example 3h. It is stored and shown, and it changes nothing here: doze-aws starts the rotation when the window opens.">
+            <Field label="Window duration" optional error={show ? (dp ?? undefined) : undefined} help="The length of the rotation window in hours, for example 3h. It is stored and shown, and it changes nothing here: doze-cloud starts the rotation when the window opens.">
               {(id) => <DurationSelect id={id} value={f.duration} onChange={(duration) => set({ duration })} />}
             </Field>
             <div className="flex items-start gap-3"><Checkbox id="now" checked={f.now} onCheckedChange={(v) => set({ now: v === true })} className="mt-0.5" data-testid="rotate-immediately" /><Label htmlFor="now" className="grid gap-0.5 font-normal"><span className="font-medium text-bright">Rotate immediately when the secret is stored</span><span className="text-[13px] text-muted-foreground">Choose it to rotate the secret as soon as it is stored.</span></Label></div>
           </>
         )}
       </FormSection>
-      <Callout tone="note" lead="Rotation needs a Lambda function" testId="rotation-note">that knows how to change the credentials in the service this secret is for. Secrets Manager invokes it in four steps: createSecret, setSecret, testSecret and finishSecret. A schedule is applied: doze-aws starts the rotation when the schedule opens its window.</Callout>
+      <Callout tone="note" lead="Rotation needs a Lambda function" testId="rotation-note">that knows how to change the credentials in the service this secret is for. Secrets Manager invokes it in four steps: createSecret, setSecret, testSecret and finishSecret. A schedule is applied: doze-cloud starts the rotation when the schedule opens its window.</Callout>
     </>
   );
 }

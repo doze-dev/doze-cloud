@@ -203,7 +203,7 @@ test("eventbridge__connection-create and api-destination-create: a connection ma
   await expect(call).not.toContainText("s3cret-value");
   for (const which of ["json", "cli", "boto3"] as const) expect(await copyCall(page, which) ?? "").not.toContain("s3cret-value");
   await expect(call).toContainText('"Key": "X-Source"');
-  await expect(page.getByTestId("section-detail")).toContainText("Not available in doze-aws: private APIs need VPC Lattice.");
+  await expect(page.getByTestId("section-detail")).toContainText("Not available in doze-cloud: private APIs need VPC Lattice.");
   await shot(page, "eventbridge__connection-create");
   await submit(page);
   // Back on the destination, what was typed kept and the new connection chosen.

@@ -71,7 +71,7 @@ export function RotationEdit({ d, id, state, current, back }: { d: ResourceDetai
           <RowChoice name="rotation" label="Key rotation" value={on} onChange={setOn} options={[{ value: "enable", title: "Enable" }, { value: "disable", title: "Disable" }]} />
         </div>
         {on === "enable" && (
-          <Field label="Rotation period" optional error={tried && n === undefined ? "Enter a whole number of days from 90 to 2,560." : undefined} testId="field-period" help={<><b>90 to 2,560 days, default 365.</b> KMS rotates this many days after you enable it, then every this many days. Stored, not applied locally: doze-aws keeps the period and reports it, but nothing fires on that schedule.</>}>
+          <Field label="Rotation period" optional error={tried && n === undefined ? "Enter a whole number of days from 90 to 2,560." : undefined} testId="field-period" help={<><b>90 to 2,560 days, default 365.</b> KMS rotates this many days after you enable it, then every this many days. Stored, not applied locally: doze-cloud keeps the period and reports it, but nothing fires on that schedule.</>}>
             {(fid) => (
               <div className="relative w-44">
                 <Input id={fid} inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} placeholder="365" className="bg-card pr-12 font-mono tabular-nums" data-testid="rotation-days" />
@@ -81,7 +81,7 @@ export function RotationEdit({ d, id, state, current, back }: { d: ResourceDetai
           </Field>
         )}
       </FormSection>
-      <Note testId="rotation-edit-note">On AWS, a key that is Disabled or Pending deletion is not rotated. doze-aws refuses to change the rotation of a key that is pending deletion, and accepts the change for a Disabled one. Only symmetric encryption keys with key material from KMS can rotate automatically.</Note>
+      <Note testId="rotation-edit-note">On AWS, a key that is Disabled or Pending deletion is not rotated. doze-cloud refuses to change the rotation of a key that is pending deletion, and accepts the change for a Disabled one. Only symmetric encryption keys with key material from KMS can rotate automatically.</Note>
     </FormPage>
   );
 }

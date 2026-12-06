@@ -53,7 +53,7 @@ export function RetryPolicy({ f, set, p, show, collapsed, note }: FieldProps & {
             </Select>
           )}
         </Field>
-        <Field label="maxReceivesPerSecond" optional help="The maximum average number of message deliveries per second, per subscription. 1 or greater; default no throttling. Stored, not applied: doze-aws does not throttle." testId="field-maxReceives">
+        <Field label="maxReceivesPerSecond" optional help="The maximum average number of message deliveries per second, per subscription. 1 or greater; default no throttling. Stored, not applied: doze-cloud does not throttle." testId="field-maxReceives">
           {(id) => (
             <div className="flex items-center gap-2">
               <Input id={id} value={r.maxReceives} onChange={(e) => put({ maxReceives: e.target.value })} inputMode="numeric" placeholder="No limit" className="bg-card font-mono" autoComplete="off" data-testid="retry-maxReceives" />
@@ -63,14 +63,14 @@ export function RetryPolicy({ f, set, p, show, collapsed, note }: FieldProps & {
         </Field>
       </div>
       {show && p.retry && <p className="text-[13px] text-bad" role="alert">{p.retry}</p>}
-      <RuleHelp><b>Applied to HTTP and HTTPS subscriptions.</b> doze-aws retries a failed POST under this policy; a backoffFunction other than linear is approximated by linear. <b>Stored, not applied:</b> maxReceivesPerSecond (there is no throttling) and headerContentType (the POST is always text/plain; charset=UTF-8). Amazon SQS and AWS Lambda deliveries are one synchronous attempt. On AWS the total retry time for an HTTP/S endpoint cannot exceed 3,600 seconds.</RuleHelp>
+      <RuleHelp><b>Applied to HTTP and HTTPS subscriptions.</b> doze-cloud retries a failed POST under this policy; a backoffFunction other than linear is approximated by linear. <b>Stored, not applied:</b> maxReceivesPerSecond (there is no throttling) and headerContentType (the POST is always text/plain; charset=UTF-8). Amazon SQS and AWS Lambda deliveries are one synchronous attempt. On AWS the total retry time for an HTTP/S endpoint cannot exceed 3,600 seconds.</RuleHelp>
     </FormSection>
   );
 }
 
 const OFF: Record<string, string> = {
-  Firehose: "Not available in doze-aws: it needs Amazon Data Firehose, which doze-aws does not have.",
-  Application: "Not available in doze-aws: mobile push needs the platform push services. Messages to an application endpoint are accepted and sent nowhere.",
+  Firehose: "Not available in doze-cloud: it needs Amazon Data Firehose, which doze-cloud does not have.",
+  Application: "Not available in doze-cloud: mobile push needs the platform push services. Messages to an application endpoint are accepted and sent nowhere.",
 };
 const NAMES: Record<Logged, string> = { HTTP: "HTTP", Lambda: "AWS Lambda", SQS: "Amazon SQS" };
 
@@ -133,7 +133,7 @@ export function Logging({ f, set, p, show, collapsed, account }: FieldProps & { 
         );
       })}
       {show && p.logging && <p className="text-[13px] text-bad" role="alert">{p.logging}</p>}
-      <LocalStatus state="stored" reason="The roles and sample rates are recorded on the topic and returned. doze-aws writes no delivery logs to CloudWatch Logs." />
+      <LocalStatus state="stored" reason="The roles and sample rates are recorded on the topic and returned. doze-cloud writes no delivery logs to CloudWatch Logs." />
     </FormSection>
   );
 }
@@ -151,7 +151,7 @@ export function Tracing({ f, set, collapsed }: Pick<FieldProps, "f" | "set"> & {
           <RuleHelp>Trace requests through the topic with AWS X-Ray. Attribute: <span className="font-mono">TracingConfig</span>, PassThrough by default; standard topics only. Off means PassThrough: the topic passes through the tracing header it receives from a publisher to its subscriptions.</RuleHelp>
         </div>
       </div>
-      <LocalStatus state="stored" reason="doze-aws has no X-Ray, so the setting is only recorded." />
+      <LocalStatus state="stored" reason="doze-cloud has no X-Ray, so the setting is only recorded." />
     </FormSection>
   );
 }

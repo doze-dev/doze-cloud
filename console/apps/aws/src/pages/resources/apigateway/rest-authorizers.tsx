@@ -51,7 +51,7 @@ export function RestAuthorizers({ id, name }: { id: string; name: string }) {
           <DataTable<Authorizer> aria-label="Authorizers" data={all} columns={columns} rowId={(a) => a.id} />
           <div className="mt-6 grid max-w-3xl gap-3">
             <RuleHelp>A <b className="font-semibold text-foreground">token</b> authorizer reads one header, such as a JWT or an OAuth token. A <b className="font-semibold text-foreground">request</b> authorizer reads headers, query strings, stage variables and context variables, and the developer guide recommends it over the token type.</RuleHelp>
-            <RuleHelp>Whatever the type, the Lambda function returns an IAM policy and a principal identifier; without both, the call fails. A Cognito authorizer checks the token&apos;s claims; doze-aws does not check its signature, because no user pool is served here.</RuleHelp>
+            <RuleHelp>Whatever the type, the Lambda function returns an IAM policy and a principal identifier; without both, the call fails. A Cognito authorizer checks the token&apos;s claims; doze-cloud does not check its signature, because no user pool is served here.</RuleHelp>
           </div>
         </>
       )}

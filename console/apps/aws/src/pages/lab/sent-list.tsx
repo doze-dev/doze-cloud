@@ -14,7 +14,7 @@ export function SentList({ onReplay, onSend, busy }: { onReplay: (s: Sent) => vo
     <Section
       title="Sent from here"
       testId="lab-history"
-      lede={`The last ${MOST_SENT} calls sent from this page, kept in this browser (not in doze-aws), for the region you are looking at.`}
+      lede={`The last ${MOST_SENT} calls sent from this page, kept in this browser (not in doze-cloud), for the region you are looking at.`}
       actions={
         list.length > 0 ? (
           <Button type="button" variant="outline" size="xs" className="bg-card" onClick={() => writeKept(SENT_KEY, [])} data-testid="lab-history-clear">

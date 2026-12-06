@@ -156,7 +156,7 @@ test("a function that is not there: the same page as every kind", async ({ page,
   const err = page.getByTestId("detail-error");
   await expect(err).toContainText("There is no function named no-such-function");
   await expect(err).toContainText("ResourceNotFoundException");
-  await expect(err).not.toContainText("Check that doze-aws is still running");
+  await expect(err).not.toContainText("Check that doze-cloud is still running");
   await expect(err.getByRole("link", { name: "Back to event functions" })).toBeVisible();
   // The name that is not there is not left in the rail's Recent.
   await expect(page.getByTestId("rail-recent").getByText("no-such-function")).toHaveCount(0);
@@ -685,7 +685,7 @@ test("lambda__layer-add: a layer of this account and one of its versions, set on
   await go(page, fn("send-email"), "send-email");
   await page.getByTestId("layer-add").click();
   await expect(page.locator("h1").first()).toHaveText("Add a layer");
-  await expect(page.getByTestId("layer-aws-off")).toContainText("Not available in doze-aws: AWS-managed extension layers are hosted by AWS.");
+  await expect(page.getByTestId("layer-aws-off")).toContainText("Not available in doze-cloud: AWS-managed extension layers are hosted by AWS.");
   await expect(page.getByTestId("field-layer")).toContainText("market-shared is the only layer in this account.");
   await expect(page.getByTestId("layer-version")).toContainText("3");
   await expect(page.getByTestId("field-version")).toContainText("Version 3 is the newest of market-shared.");

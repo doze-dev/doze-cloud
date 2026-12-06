@@ -118,13 +118,13 @@ function RotationEdit({ name, d, onClose }: { name: string; d: Described; onClos
               <Input value={schedule} onChange={(e) => setSchedule(e.target.value)} aria-label="Schedule expression" className="bg-card font-mono" data-testid="rotation-schedule" />
             )}
             {problem && fn && scheduleBad && <p className="text-[13px] text-bad" role="alert">{scheduleBad}</p>}
-            <p className="border-l-2 pl-3 text-[13px] leading-5 text-muted-foreground">UTC, written as rate() or cron(), for example <span className="font-mono">rate(30 days)</span>. doze-aws starts a rotation when the schedule opens its window, and runs it when you choose Rotate secret immediately.</p>
+            <p className="border-l-2 pl-3 text-[13px] leading-5 text-muted-foreground">UTC, written as rate() or cron(), for example <span className="font-mono">rate(30 days)</span>. doze-cloud starts a rotation when the schedule opens its window, and runs it when you choose Rotate secret immediately.</p>
           </div>
-          <Field label="Window duration" optional help="The length of the rotation window in hours, for example 3h. It is stored and shown, and it changes nothing here: doze-aws starts the rotation when the window opens.">
+          <Field label="Window duration" optional help="The length of the rotation window in hours, for example 3h. It is stored and shown, and it changes nothing here: doze-cloud starts the rotation when the window opens.">
             {(id) => <DurationSelect id={id} value={duration} onChange={setDuration} />}
           </Field>
           <div className="flex items-start gap-3"><Checkbox id="rotate-now" checked={now} onCheckedChange={(v) => setNow(v === true)} className="mt-0.5" data-testid="rotate-immediately" /><Label htmlFor="rotate-now" className="grid gap-0.5 font-normal"><span className="font-medium text-bright">Rotate immediately when the secret is stored</span><span className="text-[13px] text-muted-foreground">Choose it to rotate the secret when you save your changes.</span></Label></div>
-          <Field label="Rotation function" help="doze-aws invokes this Lambda function for each of the four rotation steps.">
+          <Field label="Rotation function" help="doze-cloud invokes this Lambda function for each of the four rotation steps.">
             {(id) => <FunctionPicker id={id} value={fn} onChange={setFn} by="name" />}
           </Field>
         </>

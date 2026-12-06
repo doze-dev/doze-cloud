@@ -56,7 +56,7 @@ export function ConfigTab({ s, metrics, oldest, tags, manage }: { s: Stream; met
     <div className="grid gap-5" data-testid="stream-config">
       <Section title="Capacity" testId="section-capacity" actions={<><EditButton onClick={() => setDialog("capacity")} testId="edit-capacity">Edit capacity mode</EditButton>{provisioned && <EditButton onClick={() => setDialog("shards")} testId="edit-shards">Edit provisioned shards</EditButton>}</>}>
         <Rows rows={[["Capacity mode", modeWords(s.mode)], [provisioned ? "Provisioned shards" : "Open shards", s.shards]]} />
-        <p className={note}>In AWS each shard takes writes of up to 1 MiB per second and 1,000 records per second and serves reads of up to 2 MiB per second, so {capacityWords(s.shards)}. <span className="text-muted-foreground/90">doze-aws does not throttle, so these figures are for sizing only.</span></p>
+        <p className={note}>In AWS each shard takes writes of up to 1 MiB per second and 1,000 records per second and serves reads of up to 2 MiB per second, so {capacityWords(s.shards)}. <span className="text-muted-foreground/90">doze-cloud does not throttle, so these figures are for sizing only.</span></p>
       </Section>
       <Section title="Data retention period" testId="section-retention" actions={<EditButton onClick={() => setDialog("retention")} testId="edit-retention" />}>
         <Rows rows={[["Data retention period", hoursWords(s.retention)]]} />
@@ -68,7 +68,7 @@ export function ConfigTab({ s, metrics, oldest, tags, manage }: { s: Stream; met
       </Section>
       <Section title="Shard level metrics" testId="section-metrics" actions={<EditButton onClick={() => setDialog("metrics")} testId="edit-metrics" />}>
         <Rows rows={[["Shard-level metrics", metrics.length === 0 ? "None enabled" : <span key="m" className="font-mono">{metrics.join(", ")}</span>]]} />
-        <p className={note}><b className="font-medium text-foreground">Stored, not applied locally.</b> The metric names are kept and shown. Nothing produces AWS/Kinesis metrics in doze-aws, so a stream has no Monitoring charts here.</p>
+        <p className={note}><b className="font-medium text-foreground">Stored, not applied locally.</b> The metric names are kept and shown. Nothing produces AWS/Kinesis metrics in doze-cloud, so a stream has no Monitoring charts here.</p>
       </Section>
       <Section title="Tags" testId="section-tags" actions={<Button type="button" variant="outline" className="bg-card" onClick={manage} data-testid="manage-tags"><TagsIcon /> Manage tags</Button>}>
         {!tags ? null : tags.tags.length === 0 ? (

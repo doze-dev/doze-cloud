@@ -76,10 +76,10 @@ export function CauseChain({ call, held, titles, onOpen }: { call: CallRecord; h
           ) : (
             <p className={cn("rounded-lg border border-dashed px-3 py-2 text-[12.5px] text-muted-foreground")} data-testid="cause-root">
               {call.via.request_id && /^console-\d+$/.test(call.via.request_id) ? (
-                <>Made while doze-aws answered a publish from this console.</>
+                <>Made while doze-cloud answered a publish from this console.</>
               ) : call.via.request_id ? (
                 <>
-                  Made while doze-aws answered request <span className="font-mono break-all text-foreground">{call.via.request_id}</span>, which the record no longer holds.
+                  Made while doze-cloud answered request <span className="font-mono break-all text-foreground">{call.via.request_id}</span>, which the record no longer holds.
                 </>
               ) : (
                 <>Not made while answering a request: {call.via.name ? `${call.via.name} made it on its own.` : "the service made it on its own (a timer, a poll, a retry)."}</>
@@ -92,7 +92,7 @@ export function CauseChain({ call, held, titles, onOpen }: { call: CallRecord; h
       <Step call={call} here titles={titles} onOpen={onOpen} />
       {children.length > 0 && (
         <>
-          <Arrow words={`while answering it, doze-aws made ${children.length === 1 ? "this call" : `these ${number(children.length)} calls`} between services`} />
+          <Arrow words={`while answering it, doze-cloud made ${children.length === 1 ? "this call" : `these ${number(children.length)} calls`} between services`} />
           <div className="flex flex-col gap-1.5">
             {children.map((c) => (
               <Step key={c.seq} call={c} titles={titles} onOpen={onOpen} note={madeBy(c, titles)} />

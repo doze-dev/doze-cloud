@@ -137,7 +137,7 @@ function Rules({ service, kind, bus: asked, gone }: { service: string; kind: str
             </>
           )}
           <p className="mt-6 flex flex-wrap items-center gap-3 text-[13.5px] text-muted-foreground">
-            Scheduled rules (legacy) run on the default bus. For new schedules AWS recommends <Link to="/resources/$service/$second" params={{ service: "scheduler", second: "schedules" }} search={{}} className="text-link hover:underline">EventBridge Scheduler</Link>, which doze-aws has too.
+            Scheduled rules (legacy) run on the default bus. For new schedules AWS recommends <Link to="/resources/$service/$second" params={{ service: "scheduler", second: "schedules" }} search={{}} className="text-link hover:underline">EventBridge Scheduler</Link>, which doze-cloud has too.
             <Button variant="outline" size="sm" className="bg-card" onClick={() => go({ do: "schedule" })} data-testid="create-schedule">Create scheduled rule</Button>
           </p>
           <RuleHelp className="mt-6 max-w-3xl">A bus can hold <b>300</b> rules by default on AWS, and a rule can have <b>5</b> targets. A disabled rule matches no events. Changes can take a short while to apply on AWS; here they apply at once.</RuleHelp>

@@ -81,7 +81,7 @@ export function RestStages({ id, name, stage: asked, calls, region }: { id: stri
               { label: "Stage description", value: stage.description || <Dim /> },
               { label: "Provision API cache", value: onOff(d.cache), note: "Stored, not applied locally." },
               { label: "Throttling", value: d.throttle ? `On: ${d.rate} per second, burst ${d.burst}` : "Off", note: d.throttle || (Number(d.rate) === DEFAULT_RATE && Number(d.burst) === DEFAULT_BURST) ? "Stored, not applied locally: nothing is throttled here." : undefined },
-              { label: "Web ACL", value: stage.webAclArn ? <Mono>{stage.webAclArn}</Mono> : "Not available in doze-aws: there is no AWS WAF locally." },
+              { label: "Web ACL", value: stage.webAclArn ? <Mono>{stage.webAclArn}</Mono> : "Not available in doze-cloud: there is no AWS WAF locally." },
               { label: "Client certificate", value: stage.clientCertificateId ? <Mono>{stage.clientCertificateId}</Mono> : "None", note: "Stored, not applied locally: backends are called without a client certificate." },
             ]} />
             <RuleHelp className="mt-6"><b>Stage names</b> hold letters, digits, hyphens and underscores, up to 128 characters. A stage is a named reference to a deployment, which is a snapshot of the API.</RuleHelp>
@@ -90,10 +90,10 @@ export function RestStages({ id, name, stage: asked, calls, region }: { id: stri
             <Rows rows={[
               { label: "CloudWatch Logs", value: levelWords(lg.level) },
               { label: "Data tracing", value: onOff(lg.dataTrace) },
-              { label: "Detailed metrics", value: onOff(lg.metrics), note: lg.metrics ? "Stored, not applied locally: doze-aws emits no API Gateway metrics." : undefined },
+              { label: "Detailed metrics", value: onOff(lg.metrics), note: lg.metrics ? "Stored, not applied locally: doze-cloud emits no API Gateway metrics." : undefined },
               { label: "Custom access logging", value: onOff(lg.access) },
               ...(lg.access ? [{ label: "Access log destination ARN", value: <Mono>{lg.destination}</Mono> }, { label: "Log format", value: <Mono>{lg.format}</Mono> }] : []),
-              { label: "X-Ray tracing", value: "Not available in doze-aws: there is no X-Ray locally." },
+              { label: "X-Ray tracing", value: "Not available in doze-cloud: there is no X-Ray locally." },
             ]} />
             <div className="mt-6 grid gap-3">
               <RuleHelp><b>CloudWatch Logs</b> sets how much of each request the execution log records, to <span className="font-mono">API-Gateway-Execution-Logs_{id}/{stage.stageName}</span>. Turning it on needs the account&apos;s CloudWatch Logs role, as on AWS.{lg.access && <> Access logs from this stage go to the log group <span className="font-mono">{lg.destination.split("log-group:")[1] ?? lg.destination}</span>.</>}</RuleHelp>

@@ -90,15 +90,15 @@ function View({ name, saved, modified, calls, fetching, updatedAt, refresh }: { 
       {Array.isArray(saveFailed) && <Alert tone="warn" title="CloudWatch said of the body" testId="save-messages" className="mb-6"><ul className="list-disc pl-4">{(saveFailed as { DataPath?: string; Message?: string }[]).map((m, i) => <li key={i}>{m.DataPath} {m.Message}</li>)}</ul></Alert>}
       <div className="mb-5"><RangeBar state={range} onChange={patchRange} /></div>
       {!body ? (
-        <Alert tone="warn" title="The body of this dashboard is not a JSON object" testId="body-invalid">doze-aws keeps the body as written, so there is nothing to draw. Open View/edit source to replace it.</Alert>
+        <Alert tone="warn" title="The body of this dashboard is not a JSON object" testId="body-invalid">doze-cloud keeps the body as written, so there is nothing to draw. Open View/edit source to replace it.</Alert>
       ) : count === 0 ? (
         <div className="rounded-[var(--radius-card)] border border-dashed px-6 py-14 text-center" data-testid="dashboard-empty"><p className="text-[16px] font-medium text-bright">This dashboard has no widgets</p><p className="mt-1 text-[13.5px] text-muted-foreground">Choose Add widget to put a graph, a number, alarm states or a note on it.</p></div>
       ) : (
         <Widgets widgets={body.widgets} range={span} alarms={alarms.data} onRemove={(i) => change(withoutWidget(body, i))} />
       )}
       <div className="mt-8 grid gap-3">
-        <p className="max-w-[46rem] border-l-2 pl-3.5 text-[13px] leading-5 text-muted-foreground" data-testid="widget-count"><b className="font-semibold text-foreground">This dashboard has {count} {count === 1 ? "widget" : "widgets"};</b> on AWS a dashboard body holds 0 to 500 widgets laid out on a 24-column grid, each 1 to 24 columns wide (doze-aws does not check).</p>
-        <p className="max-w-[46rem] border-l-2 pl-3.5 text-[13px] leading-5 text-muted-foreground" data-testid="dashboard-local"><b className="font-semibold text-foreground">Stored, not applied locally.</b> doze-aws keeps the dashboard body exactly as written and never interprets it; this console draws it.</p>
+        <p className="max-w-[46rem] border-l-2 pl-3.5 text-[13px] leading-5 text-muted-foreground" data-testid="widget-count"><b className="font-semibold text-foreground">This dashboard has {count} {count === 1 ? "widget" : "widgets"};</b> on AWS a dashboard body holds 0 to 500 widgets laid out on a 24-column grid, each 1 to 24 columns wide (doze-cloud does not check).</p>
+        <p className="max-w-[46rem] border-l-2 pl-3.5 text-[13px] leading-5 text-muted-foreground" data-testid="dashboard-local"><b className="font-semibold text-foreground">Stored, not applied locally.</b> doze-cloud keeps the dashboard body exactly as written and never interprets it; this console draws it.</p>
       </div>
       <RecentCalls calls={calls} noun="dashboard" className="mt-10" />
       {search.dialog === "source" && <SourceDialog text={text} onUpdate={change} onClose={() => dialog(undefined)} />}

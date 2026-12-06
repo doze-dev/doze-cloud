@@ -36,14 +36,14 @@ export function StepOptions({ w, set, summary, tried, was = [] }: { w: Wizard; s
           ]} />
         <Note testId="failure-note">Choosing to preserve sends DisableRollback true; the default is to roll back. {update ? "" : "A rolled-back stack can only be deleted, so a failed trial costs one delete before the name is free again."}</Note>
       </FormSection>
-      <FormSection title="Rollback configuration" optional collapsible defaultOpen={false} summary="CloudWatch alarms that would roll the operation back: up to 5, watched for 0 to 180 minutes after it. None set. Not kept in doze-aws." description="CloudWatch alarms that would roll the operation back." testId="section-rollback">
-        <Note lead="Not kept in doze-aws." testId="rollback-note">A call that sends a RollbackConfiguration is accepted and the stack answers an empty one, so no alarm is watched during an operation. The form leaves it out of the call.</Note>
+      <FormSection title="Rollback configuration" optional collapsible defaultOpen={false} summary="CloudWatch alarms that would roll the operation back: up to 5, watched for 0 to 180 minutes after it. None set. Not kept in doze-cloud." description="CloudWatch alarms that would roll the operation back." testId="section-rollback">
+        <Note lead="Not kept in doze-cloud." testId="rollback-note">A call that sends a RollbackConfiguration is accepted and the stack answers an empty one, so no alarm is watched during an operation. The form leaves it out of the call.</Note>
       </FormSection>
       <FormSection title="Notification options" optional description={update ? "Topics that receive this update's events." : "Where CloudFormation publishes stack events."} testId="section-notify">
         <Choices rows name="notify" label="Notification options" value="existing" onChange={() => undefined}
           options={[
             { value: "existing", title: "Existing Amazon SNS topic" },
-            { value: "new", off: true, title: "New Amazon SNS topic", body: "Not available in doze-aws: it asks for an email address to notify, and doze-aws stores email subscriptions without sending anything." },
+            { value: "new", off: true, title: "New Amazon SNS topic", body: "Not available in doze-cloud: it asks for an email address to notify, and doze-cloud stores email subscriptions without sending anything." },
           ]} />
         <Field label="Amazon SNS topic ARN" testId="field-topic">
           {(id) => <TopicPicker id={id} value={w.topic || null} onChange={(topic) => set({ topic: topic ?? "" })} />}

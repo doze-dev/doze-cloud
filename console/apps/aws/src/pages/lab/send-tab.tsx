@@ -64,7 +64,7 @@ export function SendTab({ api, op, pick }: { api: string; op: string; pick: (nex
   };
   const failed = send.error ? errorWords(send.error) : null;
   const cannot = operation.data?.cannot ?? null;
-  if (lab.isError && !lab.data) return <ErrorBlock what="The operations could not be read" error={lab.error} hint="Check that doze-aws is still running." onRetry={() => void lab.refetch()} retrying={lab.isFetching} className="mb-10" testId="lab-error" />;
+  if (lab.isError && !lab.data) return <ErrorBlock what="The operations could not be read" error={lab.error} hint="Check that doze-cloud is still running." onRetry={() => void lab.refetch()} retrying={lab.isFetching} className="mb-10" testId="lab-error" />;
   if (!lab.data) return <CardSkeleton rows={4} />;
   return (
     <>
@@ -111,7 +111,7 @@ export function SendTab({ api, op, pick }: { api: string; op: string; pick: (nex
                   </Button>
                   <SaveInput ask={ask} />
                 </div>
-                <p className="-mt-2 text-[12.5px] text-muted-foreground">A change is real: it is made in this doze-aws&apos;s data.</p>
+                <p className="-mt-2 text-[12.5px] text-muted-foreground">A change is real: it is made in this doze-cloud&apos;s data.</p>
                 {preview.data && <CopyCalls cli={preview.data.cli} boto3={preview.data.boto3} json={callJson(preview.data, input.ok ? input.value : undefined)} format="json" waiting={preview.settling} />}
               </>
             )}

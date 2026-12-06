@@ -72,10 +72,10 @@ export function StageEdit({ kind, stage, api, onClose }: { kind: EditKind; stage
         <div className="grid gap-2">
           <span className="text-[14px] leading-none font-medium text-bright">CloudWatch Logs</span>
           <Segmented<Logging["level"]> value={l.level} onChange={(level) => setL({ ...l, level })} label="CloudWatch Logs" testId="stage-level" options={(["OFF", "ERROR", "INFO"] as const).map((v) => ({ value: v, label: levelWords(v) }))} />
-          <RuleHelp>Turning the execution log on needs the account&apos;s CloudWatch Logs role (UpdateAccount, as on AWS); doze-aws then writes <span className="font-mono">API-Gateway-Execution-Logs_{"<api id>"}/{stage.stageName}</span>.</RuleHelp>
+          <RuleHelp>Turning the execution log on needs the account&apos;s CloudWatch Logs role (UpdateAccount, as on AWS); doze-cloud then writes <span className="font-mono">API-Gateway-Execution-Logs_{"<api id>"}/{stage.stageName}</span>.</RuleHelp>
         </div>
         <Toggle id="stage-trace" label="Data tracing" checked={l.dataTrace} onChange={(dataTrace) => setL({ ...l, dataTrace })} note="Writes request and response payloads to the logs; it can record sensitive data." />
-        <Toggle id="stage-metrics" label="Detailed metrics" checked={l.metrics} onChange={(metrics) => setL({ ...l, metrics })} note="Stored, not applied locally: doze-aws emits no API Gateway metrics." />
+        <Toggle id="stage-metrics" label="Detailed metrics" checked={l.metrics} onChange={(metrics) => setL({ ...l, metrics })} note="Stored, not applied locally: doze-cloud emits no API Gateway metrics." />
         <Toggle id="stage-access" label="Custom access logging" checked={l.access} onChange={(access) => setL({ ...l, access })} />
         {l.access && (
           <>

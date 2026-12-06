@@ -32,7 +32,7 @@ export function LabPage() {
   const pick = (next: LabSearch) => void navigate({ search: next });
   return (
     <>
-      <PageHeader title="Lab" sub="Rehearse what production does to a client, and send any call doze-aws has built, as this console." refresh={tab === "rehearse" ? <RefreshControl updatedAt={rules.dataUpdatedAt} fetching={rules.isFetching || once.isFetching} onRefresh={() => (void rules.refetch(), void once.refetch())} /> : undefined} />
+      <PageHeader title="Lab" sub="Rehearse what production does to a client, and send any call doze-cloud has built, as this console." refresh={tab === "rehearse" ? <RefreshControl updatedAt={rules.dataUpdatedAt} fetching={rules.isFetching || once.isFetching} onRefresh={() => (void rules.refetch(), void once.refetch())} /> : undefined} />
       <Tabs tab={tab} />
       {tab === "rehearse" ? <RehearseTab /> : <SendTab api={search.api ?? ""} op={search.op ?? ""} pick={pick} />}
     </>

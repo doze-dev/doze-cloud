@@ -103,7 +103,7 @@ test("cloudformation__stack-detail: the sentence, what it owns, the verbs, the o
   await expect(page.getByTestId("tags-block")).toContainText("app: market");
   await expect(page.getByTestId("tags-block")).toContainText("Applied locally.");
   await expect(page.getByTestId("policy-block")).toContainText("No stack policy is set");
-  await expect(page.getByTestId("rollback-block")).toContainText("Not kept in doze-aws.");
+  await expect(page.getByTestId("rollback-block")).toContainText("Not kept in doze-cloud.");
   await expect(page.getByTestId("notify-block")).toContainText("arn:aws:sns:us-east-1:111122223333:alerts");
   await expect(page.getByTestId("recent-calls")).toContainText("CreateStack");
   await shot(page, "stack-detail");
@@ -312,7 +312,7 @@ test("cloudformation__stack-create: the template, from an S3 URL, and the call t
   await go(page, STACKS, "Stacks");
   await page.getByTestId("create-open").click();
   await expect(page.locator("h1").first()).toHaveText("Create stack");
-  await expect(page.getByTestId("section-prepare")).toContainText("Not available in doze-aws: template studio");
+  await expect(page.getByTestId("section-prepare")).toContainText("Not available in doze-cloud: template studio");
   await page.getByTestId("template-url").fill(SEARCH_URL);
   await expect(page.getByTestId("call-panel-code").first()).toContainText("ValidateTemplate");
   await expect(page.getByTestId("call-panel-code").first()).toContainText(SEARCH_URL);
@@ -373,7 +373,7 @@ test("cloudformation__stack-create-details, options, review and changeset: the w
   await expect(page.getByTestId("tags-note")).toContainText("Applied locally.");
   await expect(page.getByTestId("notify-note")).toContainText("Applied locally.");
   await expect(page.getByTestId("rollback-note")).toBeHidden();
-  await expect(page.getByTestId("section-rollback-summary")).toContainText("Not kept in doze-aws");
+  await expect(page.getByTestId("section-rollback-summary")).toContainText("Not kept in doze-cloud");
   await expect(page.getByTestId("policy-note")).toContainText("Applied locally.");
   await expect(page.getByTestId("section-creation")).toContainText("TimeoutInMinutes is kept and returned");
   await expect(page.getByTestId("call-panel-code").first()).toContainText('"DisableRollback": false');

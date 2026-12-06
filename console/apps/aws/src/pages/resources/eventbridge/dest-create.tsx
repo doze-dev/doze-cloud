@@ -55,7 +55,7 @@ export function DestCreate({ connection }: { connection?: string }) {
           {(id) => <Input id={id} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="status-page" autoComplete="off" spellCheck={false} className="font-mono" data-testid="dest-name" />}
         </Field>
         <Field label="Description" optional help={<>Up to <b>512</b> characters.</>}>{(id) => <Input id={id} value={f.description} onChange={(e) => set({ description: e.target.value })} autoComplete="off" data-testid="dest-description" />}</Field>
-        <Field label="API destination endpoint" error={tried ? (endpointProblem(f.endpoint) ?? undefined) : undefined} help={<>AWS requires <span className="font-mono">https</span>; doze-aws also accepts <span className="font-mono">http</span> so a server on localhost can be a destination. A <span className="font-mono">*</span> is a path wildcard that each target fills in from its HTTP parameters.</>}>
+        <Field label="API destination endpoint" error={tried ? (endpointProblem(f.endpoint) ?? undefined) : undefined} help={<>AWS requires <span className="font-mono">https</span>; doze-cloud also accepts <span className="font-mono">http</span> so a server on localhost can be a destination. A <span className="font-mono">*</span> is a path wildcard that each target fills in from its HTTP parameters.</>}>
           {(id) => <Input id={id} value={f.endpoint} onChange={(e) => set({ endpoint: e.target.value })} placeholder="https://status.market.example/v1/incidents/*" autoComplete="off" spellCheck={false} className="font-mono" data-testid="dest-endpoint" />}
         </Field>
         <div className="grid items-start gap-4 md:grid-cols-2">
@@ -64,7 +64,7 @@ export function DestCreate({ connection }: { connection?: string }) {
           {(id) => <Input id={id} value={f.rate} onChange={(e) => set({ rate: e.target.value })} placeholder="300" inputMode="numeric" className="max-w-[12rem]" data-testid="dest-rate" />}
         </Field>
         </div>
-        <LocalStatus state="stored" reason={<>doze-aws keeps the limit and does not enforce it.</>} />
+        <LocalStatus state="stored" reason={<>doze-cloud keeps the limit and does not enforce it.</>} />
       </FormSection>
       <FormSection title="Connection" description="The authorization type and credentials EventBridge uses for the endpoint." testId="section-connection">
         <RadioCards<"existing" | "new"> name="conn" label="Connection" value="existing" onChange={(v) => { if (v === "new") void navigate({ to: "/resources/$service/$second", params: { service: "eventbridge", second: "api-destinations" }, search: { do: "connection" } }); }} options={[{ value: "existing", title: "Use an existing connection", body: "Pick one from this account." }, { value: "new", title: "Create a new connection", body: "Enter its name, destination type and authorization." }]} />

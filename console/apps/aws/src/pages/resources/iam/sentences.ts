@@ -142,7 +142,7 @@ export function policySentence(name: string, entities: { users: string[]; roles:
     entities.groups.length > 0 && `${count(entities.groups.length, "group")}, ${list(entities.groups)}`,
   ].filter(Boolean) as string[];
   const to = parts.length === 0 ? `${name} is not attached to anything.` : `${name} is attached to ${list(parts)}.`;
-  return `${to} Its default version is ${version}; ${aws ? "doze-aws makes its document from its name." : edited ? "the policy has been edited since it was created." : "the policy has not been edited since it was created."}`;
+  return `${to} Its default version is ${version}; ${aws ? "doze-cloud makes its document from its name." : edited ? "the policy has been edited since it was created." : "the policy has not been edited since it was created."}`;
 }
 
 /** `dev has 1 access key, and it is active.` (the Security credentials tab). */

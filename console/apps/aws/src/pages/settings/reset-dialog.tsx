@@ -43,7 +43,7 @@ export function ResetDialog({ open, onOpenChange }: { open: boolean; onOpenChang
         <form onSubmit={submit} className="grid gap-5">
           <DialogHeader>
             <DialogTitle className="text-[21px] font-semibold">Reset local data</DialogTitle>
-            <DialogDescription className="text-[14px] leading-[22px] text-foreground">Every service&apos;s resources, settings and data are removed, as if doze-aws had never run. The running process keeps going.</DialogDescription>
+            <DialogDescription className="text-[14px] leading-[22px] text-foreground">Every service&apos;s resources, settings and data are removed, as if doze-cloud had never run. The running process keeps going.</DialogDescription>
           </DialogHeader>
           <div className="border-l-2 border-input pl-3.5 text-[13px] leading-5" data-testid="reset-plan">
             {!plan ? (

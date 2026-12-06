@@ -63,7 +63,7 @@ type Lesson = (
 
 fn rest() -> Lesson {
     (
-        "AWS has no service for you to rest: this one is doze-aws's own. doze-aws keeps a service in memory only while something calls it, and closes it after --idle-secs without a call. It matters because the first call after a quiet spell pays to open the service's files, so a test with a tight timeout can pass when everything is warm and fail when it is not, and because a timer or schedule that comes due still starts the service by itself.",
+        "AWS has no service for you to rest: this one is doze-cloud's own. doze-cloud keeps a service in memory only while something calls it, and closes it after --idle-secs without a call. It matters because the first call after a quiet spell pays to open the service's files, so a test with a tight timeout can pass when everything is warm and fail when it is not, and because a timer or schedule that comes due still starts the service by itself.",
         "The service closes as it does when idle: it answers what it already holds, closes its files and frees its memory. Its data stays on disk. The next call to it in that region opens it again and is answered as before, but it takes longer than the calls after it. With the option on, the Lab makes that call for you and tells you both times; Live shows them as calls from the console.",
         "Do not depend on the first call being as fast as the rest: give calls a timeout that allows for a slow first call, and retry a call that times out. Do not keep state in a service that you cannot read back after it has been closed.",
         vec![set(
@@ -137,7 +137,7 @@ fn visibility() -> Lesson {
 fn ttl() -> Lesson {
     (
         "A DynamoDB item whose time-to-live attribute is in the past has expired, and the table deletes it in its own time: its documentation says typically within two days of expiration, and until then the item still shows up in reads, queries and scans. Each deletion is a record on the table's stream, written by the service and not by a user.",
-        "doze-aws deletes an expired item when it is due, within about a second, so a sweep seldom finds anything; AWS's is far slower, and this Lab cannot hold a deletion back. When items have expired and not yet gone, the sweep runs the function the region's timer runs, over every table of the region with time to live, and says how many it removed; a table with a stream gets a REMOVE record for each. When nothing has expired it says so, and when the next item will.",
+        "doze-cloud deletes an expired item when it is due, within about a second, so a sweep seldom finds anything; AWS's is far slower, and this Lab cannot hold a deletion back. When items have expired and not yet gone, the sweep runs the function the region's timer runs, over every table of the region with time to live, and says how many it removed; a table with a stream gets a REMOVE record for each. When nothing has expired it says so, and when the next item will.",
         "Do not assume an expired item is gone: filter on the expiry in the query (a filter expression comparing the TTL attribute with now) wherever stale data would matter. Read the stream's REMOVE records with a user identity of the DynamoDB service as the system's deletions, not a user's.",
         vec![
             set(
@@ -160,7 +160,7 @@ fn ttl() -> Lesson {
 fn cold() -> Lesson {
     (
         "Lambda starts a process for a function when none is warm, and keeps it for the invocations that follow. The first invocation pays for the start and for your initialisation code, and reports it as Init Duration; a function that has been quiet for a while, or whose code or configuration has changed, starts again.",
-        "doze-aws ends the function's warm processes by the call it makes when its code or configuration changes (an invocation in progress is let finish), and changes nothing about the function. The next invocation starts a new process, runs your initialisation again, and its REPORT line in CloudWatch Logs carries an Init Duration. A function with no process running is refused with the words: its next invocation is already a cold one.",
+        "doze-cloud ends the function's warm processes by the call it makes when its code or configuration changes (an invocation in progress is let finish), and changes nothing about the function. The next invocation starts a new process, runs your initialisation again, and its REPORT line in CloudWatch Logs carries an Init Duration. A function with no process running is refused with the words: its next invocation is already a cold one.",
         "Keep initialisation light and do expensive set-up outside the handler so that warm invocations reuse it; keep nothing in the process that you cannot rebuild; and set a timeout that allows for the start as well as the work.",
         vec![set(
             "Timeout",

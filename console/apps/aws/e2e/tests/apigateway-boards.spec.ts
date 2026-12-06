@@ -161,14 +161,14 @@ test("apigateway__rest-method-request: the request path, the settings, the query
   await shot(page, "rest-method-request");
 });
 
-test("apigateway__rest-integration-request: what the backend is sent, the mappings doze-aws applies, and the templates", async ({ page }) => {
+test("apigateway__rest-integration-request: what the backend is sent, the mappings doze-cloud applies, and the templates", async ({ page }) => {
   await go(page, methodPath(ctx.ids.products, "GET", "integration"), "GET /products");
   const settings = page.getByTestId("integration-settings");
   await expect(settings).toContainText("https://catalog.market.example.com/v1/products");
   await expect(settings).toContainText("On (29 seconds)");
   await expect(settings).toContainText("Stored, not applied locally: bodies are passed to the backend as they arrive.");
   await expect(page.getByTestId("integration-queries")).toContainText("method.request.querystring.category");
-  await expect(page.getByTestId("integration-queries")).toContainText("doze-aws applies these mappings");
+  await expect(page.getByTestId("integration-queries")).toContainText("doze-cloud applies these mappings");
   await expect(page.getByTestId("integration-paths")).toContainText("None are defined.");
   await expect(page.getByTestId("integration-templates")).toContainText("runs Velocity templates");
   await shot(page, "rest-integration-request");
@@ -277,11 +277,11 @@ test("apigateway__rest-stage: the stage's details, logs and variables, each edit
   const details = page.getByTestId("stage-details");
   await expect(details).toContainText(`https://${rest()}.execute-api.us-east-1.amazonaws.com/prod`);
   await expect(details).toContainText(`/_aws/execute-api/${rest()}/prod`);
-  await expect(details).toContainText("Not available in doze-aws: there is no AWS WAF locally.");
+  await expect(details).toContainText("Not available in doze-cloud: there is no AWS WAF locally.");
   const logs = page.getByTestId("stage-logging");
   await expect(logs).toContainText("Errors only");
   await expect(logs).toContainText("arn:aws:logs:us-east-1:");
-  await expect(logs).toContainText("Not available in doze-aws: there is no X-Ray locally.");
+  await expect(logs).toContainText("Not available in doze-cloud: there is no X-Ray locally.");
   await expect(page.getByTestId("stage-variables-card")).toContainText("catalogHost");
   await shot(page, "rest-stage");
   // Details: a description.

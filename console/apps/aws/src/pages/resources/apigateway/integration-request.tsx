@@ -48,12 +48,12 @@ export function IntegrationRequest({ api, resource, method: m }: { api: string; 
           { label: "Default timeout", value: timeout === 29000 ? "On (29 seconds)" : `Custom (${timeout.toLocaleString("en-US")} ms)` },
         ]} />
         <div className="mt-6 grid gap-3">
-          <RuleHelp>{i.type === "HTTP" || i.type === "HTTP_PROXY" ? <><b>Endpoint URL</b> should be an HTTPS address; the developer guide recommends HTTPS for HTTP integrations. A <span className="font-mono">{"{param}"}</span> placeholder is filled from the request path. </> : null}<b>Default timeout</b> is 29 seconds; a custom timeout runs from 50 to 29,000 milliseconds. doze-aws applies it: a backend that is slower is answered with a 504.</RuleHelp>
+          <RuleHelp>{i.type === "HTTP" || i.type === "HTTP_PROXY" ? <><b>Endpoint URL</b> should be an HTTPS address; the developer guide recommends HTTPS for HTTP integrations. A <span className="font-mono">{"{param}"}</span> placeholder is filled from the request path. </> : null}<b>Default timeout</b> is 29 seconds; a custom timeout runs from 50 to 29,000 milliseconds. doze-cloud applies it: a backend that is slower is answered with a 504.</RuleHelp>
         </div>
       </Card>
       <Card title="URL query string parameters" sub="Each parameter of the method request is mapped to a parameter the backend expects." testId="integration-queries">
           <DataTable<Mapped> aria-label="URL query string parameters" data={queries} columns={columns} rowId={(p) => p.name} empty="None are defined." />
-          <RuleHelp className="mt-5">doze-aws applies these mappings when it calls the backend: a mapped parameter reaches it under the name on the left.</RuleHelp>
+          <RuleHelp className="mt-5">doze-cloud applies these mappings when it calls the backend: a mapped parameter reaches it under the name on the left.</RuleHelp>
         </Card>
       <Card title="URL path parameters" sub={paths.length === 0 ? "None are defined." : undefined} testId="integration-paths">
         {paths.length > 0 && <DataTable<Mapped> aria-label="URL path parameters" data={paths} columns={columns} rowId={(p) => p.name} />}
@@ -61,7 +61,7 @@ export function IntegrationRequest({ api, resource, method: m }: { api: string; 
       {headers.length > 0 && <Card title="HTTP request headers" testId="integration-headers"><DataTable<Mapped> aria-label="HTTP request headers" data={headers} columns={columns} rowId={(p) => p.name} /></Card>}
       <Card title="Mapping templates" sub={templates.length === 0 ? "No template is defined." : "A template (Velocity) turns the request into what the backend receives, picked by the caller's content type."} testId="integration-templates">
         {templates.length === 0 ? (
-          <p className="text-[13.5px] text-muted-foreground">{PASS[i.passthroughBehavior ?? "WHEN_NO_MATCH"] ?? i.passthroughBehavior}. doze-aws runs Velocity templates (a subset; what it cannot run is refused by name).</p>
+          <p className="text-[13.5px] text-muted-foreground">{PASS[i.passthroughBehavior ?? "WHEN_NO_MATCH"] ?? i.passthroughBehavior}. doze-cloud runs Velocity templates (a subset; what it cannot run is refused by name).</p>
         ) : (
           <div className="grid gap-4">
             {templates.map(([type, text]) => (

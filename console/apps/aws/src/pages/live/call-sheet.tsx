@@ -6,7 +6,8 @@ import { CopyButton } from "@doze/ui/components/app/copy-button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@doze/ui/components/ui/sheet";
 import { clockMsUtc, dateTimeUtc, micros, number } from "@doze/ui/lib/format";
 import type { CallRecord } from "../../api/types/CallRecord";
-import { allowedBySentence, outcomeSentence, WOULD_BE_DENIED } from "../../words";
+import { useAbout } from "../../api/queries";
+import { allowedByWords, outcomeSentence, WOULD_BE_DENIED } from "../../words";
 import { copyCommand } from "./actions";
 import { CauseChain, madeBy } from "./cause";
 import { Explain } from "./explain";
@@ -37,6 +38,8 @@ function Field({ label, value, none, note, mono = true, copy, testId }: { label:
  * longer holds. */
 export function CallSheet({ seq, call, serviceTitle, titles, held, onOpen, onClose }: { seq: number | undefined; call: CallRecord | undefined; /** The service's title, when the build has it. */ serviceTitle: string | null; titles: ReadonlyMap<string, string>; /** Every call on the tape, for the cause chain. */ held: readonly CallRecord[]; onOpen: (seq: number) => void; onClose: () => void }) {
   const href = call ? resourceHref(call) : null;
+  // The run's IAM mode (`--iam`), so Allowed by says what that mode did with the call.
+  const iam = useAbout().data?.iam;
   return (
     <Sheet open={seq !== undefined} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full gap-0 overflow-y-auto sm:max-w-[520px]" data-testid="call-sheet" aria-describedby="call-sheet-description">
@@ -50,7 +53,7 @@ export function CallSheet({ seq, call, serviceTitle, titles, held, onOpen, onClo
                 {serviceTitle ?? "No service of this build"} · call {number(call.seq)} · {clockMsUtc(call.at_ms)} UTC
               </>
             ) : (
-              "A call of this doze-aws"
+              "A call of this doze-cloud"
             )}
           </SheetDescription>
         </SheetHeader>
@@ -61,7 +64,7 @@ export function CallSheet({ seq, call, serviceTitle, titles, held, onOpen, onClo
               <p className="mt-1.5 text-[13px] text-foreground">{outcomeSentence(call)}</p>
               {call.via && (
                 <p className="mt-1.5 text-[13px] text-foreground" data-testid="call-via">
-                  A call between services: {madeBy(call, titles)} made it on doze-aws's internal bus, not over the wire.
+                  A call between services: {madeBy(call, titles)} made it on doze-cloud's internal bus, not over the wire.
                 </p>
               )}
               {call.function_error && (
@@ -108,22 +111,22 @@ export function CallSheet({ seq, call, serviceTitle, titles, held, onOpen, onClo
               <Field testId="service" label="Service" value={call.service} none="The request named no service of this build." note={serviceTitle && serviceTitle !== call.service ? serviceTitle : undefined} />
               <Field testId="api" label="API" value={call.api} none="None, with the service." note="The API's SDK id." />
               <Field testId="action" label="Operation" value={call.action} none="The request was refused before an operation was found." />
-              <Field testId="resource" label="Resource" value={call.resource} none="Not known: the call named nothing doze-aws looks for (a queue, table, function, topic, bucket and the like)." note={call.member ? `The call's ${call.member}.` : call.resource ? "The S3 path the request was sent to." : undefined} copy />
+              <Field testId="resource" label="Resource" value={call.resource} none="Not known: the call named nothing doze-cloud looks for (a queue, table, function, topic, bucket and the like)." note={call.member ? `The call's ${call.member}.` : call.resource ? "The S3 path the request was sent to." : undefined} copy />
               <Field testId="caller" label="Caller" value={call.caller} none="None recorded: the request carried no access key, or was refused before a service read it." note={call.via ? "The access key of the caller the service made this call for." : "The access key id the request was signed with."} copy />
               <Field testId="region" label="Region" value={call.region} none="None recorded: the request was signed for no region, or was refused before a service read it." />
-              <Field testId="did" label="What it did" value={call.summary} none="Not said: doze-aws reads a few words (a count, a size) from the answer of some operations only, and nothing from a call that failed." note="Read from the call's input and answer as it went by. The record keeps no bodies." />
-              <Field testId="allowed-by" label="Allowed by" value={call.allowed_by?.policy ?? null} none="No identity policy is named: IAM is off, or the caller is the account root, or only a resource-based policy allowed it, or it was refused." note={call.allowed_by ? allowedBySentence(call.allowed_by) : undefined} />
+              <Field testId="did" label="What it did" value={call.summary} none="Not said: doze-cloud reads a few words (a count, a size) from the answer of some operations only, and nothing from a call that failed." note="Read from the call's input and answer as it went by. The record keeps no bodies." />
+              <Field testId="allowed-by" label="Allowed by" {...allowedByWords(iam, call)} />
               <Field testId="status" label="HTTP status" value={String(call.status)} />
               <Field testId="error-code" label="Error code" value={call.error_code} none="None: the call succeeded." copy />
               <Field testId="outcome" label="Outcome" value={call.outcome} />
               <Field testId="request-id" label="Request id" value={call.request_id || null} none="None: a call between services has no request of its own." note="What the answer carried in x-amzn-RequestId." copy />
-              <Field testId="seq" label="Number" value={String(call.seq)} note="Its number in this run of doze-aws: 1 for the first call, no gaps." />
+              <Field testId="seq" label="Number" value={String(call.seq)} note="Its number in this run of doze-cloud: 1 for the first call, no gaps." />
             </dl>
           </div>
         ) : (
           <div className="px-7 pb-8">
             <Alert tone="info" title="This call is no longer in the record" testId="call-gone">
-              The record keeps only the newest calls, in memory, and starts again when doze-aws does. Close this and pick a call from the list.
+              The record keeps only the newest calls, in memory, and starts again when doze-cloud does. Close this and pick a call from the list.
             </Alert>
           </div>
         )}

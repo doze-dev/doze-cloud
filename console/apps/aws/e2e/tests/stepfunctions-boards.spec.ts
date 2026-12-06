@@ -100,8 +100,8 @@ test("stepfunctions__machine-create-code, create-config, create-role and machine
   await expect(page.getByTestId("studio-sub")).toContainText("Workflow Studio, Design mode. Until now this is a draft: no resources have been created yet. Name and type are set in Config mode.");
   await expect(page.getByTestId("states-browser")).toContainText("Drag a state onto the canvas. Flow states control the order of steps.");
   await expect(page.getByTestId("browser-offers").locator("[data-testid^=offer-]")).toHaveText(["Choice", "Parallel", "Map", "Pass", "Wait", "Success", "Fail"]);
-  await expect(page.getByTestId("browser-note")).toContainText("The Actions tab lists only what doze-aws can run: Lambda, SQS, SNS, EventBridge, DynamoDB, S3, Step Functions and the other services it serves.");
-  await expect(page.getByTestId("browser-note")).toContainText("Not available in doze-aws: the .sync pattern for any service but Step Functions");
+  await expect(page.getByTestId("browser-note")).toContainText("The Actions tab lists only what doze-cloud can run: Lambda, SQS, SNS, EventBridge, DynamoDB, S3, Step Functions and the other services it serves.");
+  await expect(page.getByTestId("browser-note")).toContainText("Not available in doze-cloud: the .sync pattern for any service but Step Functions");
   // What the note says of Create is what the service does: it accepts such a definition (as AWS does), and the step fails when it runs.
   await expect(page.getByTestId("browser-note")).toContainText("Create accepts a definition that uses one, as AWS does, and the step fails when it runs: States.TaskFailed, which a Catch can handle.");
   expect(aws(server.endpoint, ["stepfunctions", "validate-state-machine-definition", "--definition", JSON.stringify({ StartAt: "Run", States: { Run: { Type: "Task", Resource: "arn:aws:states:::ecs:runTask.sync", Parameters: { Cluster: "c" }, End: true } } })]).out).toContain("\"result\": \"OK\"");
@@ -282,7 +282,7 @@ test("stepfunctions__machine-definition and machine-edit: the definition read, t
   // Publish version snapshots the saved revision as the next version.
   await page.getByTestId("studio-publish").click();
   await expect(page.getByTestId("publish-words")).toContainText("as version 4, an immutable snapshot you can start by its version ARN or through an alias.");
-  await expect(page.getByTestId("publish-dialog")).toContainText("Up to 256 characters. Version numbers go up by one and are never reused; AWS allows up to 1,000 per state machine and doze-aws does not enforce that.");
+  await expect(page.getByTestId("publish-dialog")).toContainText("Up to 256 characters. Version numbers go up by one and are never reused; AWS allows up to 1,000 per state machine and doze-cloud does not enforce that.");
   await page.getByTestId("publish-description").fill("Heartbeat back to 60");
   await shot(page, "stepfunctions__version-publish");
   await page.getByTestId("publish-submit").click();
@@ -552,7 +552,7 @@ test("stepfunctions__machine-delete, machines-none and activities-none: the dele
   const dialog = page.getByTestId("delete-dialog");
   await expect(dialog).toContainText("Deleting order-fulfilment also deletes its 4 versions and 3 aliases.");
   await expect(page.getByTestId("delete-running")).toContainText(`${running} executions are running.`);
-  await expect(page.getByTestId("delete-difference")).toContainText("doze-aws deletes the state machine at once and does not stop what is running");
+  await expect(page.getByTestId("delete-difference")).toContainText("doze-cloud deletes the state machine at once and does not stop what is running");
   await shot(page, "stepfunctions__machine-delete");
   // Nothing reads what is gone again: no request that came back refused is made once the delete has answered.
   const refused: string[] = [];

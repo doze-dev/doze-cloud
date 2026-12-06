@@ -56,7 +56,7 @@ function ServiceCard({ s }: { s: ResourceService }) {
   const card = "block rounded-[var(--radius-card)] border bg-card px-[22px] py-5";
   if (!live) {
     return (
-      <div className={cn(card, "opacity-75")} title={s.note ?? (s.served ? undefined : "This doze-aws does not serve it: start it with the service in --services.")} data-testid={`service-${s.name}`}>
+      <div className={cn(card, "opacity-75")} title={s.note ?? (s.served ? undefined : "This doze-cloud does not serve it: start it with the service in --services.")} data-testid={`service-${s.name}`}>
         {body}
       </div>
     );

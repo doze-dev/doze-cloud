@@ -105,7 +105,7 @@ test("cloudwatch__dashboards-list, dashboard-create and dashboard-delete", async
   await expect(table.locator("tr[data-row]")).toHaveCount(2);
   await expect(table.locator("tr[data-row]", { hasText: "market-ops" })).toContainText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/);
   await expect(page.getByTestId("dashboards-scope")).toContainText("On AWS a dashboard belongs to the account, in no Region.");
-  await expect(page.getByTestId("dashboards-scope")).toContainText("doze-aws keeps each one with the CloudWatch data of the Region it was made in");
+  await expect(page.getByTestId("dashboards-scope")).toContainText("doze-cloud keeps each one with the CloudWatch data of the Region it was made in");
   await expect(page.getByTestId("dashboards-scope")).not.toContainText("belongs to the Region");
   await expect(page.getByTestId("dashboards-local")).toContainText("Stored, not applied locally.");
   // Newest saved first, as the board lists them (an earlier test added a widget to market-api, so it was saved last here).
@@ -142,7 +142,7 @@ test("cloudwatch__dashboards-list, dashboard-create and dashboard-delete", async
   await expect(del).toContainText("Delete dashboards?");
   await expect(del).toContainText("Delete scratch-board. The dashboard and its widgets are removed.");
   // The limit is AWS's: the page says so and does not claim doze-aws counts them.
-  await expect(del).toContainText("DeleteDashboards takes up to 100 dashboards on AWS. doze-aws does not count them");
+  await expect(del).toContainText("DeleteDashboards takes up to 100 dashboards on AWS. doze-cloud does not count them");
   await shot(page, "cloudwatch__dashboard-delete");
   await page.getByTestId("delete-dialog-submit").click();
   await expect(page.getByTestId("deleted-banner")).toContainText("Dashboard scratch-board deleted.");
@@ -193,7 +193,7 @@ test("cloudwatch__dashboard-view, dashboard-source and dashboard-add-widget: the
   await expect(source).toContainText("View/edit source");
   await expect(source.getByTestId("source-editor")).toHaveValue(/"widgets"/);
   await expect(source.getByTestId("source-rules-words")).toContainText("on AWS a body holds 0 to 500 widgets on a 24-column grid");
-  await expect(source.getByTestId("source-rules-words")).toContainText("doze-aws checks none of this when it stores the body");
+  await expect(source.getByTestId("source-rules-words")).toContainText("doze-cloud checks none of this when it stores the body");
   await shot(page, "cloudwatch__dashboard-source");
   await source.getByRole("button", { name: "Cancel" }).click();
   await page.getByTestId("add-widget").click();

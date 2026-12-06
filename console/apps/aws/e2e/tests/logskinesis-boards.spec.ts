@@ -299,7 +299,7 @@ test("kinesis__stream-create, stream-create-refused, stream-create-provisioned: 
   await page.getByTestId("stream-name").fill("orders-feed");
   await page.getByTestId("section-tags").getByRole("textbox").first().fill("stack");
   await page.getByTestId("section-tags").getByRole("textbox").nth(1).fill("market");
-  await expect(page.getByTestId("stream-create")).toContainText("An on-demand stream starts with 4 shards in doze-aws.");
+  await expect(page.getByTestId("stream-create")).toContainText("An on-demand stream starts with 4 shards in doze-cloud.");
   await expect(page.getByTestId("stream-create")).toContainText("clickstream and inventory-feed already exist in us-east-1.");
   await expect(page.getByTestId("call-panel")).toContainText('"StreamMode": "ON_DEMAND"');
   await expect(page.getByTestId("call-panel")).toContainText('"stack": "market"');

@@ -48,9 +48,9 @@ export function RoleTrustEdit({ role, doc }: { role: string; doc: string }) {
       onCancel={() => back()}
       testId="trust-edit"
     >
-      <FormSection title="Trust policy" description="Edit the JSON. doze-aws checks the document when you choose Update policy: every statement needs a Principal and none may name a Resource." testId="section-trust">
+      <FormSection title="Trust policy" description="Edit the JSON. doze-cloud checks the document when you choose Update policy: every statement needs a Principal and none may name a Resource." testId="section-trust">
         <PolicyJson value={text} onChange={(v) => { setText(v); setFailed(null); }} kind="trust" label="Trust policy" rows={18} />
-        <Note>Principals in another account are only half of a cross-account trust: that account&apos;s administrator must also allow its users to call <span className="font-mono">sts:AssumeRole</span> on this role&apos;s ARN. <span className="dim">doze-aws does not check the other account.</span></Note>
+        <Note>Principals in another account are only half of a cross-account trust: that account&apos;s administrator must also allow its users to call <span className="font-mono">sts:AssumeRole</span> on this role&apos;s ARN. <span className="dim">doze-cloud does not check the other account.</span></Note>
         <TrustNote />
       </FormSection>
     </FormPage>

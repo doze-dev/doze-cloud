@@ -57,7 +57,7 @@ export function PlanCreate() {
                 <Field label="Rate" error={tried && problem?.startsWith("Throttling") ? problem : undefined}>{(id) => <div className="flex items-center gap-3"><Input id={id} value={f.rate} onChange={(e) => set({ rate: e.target.value })} inputMode="decimal" className="w-32 font-mono" data-testid="plan-rate" /><span className="text-[13.5px] text-muted-foreground">requests per second</span></div>}</Field>
                 <Field label="Burst">{(id) => <div className="flex items-center gap-3"><Input id={id} value={f.burst} onChange={(e) => set({ burst: e.target.value })} inputMode="numeric" className="w-32 font-mono" data-testid="plan-burst" /><span className="text-[13.5px] text-muted-foreground">requests</span></div>}</Field>
               </div>
-              <RuleHelp>Rate is the requests per second added to the token bucket; burst is the bucket&apos;s capacity. doze-aws enforces it per key: a request over it gets 429.{example && <> {example.name} uses {throttleWords(example.throttle)}.</>}</RuleHelp>
+              <RuleHelp>Rate is the requests per second added to the token bucket; burst is the bucket&apos;s capacity. doze-cloud enforces it per key: a request over it gets 429.{example && <> {example.name} uses {throttleWords(example.throttle)}.</>}</RuleHelp>
             </>
           )}
         </div>
@@ -76,7 +76,7 @@ export function PlanCreate() {
                   )}
                 </Field>
               </div>
-              <RuleHelp>The most requests one key can make in the period: day, week or month. doze-aws counts them per key by UTC day and answers 429 once the quota is used.{example && <> {example.name} allows {quotaWords(example.quota)}.</>}</RuleHelp>
+              <RuleHelp>The most requests one key can make in the period: day, week or month. doze-cloud counts them per key by UTC day and answers 429 once the quota is used.{example && <> {example.name} allows {quotaWords(example.quota)}.</>}</RuleHelp>
             </>
           )}
         </div>

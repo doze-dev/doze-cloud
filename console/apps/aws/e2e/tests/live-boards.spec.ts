@@ -177,7 +177,7 @@ test("the wire says what came back, keeps a rule's name, and does not claim hour
   await expect(page.locator("main")).toContainText("Kept in memory: the newest 1,024 calls");
   await expect(page.locator("main")).toContainText("not hours of history");
   // And since when: the hour and minute doze-aws started, so a restart is not mistaken for a quiet afternoon.
-  await expect(page.locator("main")).toContainText(/nothing from before \d\d:\d\d UTC, when doze-aws started/);
+  await expect(page.locator("main")).toContainText(/nothing from before \d\d:\d\d UTC, when doze-cloud started/);
   // A wire row has its own Open <resource>, which goes to the resource and does not open the call.
   const send = wire.locator("tr[data-row]", { hasText: "SendMessage" }).first();
   await send.getByTestId("row-open-resource").click();

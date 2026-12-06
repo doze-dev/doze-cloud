@@ -74,7 +74,7 @@ function Body({ initial, onDone }: { initial: RuleForm; onDone: () => void }) {
     <form onSubmit={submit} className="grid gap-5" data-testid="rule-form">
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2 text-[21px] font-semibold"><FlaskConicalIcon className="size-5 text-warn" aria-hidden /> Make a rule</DialogTitle>
-        <DialogDescription className="text-[14px] leading-[22px]">A rule bends the calls your app sends to doze-aws for a while, and ends by itself. Calls from the console are never bent.</DialogDescription>
+        <DialogDescription className="text-[14px] leading-[22px]">A rule bends the calls your app sends to doze-cloud for a while, and ends by itself. Calls from the console are never bent.</DialogDescription>
       </DialogHeader>
       <KindPicker tab={form.tab} onPick={(tab) => set({ tab })} titles={titles} />
       {teach && (

@@ -34,7 +34,7 @@ const NOTES = [
   "CreateKey cannot take an alias, so the console creates the alias with a second call.",
   "So far: the account statement and the administrators statement. Users come next.",
   "The account, the administrators, the key users, and grants for AWS services.",
-  "doze-aws stores the policy as written. With IAM in soft or enforce mode it checks the policy on every request that names the key.",
+  "doze-cloud stores the policy as written. With IAM in soft or enforce mode it checks the policy on every request that names the key.",
   "The answer carries the new key's id, which the alias call then names.",
 ];
 

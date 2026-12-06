@@ -162,7 +162,7 @@ export function AliasCreate(p: FormProps) {
           )}
         </Field>
       </FormSection>
-      <FormSection title="Weighted alias" collapsible defaultOpen={false} description="Send a share of the alias's traffic to a second version. doze-aws routes each invocation by these weights." testId="section-weighted">
+      <FormSection title="Weighted alias" collapsible defaultOpen={false} description="Send a share of the alias's traffic to a second version. doze-cloud routes each invocation by these weights." testId="section-weighted">
         <Field label="Additional version" help="The version that gets the share; the rest goes to the version above." testId="field-extra">
           {(id) => (
             <Select value={extra ?? "none"} onValueChange={(v) => setExtra(v === "none" ? null : v)}>

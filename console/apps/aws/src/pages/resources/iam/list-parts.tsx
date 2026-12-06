@@ -47,7 +47,7 @@ export function ListLoading() {
 }
 
 export function ListError({ what, error, retry, retrying }: { what: string; error: unknown; retry: () => void; retrying: boolean }) {
-  return <ErrorBlock what={what} error={error} hint="Check that doze-aws is still running, then try again." onRetry={retry} retrying={retrying} testId="list-error" />;
+  return <ErrorBlock what={what} error={error} hint="Check that doze-cloud is still running, then try again." onRetry={retry} retrying={retrying} testId="list-error" />;
 }
 
 /** Goes back to a kind's list, clearing what the address holds. */

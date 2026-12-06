@@ -8,7 +8,7 @@ pub(super) const DASHBOARDS: Kind = Kind {
     id: "dashboards",
     title: "Dashboards",
     one: "dashboard",
-    about: "Saved arrangements of graphs, numbers, alarm states and notes. doze-aws keeps the body as written and never interprets it.",
+    about: "Saved arrangements of graphs, numbers, alarm states and notes. doze-cloud keeps the body as written and never interprets it.",
     members: &["DashboardName", "DashboardNames"],
     list: List {
         step: Step::new("ListDashboards", r#"{"NextToken":"{token}"}"#),

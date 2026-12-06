@@ -14,7 +14,7 @@ export type Conn = { state: "connecting" } | { state: "live" } | { state: "waiti
 /** The stream closed without an error: doze-aws stopped, or something between closed it. */
 export class StreamEnded extends Error {
   constructor() {
-    super("The live stream ended. doze-aws may have stopped.");
+    super("The live stream ended. doze-cloud may have stopped.");
     this.name = "StreamEnded";
   }
 }

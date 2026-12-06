@@ -64,10 +64,10 @@ test("no answer at all is UNREACHABLE, in the app's words", async () => {
   const net = fake(() => {
     throw new TypeError("Load failed");
   });
-  const f = (await createApi({ basePath: "", fetch: net.fetch, unreachable: "The console did not answer. Is doze-aws still running?" })
+  const f = (await createApi({ basePath: "", fetch: net.fetch, unreachable: "The console did not answer. Is doze-cloud still running?" })
     .api("/x")
     .catch((err: unknown) => err)) as ApiFailure;
-  expect([f.status, f.code, f.message]).toEqual([0, "UNREACHABLE", "The console did not answer. Is doze-aws still running?"]);
+  expect([f.status, f.code, f.message]).toEqual([0, "UNREACHABLE", "The console did not answer. Is doze-cloud still running?"]);
 });
 
 test("an aborted request rejects with the AbortError, not a failure of the console", async () => {

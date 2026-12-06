@@ -128,7 +128,7 @@ test("apigateway__http-authorizer-create: a Lambda authorizer, the call, and att
   await pick(page, /Choose a function/, "admin-auth");
   // The hint says what the API's request authorizer already does, from its routes and its URI, and that AWS's invoke permission is not checked here.
   await expect(page.getByTestId("http-authorizer-create")).toContainText(/admin-request-auth, already on \d+ routes?, calls the function admin-auth\./);
-  await expect(page.getByTestId("http-authorizer-create")).toContainText("On AWS, API Gateway must be allowed to invoke the function. doze-aws does not check that permission.");
+  await expect(page.getByTestId("http-authorizer-create")).toContainText("On AWS, API Gateway must be allowed to invoke the function. doze-cloud does not check that permission.");
   await expect(page.getByTestId("authorizer-simple")).toBeChecked();
   await expect(page.getByTestId("authorizer-sources-item")).toContainText("$request.header.Authorization");
   const call = page.getByTestId("call-panel");

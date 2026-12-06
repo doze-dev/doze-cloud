@@ -48,7 +48,7 @@ function NotificationForm({ name, current }: { name: string; current: unknown })
   const toggle = (e: string, on: boolean) => setEvents(on ? [...events, e] : events.filter((x) => x !== e));
   return (
     <SettingForm name={name} callBelow tab="properties" title="Create event notification" sub={`Send a message when something happens to an object in ${name}.`} operation="PutBucketNotificationConfiguration" input={input} saved={`Event notification ${id || "rule"} created.`} disabled={!input} disabledWhy="Choose the events and a destination."
-      note="The call replaces the whole notification configuration, so it carries the rule that is already there. doze-aws accepts a Lambda or SNS destination that does not exist yet; an SQS queue must exist and must not be FIFO.">
+      note="The call replaces the whole notification configuration, so it carries the rule that is already there. doze-cloud accepts a Lambda or SNS destination that does not exist yet; an SQS queue must exist and must not be FIFO.">
       <FormSection title="General configuration">
         <Field label="Event name (optional)" help={existing.length > 0 ? <>If you leave the name empty, S3 generates a globally unique identifier (GUID) and uses it. The existing {existing.length === 1 ? "rule is" : "rules are"} called <b>{existing.map((r) => r.id).join(", ")}</b>.</> : "If you leave the name empty, S3 generates a globally unique identifier (GUID) and uses it."}>
           {(i) => <Input id={i} value={id} onChange={(e) => setId(e.target.value)} placeholder="image-removed" className="font-mono" data-testid="notification-name" />}

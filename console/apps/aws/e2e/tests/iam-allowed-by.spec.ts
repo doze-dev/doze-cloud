@@ -1,6 +1,7 @@
 // Which policy let a call through, on Live, against a real doze-aws: under `--iam enforce` a call by an IAM user whose group or own
 // policy allows it says `allowed by <policy>` in its Result and in the drawer; a call by the account root, one IAM refused, and
-// every call under `--iam off` name no policy. The user and its policies are made with the real AWS CLI.
+// every call under `--iam off` name no policy. The drawer's Allowed by states the mode of the run (off, soft, enforce). The user and
+// its policies are made with the real AWS CLI.
 import { LISTEN_PORT } from "../global-setup";
 import { aws, start } from "../server";
 import { calls, expect, rows, test } from "./fixtures";
@@ -47,6 +48,7 @@ test("a call an identity policy allowed says which policy, in Live's Result and 
     await expect(page.getByTestId("call-sheet")).toBeVisible();
     await expect(page.getByTestId("call-allowed-by")).toContainText("PowerUserAccess");
     await expect(page.getByTestId("call-allowed-by")).toContainText("an AWS managed policy");
+    await expect(page.getByTestId("call-allowed-by")).toContainText("IAM is enforced, and it allowed the call.");
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("call-sheet")).toHaveCount(0);
   } finally {
@@ -69,6 +71,45 @@ test("under --iam off no call names a policy", async ({ page, browserName }) => 
     expect(record).toHaveLength(1);
     expect(record[0]?.allowed_by).toBeNull();
     await expect(page.getByTestId("allowed-by")).toHaveCount(0);
+    // The drawer says why: off checks nothing.
+    await page.locator(`tr[data-row="${record[0]!.seq}"]`).getByTestId("open-call").click();
+    await expect(page.getByTestId("call-allowed-by")).toHaveText("IAM is off: no call is checked against a policy, so no policy is named.");
+  } finally {
+    await page.goto("about:blank");
+    await page.goto("about:blank");
+    await server.stop();
+  }
+});
+
+test("the drawer's Allowed by states the mode: soft lets the call through and says what enforce would have done", async ({ page, browserName }) => {
+  const at = { firefox: 0, webkit: 2, chromium: 4 }[browserName] ?? 6;
+  const server = await start(LISTEN_PORT + 80 + at, LISTEN_PORT + 81 + at, { args: ["--iam", "soft"] });
+  try {
+    const key = userWith(server.endpoint, "dev", POWER);
+    expect(aws(server.endpoint, ["sqs", "list-queues"], { accessKey: key }).code).toBe(0);
+    const bare = (JSON.parse(aws(server.endpoint, ["iam", "create-user", "--user-name", "bare"]).out) as { User: { UserName: string } }).User.UserName;
+    const bareKey = (JSON.parse(aws(server.endpoint, ["iam", "create-access-key", "--user-name", bare]).out) as { AccessKey: { AccessKeyId: string } }).AccessKey.AccessKeyId;
+    // Soft: the user with nothing is let through.
+    expect(aws(server.endpoint, ["sqs", "list-queues"], { accessKey: bareKey }).code).toBe(0);
+
+    await page.goto(`${server.console}/live`);
+    await expect(page.getByTestId("live-status")).toHaveText("Live");
+    const record = (await calls(page, server.console)).calls.filter((c) => c.action === "ListQueues");
+    const allowed = record.find((c) => c.caller === key)!;
+    const refused = record.find((c) => c.caller === bareKey)!;
+    expect(allowed.allowed_by).toEqual({ policy: "PowerUserAccess", kind: "aws-managed" });
+    expect(refused.would_be_denied).toBe(true);
+
+    await page.locator(`tr[data-row="${allowed.seq}"]`).getByTestId("open-call").click();
+    await expect(page.getByTestId("call-allowed-by")).toContainText("PowerUserAccess");
+    await expect(page.getByTestId("call-allowed-by")).toContainText("IAM is soft: the call was let through, and IAM would have allowed it");
+    await expect(page.getByTestId("call-allowed-by")).not.toContainText("IAM is off");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("call-sheet")).toHaveCount(0);
+
+    await page.locator(`tr[data-row="${refused.seq}"]`).getByTestId("open-call").click();
+    await expect(page.getByTestId("call-allowed-by")).toContainText("IAM is soft: the call was let through. IAM would have denied it");
+    await expect(page.getByTestId("call-allowed-by")).not.toContainText("IAM is off");
   } finally {
     await page.goto("about:blank");
     await page.goto("about:blank");

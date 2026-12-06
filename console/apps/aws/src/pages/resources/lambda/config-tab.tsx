@@ -137,7 +137,7 @@ function Permissions({ d, f, go }: { d: ResourceDetail; f: Fn; go: (to: Go) => v
         )}
         <p className="mt-4 max-w-[46rem] border-l-2 pl-3.5 text-[13px] leading-5 text-foreground" data-testid="policy-teach">
           Individual permissions are Allow statements, and support the conditions aws:SourceArn, aws:SourceAccount and aws:PrincipalOrgID.{" "}
-          <span className="text-muted-foreground">When IAM is in soft or enforce mode, doze-aws checks this policy on every request that names the function.</span>
+          <span className="text-muted-foreground">When IAM is in soft or enforce mode, doze-cloud checks this policy on every request that names the function.</span>
         </p>
       </Card>
       {rm.dialog}
@@ -161,7 +161,7 @@ function FunctionUrl({ d, f, go }: { d: ResourceDetail; f: Fn; go: (to: Go) => v
         <>
           <Rows>
             <Row k="Function URL" v={f.url} mono />
-            {also && <Row k="Also at" v={also} mono sub="The doze-aws endpoint, for clients that cannot set the Host header." />}
+            {also && <Row k="Also at" v={also} mono sub="The doze-cloud endpoint, for clients that cannot set the Host header." />}
             <Row k="Auth type" v={f.urlAuth ?? "–"} />
             <Row k="Applies to" v="$LATEST, the unpublished version" />
             {f.cors?.AllowOrigins && <Row k="AllowOrigins" v={f.cors.AllowOrigins.join(", ")} mono />}
