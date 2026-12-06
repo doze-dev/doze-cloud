@@ -16,15 +16,15 @@ publish = false
 # sees two copies of a crate). Crates name them with `{ workspace = true }`. The pin moves to an sdk-vX.Y.Z tag once
 # doze's history is rewritten (the split's last step); bump it here, in one place, and run `cargo update -p doze-module`.
 [workspace.dependencies]
-doze-bolt = { git = "https://github.com/doze-dev/doze", rev = "c652f1718d59bb47b55062c494c549251e888e6f" }
-doze-fs = { git = "https://github.com/doze-dev/doze", rev = "c652f1718d59bb47b55062c494c549251e888e6f" }
-doze-hostguard = { git = "https://github.com/doze-dev/doze", rev = "c652f1718d59bb47b55062c494c549251e888e6f" }
-doze-module = { git = "https://github.com/doze-dev/doze", rev = "c652f1718d59bb47b55062c494c549251e888e6f" }
-doze-module-proto = { git = "https://github.com/doze-dev/doze", rev = "c652f1718d59bb47b55062c494c549251e888e6f" }
-doze-module-test = { git = "https://github.com/doze-dev/doze", rev = "c652f1718d59bb47b55062c494c549251e888e6f" }
-doze-names = { git = "https://github.com/doze-dev/doze", rev = "c652f1718d59bb47b55062c494c549251e888e6f" }
-doze-runtime = { git = "https://github.com/doze-dev/doze", rev = "c652f1718d59bb47b55062c494c549251e888e6f" }
-doze-store = { git = "https://github.com/doze-dev/doze", rev = "c652f1718d59bb47b55062c494c549251e888e6f" }
+doze-bolt = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.1.0" }
+doze-fs = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.1.0" }
+doze-hostguard = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.1.0" }
+doze-module = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.1.0" }
+doze-module-proto = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.1.0" }
+doze-module-test = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.1.0" }
+doze-names = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.1.0" }
+doze-runtime = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.1.0" }
+doze-store = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.1.0" }
 
 # One set of rules for every crate (`[lints] workspace = true`). The port's
 # quality rules live here and in clippy.toml, not in anyone's head.
