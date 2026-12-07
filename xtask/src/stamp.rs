@@ -3,10 +3,20 @@
 //! trees. The hash is the tree a commit of everything in the working tree would have, taken through a temporary index
 //! (`GIT_INDEX_FILE=<tmp> git add -A && git write-tree`), so the real index is never touched. The git dir is the
 //! checkout's own (`git rev-parse --absolute-git-dir`), so each linked worktree has its own stamps.
+//!
+//! The temporary index is a copy of the real one that keeps its modification time. Git trusts an index entry's size
+//! and times only when the file is older than the index; a file written in the second the index was written is read
+//! again. A copy with a new time loses that: an edit that kept a file's size, made in that second, went unseen, and
+//! the tree stamped was the one before the edit.
+//!
+//! The stamps are replaced whole (a temporary file renamed over them), under a lock, so the hook never reads half a
+//! file and two runs that pass together both keep their line.
 
-use std::fs;
+use std::fs::{self, File};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 /// The stamps, one tree hash per line, newest last.
 const FILE: &str = "doze-gates-ok";
@@ -29,17 +39,60 @@ fn git_dir(dir: &Path) -> Option<PathBuf> {
     git(dir, None, &["rev-parse", "--absolute-git-dir"]).map(PathBuf::from)
 }
 
+/// A name in `git_dir` no other process, and no other thread of this one, is using: `<prefix>.<pid>.<n>`.
+fn own_name(git_dir: &Path, prefix: &str) -> PathBuf {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    git_dir.join(format!("{prefix}.{}.{n}", std::process::id()))
+}
+
+/// The temporary index `tree` adds to; it, and the lock file git keeps beside it while writing, are removed when
+/// dropped.
+struct TempIndex(PathBuf);
+
+impl TempIndex {
+    /// Starts from the real index when there is one: git then hashes only the files that changed since.
+    fn new(git_dir: &Path) -> Self {
+        let index = Self(own_name(git_dir, "doze-gates-index"));
+        // What a killed run with this process id left behind.
+        index.remove();
+        if copy_index(&git_dir.join("index"), &index.0).is_err() {
+            // No real index, or half a copy: git starts from an empty one and hashes every file.
+            index.remove();
+        }
+        index
+    }
+
+    fn remove(&self) {
+        let _ = fs::remove_file(&self.0);
+        let _ = fs::remove_file(self.0.with_added_extension("lock"));
+    }
+}
+
+impl Drop for TempIndex {
+    fn drop(&mut self) {
+        self.remove();
+    }
+}
+
+/// Copies the index `from` to `to` with its modification time, which is what tells git which entries to read again
+/// (the module's note). One open file gives both the bytes and the time: git replaces its index by renaming.
+fn copy_index(from: &Path, to: &Path) -> io::Result<()> {
+    let mut from = File::open(from)?;
+    let modified = from.metadata()?.modified()?;
+    let mut to = File::create_new(to)?;
+    io::copy(&mut from, &mut to)?;
+    to.set_modified(modified)
+}
+
 /// The hash of the tree a commit of everything in `dir`'s working tree would have (tracked and new files, less what
 /// `.gitignore` leaves out). `None` outside a git checkout, or when git cannot write the tree (an unresolved merge).
 pub(crate) fn tree(dir: &Path) -> Option<String> {
     let git_dir = git_dir(dir)?;
     let top = PathBuf::from(git(dir, None, &["rev-parse", "--show-toplevel"])?);
-    let index = git_dir.join(format!("doze-gates-index.{}", std::process::id()));
-    // Start from the real index when there is one: git then hashes only the files that changed since.
-    let _ = fs::copy(git_dir.join("index"), &index);
-    let hash = git(&top, Some(&index), &["add", "-A"])
-        .and_then(|_| git(&top, Some(&index), &["write-tree"]));
-    let _ = fs::remove_file(&index);
+    let index = TempIndex::new(&git_dir);
+    let hash = git(&top, Some(&index.0), &["add", "-A"])
+        .and_then(|_| git(&top, Some(&index.0), &["write-tree"]));
     hash.filter(|h| !h.is_empty())
 }
 
@@ -59,10 +112,21 @@ fn with(stamps: &str, hash: &str) -> String {
         .collect()
 }
 
+/// Adds `hash` to the checkout's stamps. One run at a time reads them and replaces them (a lock on
+/// `doze-gates-ok.lock`, which stays), and the replacement is a rename, so a reader sees the old stamps or the new.
 fn record(dir: &Path, hash: &str) -> Option<PathBuf> {
-    let file = git_dir(dir)?.join(FILE);
+    let git_dir = git_dir(dir)?;
+    let file = git_dir.join(FILE);
+    let lock = File::create(git_dir.join(format!("{FILE}.lock"))).ok()?;
+    // Where the filesystem has no locks the rename still keeps the file whole.
+    let _ = lock.lock();
     let stamps = fs::read_to_string(&file).unwrap_or_default();
-    fs::write(&file, with(&stamps, hash)).ok()?;
+    let new = own_name(&git_dir, FILE);
+    let replaced = fs::write(&new, with(&stamps, hash)).and_then(|()| fs::rename(&new, &file));
+    if replaced.is_err() {
+        let _ = fs::remove_file(&new);
+    }
+    replaced.ok()?;
     Some(file)
 }
 
@@ -182,6 +246,102 @@ mod tests {
         repo.commit("two");
         assert_eq!(before_commit, repo.git(&["rev-parse", "HEAD^{tree}"]));
         assert_eq!(repo.git(&["ls-files", "ignored"]), "");
+    }
+
+    /// The failure this guards against: `.githooks/test.sh` once had a push refused on CI, because the tree stamped
+    /// was the one before an edit. Git's own index sees such an edit (the file is as new as the index, so it is read);
+    /// a copy of the index with a new time did not. The times are set here, so no clock is waited for.
+    #[test]
+    fn an_edit_that_keeps_the_size_in_the_second_the_index_was_written_is_in_the_tree() {
+        let repo = Repo::new("racy");
+        // The change time cannot be set, so the test repository does not compare it.
+        repo.git(&["config", "core.trustctime", "false"]);
+        let file = repo.0.join("a.txt");
+        let index = git_dir(&repo.0).unwrap().join("index");
+        let then =
+            std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+        let at = |path: &Path| {
+            File::options()
+                .write(true)
+                .open(path)
+                .unwrap()
+                .set_modified(then)
+                .unwrap();
+        };
+        // The file, then the index that records it, written in one second.
+        at(&file);
+        repo.git(&["update-index", "--refresh"]);
+        at(&index);
+        let unedited = tree(&repo.0).unwrap();
+        assert_eq!(unedited, repo.git(&["rev-parse", "HEAD^{tree}"]));
+        // The edit, in that same second: "one" to "two", the same size.
+        fs::write(&file, "two\n").unwrap();
+        at(&file);
+        let edited = tree(&repo.0).unwrap();
+        assert_ne!(edited, unedited, "the edit was not seen");
+        repo.commit("two");
+        assert_eq!(edited, repo.git(&["rev-parse", "HEAD^{tree}"]));
+    }
+
+    #[test]
+    fn no_temporary_file_is_left_in_the_git_dir() {
+        let repo = Repo::new("left");
+        let git_dir = git_dir(&repo.0).unwrap();
+        let before = tree(&repo.0);
+        assert_eq!(passed(&repo.0, before), ExitCode::SUCCESS);
+        // From a checkout with no index yet, too.
+        fs::remove_file(git_dir.join("index")).unwrap();
+        assert!(tree(&repo.0).is_some());
+        let mut names: Vec<String> = fs::read_dir(&git_dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with("doze-gates"))
+            .collect();
+        names.sort();
+        assert_eq!(names, [FILE.to_string(), format!("{FILE}.lock")]);
+    }
+
+    /// Many runs that pass at once (two terminals, or the gates of one checkout run twice): every stamp is kept, and a
+    /// reader never sees part of a file.
+    #[test]
+    fn stamps_recorded_together_are_all_kept_and_never_read_half_written() {
+        let repo = Repo::new("together");
+        let file = git_dir(&repo.0).unwrap().join(FILE);
+        let hash = |i: usize| format!("{i:040x}");
+        let whole = |text: &str| {
+            text.is_empty() || text.ends_with('\n') && text.lines().all(|l| l.len() == 40)
+        };
+        let done = std::sync::atomic::AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            let reader = scope.spawn(|| {
+                let mut reads = 0;
+                while !done.load(Ordering::Relaxed) {
+                    let text = fs::read_to_string(&file).unwrap_or_default();
+                    assert!(whole(&text), "read half a file: {text:?}");
+                    reads += 1;
+                }
+                reads
+            });
+            let writers: Vec<_> = (0..KEEP)
+                .map(|i| {
+                    let dir = &repo.0;
+                    scope.spawn(move || record(dir, &hash(i)).unwrap())
+                })
+                .collect();
+            for writer in writers {
+                writer.join().unwrap();
+            }
+            done.store(true, Ordering::Relaxed);
+            assert!(reader.join().unwrap() > 0);
+        });
+        let mut kept: Vec<String> = fs::read_to_string(&file)
+            .unwrap()
+            .lines()
+            .map(str::to_string)
+            .collect();
+        kept.sort();
+        assert_eq!(kept, (0..KEEP).map(hash).collect::<Vec<_>>());
     }
 
     #[test]
