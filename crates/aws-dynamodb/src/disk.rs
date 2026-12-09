@@ -151,6 +151,8 @@ impl Disk {
             }
             txn.commit()?;
         }
+        // Records an older build wrote are rewritten before anything reads them.
+        crate::migrate::upgrade(&store)?;
         let writer = GroupCommit::start(store.clone())?;
         Ok(Self {
             store: Some(store),

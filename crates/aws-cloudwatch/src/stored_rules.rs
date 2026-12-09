@@ -63,35 +63,6 @@ impl Core {
         json!({"Failures": crate::stored::failures(&missing)})
     }
 
-    /// An empty report in AWS's shape: the keys the rule's `Contribution` names, and no contributor (nothing is counted locally).
-    pub(crate) fn get_insight_rule_report(&self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let name = r.s("RuleName");
-        let (v, _) = self
-            .one(RULE, name)
-            .ok_or_else(|| not_found("rule", name))?;
-        let definition: Value = v
-            .get("Definition")
-            .and_then(Value::as_str)
-            .and_then(|d| serde_json::from_str(d).ok())
-            .unwrap_or(Value::Null);
-        let keys = definition
-            .pointer("/Contribution/Keys")
-            .cloned()
-            .unwrap_or_else(|| json!([]));
-        let statistic = definition
-            .get("AggregateOn")
-            .and_then(Value::as_str)
-            .unwrap_or("Count");
-        Ok(json!({
-            "KeyLabels": keys,
-            "AggregationStatistic": statistic,
-            "AggregateValue": 0.0,
-            "ApproximateUniqueCount": 0,
-            "Contributors": [],
-            "MetricDatapoints": [],
-        }))
-    }
-
     pub(crate) fn put_alarm_mute_rule(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
         let name = r.s("Name").to_owned();
         let expression =

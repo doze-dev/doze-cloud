@@ -213,6 +213,19 @@ async fn a_queue_that_hides_messages_for_less_than_the_function_runs_is_refused(
     assert!(absent.message.starts_with("Error occurred while ReceiveMessage. SQS Error Code: AWS.SimpleQueueService.NonExistentQueue."), "{}", absent.message);
     let kafka = w.err("CreateEventSourceMapping", json!({"FunctionName": "p", "EventSourceArn": "arn:aws:kafka:us-east-1:111122223333:cluster/c/1"})).await;
     assert_eq!(kafka.status, 501);
+    let own = json!({"FunctionName": "p", "Topics": ["orders"], "SelfManagedEventSource": {"Endpoints": {"KAFKA_BOOTSTRAP_SERVERS": ["localhost:9092"]}}});
+    let own = w.err("CreateEventSourceMapping", own).await;
+    assert_eq!(
+        (own.status, own.code.as_ref()),
+        (501, "NotImplemented"),
+        "{}",
+        own.message
+    );
+    assert!(
+        own.message.contains("self-managed Apache Kafka"),
+        "{}",
+        own.message
+    );
     w.stop().await;
 }
 

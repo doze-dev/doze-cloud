@@ -3,7 +3,9 @@
 //! Wording: the messages in `conformance/snapshots/test_dynamodb.json` (recorded 2026-11-09) are AWS's own; every other message in this file is
 //! `(memory)`: from the developer guide and from use, and unchecked until a recording reaches it.
 
-use aws_expr::{Cond, Kind, Path, Range, Scope, parse_condition, parse_key_condition};
+use aws_expr::{
+    Cond, Kind, Path, Range, Scope, parse_condition, parse_key_condition, parse_multi_key_condition,
+};
 use aws_wire::ApiError;
 use serde_json::Value as Json;
 
@@ -49,7 +51,7 @@ impl Plan {
             .chain(self.t.range.as_ref())
             .collect();
         if let Some(ix) = &self.ix {
-            for k in std::iter::once(&ix.hash).chain(ix.range.as_ref()) {
+            for k in ix.keys() {
                 if !keys.iter().any(|x| x.name == k.name) {
                     keys.push(k);
                 }
@@ -108,23 +110,16 @@ impl Core {
     /// Plans a Query.
     pub(crate) fn plan_query(&self, cx: &Cx<'_>, t: Table) -> Result<Plan, ApiError> {
         let ix = self.choose_index(cx, &t)?;
-        let (hash, sort) = match &ix {
+        let (hash, sorts): (Vec<Key>, Vec<Key>) = match &ix {
             Some(i) => (i.hash.clone(), i.range.clone()),
-            None => (t.hash.clone(), t.range.clone()),
+            None => (vec![t.hash.clone()], t.range.iter().cloned().collect()),
         };
         let ex = Exprs::of(&cx.body)?;
         let mut scope = ex.scope();
         let text = str_of(&cx.body, "KeyConditionExpression").ok_or_else(|| {
             validation("Either the KeyConditions or KeyConditionExpression parameter must be specified in the request.")
         })?;
-        let hash_ty = hash.ty.to_string();
-        let sort_ty = sort.as_ref().map(|s| s.ty.to_string());
-        let range = sort
-            .as_ref()
-            .zip(sort_ty.as_deref())
-            .map(|(s, ty)| (s.name.as_str(), ty));
-        let kc =
-            parse_key_condition(text, &mut scope, (&hash.name, &hash_ty), range).map_err(inv)?;
+        let kc = key_condition(text, &mut scope, &hash, &sorts)?;
         let (filter, proj) = self.filter_and_projection(cx, &mut scope)?;
         let labels = used(
             &cx.body,
@@ -135,10 +130,13 @@ impl Core {
             ],
         );
         finish(&scope, &labels, "KeyConditionExpression")?;
-        forbid_key_filter(
-            filter.as_ref(),
-            [Some(&hash), sort.as_ref(), Some(&t.hash), t.range.as_ref()],
-        )?;
+        let keys: Vec<&Key> = hash
+            .iter()
+            .chain(&sorts)
+            .chain(std::iter::once(&t.hash))
+            .chain(t.range.as_ref())
+            .collect();
+        forbid_key_filter(filter.as_ref(), &keys)?;
         let select = select_of(
             &cx.body,
             ix.as_ref(),
@@ -148,7 +146,9 @@ impl Core {
         let mut prefix = ix
             .as_ref()
             .map_or_else(|| t.id.to_vec(), |i| index_prefix(&t, i));
-        keys::encode(&kc.hash, &mut prefix);
+        for v in &kc.fixed {
+            keys::encode(v, &mut prefix);
+        }
         let forward = bool_of(&cx.body, "ScanIndexForward").unwrap_or(true);
         let (lo, hi) = range_bounds(&prefix, kc.range.as_ref(), forward);
         let mut plan = Plan {
@@ -159,7 +159,7 @@ impl Core {
             },
             t,
             ix,
-            sort,
+            sort: kc.sort,
             filter,
             proj,
             select,
@@ -203,7 +203,7 @@ impl Core {
             },
             sort: ix
                 .as_ref()
-                .map_or_else(|| t.range.clone(), |i| i.range.clone()),
+                .map_or_else(|| t.range.clone(), |i| i.range.first().cloned()),
             lo: prefix.clone(),
             hi: keys::prefix_end(&prefix),
             t,
@@ -351,16 +351,63 @@ fn range_bounds(prefix: &[u8], range: Option<&Range>, forward: bool) -> (Vec<u8>
 }
 
 /// A query's filter may not look at a key attribute. The text is `(memory)`.
-fn forbid_key_filter(filter: Option<&Cond>, keys: [Option<&Key>; 4]) -> Result<(), ApiError> {
+pub(crate) fn forbid_key_filter(filter: Option<&Cond>, keys: &[&Key]) -> Result<(), ApiError> {
     let Some(f) = filter else { return Ok(()) };
     match f
         .roots()
         .into_iter()
-        .find(|r| keys.iter().flatten().any(|k| k.name == *r))
+        .find(|r| keys.iter().any(|k| k.name == *r))
     {
         Some(name) => Err(validation(format!(
             "Filter Expression can only contain non-primary key attributes: Primary key attribute: {name}"
         ))),
         None => Ok(()),
     }
+}
+
+/// A key condition, read against the key a query follows.
+struct KeyCond {
+    /// The values that fix the partition (and the leading sort attributes held equal), in the order they are filed.
+    fixed: Vec<aws_expr::Value>,
+    /// The condition on the next sort attribute, and that attribute.
+    range: Option<Range>,
+    sort: Option<Key>,
+}
+
+/// Reads `KeyConditionExpression` against the partition attributes `hash` and the sort attributes `sorts`: a key of more than one
+/// of either (a multi-attribute key of a global index) takes its own rules (`aws_expr::parse_multi_key_condition`).
+fn pairs(v: &[(String, String)]) -> Vec<(&str, &str)> {
+    v.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect()
+}
+
+fn key_condition(
+    text: &str,
+    scope: &mut Scope<'_>,
+    hash: &[Key],
+    sorts: &[Key],
+) -> Result<KeyCond, ApiError> {
+    let tys = |ks: &[Key]| -> Vec<(String, String)> {
+        ks.iter()
+            .map(|k| (k.name.clone(), k.ty.to_string()))
+            .collect()
+    };
+    let (h, r) = (tys(hash), tys(sorts));
+    if let ([one], [] | [_]) = (pairs(&h).as_slice(), pairs(&r).as_slice()) {
+        let range = pairs(&r).first().copied();
+        let kc = parse_key_condition(text, scope, *one, range).map_err(inv)?;
+        return Ok(KeyCond {
+            fixed: vec![kc.hash],
+            range: kc.range,
+            sort: sorts.first().cloned(),
+        });
+    }
+    let kc = parse_multi_key_condition(text, scope, &pairs(&h), &pairs(&r)).map_err(inv)?;
+    let sort = sorts.get(kc.sort_eq.len()).cloned();
+    let mut fixed = kc.hash;
+    fixed.extend(kc.sort_eq);
+    Ok(KeyCond {
+        fixed,
+        range: kc.range,
+        sort,
+    })
 }

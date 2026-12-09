@@ -20,7 +20,8 @@ use serde_json::{Map, Value, json};
 use aws_wire::ApiError;
 
 pub(crate) use compare::Diff;
-use read::{Live, Probe};
+use read::Live;
+pub(crate) use read::Probe;
 
 use crate::core::Core;
 use crate::errors::validation;
@@ -189,7 +190,7 @@ pub(crate) async fn run(runner: std::sync::Arc<crate::engine::Runner>, c: Check)
 }
 
 impl Core {
-    fn probe(&self, r: &Req<'_>) -> Option<Probe> {
+    pub(crate) fn probe(&self, r: &Req<'_>) -> Option<Probe> {
         self.peers.clone().map(|peers| Probe {
             peers,
             caller: r.call.caller.clone(),

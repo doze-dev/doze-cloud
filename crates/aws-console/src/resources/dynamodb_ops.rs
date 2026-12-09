@@ -21,7 +21,8 @@ const ITEMS: &[Op] = &[
     op("DeleteItem", TABLE),
 ];
 
-const INDEXES: &[Op] = &[op("UpdateTable", TABLE)];
+/// Making and dropping indexes, and searching a vector index.
+const INDEXES: &[Op] = &[op("UpdateTable", TABLE), op("SearchVectors", TABLE)];
 
 const MONITOR: &[Op] = &[
     op("DescribeContributorInsights", TABLE),

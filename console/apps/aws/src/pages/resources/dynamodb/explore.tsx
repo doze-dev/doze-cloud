@@ -93,7 +93,8 @@ export function Explore({ name, search }: OwnProps) {
         {c.sub && <span className="text-[11.5px] font-normal tracking-normal">{c.sub}</span>}
       </span>
     ),
-    size: i < keys.length ? 200 : undefined,
+    // A key of many attributes (a multi-attribute index key and the table's own) leaves room for the other columns.
+    size: i < keys.length ? (keys.length > 3 ? 140 : 200) : undefined,
     // The header is a node, so the table cannot measure it: its width is said here (the name in mono at 12.5 px, the type under it, the cell padding), and a table with more columns than the box holds scrolls sideways instead of drawing one header over another.
     fit: headerFit(c.name, c.sub),
     min: Math.max(110, headerFit(c.name, c.sub)),

@@ -37,7 +37,7 @@ pub(crate) fn needs(call: &Call) -> Vec<Need> {
         Operation::ListTables | Operation::DescribeLimits | Operation::DescribeEndpoints => {
             vec![Need::new(format!("dynamodb:{action}"), "*")]
         }
-        Operation::Query | Operation::Scan => {
+        Operation::Query | Operation::Scan | Operation::SearchVectors => {
             let table = str_of(&body, "TableName").unwrap_or_default();
             let bare = table.rsplit_once("table/").map_or(table, |(_, n)| n);
             let mut arn = table_arn(region, account, bare);

@@ -8,6 +8,7 @@
 mod ast;
 mod cond;
 mod keycond;
+mod keycond_multi;
 mod lex;
 mod number;
 mod parse;
@@ -21,6 +22,7 @@ mod value;
 
 pub use ast::{Cmp, Cond, Elem, Func, NameMap, Operand, Path, SetValue, Update, ValueMap};
 pub use keycond::{KeyCondition, Range, parse_key_condition};
+pub use keycond_multi::{MultiKeyCondition, parse_multi_key_condition};
 pub use number::{MAX_DIGITS, Number, NumberError};
 pub use parse_cond::parse_condition;
 pub use parse_update::{parse_projection, parse_update};

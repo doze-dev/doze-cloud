@@ -1,4 +1,5 @@
-// A table's Overview tab (dynamodb__table-detail): the fields of DescribeTable, in two cards, and the table's recent calls.
+// A table's Overview tab (dynamodb__table-detail): the fields of DescribeTable, in two cards, its replicas when it has some, and
+// the table's recent calls.
 import { dateTimeUtc, number } from "@doze/ui/lib/format";
 import { RuleHelp } from "../../../kit";
 import { Calls } from "../detail-page";
@@ -7,6 +8,7 @@ import { Card } from "../deep/parts";
 import { encryptionWords, keyWords, modeWords, type TableInfo } from "./model";
 import { Facts, OnOff, WithSub } from "./tab-parts";
 import { StatusDot } from "@doze/ui/components/app/status-dot";
+import { ReplicasCard } from "./replicas-card";
 
 export function Overview({ t, d }: { t: TableInfo; d: ResourceDetail }) {
   return (
@@ -30,6 +32,7 @@ export function Overview({ t, d }: { t: TableInfo; d: ResourceDetail }) {
           ]}
         />
       </Card>
+      {t.replicas && <ReplicasCard r={t.replicas} />}
       <Calls d={d} />
     </div>
   );

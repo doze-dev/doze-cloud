@@ -116,7 +116,7 @@ impl Core {
         let (bucket, key) = (req.bucket(), req.key());
         let v = self.readable(bucket, key, req.s("VersionId"))?;
         if !head {
-            check_readable(&v)?;
+            check_readable(&v, self.now_ms())?;
         }
         check_conditions(req, &v)?;
         let (span, part) = self.span_of(req, &v)?;
@@ -220,6 +220,9 @@ impl Core {
             "Metadata".into(),
             Value::Object(m.user.iter().map(|(k, x)| (k.clone(), json!(x))).collect()),
         );
+        if let Some(r) = v.restore_header(self.now_ms()) {
+            out.insert("Restore".into(), json!(r));
+        }
         if v.tag_count() > 0 {
             out.insert("TagCount".into(), json!(v.tag_count()));
         }
@@ -238,12 +241,9 @@ impl Core {
     }
 }
 
-/// An object in an archive storage class cannot be read until restored; restoring is not built, so it cannot be read here.
-pub(crate) fn check_readable(v: &Version) -> Result<(), ApiError> {
-    if matches!(
-        v.meta.storage_class.as_deref(),
-        Some("GLACIER" | "DEEP_ARCHIVE")
-    ) {
+/// An object in an archive storage class cannot be read until restored (`RestoreObject`), nor after its restored copy expires.
+pub(crate) fn check_readable(v: &Version, now: i64) -> Result<(), ApiError> {
+    if crate::restore::archived(v.meta.storage_class.as_deref()) && !v.restored(now) {
         return Err(ApiError::new(
             403,
             "InvalidObjectState",

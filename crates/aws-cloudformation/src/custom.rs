@@ -7,6 +7,7 @@
 mod aws_call;
 mod cdk;
 mod deploy;
+mod filter;
 mod unzip;
 
 use std::time::Duration;

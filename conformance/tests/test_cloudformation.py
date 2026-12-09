@@ -722,3 +722,36 @@ def test_hooks_and_account_limits(client, names, cleanup, snapshot):
     snapshot.match("hook-results", cfn.list_hook_results(TargetType="CHANGE_SET", TargetId=cs["Id"]).get("HookResults"))
     snapshot.error("hook-result-absent", lambda: cfn.get_hook_result(HookResultId="00000000-0000-0000-0000-000000000000"))
     snapshot.match("limits", sorted(l["Name"] for l in cfn.describe_account_limits()["AccountLimits"]))
+
+
+def test_import_existing_resources_adopts_a_retained_queue(client, names, cleanup, snapshot):
+    cfn, sqs = client("cloudformation"), client("sqs")
+    queue, name, change = names("queue"), names("stack"), names("change")
+    url = sqs.create_queue(QueueName=queue)["QueueUrl"]
+    cleanup(sqs.delete_queue, QueueUrl=url)
+
+    def delete():
+        cfn.delete_stack(StackName=name)
+        cfn.get_waiter("stack_delete_complete").wait(StackName=name, WaiterConfig=FAST)
+
+    cleanup(delete)
+    template = {"Resources": {
+        "Queue": {"Type": "AWS::SQS::Queue", "DeletionPolicy": "Retain", "Properties": {"QueueName": queue}},
+        "Pointer": {"Type": "AWS::SSM::Parameter", "Properties": {
+            "Name": f"/{queue}/arn", "Type": "String", "Value": {"Fn::GetAtt": ["Queue", "Arn"]}}}}}
+    cfn.create_change_set(StackName=name, ChangeSetName=change, ChangeSetType="CREATE",
+                          TemplateBody=json.dumps(template), ImportExistingResources=True)
+    cfn.get_waiter("change_set_create_complete").wait(StackName=name, ChangeSetName=change, WaiterConfig=FAST)
+    described = cfn.describe_change_set(StackName=name, ChangeSetName=change)
+    snapshot.match("changes", sorted(
+        (c["ResourceChange"]["LogicalResourceId"], c["ResourceChange"]["Action"]) for c in described["Changes"]))
+    cfn.execute_change_set(StackName=name, ChangeSetName=change)
+    cfn.get_waiter("stack_create_complete").wait(StackName=name, WaiterConfig=FAST)
+    snapshot.match("resources", sorted(
+        (r["LogicalResourceId"], r["ResourceStatus"]) for r in cfn.list_stack_resources(
+            StackName=name)["StackResourceSummaries"]))
+    snapshot.match("queue-physical-id", cfn.describe_stack_resource(
+        StackName=name, LogicalResourceId="Queue")["StackResourceDetail"]["PhysicalResourceId"] == url)
+    cfn.delete_stack(StackName=name)
+    cfn.get_waiter("stack_delete_complete").wait(StackName=name, WaiterConfig=FAST)
+    snapshot.match("queue-kept", sqs.get_queue_url(QueueName=queue)["QueueUrl"] == url)

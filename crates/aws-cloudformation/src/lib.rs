@@ -13,6 +13,7 @@
 //! runs as a task that reports each step back, so `DescribeStackEvents` shows it as it happens and independent resources are made
 //! at the same time. An operation cut off by a stop is marked failed when the region next opens.
 
+mod adopt;
 mod authz;
 mod cancel;
 mod changes;

@@ -129,7 +129,7 @@ impl Op {
             return Plan::Start(Box::new(Launch {
                 logical: name.to_owned(),
                 ty,
-                step: Step::Create,
+                step: self.first_step(name),
                 props,
                 old: None,
                 class,
@@ -183,6 +183,15 @@ impl Op {
         }))
     }
 
+    /// How a resource the stack does not have yet comes to it: adopted, or made.
+    fn first_step(&self, name: &str) -> Step {
+        if self.job.imports.contains(name) {
+            Step::Import
+        } else {
+            Step::Create
+        }
+    }
+
     /// A resource's `CreationPolicy`, resolved (a reference in it to a parameter is allowed).
     fn creation_policy(&self, name: &str) -> Option<Value> {
         let c = self.w.declared(name)?.get("CreationPolicy")?;
@@ -190,10 +199,10 @@ impl Op {
     }
 
     fn verb(&self, l: &Launch) -> &'static str {
-        if l.step == Step::Create {
-            "CREATE"
-        } else {
-            "UPDATE"
+        match l.step {
+            Step::Create => "CREATE",
+            Step::Import => "IMPORT",
+            Step::Update | Step::Replace => "UPDATE",
         }
     }
 
@@ -287,7 +296,7 @@ impl Op {
                     self.replaced.insert(l.logical.clone(), old.clone());
                 }
             }
-            Step::Update => {}
+            Step::Update | Step::Import => {}
         }
         self.w.resources.insert(l.logical.clone(), res.clone());
         let event = |status: String, reason: Option<String>, detailed: Option<&str>| Draft {
@@ -343,7 +352,7 @@ impl Op {
             // What was attempted is what a rollback puts back from.
             res.props = l.props.to_string();
         }
-        if l.step == Step::Create {
+        if matches!(l.step, Step::Create | Step::Import) {
             res.props = l.props.to_string();
             res.physical = None;
         }

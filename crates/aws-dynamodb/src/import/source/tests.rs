@@ -38,7 +38,7 @@ fn json_lines_and_ion_read_and_count_what_does_not() {
         bucket: String::new(),
         prefix: String::new(),
         format: Format::Json,
-        gzip: false,
+        compression: crate::import::Compression::None,
         keys: Vec::new(),
     };
     let mut out = Read::default();
@@ -55,4 +55,16 @@ fn json_lines_and_ion_read_and_count_what_does_not() {
     );
     assert_eq!((ion_out.items.len(), ion_out.errors), (3, 1));
     assert_eq!(ion_out.items[1]["n"], Value::N(Number::from_i64(600)));
+}
+
+#[test]
+fn zstd_objects_inflate_frame_after_frame() {
+    use ruzstd::encoding::{CompressionLevel, compress_to_vec};
+    let mut raw = compress_to_vec(&b"{\"Item\":{}}\n"[..], CompressionLevel::Fastest);
+    raw.extend(compress_to_vec(&b"second\n"[..], CompressionLevel::Fastest));
+    assert_eq!(
+        inflate(&raw, Compression::Zstd).unwrap(),
+        "{\"Item\":{}}\nsecond\n"
+    );
+    assert!(inflate(b"not zstd", Compression::Zstd).is_err());
 }

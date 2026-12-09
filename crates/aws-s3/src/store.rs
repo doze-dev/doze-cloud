@@ -22,10 +22,10 @@ pub(crate) fn decode_version(bytes: &[u8]) -> Result<Version, doze_store::StoreE
     let (version, body) = record::split("version", bytes)?;
     match version {
         ROW_VERSION => record::body("version", body),
-        // WHY: version 3 only appended an `Option`, which postcard writes as one byte when it is `None`.
-        2 => {
+        // WHY: versions 3 and 4 each only appended an `Option`, which postcard writes as one byte when it is `None`.
+        2 | 3 => {
             let mut whole = body.to_vec();
-            whole.push(0);
+            whole.extend(std::iter::repeat_n(0, usize::from(ROW_VERSION - version)));
             record::body("version", &whole)
         }
         VERSION => Ok(record::body::<VersionV1>("version", body)?.into()),
@@ -155,22 +155,27 @@ mod tests {
             tags: Vec::new(),
             lock,
             acl: None,
+            restore: None,
         }
     }
 
     #[test]
     fn a_row_written_before_object_lock_is_read_without_a_lock_and_a_new_one_keeps_its_lock() {
-        // Version 1 is version 3 without the lock and the ACL at the end, which a version with neither writes as three "none" bytes.
+        // Version 1 is version 4 without the lock, the ACL and the restore at the end, which a version with none writes as four
+        // "none" bytes; version 2 lacks the last two, version 3 the last one.
         let mut old = vec![VERSION];
         let new = record::encode("version", ROW_VERSION, &version(Lock::default())).unwrap();
-        old.extend_from_slice(&new[1..new.len() - 3]);
-        let mut two = vec![2];
-        two.extend_from_slice(&new[1..new.len() - 1]);
-        assert_eq!(
-            decode_version(&two).unwrap().seq,
-            7,
-            "a version 2 row is read"
-        );
+        old.extend_from_slice(&new[1..new.len() - 4]);
+        for (row, cut) in [(2u8, 2), (3, 1)] {
+            let mut body = vec![row];
+            body.extend_from_slice(&new[1..new.len() - cut]);
+            let read = decode_version(&body).unwrap();
+            assert_eq!(
+                (read.seq, read.restore),
+                (7, None),
+                "a version {row} row is read"
+            );
+        }
         let read = decode_version(&old).unwrap();
         assert_eq!((read.seq, read.size, read.lock), (7, 3, Lock::default()));
 

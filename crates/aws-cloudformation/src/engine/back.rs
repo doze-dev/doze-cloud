@@ -134,11 +134,15 @@ impl Op {
         let Some(res) = self.w.resources.get(name).cloned() else {
             return false;
         };
+        // `RetainExceptOnCreate` (the policy, or the stack's flag beside `Retain`) deletes only what this operation made and is
+        // rolling back; an adopted resource was not made, so it stays.
+        let made_now = create_rollback && self.created.contains(name);
         let retained = self.job.retain.contains(name)
-            || (self.policy_of(name, "DeletionPolicy").as_deref() == Some("Retain")
-                && !(create_rollback
-                    && self.job.retain_except_on_create
-                    && self.created.contains(name)));
+            || match self.policy_of(name, "DeletionPolicy").as_deref() {
+                Some("Retain") => !(made_now && self.job.retain_except_on_create),
+                Some("RetainExceptOnCreate") => !made_now,
+                _ => false,
+            };
         if retained {
             self.mark(name, &res, "DELETE_SKIPPED", None, drop_record)
                 .await;
