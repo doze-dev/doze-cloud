@@ -8,8 +8,8 @@
 //! On-demand backups and restores (copies in the file), point-in-time recovery over a bounded change log (`pitr.rs`), exports to and
 //! imports from S3 (`export.rs`, `import.rs`), resource policies (stored, and handed to IAM with each request), Kinesis streaming
 //! destinations, and the legacy request parameters (`Expected`, `AttributeUpdates`, `AttributesToGet`, `KeyConditions`,
-//! `QueryFilter`, `ScanFilter`, `ConditionalOperator`, translated into the expressions they stand for). Global tables and vector
-//! search are refused by name before their request is read.
+//! `QueryFilter`, `ScanFilter`, `ConditionalOperator`, translated into the expressions they stand for). Vector indexes are searched
+//! exactly: `SearchVectors` reads the table's items and keeps the nearest (`vector.rs`, `vector_search.rs`).
 
 mod answer;
 mod authz;
@@ -33,6 +33,7 @@ mod kinesis;
 mod legacy;
 mod lifecycle;
 mod meta;
+mod migrate;
 mod page;
 mod partiql;
 mod pitr;
@@ -50,6 +51,8 @@ mod stream;
 mod tables;
 mod tables_update;
 mod txn;
+mod vector;
+mod vector_search;
 mod windows;
 mod work;
 

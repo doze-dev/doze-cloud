@@ -819,3 +819,19 @@ same tree with and without the decoder:
 | idle | 7,824 KB | 7,760 KB (noise) |
 
 The line (20 MB, 310 packages, 16 MB idle) is unchanged. `cargo deny check` passes.
+
+## DynamoDB multi-attribute index keys and vector search (2026-12-10), release-aws
+
+Global secondary indexes with up to four partition and four sort key attributes, a version-2 table record with the migration
+that rewrites version-1 rows at open, and `SearchVectors` as an exact search over the table's items with a top-K heap. No crate
+was added. Nothing is held in memory for a vector index: a search streams the items and keeps at most `TopK` keys, then drops
+them. darwin release-aws doze-aws, `cargo xtask weight doze-aws` on the base (97103710) and on the branch:
+
+| | before | after |
+|---|---|---|
+| file | 12,588,464 B | 12,638,320 B (+49,856 B, 0.4%) |
+| packages | 229 | 229 |
+| idle | 7,808 KB | 7,584 KB (noise) |
+| after use, once idle | 11,456 KB | 11,200 KB (noise) |
+
+The line (20 MB, 310 packages, 16 MB idle) is unchanged.

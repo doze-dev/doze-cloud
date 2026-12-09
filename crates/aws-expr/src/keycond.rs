@@ -135,12 +135,12 @@ pub fn parse_key_condition(
     build(found, hash, range)
 }
 
-fn unsupported() -> Invalid {
+pub(crate) fn unsupported() -> Invalid {
     Invalid("Query key condition not supported".to_owned())
 }
 
 /// A name and the condition on it.
-fn term(c: Cond) -> Result<(String, Range), Invalid> {
+pub(crate) fn term(c: Cond) -> Result<(String, Range), Invalid> {
     match c {
         Cond::Cmp(op, Operand::Path(p), Operand::Value(v)) => {
             let name = single(&p.0)?;
@@ -213,7 +213,7 @@ fn build(
 }
 
 /// Every operand of the condition has the type of the key attribute it is held against.
-fn check_type(r: &Range, ty: &str) -> Result<(), Invalid> {
+pub(crate) fn check_type(r: &Range, ty: &str) -> Result<(), Invalid> {
     let operands: Vec<&Value> = match r {
         Range::Eq(v)
         | Range::Lt(v)

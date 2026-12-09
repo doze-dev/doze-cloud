@@ -824,6 +824,9 @@ def test_export_with_a_filter(client, names, cleanup, snapshot, eventually):
             body = gzip.decompress(s3.get_object(Bucket=bucket, Key=o["Key"])["Body"].read()).decode()
             lines += [json.loads(line) for line in body.splitlines() if line]
     snapshot.match("items", {"Items": sorted(lines, key=json.dumps)})
+
+
+def test_export_refusals(client, names, cleanup, snapshot):
     ddb = client("dynamodb")
     name, created = table(ddb, names, cleanup)
     arn = created["TableDescription"]["TableArn"]
@@ -852,7 +855,10 @@ def test_partiql_order_by_and_exists(client, names, cleanup, snapshot):
         {"Statement": f"INSERT INTO {q} VALUE {{'pk': 'c', 'sk': 1}}"}]))
     snapshot.error("exists-outside-a-transaction", lambda: ddb.execute_statement(
         Statement=f"EXISTS(SELECT * FROM {q} WHERE pk = 'a' AND sk = 1)"))
-    snapshot.error("upsert", lambda: ddb.execute_statement(Statement=f"UPSERT INTO {q} VALUE {{'pk': 'd', 'sk': 1}}")) (stage dynamodb-ops). The Kinesis stream bills by the shard-hour (one shard, deleted at the
+    snapshot.error("upsert", lambda: ddb.execute_statement(Statement=f"UPSERT INTO {q} VALUE {{'pk': 'd', 'sk': 1}}"))
+
+
+# --- Kinesis streaming destinations (stage dynamodb-ops). The Kinesis stream bills by the shard-hour (one shard, deleted at the
 # end of the test: well under a cent).
 
 def test_kinesis_streaming_destination(client, names, cleanup, snapshot, eventually):

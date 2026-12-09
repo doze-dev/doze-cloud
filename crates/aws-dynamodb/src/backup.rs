@@ -348,7 +348,7 @@ fn features(t: &Table) -> Json {
         let lsis: Vec<Json> = t
             .lsis
             .iter()
-            .map(|i| json!({"IndexName": i.name, "KeySchema": key_schema(&i.hash, i.range.as_ref()), "Projection": projection(&i.projection)}))
+            .map(|i| json!({"IndexName": i.name, "KeySchema": crate::describe::index_key_schema(i), "Projection": projection(&i.projection)}))
             .collect();
         crate::req::set(&mut out, "LocalSecondaryIndexes", json!(lsis));
     }
@@ -360,13 +360,17 @@ fn features(t: &Table) -> Json {
                 let (r, w) = i.provisioned.unwrap_or((0, 0));
                 json!({
                     "IndexName": i.name,
-                    "KeySchema": key_schema(&i.hash, i.range.as_ref()),
+                    "KeySchema": crate::describe::index_key_schema(i),
                     "Projection": projection(&i.projection),
                     "ProvisionedThroughput": {"ReadCapacityUnits": r, "WriteCapacityUnits": w},
                 })
             })
             .collect();
         crate::req::set(&mut out, "GlobalSecondaryIndexes", json!(gsis));
+    }
+    if !t.vectors.is_empty() {
+        let vectors: Vec<Json> = t.vectors.iter().map(crate::vector::info).collect();
+        crate::req::set(&mut out, "VectorIndexes", json!(vectors));
     }
     if let Some(s) = t.stream.as_ref().filter(|s| s.enabled) {
         crate::req::set(

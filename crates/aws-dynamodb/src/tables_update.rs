@@ -13,10 +13,8 @@ use crate::req::{array_of, bad_param, bool_of, str_of, table_not_found, validati
 use crate::schema::{MAX_GSI, billing, definitions, index, throughput};
 use crate::tables::{new_stream, on_demand_of, warm_of};
 
-/// Members of UpdateTable that name things doze-aws does not build.
-const UNBUILT: [&str; 1] = ["VectorIndexUpdates"];
 /// Members that count as asking for a change.
-const CHANGES: [&str; 13] = [
+const CHANGES: [&str; 14] = [
     "BillingMode",
     "ProvisionedThroughput",
     "GlobalSecondaryIndexUpdates",
@@ -30,6 +28,7 @@ const CHANGES: [&str; 13] = [
     "MultiRegionConsistency",
     "GlobalTableWitnessUpdates",
     "GlobalTableSettingsReplicationMode",
+    "VectorIndexUpdates",
 ];
 
 impl Core {
@@ -41,13 +40,6 @@ impl Core {
             .get(&name)
             .cloned()
             .ok_or_else(|| table_not_found(&name))?;
-        if let Some(m) = UNBUILT.iter().find(|m| body.get(**m).is_some()) {
-            return Err(ApiError::new(
-                501,
-                "NotImplemented",
-                format!("{m} of UpdateTable is not built in doze-cloud."),
-            ));
-        }
         if !CHANGES.iter().any(|m| body.get(*m).is_some()) {
             return Err(validation(
                 "At least one of ProvisionedThroughput, BillingMode, UpdateStreamEnabled, GlobalSecondaryIndexUpdates, SSESpecification, ReplicaUpdates, MultiAccountReplicaReady, ReplicaTransitRoleArn, MultiRegionConsistency, DeletionProtectionEnabled, OnDemandThroughput, WarmThroughput or TableClass is required",
@@ -68,6 +60,7 @@ impl Core {
         }
         let mut changing = self.update_billing(&mut t, cx)?;
         changing |= self.update_indexes(&mut t, cx)?;
+        changing |= self.update_vectors(&mut t, cx)?;
         let was = t.stream.as_ref().map(|s| s.id);
         changing |= update_stream(&mut t, body, cx)?;
         if let Some(old) = was.filter(|id| t.stream.as_ref().map(|s| s.id) != Some(*id)) {

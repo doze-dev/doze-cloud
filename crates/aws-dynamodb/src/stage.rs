@@ -123,7 +123,7 @@ pub(crate) fn index_entry(
     pk: &[u8],
 ) -> Result<Option<Vec<u8>>, ApiError> {
     let mut out = index_prefix(t, ix);
-    for k in std::iter::once(&ix.hash).chain(ix.range.as_ref()) {
+    for k in ix.keys() {
         let Some(v) = item.get(&k.name) else {
             return Ok(None);
         };

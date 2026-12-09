@@ -90,8 +90,11 @@ impl Core {
             },
             on_demand: on_demand_of(body, "OnDemandThroughput"),
             warm: warm_of(body),
+            vectors: Vec::new(),
         };
         self.add_indexes(&mut table, body, &defs, until)?;
+        table.vectors = crate::vector::vector_indexes(body, "VectorIndexes", &defs, until)?;
+        crate::vector::check_vectors(&table)?;
         if let Some(spec) = body.get("StreamSpecification") {
             table.stream = new_stream(spec, cx.now_ms)?;
         }

@@ -31,7 +31,6 @@ fn what_is_not_built_is_refused_by_name_before_it_is_read() {
         "UpdateGlobalTable",
         "DescribeGlobalTable",
         "ListGlobalTables",
-        "SearchVectors",
         "DescribeTableReplicaAutoScaling",
         "UpdateTableReplicaAutoScaling",
     ];
@@ -47,6 +46,7 @@ fn what_is_not_built_is_refused_by_name_before_it_is_read() {
         "UpdateContinuousBackups",
         "DescribeLimits",
         "ExecuteStatement",
+        "SearchVectors",
         "BatchExecuteStatement",
         "ExecuteTransaction",
         "DescribeContributorInsights",

@@ -85,6 +85,9 @@ impl Core {
                     || t.gsis
                         .iter()
                         .any(|i| i.status != Status::Active && i.status_until_ms <= now)
+                    || t.vectors
+                        .iter()
+                        .any(|v| v.status != Status::Active && v.status_until_ms <= now)
             })
             .map(|(name, t)| (name.to_owned(), t.status == Status::Deleting))
             .collect();
@@ -98,6 +101,14 @@ impl Core {
                 for i in &mut t.gsis {
                     if i.status != Status::Active && i.status_until_ms <= now {
                         i.status = Status::Active;
+                    }
+                }
+                // A vector index being deleted goes; one being made becomes active.
+                t.vectors
+                    .retain(|v| v.status != Status::Deleting || v.status_until_ms > now);
+                for v in &mut t.vectors {
+                    if v.status == Status::Creating && v.status_until_ms <= now {
+                        v.status = Status::Active;
                     }
                 }
             }

@@ -20,6 +20,8 @@ mod forced;
 mod global;
 mod items;
 mod legacy;
+mod migration;
+mod multikey;
 mod partiql;
 mod partiql_more;
 mod persistence;
@@ -30,6 +32,7 @@ mod service;
 mod streaming;
 mod tables;
 mod txn;
+mod vectors;
 
 pub(crate) struct World {
     pub(crate) core: Option<Core>,
