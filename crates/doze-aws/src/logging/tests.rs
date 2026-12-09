@@ -45,12 +45,23 @@ fn spaces_empty_directives_and_case_are_ignored() {
 
 #[test]
 fn span_and_field_filters_and_bad_levels_are_refused_in_one_line() {
-    for spec in ["aws_sqs[send]=debug", "[call{op=Get}]=trace", "info,aws_s3[{bucket}]"] {
+    for spec in [
+        "aws_sqs[send]=debug",
+        "[call{op=Get}]=trace",
+        "info,aws_s3[{bucket}]",
+    ] {
         let why = parse(spec).unwrap_err();
         assert!(why.contains("span and field filters"), "{spec}: {why}");
         assert_eq!(why.lines().count(), 1, "{why}");
-        assert!(why.starts_with("RUST_LOG ") && why.contains("target=level"), "{why}");
+        assert!(
+            why.starts_with("RUST_LOG ") && why.contains("target=level"),
+            "{why}"
+        );
     }
-    assert!(filter("aws_sqs=loud").unwrap_err().contains("loud is not a level"));
+    assert!(
+        filter("aws_sqs=loud")
+            .unwrap_err()
+            .contains("loud is not a level")
+    );
     assert!(filter("=debug").unwrap_err().contains("names no target"));
 }
