@@ -35,6 +35,10 @@ impl<'a> Req<'a> {
         self.opt(name).unwrap_or_default()
     }
 
+    pub(crate) fn int(&self, name: &str) -> Option<i64> {
+        self.v.get(name).and_then(Value::as_i64)
+    }
+
     pub(crate) fn flag(&self, name: &str) -> Option<bool> {
         self.v.get(name).and_then(Value::as_bool)
     }

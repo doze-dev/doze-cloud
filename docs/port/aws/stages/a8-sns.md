@@ -26,6 +26,10 @@ Fan-out to SQS goes through `aws_peers::Peers` as `SendMessage`, acting as `sns`
 `ListOriginationNumbers`. SCOPE.md puts the SMS sandbox and origination numbers in STAY CUT. Decision D1 (answered 2026-11-09: accept SMS
 publish and mobile push as stored, nothing sent) is built, so nothing needed to be refused for it. The deviations list stays empty.
 
+**Built since (2026-12-09):** the six are served. The sandbox keeps its numbers in the `sms-sandbox` table; the one-time password
+no SMS carries is written to the log and served at `GET /_doze/sns/DozeSmsSandbox?Region=<region>` (`sandbox.rs`).
+`GetSMSSandboxAccountStatus` answers `IsInSandbox: true`; `ListOriginationNumbers` lists none.
+
 What the operations do:
 
 - **Topics.** Standard and FIFO (`.fifo` name and `FifoTopic=true` go together; either alone is `Invalid parameter: Topic Name`).

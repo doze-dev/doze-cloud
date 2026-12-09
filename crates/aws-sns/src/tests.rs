@@ -20,6 +20,7 @@ mod persistence;
 mod platform;
 mod publishing;
 mod refusals;
+mod sandbox;
 mod subscriptions;
 mod topics;
 
@@ -241,26 +242,13 @@ pub(crate) fn arn(name: &str) -> String {
 }
 
 #[test]
-fn the_sandbox_and_origination_numbers_are_refused_by_name() {
+fn every_operation_of_the_model_is_built() {
     let w = World::new();
-    for op in [
-        "CreateTopic",
-        "Publish",
-        "PublishBatch",
-        "Subscribe",
-        "CreatePlatformApplication",
-        "SetSMSAttributes",
-    ] {
-        assert!(w.served(op), "{op} is built");
+    let tables = &aws_model_sns::tables::TABLES;
+    let mut ix = 0;
+    while let Some(op) = tables.op(ix) {
+        assert!(w.served(op.name), "{} is built", op.name);
+        ix += 1;
     }
-    for op in [
-        "CreateSMSSandboxPhoneNumber",
-        "DeleteSMSSandboxPhoneNumber",
-        "GetSMSSandboxAccountStatus",
-        "ListSMSSandboxPhoneNumbers",
-        "VerifySMSSandboxPhoneNumber",
-        "ListOriginationNumbers",
-    ] {
-        assert!(!w.served(op), "{op} is refused");
-    }
+    assert_eq!(ix, 42);
 }
