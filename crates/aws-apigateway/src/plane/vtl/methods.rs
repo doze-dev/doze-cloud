@@ -1,5 +1,5 @@
-//! What templates call: `$input`, `$util`, and the Java methods of strings, lists and maps that templates use. A method that is not
-//! here is refused by name.
+//! What templates call: `$input`, `$util`, and the Java methods of strings, lists and maps (here and in `java`). A method that is
+//! not built is refused by name.
 
 use serde_json::{Map, Value};
 
@@ -156,6 +156,9 @@ fn regex(pattern: &str) -> R<regex_lite::Regex> {
 }
 
 fn string(s: &str, name: &str, args: &[Value]) -> R<Value> {
+    if let Some(answer) = super::java::string(s, name, args) {
+        return answer;
+    }
     let a = arg_text(args, 0);
     Ok(match name {
         "contains" => Value::Bool(s.contains(&a)),
@@ -172,16 +175,11 @@ fn string(s: &str, name: &str, args: &[Value]) -> R<Value> {
                 .into_owned(),
         ),
         "matches" => Value::Bool(regex(&format!("^(?:{a})$"))?.is_match(s)),
-        "split" => Value::Array(
-            regex(&a)?
-                .split(s)
-                .map(|p| Value::String(p.to_owned()))
-                .collect(),
-        ),
-        "indexOf" => Value::from(
-            s.find(&a)
-                .map_or(-1, |i| i64::try_from(s[..i].chars().count()).unwrap_or(-1)),
-        ),
+        "split" => Value::Array(super::java::split(
+            &regex(&a)?,
+            s,
+            args.get(1).map_or(0, |l| num(l) as i64),
+        )),
         "charAt" => Value::String(
             s.chars()
                 .nth(num(&arg(args, 0)) as usize)
@@ -220,7 +218,10 @@ fn list(a: &[Value], name: &str, args: &[Value]) -> R<Value> {
                 .position(|x| *x == arg(args, 0))
                 .map_or(-1, |i| i as i64),
         ),
-        _ => return not_built("a list", name),
+        _ => match super::java::list(a, name, args) {
+            Some(v) => v,
+            None => return not_built("a list", name),
+        },
     })
 }
 
@@ -236,12 +237,18 @@ fn map(o: &Map<String, Value>, name: &str, args: &[Value]) -> R<Value> {
                 .map(|(k, v)| serde_json::json!({"key": k, "value": v}))
                 .collect(),
         ),
-        _ => return not_built("a map", name),
+        _ => match super::java::map(o, name, args) {
+            Some(v) => v,
+            None => return not_built("a map", name),
+        },
     })
 }
 
 /// A call that changes the value it is made on (`add`, `put`, `remove`, `addAll`, `putAll`), and what it answers.
 pub(super) fn mutate(holder: &mut Value, name: &str, args: &[Value]) -> R<Value> {
+    if let Some(answer) = super::java::mutate(holder, name, args) {
+        return Ok(answer);
+    }
     match (holder, name) {
         (Value::Array(a), "add") => {
             a.push(arg(args, 0));

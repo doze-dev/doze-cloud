@@ -199,6 +199,7 @@ dependencies = [
  "doze-runtime",
  "doze-store",
  "getrandom 0.4.3",
+ "http",
  "regex-lite",
  "rsa",
  "serde",

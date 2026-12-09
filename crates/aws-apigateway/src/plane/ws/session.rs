@@ -1,5 +1,5 @@
-//! One WebSocket connection: `$connect` before it opens, then each message routed and its integration run (a Lambda proxy, an HTTP
-//! proxy, or MOCK), the integration's answer sent back when the route has a route response, posts from the `@connections` API
+//! One WebSocket connection: `$connect` before it opens, then each message routed and its integration run (a Lambda proxy, MOCK,
+//! or `HTTP_PROXY`, `HTTP` and `AWS` in `integ`), the integration's answer sent back when the route has a route response, posts from the `@connections` API
 //! written out, and `$disconnect` when it ends. The event a Lambda function receives is AWS's WebSocket event (`requestContext` with
 //! `eventType`, `connectionId`, `routeKey`, `messageId`).
 
@@ -124,6 +124,9 @@ async fn integrate(
     let i = &route.integration;
     match text(i, "integrationType").unwrap_or_default() {
         "AWS_PROXY" => proxy(inner, found, route, ev).await,
+        "HTTP_PROXY" => super::integ::http(found, route, ev, body, true).await,
+        "HTTP" => super::integ::http(found, route, ev, body, false).await,
+        "AWS" => super::integ::aws(inner, found, route, ev, body).await,
         "MOCK" => {
             let template = route
                 .integration_responses

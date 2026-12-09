@@ -1,6 +1,6 @@
-//! AWS service integrations, called over the peer bus as API Gateway: a REST API's `AWS` integration
-//! (`arn:aws:apigateway:<region>:<service>:action/<Operation>` with the mapped body as the request, JSON or form-encoded; or SQS's
-//! `path/<account>/<queue>`), and an HTTP API's first-class integrations (`integrationSubtype`: `SQS-SendMessage`,
+//! AWS service integrations, called over the peer bus as API Gateway: a REST API's or a WebSocket API's `AWS` integration
+//! (`arn:aws:apigateway:<region>:<service>:action/<Operation>` with the mapped body as the request, JSON or form-encoded; SQS's
+//! `path/<account>/<queue>`; or `path/...` to a REST service such as S3, `aws_path`), and an HTTP API's first-class integrations (`integrationSubtype`: `SQS-SendMessage`,
 //! `EventBridge-PutEvents`, `Kinesis-PutRecord`, `StepFunctions-StartExecution` and the rest) with their parameter mappings. A
 //! service that is not running here answers what the bus says, never a pretend success.
 
@@ -14,7 +14,7 @@ use super::{Found, Incoming, Route, reply};
 use crate::Inner;
 use crate::doc::text;
 
-fn caller(found: &Found, region: &str) -> Caller {
+pub(super) fn caller(found: &Found, region: &str) -> Caller {
     Caller {
         access_key_id: "apigateway".into(),
         account_id: found.account.clone(),
@@ -63,12 +63,7 @@ fn form(body: &str) -> Map<String, Value> {
 }
 
 /// The operation and request an `action/` or `path/` URI and the mapped body make.
-fn request_of(
-    uri: &str,
-    service: &str,
-    rest: &str,
-    mapped: &str,
-) -> Result<(String, Map<String, Value>), String> {
+fn request_of(uri: &str, rest: &str, mapped: &str) -> Result<(String, Map<String, Value>), String> {
     let parsed: Option<Map<String, Value>> = serde_json::from_str::<Value>(mapped)
         .ok()
         .and_then(|v| v.as_object().cloned());
@@ -85,11 +80,6 @@ fn request_of(
         .map(|(_, v)| v)
         .or_else(|| path.split_once("?Action=").map(|(_, a)| a.to_owned()))
         .ok_or("an AWS path integration needs an Action")?;
-    if service != "sqs" {
-        return Err(format!(
-            "path integrations to {service} are not built in doze-cloud (action integrations are)"
-        ));
-    }
     let queue = path.split('?').next().unwrap_or(path);
     let mut b = parsed.unwrap_or_else(|| form(mapped));
     b.insert(
@@ -99,18 +89,36 @@ fn request_of(
     Ok((action, b))
 }
 
-/// A REST API's `AWS` integration.
+/// A REST API's `AWS` integration: the URI with its path and querystring mappings filled, the mapped headers and body.
 pub(crate) async fn rest(
     inner: &Inner,
     found: &Found,
     route: &Route,
-    _req: &Incoming,
+    req: &Incoming,
     mapped: &Mapped,
 ) -> Result<Backend, String> {
-    let uri = super::lambda::fill_vars(
-        text(&route.integration, "uri").unwrap_or_default(),
-        found.variables(),
-    );
+    let uri = super::client::url_of(found, route, req, &mapped.context, false);
+    let mut headers = super::client::mapped_headers(route, req, &mapped.context, found);
+    if let Some(ct) = req.header("content-type")
+        && !headers
+            .iter()
+            .any(|(k, _)| k.eq_ignore_ascii_case("content-type"))
+    {
+        headers.push(("Content-Type".into(), ct.to_owned()));
+    }
+    let method = text(&route.integration, "httpMethod").unwrap_or("POST");
+    by_uri(inner, found, &uri, method, headers, &mapped.body).await
+}
+
+/// An `AWS` integration's URI called with `method`, `headers` and `body`.
+pub(crate) async fn by_uri(
+    inner: &Inner,
+    found: &Found,
+    uri: &str,
+    method: &str,
+    headers: Vec<(String, String)>,
+    body: &str,
+) -> Result<Backend, String> {
     let mut parts = uri.splitn(6, ':');
     let (region, service, rest) = match (
         parts.next(),
@@ -126,7 +134,18 @@ pub(crate) async fn rest(
         _ => return Err(format!("{uri} is not an AWS integration URI")),
     };
     let service = service.rsplit('.').next().unwrap_or(service);
-    let (operation, mut body) = request_of(&uri, service, rest, &mapped.body)?;
+    if service != "sqs"
+        && let Some(path) = rest.strip_prefix("path/")
+    {
+        let h = super::aws_path::Http {
+            method,
+            path,
+            headers,
+            body,
+        };
+        return super::aws_path::call(inner, found, region, service, h).await;
+    }
+    let (operation, mut body) = request_of(uri, rest, body)?;
     if service == "sqs"
         && let Some(url) = body
             .get("QueueUrl")

@@ -77,9 +77,13 @@ region that has files):
   (`escapeJavaScript` as Java escapes, `parseJson`, `urlEncode`, `urlDecode`, `base64Encode`, `base64Decode`), `$context`, `$stageVariables`;
   the Java string/list/map methods templates use. `#macro`, `#parse`, `#include`, `#define`, `#evaluate`, `#break`, `#stop` and any method not in the
   subset are **refused by name** (500 `Internal server error`, the reason in the log), never guessed. Nesting, loops and output are capped; fuzz target.
+  **(Since 2026-12-09: `#break`, `#stop`, `#define`, `#macro` and macro calls are built (`vtl/macros.rs`), with the rest of the Java 8
+  String, List and Map methods (`vtl/java.rs`); `#parse`, `#include` and `#evaluate` stay refused.)**
 - **AWS service integrations** over the peer bus: REST `action/<Op>` (JSON or form bodies) and SQS `path/<account>/<queue>`; HTTP API subtypes
   `SQS-SendMessage/ReceiveMessage/DeleteMessage/PurgeQueue`, `EventBridge-PutEvents`, `Kinesis-PutRecord`, `StepFunctions-StartExecution/
   StartSyncExecution/StopExecution` (Step Functions answers when its stage lands; until then the bus says no such service).
+  **(Since 2026-12-09: `path/...` to any REST service doze-cloud runs, S3 first, through the service's own router (`plane/aws_path.rs`);
+  WebSocket routes run `HTTP_PROXY`, `HTTP` and `AWS` integrations too (`plane/ws/integ.rs`).)**
 - **HTTP and HTTP_PROXY** with parameter mappings (REST `integration.request.*`; HTTP API `overwrite:path`, `append:/overwrite:/remove:` on
   headers and query), `{proxy}` placeholders, timeouts (504). Plain `http://` only: there is no TLS client (as SNS and EventBridge). **(Superseded 2026-11-14: outbound https is built; see `stages/tls.md`.)**
 - **Authorizers:** Lambda TOKEN and REQUEST (REST) and REQUEST in payload 1.0/2.0 with simple or policy answers (HTTP), identity sources,

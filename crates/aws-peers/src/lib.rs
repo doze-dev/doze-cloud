@@ -268,6 +268,13 @@ impl Peers {
         entries.get(target).map(|e| e.service.tables())
     }
 
+    /// What a service on the bus speaks (its protocols and XML namespace), when it runs.
+    #[must_use]
+    pub fn meta_of(&self, target: &str) -> Option<&'static aws_schema::meta::ServiceMeta> {
+        let entries = self.entries.read().ok()?;
+        entries.get(target).map(|e| e.service.meta())
+    }
+
     /// Like [`Peers::call_rest`], with a request body held in memory (an object CloudFormation puts in S3 for a bucket deployment).
     ///
     /// # Errors

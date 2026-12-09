@@ -153,11 +153,14 @@ async fn integrate(
         "AWS_PROXY" if uri.contains(":lambda:path/") => {
             proxy(inner, found, route, req, extra).await
         }
+        // WHY: in a REST API, AWS_PROXY is the Lambda proxy integration and nothing else (the model's `IntegrationType`).
         "AWS_PROXY" => custom::config_error(
             found,
             req,
             context,
-            "an AWS_PROXY integration to Firehose is not built in doze-cloud",
+            &format!(
+                "an AWS_PROXY integration invokes a Lambda function (arn:aws:apigateway:<region>:lambda:path/2015-03-31/functions/<function arn>/invocations); {uri} names none"
+            ),
         ),
         "HTTP_PROXY" => super::client::proxy(found, route, req).await,
         "HTTP" => non_proxy(inner, found, route, req, context, Target::Http).await,

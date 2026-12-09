@@ -5,6 +5,7 @@
 //! `<endpoint>/_aws/execute-api/<api>/<stage>`), served from its model like any REST service (`management.rs`).
 
 mod frame;
+mod integ;
 mod session;
 
 use std::collections::HashMap;

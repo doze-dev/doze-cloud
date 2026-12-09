@@ -1,5 +1,5 @@
 # module	labels	exact	wording	behaviour	unverified	scored
-apigateway	134	134	0	0	0	2026-11-19
+apigateway	138	132	0	2	4	2026-12-09
 cloudformation	125	125	0	0	0	2026-11-19
 cloudwatch	63	63	0	0	0	2026-11-19
 dynamodb	184	181	0	3	0	2026-11-19
