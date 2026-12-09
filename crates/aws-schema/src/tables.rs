@@ -372,8 +372,10 @@ fn unpack(packed: &[u8], n_words: u32, pool_len: u32) -> Option<Unpacked> {
     }
     let (words, pool) = raw.split_at_checked(n_words * 4)?;
     let w = words
-        .chunks_exact(4)
-        .map(|b| u32::from_le_bytes(b.try_into().unwrap_or([0; 4])))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| u32::from_le_bytes(*b))
         .collect();
     let pool = String::from_utf8(pool.to_vec()).ok()?.into_boxed_str();
     Some(Unpacked { w, pool })
