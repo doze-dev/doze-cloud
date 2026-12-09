@@ -23,6 +23,14 @@ targets such as `smithy.api#String`, and the Smithy 1.0 `@enum` trait), which `c
 
 `s3.reference.json` of the Go audit (a derived reference, not a model) is not carried over.
 
+`aws-services.tsv` is not a model: one line for every AWS service (456), with the names a request to it carries (signing name,
+endpoint prefix, JSON target prefix), its protocols, SDK id and full name. It was written on 2026-12-10 by
+`bun tools/models/services.ts`, which reads the `metadata` block at the head of each service's newest `service-2.json` in
+botocore (`boto/botocore`, Apache-2.0, the model set the AWS SDK for Python is built from) at commit
+`ec8c4a1fad0472a6cce830e837e59813c12d1b79` (the `develop` branch that day). Only the first 8 KiB of each file was fetched, and
+nothing else is kept. `cargo xtask codegen` turns it into aws-gateway's table of the services doze-cloud does not run
+(`crates/aws-gateway/src/not_run/known.rs`).
+
 | file | sha256 |
 |---|---|
 | apigatewaymanagementapi.json | 43d92c4c358869b6422c2870f5d7e8cc7ea26c6f0c2f13c2264c6606e37d0c55 |
@@ -46,3 +54,4 @@ targets such as `smithy.api#String`, and the Smithy 1.0 `@enum` trait), which `c
 | sqs.json | 38eef06ce5642b8a052282fd19a3ab275e0046d375474e2ff022d3e33aaeab72 |
 | ssm.json | 8aac35e07b6511821a0704008decdc8a0b69bc8deeb6ab3efadc5426a3225ef7 |
 | sts.json | 3012bfe1c6d44b4348ed03888085fd0b7a506e4da3335250280537b85e834864 |
+| aws-services.tsv | 430bcb449f2294e25a72c60fbe0213a4f85abd7feb0521a438ec0922df7787b9 |

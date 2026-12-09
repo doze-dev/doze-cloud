@@ -49,6 +49,7 @@ fn wire<'a>(
         did: Did::NONE,
         lab: None,
         held: false,
+        not_run: None,
     }
 }
 

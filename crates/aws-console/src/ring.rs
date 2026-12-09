@@ -135,6 +135,7 @@ impl Recorder {
             status: call.status,
             would_be_denied: call.would_be_denied,
             held: call.held,
+            not_run: call.not_run.is_some(),
             signing_name: call.signing_name,
             sdk_id: call.sdk_id,
             action: call.action,
@@ -153,6 +154,7 @@ impl Recorder {
                 || call.lab.is_some())
             .then(|| {
                 Box::new(Extra {
+                    operation: cut(call.not_run.unwrap_or_default(), MOST_CODE),
                     message: cut(
                         if call.message.is_empty() {
                             call.did.detail
@@ -218,6 +220,7 @@ impl Recorder {
             status: call.status,
             would_be_denied: false,
             held: false,
+            not_run: false,
             signing_name: call.signing_name,
             sdk_id: call.sdk_id,
             action: call.operation,

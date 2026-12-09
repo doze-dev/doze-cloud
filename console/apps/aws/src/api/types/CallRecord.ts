@@ -116,4 +116,10 @@ lab: LabTag | null,
 /**
  * The operation is not built and was accepted and stored, not active (`X-Doze-Held`): nothing acts on what it was given.
  */
-held: boolean, };
+held: boolean, 
+/**
+ * The call was for an AWS service this build does not run: answered 501 `NotImplemented` with `X-Doze-Not-Built: service`,
+ * in that service's own protocol. `service` is its signing name, `api` its SDK id, `action` the operation the request named
+ * when it could be read.
+ */
+not_run: boolean, };

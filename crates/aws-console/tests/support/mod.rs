@@ -114,6 +114,7 @@ pub(crate) fn sqs_call(action: &'static str, status: u16, code: &'static str) ->
         did: Did::NONE,
         lab: None,
         held: false,
+        not_run: None,
     }
 }
 
