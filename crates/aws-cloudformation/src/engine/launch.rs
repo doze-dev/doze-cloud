@@ -16,6 +16,8 @@ pub(super) enum Step {
     Create,
     Update,
     Replace,
+    /// Adopted rather than made (`ImportExistingResources`); made after all if it has gone since the change set.
+    Import,
 }
 
 /// A resource about to be acted on.
@@ -61,6 +63,11 @@ pub(super) async fn perform(rc: Rc, l: Launch) -> Result<(Made, Option<String>),
     }
     let mut props = l.props.clone();
     crate::dynref::resolve(&mut props, rc.peers.as_deref(), &rc.caller).await?;
+    if l.step == Step::Import
+        && let Some(made) = adopted(&rc, &props).await?
+    {
+        return Ok((made, None));
+    }
     let made = match (l.step, &l.old) {
         (Step::Update, Some(old)) => res::update(&rc, old, &props).await?,
         _ if l.ty == WAIT_CONDITION => res::wait::create(&rc, &props, l.creation.as_ref()).await?,
@@ -68,6 +75,21 @@ pub(super) async fn perform(rc: Rc, l: Launch) -> Result<(Made, Option<String>),
     };
     let note = made.note.clone();
     Ok((made, note))
+}
+
+/// The resource a launch adopts, as its service reports it now.
+async fn adopted(rc: &Rc, props: &Value) -> Result<Option<Made>, String> {
+    let (Some(peers), Some(name)) = (
+        rc.peers.clone(),
+        res::name_property(&rc.ty).and_then(|k| props.get(k)?.as_str()),
+    ) else {
+        return Ok(None);
+    };
+    let probe = crate::drift::Probe {
+        peers,
+        caller: rc.caller.clone(),
+    };
+    crate::adopt::existing(&probe, &rc.ty, name).await
 }
 
 /// The context a resource of `ty` is made in.

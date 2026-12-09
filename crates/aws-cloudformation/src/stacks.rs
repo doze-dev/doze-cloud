@@ -105,6 +105,7 @@ impl Core {
             policy: s.policy.clone(),
             done: None,
             tags_changed: false,
+            imports: BTreeSet::new(),
         })
     }
 

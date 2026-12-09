@@ -152,7 +152,13 @@ impl Core {
             .prepare(r, body, &stack.params, &pseudo, Caps::ChangeSet)
             .await?;
         let old: Value = serde_json::from_str(&stack.processed).unwrap_or(Value::Null);
-        let (changes, changed) = self.diff(&stack, &p, pseudo, &old)?;
+        let (mut changes, changed) = self.diff(&stack, &p, pseudo, &old)?;
+        let adopted = if r.flag("ImportExistingResources") == Some(true) {
+            self.adoptable(r, &p.processed, &changes).await?
+        } else {
+            Map::new()
+        };
+        crate::adopt::mark(&mut changes, &adopted);
         let tags = r.tags().unwrap_or_else(|| stack.tags.clone());
         let nothing =
             changes.is_empty() && p.processed == old && changed.is_empty() && tags == stack.tags;
@@ -171,6 +177,7 @@ impl Core {
             tags,
             notification_arns: arns,
             changes: Value::Array(changes).to_string(),
+            imports: adopted.keys().cloned().collect(),
             ..from_request(r)
         };
         let id = cs.id.clone();
@@ -344,6 +351,7 @@ impl Core {
         if let Some(mut job) = self.job_for(kind, &stack.id, &r.call.caller, on_failure) {
             job.change_set = Some(c.id);
             job.tags_changed = tags_changed;
+            job.imports = c.imports.iter().cloned().collect();
             self.started.push(job);
         }
         Ok(json!({}))
