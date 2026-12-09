@@ -172,7 +172,7 @@ fn summary(d: &Delegation, now: i64) -> String {
         d.description
     ));
     if let Some(m) = &d.message {
-        out.push_str(&format!(" Its message: \"{m}\"."));
+        out.push_str(&format!(" Its message: \"{}\".", m.trim_end_matches('.')));
     }
     out.push_str(&format!(
         " The request is {}.",

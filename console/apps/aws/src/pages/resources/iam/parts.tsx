@@ -58,7 +58,7 @@ export function Note({ children, className, testId }: { children: React.ReactNod
 export type Fact = { label: string; value: React.ReactNode; testId?: string };
 
 /** The Summary card: label and value rows, in the two columns of the boards that draw them so. */
-export function Summary({ facts, title = "Summary", columns = 1 }: { facts: Fact[]; title?: string; columns?: 1 | 2 }) {
+export function Summary({ facts, title = "Summary", columns = 1, className }: { facts: Fact[]; title?: string; columns?: 1 | 2; /** `mb-0` where the page spaces its cards itself. */ className?: string }) {
   const half = columns === 2 ? Math.ceil(facts.length / 2) : facts.length;
   const col = (rows: Fact[]) => (
     <dl className="grid grid-cols-[minmax(8rem,12rem)_minmax(0,1fr)] content-start [&>div:last-child>*]:border-b-0">
@@ -71,7 +71,7 @@ export function Summary({ facts, title = "Summary", columns = 1 }: { facts: Fact
     </dl>
   );
   return (
-    <section className="mb-10 rounded-[var(--radius-card)] border bg-card p-6 lg:p-7" aria-label={title} data-testid="summary">
+    <section className={cn("mb-10 rounded-[var(--radius-card)] border bg-card p-6 lg:p-7", className)} aria-label={title} data-testid="summary">
       <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em] text-bright">{title}</h2>
       <div className={cn("mt-4 grid", columns === 2 && "lg:grid-cols-2 lg:gap-x-12")}>
         {col(facts.slice(0, half))}
@@ -155,7 +155,11 @@ export const KINDS = {
   groups: { id: "groups", title: "User groups" },
   roles: { id: "roles", title: "Roles" },
   policies: { id: "policies", title: "Policies" },
+  "delegation-requests": { id: "delegation-requests", title: "Delegation requests" },
 } as const;
+
+/** Each kind's one, as a sentence says it. */
+export const NOUNS: Record<keyof typeof KINDS, string> = { users: "user", groups: "user group", roles: "role", policies: "policy", "delegation-requests": "delegation request" };
 
 /** A link to an IAM resource, in monospace. */
 export function To({ kind, name, label, className }: { kind: keyof typeof KINDS; name: string; label?: React.ReactNode; className?: string }) {
@@ -193,11 +197,11 @@ export const fieldOf = (d: { fields: readonly { label: string; value: string | n
 
 /** The words of a resource that is not there: not a red box but what is true (no such user) and the way to the ones that are. */
 export function NotThere({ kind, name }: { kind: keyof typeof KINDS; name: string }) {
-  const noun = { users: "user", groups: "user group", roles: "role", policies: "policy" }[kind];
+  const noun = NOUNS[kind];
   return (
     <div className="grid max-w-[40rem] gap-3 rounded-[var(--radius-card)] border border-dashed bg-card/60 px-8 py-10" data-testid="not-there">
-      <h2 className="text-[17px] font-semibold text-bright">No {noun} named <span className="font-mono">{name}</span></h2>
-      <p className="text-[13.5px] leading-[21px] text-muted-foreground">IAM answered NoSuchEntity: there is no {noun} of that name in this account. It may have been deleted, or the address is mistyped.</p>
+      <h2 className="text-[17px] font-semibold text-bright">No {noun} {kind === "delegation-requests" ? "with the ID" : "named"} <span className="font-mono">{name}</span></h2>
+      <p className="text-[13.5px] leading-[21px] text-muted-foreground">IAM answered NoSuchEntity: there is no {noun} {kind === "delegation-requests" ? "with that ID" : "of that name"} in this account. It may have been deleted, or the address is mistyped.</p>
       <p><Link to="/resources/$service/$second" params={{ service: "iam", second: kind }} search={{}} className="text-[13.5px] font-medium text-link hover:underline">See the {KINDS[kind].title.toLowerCase()}</Link></p>
     </div>
   );

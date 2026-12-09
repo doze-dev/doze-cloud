@@ -10,6 +10,7 @@ export const USERS: Kind = { service: "iam", kind: "users" };
 export const GROUPS: Kind = { service: "iam", kind: "groups" };
 export const ROLES: Kind = { service: "iam", kind: "roles" };
 export const POLICIES: Kind = { service: "iam", kind: "policies" };
+export const DELEGATIONS: Kind = { service: "iam", kind: "delegation-requests" };
 
 /** One operation of a kind, read when the page opens and again when its input changes. */
 export function useRead<T>(kind: Kind, operation: string, input: object = {}, enabled = true) {

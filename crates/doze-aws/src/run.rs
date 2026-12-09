@@ -146,14 +146,16 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     resumable.resume(&me.endpoint, &tasks);
     me.advertised = advertised(cfg, "advertise")?;
     // Refused here, with the gateway's, not found out when the console starts.
-    advertised(cfg, "advertise-console")?;
+    let told_console = advertised(cfg, "advertise-console")?;
     // The line a supervisor (and the conformance harness) waits for.
     tracing::info!("doze-cloud listening on {}", running.local_addr());
     write_instance(cfg, &data, &mut me);
+    let bus = std::sync::Arc::clone(&peers);
     let console = console
         .map(|c| c.start(cfg, &me, (&on, peers, engine), apis))
         .transpose()?;
     let url = console.as_ref().map(aws_console::Running::url);
+    tell_console(&bus, url.as_deref(), &told_console);
     announce(cfg, &me, &on, started, url.as_deref());
     mention_size(&data, cfg.count("data-warn-gb"), &tasks);
     wait_for_stop().await;
@@ -180,6 +182,14 @@ fn write_instance(cfg: &Config, data: &std::path::Path, me: &mut Instance) {
 }
 
 /// The URL `--advertise` (or `--advertise-console`) names (without a trailing slash), empty when none is given.
+/// Tells the bus where the console is, so a link IAM hands a person (a delegation request's ConsoleDeepLink) opens the
+/// console's page: at `--advertise-console` when it is set, else where the console listens. Nothing without a console.
+fn tell_console(bus: &aws_peers::Peers, url: Option<&str>, told: &str) {
+    if let Some(url) = url {
+        bus.set_console(if told.is_empty() { url } else { told });
+    }
+}
+
 fn advertised(cfg: &Config, key: &str) -> Result<String, String> {
     let given = cfg.text(key);
     let url = given.trim().trim_end_matches('/');

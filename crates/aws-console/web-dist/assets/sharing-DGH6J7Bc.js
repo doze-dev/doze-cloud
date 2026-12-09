@@ -1,0 +1,1 @@
+export{t as SharingCreate}from"./detail-CM-__MD2.js";
