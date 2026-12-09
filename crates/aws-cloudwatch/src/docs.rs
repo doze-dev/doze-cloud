@@ -37,7 +37,6 @@ impl Core {
             O::DisableInsightRules => {
                 Ok(self.set_states(RULE, &r.strings("RuleNames"), "DISABLED"))
             }
-            O::GetInsightRuleReport => self.get_insight_rule_report(r),
             O::PutAlarmMuteRule => self.put_alarm_mute_rule(r),
             O::GetAlarmMuteRule => self.get_alarm_mute_rule(r),
             O::ListAlarmMuteRules => Ok(self.list_alarm_mute_rules(r)),

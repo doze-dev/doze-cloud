@@ -89,7 +89,7 @@ export function TablePage({ name, search }: OwnProps) {
         refresh={<RefreshControl updatedAt={detail.dataUpdatedAt} fetching={detail.isFetching} onRefresh={refresh} interval={false} />}
         tabs={[
           { id: "overview", label: "Overview", render: () => <Overview t={t} d={d} /> },
-          { id: "indexes", label: "Indexes", render: () => <IndexesTab name={table} global={t.global} local={t.local} onCreate={() => here("index-create")} onDeleted={(i) => go({ tab: "indexes", dialog: "index-deleted", name: i })} banner={inIndexes ? banner(search.dialog, search.name, t, close) : undefined} justMade={search.dialog === "index-created"} /> },
+          { id: "indexes", label: "Indexes", render: () => <IndexesTab name={table} global={t.global} local={t.local} vectors={t.vectors} onCreate={() => here("index-create")} onDeleted={(i) => go({ tab: "indexes", dialog: "index-deleted", name: i })} banner={inIndexes ? banner(search.dialog, search.name, t, close) : undefined} justMade={search.dialog === "index-created"} /> },
           { id: "monitor", label: "Monitor", render: () => <MonitorTab name={table} indexes={t.global.map((i) => i.name)} /> },
           { id: "exports", label: "Exports and streams", render: () => <ExportsTab t={t} /> },
           { id: "settings", label: "Additional settings", render: () => <SettingsTab t={t} go={here} /> },

@@ -1,7 +1,8 @@
 //! SCOPE tier B, "store and flag": metric streams, Contributor Insights rules and alarm mute rules are kept, returned by their Get,
 //! List and Describe operations, tagged by ARN, and **not active locally**: no metric is streamed to a Firehose, no contributor is
-//! counted (`GetInsightRuleReport` answers an empty report), no alarm action is muted. A CDK or Terraform deployment that declares
-//! them succeeds and reads back what it wrote; the log says, at every Put, that the thing is stored and not active.
+//! counted (`GetInsightRuleReport` is refused by name: an empty report would say no traffic, which is not true), no alarm action
+//! is muted. A CDK or Terraform deployment that declares them succeeds and reads back what it wrote; the log says, at every Put,
+//! that the thing is stored and not active.
 //!
 //! The state fields keep AWS's values (`running`/`stopped`, `ENABLED`/`DISABLED`, `SCHEDULED`/`ACTIVE`/`EXPIRED`): a value AWS never
 //! sends would stall a deployment tool that waits for one (Terraform waits for a metric stream to be `running`). Managed Contributor

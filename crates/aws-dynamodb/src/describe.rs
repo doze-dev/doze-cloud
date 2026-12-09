@@ -54,6 +54,19 @@ pub(crate) fn key_schema(hash: &Key, range: Option<&Key>) -> Json {
     Json::Array(out)
 }
 
+/// An index's key schema: every partition attribute, then every sort attribute, in the order they were given.
+pub(crate) fn index_key_schema(ix: &Index) -> Json {
+    let hash = ix
+        .hash
+        .iter()
+        .map(|k| json!({"AttributeName": k.name, "KeyType": "HASH"}));
+    let range = ix
+        .range
+        .iter()
+        .map(|k| json!({"AttributeName": k.name, "KeyType": "RANGE"}));
+    Json::Array(hash.chain(range).collect())
+}
+
 pub(crate) fn projection(p: &Projection) -> Json {
     match p {
         Projection::All => json!({"ProjectionType": "ALL"}),
@@ -87,7 +100,7 @@ impl View<'_> {
         );
         let mut out = json!({
             "IndexName": ix.name,
-            "KeySchema": key_schema(&ix.hash, ix.range.as_ref()),
+            "KeySchema": index_key_schema(ix),
             "Projection": projection(&ix.projection),
             "IndexSizeBytes": bytes,
             "ItemCount": count,
@@ -128,6 +141,10 @@ impl View<'_> {
         if !t.gsis.is_empty() {
             let gsis = t.gsis.iter().map(|i| self.index(i, false)).collect();
             set(out, "GlobalSecondaryIndexes", gsis);
+        }
+        if !t.vectors.is_empty() {
+            let vectors = crate::vector::describe(t, self.region, self.account, self.shape);
+            set(out, "VectorIndexes", vectors);
         }
         if let Some(s) = t.stream.as_ref().filter(|s| s.enabled) {
             let arn = stream_arn(self.region, self.account, &t.name, &s.label);

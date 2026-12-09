@@ -21,6 +21,9 @@ describe("a refused PartiQL statement", () => {
     expect(partiqlWords("DuplicateItemException", `INSERT INTO "t" VALUE {'a': 1}`)).toContain("t already has an item with that key");
     expect(partiqlWords("ResourceNotFoundException", `SELECT * FROM "ghost"`)).toContain("ghost is not a table");
     expect(partiqlWords("ValidationException", "SELEC")).toContain("double quotes");
+    expect(partiqlWords("ValidationException", "UPSERT INTO \"t\" VALUE {}")).toContain("no UPSERT or REPLACE");
+    expect(partiqlWords("ValidationException", "EXISTS(SELECT * FROM \"t\" WHERE pk = 1)")).toContain("only inside a transaction");
+    expect(partiqlWords("ValidationException", "SELECT * FROM \"t\" ORDER BY title")).toContain("key attributes");
     expect(partiqlWords("ThrottlingException", UPDATE)).toBeNull();
   });
 });

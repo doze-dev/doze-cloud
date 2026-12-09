@@ -24,9 +24,9 @@ pub(crate) const PARTS: &str = "parts";
 pub(crate) const VERSIONS: &str = "versions";
 /// The version of every record here. A change of a record's shape is a new version with a branch that reads the old one.
 pub(crate) const VERSION: u8 = 1;
-/// The record version of a row of the versions table: 2 added the Object Lock state, 3 the access control list; 1 and 2 are still
-/// read.
-pub(crate) const ROW_VERSION: u8 = 3;
+/// The record version of a row of the versions table: 2 added the Object Lock state, 3 the access control list, 4 the restore of an
+/// archived version; 1, 2 and 3 are still read.
+pub(crate) const ROW_VERSION: u8 = 4;
 /// The Object Lock settings an upload in progress was started with (only uploads that named some have a row).
 pub(crate) const UPLOAD_LOCKS: &str = "upload_locks";
 /// The access control list an upload in progress was started with (only uploads that named one, on a bucket with ACLs enabled).

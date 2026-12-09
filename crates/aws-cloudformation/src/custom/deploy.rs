@@ -1,7 +1,8 @@
 //! `Custom::CDKBucketDeployment*` (the CDK's `BucketDeployment`): each source archive is read from S3, unpacked, its markers filled in,
 //! and every file put under the destination prefix; with `Prune` (the default) what was there and is not in the sources is deleted.
-//! A delete removes the files only with `RetainOnDelete: false`. Not done: `Include`/`Exclude` filters (refused by name),
-//! CloudFront invalidation (no CloudFront locally; the distribution is ignored and the log says so).
+//! A delete removes the files only with `RetainOnDelete: false`. `Exclude` and `Include` filters choose the files as `aws s3 sync`
+//! does (see `filter`), and a file they leave out is neither put nor pruned. Not done: CloudFront invalidation (no CloudFront
+//! locally; the distribution is ignored and the log says so).
 
 use std::collections::BTreeMap;
 
@@ -81,19 +82,17 @@ pub(super) async fn run(rc: &Rc, req: Request, old: Option<&Res>, p: &Value) -> 
         }
         return Ok(made);
     }
-    if !list(p, "Include").is_empty() || !list(p, "Exclude").is_empty() {
-        return Err(rc.handler(
-            "BucketDeployment include and exclude filters are not built in doze-cloud",
-            "InvalidRequest",
-        ));
-    }
     if p.get("DistributionId").is_some() {
         tracing::warn!(
             "cloudformation: {}: no CloudFront locally; the invalidation is not made",
             rc.logical
         );
     }
-    let files = gather(rc, p).await?;
+    let chosen = super::filter::filters(p);
+    let synced =
+        |key: &str| super::filter::included(&chosen, key.strip_prefix(&prefix).unwrap_or(key));
+    let mut files = gather(rc, p).await?;
+    files.retain(|k, _| synced(k));
     for (key, contents) in &files {
         let mut body = json!({"Bucket": bucket, "Key": key, "ContentType": content_type(key)});
         if let Some(Value::Object(meta)) = p.get("UserMetadata") {
@@ -112,7 +111,7 @@ pub(super) async fn run(rc: &Rc, req: Request, old: Option<&Res>, p: &Value) -> 
             .map_err(|e| rc.fail("s3", &e))?;
     }
     if flag(p, "Prune", true) {
-        prune(rc, &bucket, &prefix, &files).await?;
+        prune(rc, &bucket, &prefix, &files, &synced).await?;
     }
     Ok(made)
 }
@@ -150,12 +149,14 @@ async fn gather(rc: &Rc, p: &Value) -> Result<BTreeMap<String, Vec<u8>>, String>
     Ok(out)
 }
 
-/// Deletes what is under the prefix and not among `files`.
+/// Deletes what is under the prefix, not among `files` and not left out by the filters (`aws s3 sync --delete` deletes only what
+/// its filters take in).
 async fn prune(
     rc: &Rc,
     bucket: &str,
     prefix: &str,
     files: &BTreeMap<String, Vec<u8>>,
+    synced: &(dyn Fn(&str) -> bool + Sync),
 ) -> Result<(), String> {
     let listed = rc
         .rest(
@@ -171,7 +172,7 @@ async fn prune(
         .into_iter()
         .flatten()
         .filter_map(|o| o.at("Key").as_str())
-        .filter(|k| !files.contains_key(*k))
+        .filter(|k| !files.contains_key(*k) && synced(k))
         .map(|k| json!({"Key": k}))
         .collect();
     if !stale.is_empty() {

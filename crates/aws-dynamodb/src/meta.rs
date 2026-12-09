@@ -46,11 +46,70 @@ pub(crate) struct Index {
     /// The number its entries are filed under.
     pub(crate) id: u32,
     pub(crate) name: String,
-    pub(crate) hash: Key,
-    pub(crate) range: Option<Key>,
+    /// The partition key attributes, in the order of the key schema: one, or up to four on a global index (a multi-attribute key).
+    pub(crate) hash: Vec<Key>,
+    /// The sort key attributes, in order: none or one, or up to four on a global index.
+    pub(crate) range: Vec<Key>,
     pub(crate) projection: Projection,
     /// Provisioned read and write units, for a global index on a provisioned table.
     pub(crate) provisioned: Option<(i64, i64)>,
+    pub(crate) status: Status,
+    pub(crate) status_until_ms: i64,
+}
+
+impl Index {
+    /// Every key attribute: the partition attributes, then the sort attributes.
+    pub(crate) fn keys(&self) -> impl Iterator<Item = &Key> {
+        self.hash.iter().chain(&self.range)
+    }
+}
+
+/// How a vector index measures the distance between two vectors.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum Metric {
+    Cosine,
+    Euclidean,
+    DotProduct,
+}
+
+impl Metric {
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Cosine => "COSINE",
+            Self::Euclidean => "EUCLIDEAN",
+            Self::DotProduct => "DOT_PRODUCT",
+        }
+    }
+}
+
+/// The role of an attribute in a vector index's search schema.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum SearchRole {
+    /// A partition: a search must name its value with `=`.
+    Hash,
+    /// An attribute a search may filter on.
+    InlineFilter,
+}
+
+/// One attribute of a vector index's search schema, with its type when `AttributeDefinitions` gave one.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct SearchKey {
+    pub(crate) name: String,
+    pub(crate) role: SearchRole,
+    pub(crate) ty: Option<char>,
+}
+
+/// A vector index. Nothing is filed for it: a search reads the table's items and keeps the nearest (`vector.rs`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct VectorIndex {
+    pub(crate) name: String,
+    /// The attribute holding each item's vector, a list of numbers.
+    pub(crate) attribute: String,
+    pub(crate) dimensions: u32,
+    pub(crate) metric: Metric,
+    pub(crate) search: Vec<SearchKey>,
+    pub(crate) projection: Projection,
+    /// `Creating`, `Active` or `Deleting` (it goes when its window passes).
     pub(crate) status: Status,
     pub(crate) status_until_ms: i64,
 }
@@ -119,6 +178,8 @@ pub(crate) struct Table {
     pub(crate) pitr: Pitr,
     pub(crate) on_demand: Option<(i64, i64)>,
     pub(crate) warm: Option<(i64, i64)>,
+    /// Vector indexes (added in record version 2).
+    pub(crate) vectors: Vec<VectorIndex>,
 }
 
 impl Table {
@@ -130,20 +191,27 @@ impl Table {
     /// The names of the key attributes of the table and of every index, with their types, by name.
     pub(crate) fn attribute_definitions(&self) -> BTreeMap<String, char> {
         let table_keys = std::iter::once(&self.hash).chain(self.range.as_ref());
-        let index_keys = self
-            .gsis
+        let index_keys = self.gsis.iter().chain(&self.lsis).flat_map(Index::keys);
+        let search_keys = self
+            .vectors
             .iter()
-            .chain(&self.lsis)
-            .flat_map(|i| std::iter::once(&i.hash).chain(i.range.as_ref()));
+            .flat_map(|v| &v.search)
+            .filter_map(|k| k.ty.map(|ty| (k.name.clone(), ty)));
         table_keys
             .chain(index_keys)
             .map(|k| (k.name.clone(), k.ty))
+            .chain(search_keys)
             .collect()
     }
 
     /// An index by name.
     pub(crate) fn index(&self, name: &str) -> Option<&Index> {
         self.gsis.iter().chain(&self.lsis).find(|i| i.name == name)
+    }
+
+    /// A vector index by name.
+    pub(crate) fn vector(&self, name: &str) -> Option<&VectorIndex> {
+        self.vectors.iter().find(|v| v.name == name)
     }
 }
 

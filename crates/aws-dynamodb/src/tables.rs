@@ -26,8 +26,7 @@ impl Core {
         let body = &cx.body;
         let name = str_of(body, "TableName").unwrap_or_default();
         check_table_name(name)?;
-        refuse_unbuilt(body)?;
-        let table = self.table_from(cx, name)?;
+        let mut table = self.table_from(cx, name)?;
         if let Some(existing) = self.tables.get(name) {
             return Err(ApiError::modeled(
                 "ResourceInUseException",
@@ -42,13 +41,15 @@ impl Core {
         if let Some(p) = policy {
             crate::policy::check_policy(p)?;
         }
-        let shown = description(
+        self.update_global(&mut table, cx)?;
+        let mut shown = description(
             &table,
             cx.region(),
             cx.account(),
             Shape::Create,
             &Sizes::default(),
         );
+        self.show_global(name, cx.account(), &mut shown);
         self.tables.insert(name.to_owned(), table);
         if let Some(p) = policy {
             let arn = crate::req::table_arn(cx.region(), cx.account(), name);
@@ -89,8 +90,11 @@ impl Core {
             },
             on_demand: on_demand_of(body, "OnDemandThroughput"),
             warm: warm_of(body),
+            vectors: Vec::new(),
         };
         self.add_indexes(&mut table, body, &defs, until)?;
+        table.vectors = crate::vector::vector_indexes(body, "VectorIndexes", &defs, until)?;
+        crate::vector::check_vectors(&table)?;
         if let Some(spec) = body.get("StreamSpecification") {
             table.stream = new_stream(spec, cx.now_ms)?;
         }
@@ -160,6 +164,7 @@ impl Core {
         if let Some(r) = self.restore_summary(&name) {
             crate::req::set(&mut shown, "RestoreSummary", r);
         }
+        self.show_global(&name, cx.account(), &mut shown);
         Ok(json!({ "Table": shown }))
     }
 
@@ -262,18 +267,6 @@ pub(crate) fn check_definitions(
     if t.attribute_definitions().len() != defs.len() {
         return Err(bad_param(
             "Number of attributes in KeySchema does not exactly match number of attributes defined in AttributeDefinitions",
-        ));
-    }
-    Ok(())
-}
-
-/// Parameters that name something doze-aws does not build.
-fn refuse_unbuilt(body: &Json) -> Result<(), ApiError> {
-    if body.get("GlobalTableSettingsReplicationMode").is_some() {
-        return Err(ApiError::new(
-            501,
-            "NotImplemented",
-            "GlobalTableSettingsReplicationMode of CreateTable is not built in doze-cloud.",
         ));
     }
     Ok(())

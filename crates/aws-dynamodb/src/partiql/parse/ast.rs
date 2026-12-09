@@ -154,7 +154,11 @@ pub(crate) enum Statement {
         /// `None` for `*`.
         columns: Option<Vec<Path>>,
         filter: Option<Expr>,
+        /// `ORDER BY`: each attribute, and whether it is `DESC`.
+        order: Vec<(String, bool)>,
     },
+    /// `EXISTS(SELECT * FROM t WHERE <key> AND ...)`: a condition check, in a transaction only.
+    Exists { table: String, filter: Expr },
     Insert {
         table: String,
         item: Vec<(String, Lit)>,
@@ -179,7 +183,8 @@ impl Statement {
             Self::Select { table, .. }
             | Self::Insert { table, .. }
             | Self::Update { table, .. }
-            | Self::Delete { table, .. } => table,
+            | Self::Delete { table, .. }
+            | Self::Exists { table, .. } => table,
         }
     }
 }

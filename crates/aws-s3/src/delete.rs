@@ -108,6 +108,7 @@ impl Core {
             tags: Vec::new(),
             lock: crate::model::Lock::default(),
             acl: None,
+            restore: None,
         };
         self.put_row(bucket, &marker)?;
         Ok(Removed {

@@ -22,6 +22,8 @@ export type ChangeSet = {
   CreationTime?: number | string;
   Parameters?: { ParameterKey: string; ParameterValue?: string }[];
   Changes?: Change[];
+  /** Set when the change set adopts resources that already exist (an Import row each). */
+  ImportExistingResources?: boolean;
 };
 
 const ACTION: Record<string, Tone> = { Add: "ok", Modify: "info", Remove: "bad", Import: "info", Dynamic: "warn" };
@@ -40,7 +42,7 @@ export function ChangesTable({ set, withPhysical = true, lede }: { set: ChangeSe
     { id: "r", header: "Replacement", accessorFn: (r) => r.Replacement ?? "", cell: (c) => c.row.original.Replacement ?? <span className="text-muted-foreground">–</span> },
   ];
   return (
-    <Section title="Changes" lede={lede ?? "Each row is a resource CloudFormation would add, modify or remove."} testId="changes">
+    <Section title="Changes" lede={lede ?? (rows.some((r) => r.Action === "Import") ? "Each row is a resource CloudFormation would add, modify, remove or import. An Import row adopts a resource that already exists, under the physical ID shown." : "Each row is a resource CloudFormation would add, modify or remove.")} testId="changes">
       <DataTable aria-label="Changes" data={rows} columns={columns} rowId={(r) => r.LogicalResourceId} rowHeight={52} maxHeight={420} empty="This change set has no changes." />
     </Section>
   );
@@ -60,6 +62,7 @@ export function ChangeSetFacts({ set, title = "Overview", stack }: { set: Change
         { label: "Execution status", value: set.ExecutionStatus ?? "–" },
         { label: "Creation time", value: at(set.CreationTime) },
         { label: "Status reason", value: set.StatusReason ?? "None" },
+        ...(set.ImportExistingResources ? [{ label: "Import existing resources", value: "Yes: existing resources are adopted" }] : []),
       ]}
     />
   );
@@ -81,13 +84,14 @@ export function ParametersCard({ set }: { set: ChangeSet }) {
 /** What executing the set does on doze-aws: from the crate (the work runs in the background; engine/run.rs), by the kind of the set. */
 export function ExecutesCard({ creating, rows }: { creating: boolean; rows: { Action: string }[] }) {
   const modifies = rows.some((r) => r.Action === "Modify");
+  const imports = rows.filter((r) => r.Action === "Import").length;
   return (
     <section className="min-w-0 rounded-[var(--radius-card)] border bg-card p-6 lg:p-7" aria-label="What executing does" data-testid="executes">
       <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em] text-bright">What executing does</h2>
       <p className="mt-1 text-[13.5px] text-muted-foreground">Read this before you choose Execute change set.</p>
       <RuleHelp className="mt-4">
         {creating ? "Executing builds the stack: it goes CREATE_IN_PROGRESS while its resources are made in the background, then CREATE_COMPLETE, or ROLLBACK_COMPLETE if a resource fails (a name that is already taken, for one)." : "Executing starts the update: the stack goes UPDATE_IN_PROGRESS while each change is applied in the background, then UPDATE_COMPLETE. If a resource fails, what the update made is undone and the stack ends UPDATE_ROLLBACK_COMPLETE."}{" "}
-        The change set then shows execution status EXECUTE_COMPLETE.{modifies ? " A Modify row's Replacement says whether the resource is replaced (True), changed in place (False) or may be (Conditional), as far as the template says." : ""}
+        The change set then shows execution status EXECUTE_COMPLETE.{imports ? ` ${imports === 1 ? "The resource of the Import row is" : `The resources of the ${imports} Import rows are`} adopted as ${imports === 1 ? "it is" : "they are"}: nothing is created, the stack manages ${imports === 1 ? "it" : "them"} from then on, and the events say IMPORT_IN_PROGRESS and IMPORT_COMPLETE.` : ""}{modifies ? " A Modify row's Replacement says whether the resource is replaced (True), changed in place (False) or may be (Conditional), as far as the template says." : ""}
       </RuleHelp>
     </section>
   );
