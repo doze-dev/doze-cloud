@@ -872,6 +872,9 @@ about 33 KB more than CI (main: 19,517,440 B here, 19,484,200 B on CI). Each ste
 | 4. CloudWatch series built from a `Vec` | 18,397,344 B | -33,920 B |
 | total | | -1,120,096 B (-5.7%) |
 
+Rebased on main fbac433e (DynamoDB multi-attribute keys and vector search, +69,728 B): main 19,587,168 B, this branch
+18,473,136 B (-1,114,032 B).
+
 darwin/arm64, `cargo xtask weight doze-aws`:
 
 | | file | packages | idle | after use, once idle |
@@ -879,8 +882,9 @@ darwin/arm64, `cargo xtask weight doze-aws`:
 | main | 12,588,464 B | 229 | 7,904 KB | 11,696 KB |
 | this branch | 11,595,952 B (-992,512 B) | 226 | 7,824 KB | 11,792 KB |
 
-SES on this branch (origin/ses merged, its two models regenerated, the console rebuilt), Linux x86_64 cross-build: 19,231,352 B,
-against 20,412,856 B for SES alone, so about 19.2 MB on CI: about 0.8 MB under the line.
+SES on this branch (origin/ses merged, its two models regenerated, the console rebuilt), Linux x86_64 cross-build: 19,307,160 B
+on main fbac433e (19,231,352 B on ebba6037), against 20,412,856 B for SES alone, so about 19.27 MB on CI: about 0.7 MB under
+the line.
 
 Where the bytes were (Linux, main): `.text` 12.4 MB, `.rodata` 3.3 MB (1.25 MB of it the console), `.eh_frame` and its header
 2.3 MB, `.rela.dyn` 0.8 MB (33,923 relative relocations, 27,194 of them pointers from `.data.rel.ro` into `.rodata`: panic
