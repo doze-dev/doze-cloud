@@ -112,6 +112,7 @@ pub(crate) fn sqs_call(action: &'static str, status: u16, code: &'static str) ->
         answer_bytes: None,
         did: Did::NONE,
         lab: None,
+        held: false,
     }
 }
 

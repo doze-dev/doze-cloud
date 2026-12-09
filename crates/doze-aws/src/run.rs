@@ -121,6 +121,7 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     let mut gw = aws_gateway::Config::new(listen);
     gw.account_id = cfg.text("account");
     gw.default_region = cfg.text("region");
+    gw.held_dir = Some(data.join("held"));
     gw.auth = crate::wire::auth_of(cfg);
     gw.known_keys = crate::wire::configured_keys(cfg);
     // A verifying gateway serves an unsigned S3 request as the anonymous principal only when IAM is there to judge it.

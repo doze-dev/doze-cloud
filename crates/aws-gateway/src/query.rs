@@ -143,13 +143,7 @@ async fn answer(
         ))
     })?;
     crate::observe::operation(parts, entry, op);
-    if !entry.service.serves(op) {
-        return Err(fail(&ApiError::new(
-            501,
-            "NotImplemented",
-            format!("{name} is not built in doze-cloud."),
-        )));
-    }
+    let held = crate::held::gate(entry, op).map_err(|e| fail(&e))?;
     let call =
         decode_call(entry, op, id, caller(shared, parts, claim), form).map_err(|e| fail(&e))?;
     crate::observe::input(parts, entry, &call);
@@ -158,10 +152,15 @@ async fn answer(
         Step::Fail(e) => return Err(fail(&e)),
         Step::Drop => return Err(Box::new(crate::fault::marked_dropped())),
     }
-    let output = entry.service.call(call).await.map_err(|e| fail(&e))?;
+    let (output, held) = shared.held.serve(entry, call, held).await;
+    let output = output.map_err(|e| fail(&e))?;
     crate::observe::output(parts, entry, &output);
     let json = output_json(entry, op, &output.arena, output.root).map_err(|e| fail(&e))?;
-    Ok(query::success(meta, tables, op, &json, id))
+    let mut out = query::success(meta, tables, op, &json, id);
+    if held {
+        crate::pipeline::mark_held(out.headers_mut());
+    }
+    Ok(out)
 }
 
 fn caller(shared: &Shared, parts: &Parts, claim: Claim) -> Caller {

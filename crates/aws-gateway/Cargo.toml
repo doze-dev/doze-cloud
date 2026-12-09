@@ -31,6 +31,9 @@ hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
 tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "sync", "macros", "io-util"] }
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tracing = "0.1"
+# The held book (`held`): resources of operations a service does not build, kept under the data directory.
+doze-store = { workspace = true }
+serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
 aws-core = { path = "../aws-core" }

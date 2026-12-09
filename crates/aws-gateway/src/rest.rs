@@ -135,15 +135,7 @@ async fn handle(
     if !json {
         crate::observe::resource(parts, path.trim_start_matches('/'));
     }
-    if !entry.service.serves(op) {
-        let name = tables.op(op).map_or("", |o| o.name);
-        return Err(ApiError::new(
-            501,
-            "NotImplemented",
-            format!("{name} is not built in doze-cloud."),
-        )
-        .into());
-    }
+    let held = crate::held::gate(entry, op)?;
     let streaming = streams(tables, op);
     let (body_bytes, up) = take_body(shared, parts, body, pending, streaming, family(json)).await?;
     let head = Head {
@@ -157,17 +149,47 @@ async fn handle(
         json,
     };
     let call = decode_call(entry, &head, claim)?;
-    let rest = entry
-        .service
-        .rest()
-        .ok_or_else(|| ApiError::internal("the service has no REST side"))?;
     match crate::fault::apply(shared, parts).await {
         Step::Go => {}
         Step::Fail(e) => return Err(Halt::Error(e)),
         Step::Drop => return Err(Halt::Dropped),
     }
+    let tagged = if held {
+        None
+    } else {
+        shared.held.tags(entry, &call).await
+    };
+    if held || tagged.is_some() {
+        return held_answer(shared, entry, (id, parts), call, tagged).await;
+    }
+    let rest = entry
+        .service
+        .rest()
+        .ok_or_else(|| ApiError::internal("the service has no REST side"))?;
     let reply = rest.call_rest(call, up).await?;
     Ok(answer(parts, entry, id, op, reply))
+}
+
+/// The answer to a held call (`crate::held`), or to a tag call on a held resource (`tagged`, answered already).
+async fn held_answer(
+    shared: &Shared,
+    entry: &Entry,
+    (id, parts): (&RequestId, &Parts),
+    call: aws_wire::service::Call,
+    tagged: Option<Result<serde_json::Value, ApiError>>,
+) -> Result<Response<RespBody>, Halt> {
+    let json = match tagged {
+        Some(answered) => answered?,
+        None => shared.held.answer(entry, &call).await?,
+    };
+    let reply = RestReply {
+        json,
+        status: None,
+        body: None,
+    };
+    let mut response = answer(parts, entry, id, call.op, reply);
+    crate::pipeline::mark_held(response.headers_mut());
+    Ok(response)
 }
 
 /// The path a request is routed by and the host it was sent to. A service called below a base path (the API Gateway management API

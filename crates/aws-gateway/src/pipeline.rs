@@ -62,6 +62,8 @@ pub(crate) struct Shared {
     tasks: doze_runtime::Tasks,
     /// When the gateway started (for `/_doze/health`).
     started: std::time::Instant,
+    /// What operations no service builds have been given ([`crate::held`]).
+    pub(crate) held: crate::held::Held,
 }
 
 impl Shared {
@@ -76,10 +78,12 @@ impl Shared {
             .enumerate()
             .map(|(i, e)| (e.service.meta().shape_name, i))
             .collect();
+        let held = crate::held::Held::new(config.held_dir.clone());
         Self {
             entries,
             by_signing_name,
             by_target,
+            held,
             config,
             tasks,
             started: std::time::Instant::now(),
@@ -310,9 +314,7 @@ async fn handle(
     }
     let op = json::route(meta, tables, parts).map_err(|e| fail(&e))?;
     crate::observe::operation(parts, entry, op);
-    if let Some(refusal) = unbuilt(entry, op) {
-        return Err(fail(&refusal));
-    }
+    let held = crate::held::gate(entry, op).map_err(|e| fail(&e))?;
     let bytes = inflate(parts, bytes, shared.max_body_bytes()).map_err(|e| fail(&e))?;
     let caller = caller_of(shared, parts, claim);
     let call =
@@ -322,9 +324,25 @@ async fn handle(
         Step::Fail(e) => return Err(fail(&e)),
         Step::Drop => return Err(Box::new(crate::fault::marked_dropped())),
     }
+    if let Some(output) = shared.held.ours(entry, &call, held).await {
+        let output = output.map_err(|e| fail(&e))?;
+        crate::observe::output(parts, entry, &output);
+        let encoded = encode_output(entry, op, &output.arena, output.root).map_err(|e| fail(&e))?;
+        let mut out = json::success(version, &call.id, encoded).map(RespBody::whole);
+        mark_held(out.headers_mut());
+        return Ok(out);
+    }
     answer(parts, entry, (op, version), call)
         .await
         .map_err(|e| fail(&e))
+}
+
+/// Marks an answer as held: accepted and stored, not acted on.
+pub(crate) fn mark_held(headers: &mut http::HeaderMap) {
+    headers.insert(
+        crate::held::HEADER,
+        http::HeaderValue::from_static(crate::held::VALUE),
+    );
 }
 
 /// An error answer in the JSON protocol, noted for the observer.
@@ -374,19 +392,6 @@ fn streamed(id: &RequestId, stream: aws_wire::rest::Download) -> Response<RespBo
         .header("x-amzn-RequestId", id.as_str())
         .body(RespBody::Stream(stream))
         .unwrap_or_else(|_| Response::new(RespBody::whole(Vec::new())))
-}
-
-/// The refusal for an operation the service does not build (501, by name), before its body is read.
-pub(crate) fn unbuilt(entry: &Entry, op: u32) -> Option<ApiError> {
-    if entry.service.serves(op) {
-        return None;
-    }
-    let name = entry.service.tables().op(op).map_or("", |o| o.name);
-    Some(ApiError::new(
-        501,
-        "NotImplemented",
-        format!("{name} is not built in doze-cloud."),
-    ))
 }
 
 /// What a service whose protocol this gateway does not speak yet is told.

@@ -101,7 +101,7 @@ describe("everything", () => {
 
 describe("docs and notes", () => {
   test.each([
-    "README.md", "AGENTS.md", "CLAUDE.md", "SECURITY.md", "docs/aws/COMPATIBILITY.md", "docs/aws/compatibility-notes.toml", "docs/port/weight.md",
+    "README.md", "AGENTS.md", "CLAUDE.md", "SECURITY.md", "docs/aws/COMPATIBILITY.md", "docs/port/weight.md",
     "LICENSE", "NOTICE", "justfile", ".gitignore", ".prototools", "models/PROVENANCE.md", "conformance/tests/test_sqs.py", "conformance/results.tsv",
     "conformance/uv.lock", "tools/aws-rec/record.ts", "tools/compat/generate.ts", "tools/conformance/snap.ts", "tools/aws-parity/parity.ts",
     "tools/gen-tz-rules.ts", "tools/loop-probe.ts",
@@ -244,6 +244,11 @@ describe("fuzz folders and files outside the crates", () => {
     const p = plan([".githooks/pre-push"]);
     expect(p.crates).toEqual(["xtask"]);
     expect(ran(p)).toEqual(RUST);
+  });
+  test("the compatibility notes: aws-gateway embeds their held keys, doze-aws's tests check them", () => {
+    const p = plan(["docs/aws/compatibility-notes.toml"]);
+    expect(p.crates).toEqual(["aws-gateway", "doze-aws"]);
+    expect(ran(p)).toEqual([...RUST, "modules"]);
   });
 });
 
