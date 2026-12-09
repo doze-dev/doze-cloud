@@ -9,12 +9,19 @@ import { type Replicas, replicasOf } from "./replicas";
 export type KeyType = "S" | "N" | "B";
 export type KeyAttr = { name: string; type: KeyType };
 export type Projection = "ALL" | "KEYS_ONLY" | "INCLUDE";
-export type IndexInfo = { name: string; global: boolean; status: string; hash: KeyAttr; range: KeyAttr | null; projection: Projection; include: string[] };
+/** `hash` and `range` are the first partition and sort attributes; `hashes` and `ranges` all of them, in the key schema's order (a
+ * global index may have up to four of each: a multi-attribute key). */
+export type IndexInfo = { name: string; global: boolean; status: string; hash: KeyAttr; range: KeyAttr | null; hashes: KeyAttr[]; ranges: KeyAttr[]; projection: Projection; include: string[] };
+export type Metric = "COSINE" | "EUCLIDEAN" | "DOT_PRODUCT";
+export type SearchRole = "HASH" | "INLINE_FILTER";
+/** A vector index, as DescribeTable's VectorIndexes give it. */
+export type VectorInfo = { name: string; status: string; attribute: string; dimensions: number; metric: Metric; search: { name: string; role: SearchRole; type: KeyType }[]; projection: Projection; include: string[] };
 export type Encryption = { kind: "owned" | "aws" | "customer"; key: string | null };
 export type Stream = { enabled: boolean; view: string | null; arn: string | null };
 
 type Schema = { AttributeName: string; KeyType: "HASH" | "RANGE" }[];
 type Idx = { IndexName: string; KeySchema: Schema; IndexStatus?: string; Projection?: { ProjectionType?: Projection; NonKeyAttributes?: string[] } };
+type Vix = { IndexName?: string; IndexStatus?: string; VectorAttribute?: { AttributeName?: string }; Dimensions?: number; DistanceFunction?: Metric; SearchSchema?: { AttributeName: string; SearchSchemaElementType: SearchRole }[]; Projection?: { ProjectionType?: Projection; NonKeyAttributes?: string[] } };
 /** The members of DescribeTable's `Table` the pages read. */
 export type Described = {
   Table?: {
@@ -25,6 +32,7 @@ export type Described = {
     AttributeDefinitions?: { AttributeName: string; AttributeType: KeyType }[];
     GlobalSecondaryIndexes?: Idx[];
     LocalSecondaryIndexes?: Idx[];
+    VectorIndexes?: Vix[];
     BillingModeSummary?: { BillingMode?: string };
     ProvisionedThroughput?: { ReadCapacityUnits?: number; WriteCapacityUnits?: number };
     ItemCount?: number;
@@ -54,14 +62,25 @@ export type TableInfo = {
   encryption: Encryption;
   global: IndexInfo[];
   local: IndexInfo[];
+  vectors: VectorInfo[];
   /** Null for a table of one Region. */
   replicas: Replicas | null;
 };
 
-const keyOf = (types: Map<string, KeyType>, s: Schema | undefined, role: "HASH" | "RANGE"): KeyAttr | null => {
-  const k = s?.find((x) => x.KeyType === role);
-  return k ? { name: k.AttributeName, type: types.get(k.AttributeName) ?? "S" } : null;
-};
+const keysOf = (types: Map<string, KeyType>, s: Schema | undefined, role: "HASH" | "RANGE"): KeyAttr[] =>
+  (s ?? []).filter((x) => x.KeyType === role).map((k) => ({ name: k.AttributeName, type: types.get(k.AttributeName) ?? "S" }));
+const keyOf = (types: Map<string, KeyType>, s: Schema | undefined, role: "HASH" | "RANGE"): KeyAttr | null => keysOf(types, s, role)[0] ?? null;
+
+const vectorOf = (types: Map<string, KeyType>) => (v: Vix): VectorInfo => ({
+  name: v.IndexName ?? "?",
+  status: v.IndexStatus ?? "ACTIVE",
+  attribute: v.VectorAttribute?.AttributeName ?? "?",
+  dimensions: v.Dimensions ?? 0,
+  metric: v.DistanceFunction ?? "COSINE",
+  search: (v.SearchSchema ?? []).map((s) => ({ name: s.AttributeName, role: s.SearchSchemaElementType, type: types.get(s.AttributeName) ?? "S" })),
+  projection: v.Projection?.ProjectionType ?? "ALL",
+  include: v.Projection?.NonKeyAttributes ?? [],
+});
 
 /** The table DescribeTable described (null when the answer has none). */
 export function tableOf(d: Described | undefined): TableInfo | null {
@@ -75,6 +94,8 @@ export function tableOf(d: Described | undefined): TableInfo | null {
     status: i.IndexStatus ?? "ACTIVE",
     hash: keyOf(types, i.KeySchema, "HASH") ?? { name: "?", type: "S" },
     range: keyOf(types, i.KeySchema, "RANGE"),
+    hashes: keysOf(types, i.KeySchema, "HASH"),
+    ranges: keysOf(types, i.KeySchema, "RANGE"),
     projection: i.Projection?.ProjectionType ?? "ALL",
     include: i.Projection?.NonKeyAttributes ?? [],
   });
@@ -98,6 +119,7 @@ export function tableOf(d: Described | undefined): TableInfo | null {
     encryption: sse?.Status === "ENABLED" ? { kind: sse.KMSMasterKeyArn ? "customer" : "aws", key: sse.KMSMasterKeyArn ?? null } : { kind: "owned", key: null },
     global: (t.GlobalSecondaryIndexes ?? []).map(index(true)),
     local: (t.LocalSecondaryIndexes ?? []).map(index(false)),
+    vectors: (t.VectorIndexes ?? []).map(vectorOf(types)),
     replicas: replicasOf(t),
   };
 }
@@ -123,7 +145,7 @@ export function headerWords(t: TableInfo): string {
 }
 
 /** A GSI's projection as the page says it: `ALL`, `KEYS_ONLY`, `INCLUDE (a, b)`. */
-export const projectionWords = (i: IndexInfo): string => (i.projection === "INCLUDE" ? `INCLUDE (${i.include.join(", ")})` : i.projection);
+export const projectionWords = (i: Pick<IndexInfo, "projection" | "include">): string => (i.projection === "INCLUDE" ? `INCLUDE (${i.include.join(", ")})` : i.projection);
 
 /** The rows of the list of tables. Cells: Status, Partition key, Sort key, Items, Size, Created, Attributes, Global indexes, Local indexes,
  * Capacity mode, Read units, Write units. */

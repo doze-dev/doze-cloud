@@ -50,6 +50,7 @@ impl Core {
             Operation::ExecuteStatement => self.execute_statement(cx),
             Operation::BatchExecuteStatement => self.batch_execute_statement(cx),
             Operation::ExecuteTransaction => self.execute_transaction(cx),
+            Operation::SearchVectors => self.search_vectors(cx),
             _ => Err(not_built()),
         }
     }
@@ -127,6 +128,7 @@ pub(crate) fn built(op: Operation) -> bool {
             | Operation::DisableKinesisStreamingDestination
             | Operation::DescribeKinesisStreamingDestination
             | Operation::UpdateKinesisStreamingDestination
+            | Operation::SearchVectors
     )
 }
 

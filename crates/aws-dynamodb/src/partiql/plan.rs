@@ -127,15 +127,16 @@ impl Builder<'_> {
         order: &[(String, bool)],
     ) -> Result<Plan, ApiError> {
         let t = self.t;
-        let (hash, range) = match index {
-            Some(i) => {
-                let ix = t.index(i).ok_or_else(crate::req::not_found)?;
-                (&ix.hash, ix.range.as_ref())
-            }
-            None => (&t.hash, t.range.as_ref()),
+        let keys: Vec<&crate::meta::Key> = match index {
+            Some(i) => t
+                .index(i)
+                .ok_or_else(crate::req::not_found)?
+                .keys()
+                .collect(),
+            None => std::iter::once(&t.hash).chain(t.range.as_ref()).collect(),
         };
         for (key, _) in order {
-            if hash.name != *key && range.is_none_or(|r| r.name != *key) {
+            if !keys.iter().any(|k| k.name == *key) {
                 // (memory) AWS's words are not recorded.
                 return Err(validation(format!(
                     "ORDER BY must name a key attribute of the table or index: {key}"

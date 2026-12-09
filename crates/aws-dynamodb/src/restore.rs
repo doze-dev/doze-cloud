@@ -191,6 +191,16 @@ impl Core {
             ix.status = Status::Creating;
             ix.status_until_ms = until;
         }
+        if body.get("VectorIndexOverride").is_some() {
+            let defs = crate::schema::definitions(body)?;
+            t.vectors = crate::vector::vector_indexes(body, "VectorIndexOverride", &defs, until)?;
+        }
+        t.vectors.retain(|v| v.status != Status::Deleting);
+        for v in &mut t.vectors {
+            v.status = Status::Creating;
+            v.status_until_ms = until;
+        }
+        crate::vector::check_vectors(&t)?;
         overrides(&mut t, body, cx.now_ms)?;
         Ok(t)
     }

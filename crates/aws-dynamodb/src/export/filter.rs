@@ -47,7 +47,9 @@ impl Filter {
         if key.is_some() {
             crate::query::forbid_key_filter(
                 filter.as_ref(),
-                [Some(&t.hash), t.range.as_ref(), None, None],
+                &std::iter::once(&t.hash)
+                    .chain(t.range.as_ref())
+                    .collect::<Vec<_>>(),
             )?;
         }
         let projection = projection(spec, &mut scope)?;

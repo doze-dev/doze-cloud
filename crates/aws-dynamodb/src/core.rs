@@ -22,7 +22,8 @@ use crate::route::{endpoints, limits};
 use crate::stream::{Batch, StreamInfo};
 use crate::work::{Done, Work};
 
-const VERSION: u8 = 1;
+/// The table records' version: 2 since multi-attribute index keys and vector indexes (`migrate.rs` reads 1).
+pub(crate) const VERSION: u8 = 2;
 
 pub(crate) use crate::windows::Ext;
 pub use crate::windows::Windows;
