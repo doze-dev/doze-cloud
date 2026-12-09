@@ -143,6 +143,15 @@ pub(crate) struct Version {
     pub(crate) lock: Lock,
     /// The access control list, when one was set and the bucket's Object Ownership let it be; `None` is the owner's full control.
     pub(crate) acl: Option<Vec<crate::acl::Grant>>,
+    /// The restore of an archived version (`RestoreObject`), while one runs or its copy lasts; see `restore.rs`.
+    pub(crate) restore: Option<Restore>,
+}
+
+/// A restored copy of an archived version: readable from `ready_ms` until `expiry_ms`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Restore {
+    pub(crate) ready_ms: i64,
+    pub(crate) expiry_ms: i64,
 }
 
 /// A version row as record version 1 wrote it, before Object Lock: read, and given no lock.
@@ -179,6 +188,7 @@ impl From<VersionV1> for Version {
             tags: v.tags,
             lock: Lock::default(),
             acl: None,
+            restore: None,
         }
     }
 }

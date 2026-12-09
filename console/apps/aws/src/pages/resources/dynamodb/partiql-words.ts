@@ -31,6 +31,9 @@ export function partiqlWords(code: string, statement: string): string | null {
     case "ResourceNotFoundException":
       return table ? `${table} is not a table in this account and Region. Table names go in double quotes.` : "The statement names a table that is not in this account and Region.";
     case "ValidationException":
+      if (verb === "UPSERT" || verb === "REPLACE") return "DynamoDB’s PartiQL has no UPSERT or REPLACE: INSERT adds an item that is not there yet, and UPDATE changes one that is.";
+      if (verb === "EXISTS") return "EXISTS is a condition check: it runs only inside a transaction (ExecuteTransaction), beside the writes it guards.";
+      if (/\bORDER\s+BY\b/i.test(statement)) return "ORDER BY sorts on the key attributes of the table, or of the index the statement reads: a partition key or a sort key.";
       return "The statement is not valid for this table. Table and attribute names take double quotes, string values single quotes, and an UPDATE or DELETE must name the whole primary key in its WHERE clause.";
     default:
       return null;

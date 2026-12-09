@@ -12,6 +12,7 @@
 //!
 //! What is not built is refused by name (501 `NotImplemented`). The messages are `(memory)` unless a recording says otherwise.
 
+mod order;
 mod parse;
 mod plan;
 mod translate;
@@ -56,6 +57,7 @@ pub(crate) fn action_of(text: &str) -> Option<(&'static str, String, Option<Stri
         Statement::Insert { .. } => ("PartiQLInsert", None),
         Statement::Update { .. } => ("PartiQLUpdate", None),
         Statement::Delete { .. } => ("PartiQLDelete", None),
+        Statement::Exists { .. } => ("PartiQLSelect", None),
     };
     Some((action, p.statement.table().to_owned(), index))
 }
@@ -84,6 +86,9 @@ impl Core {
                 }
                 Ok(with_capacity(answer, &out))
             }
+            Plan::Ordered(o) => self.run_ordered(cx, o),
+            // (memory) AWS's words are not recorded.
+            Plan::Check(_) => Err(validation("EXISTS can only be used in a transaction")),
             Plan::Put(body) => match self.put_item(&sub(body)) {
                 Ok(out) => Ok(with_capacity(json!({ "Items": [] }), &out)),
                 Err(e) if e.code == "ConditionalCheckFailedException" => Err(duplicate()),
@@ -105,7 +110,7 @@ impl Core {
         let (body, member) = match plan {
             Plan::Put(b) => (b, "Item"),
             Plan::Update(b) | Plan::Delete(b) => (b, "Key"),
-            Plan::Get(_) | Plan::Scan(_) => return None,
+            Plan::Get(_) | Plan::Scan(_) | Plan::Ordered(_) | Plan::Check(_) => return None,
         };
         let name = str_of(body, "TableName")?;
         let t = self.tables.get(name)?;
@@ -144,7 +149,7 @@ impl Core {
         }
         let reads = plans
             .iter()
-            .filter(|p| matches!(p, Ok(Plan::Get(_) | Plan::Scan(_))))
+            .filter(|p| matches!(p, Ok(Plan::Get(_) | Plan::Scan(_) | Plan::Ordered(_))))
             .count();
         let writes = plans
             .iter()
@@ -170,7 +175,7 @@ impl Core {
                 .ok()
                 .map(|p| p.statement.table().to_owned());
             let answer = match plan {
-                Ok(Plan::Scan(_)) => Err(validation(
+                Ok(Plan::Scan(_) | Plan::Ordered(_)) => Err(validation(
                     "A read in a batch must name a whole key with equalities",
                 )),
                 Ok(plan) => self.run_plan(cx, plan),
@@ -216,10 +221,15 @@ impl Core {
                     reads += 1;
                     json!({"Get": body})
                 }
-                Plan::Scan(_) => {
+                Plan::Scan(_) | Plan::Ordered(_) => {
                     return Err(validation(
                         "A read in a transaction must name a whole key with equalities",
                     ));
+                }
+                // EXISTS goes with the writes: a condition check of `TransactWriteItems`.
+                Plan::Check(body) => {
+                    writes += 1;
+                    json!({"ConditionCheck": body})
                 }
                 Plan::Put(body) => {
                     writes += 1;

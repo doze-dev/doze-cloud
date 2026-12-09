@@ -98,6 +98,9 @@ pub(super) fn shown(
             set(&mut out, member, json!(v));
         }
     }
+    if let Some(spec) = body.get("FilterSpecification") {
+        set(&mut out, "FilterSpecification", spec.clone());
+    }
     match window {
         Window::Full(at) => {
             set(&mut out, "ExportTime", json!(seconds(*at)));

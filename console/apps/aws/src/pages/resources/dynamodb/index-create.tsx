@@ -1,6 +1,8 @@
 // Create global secondary index (dynamodb__index-create): UpdateTable with GlobalSecondaryIndexUpdates. The key is defined here (its
 // attributes join the table's definitions), the projection says what the index copies, and the call is shown as it is filled in.
+import { PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
+import { Button } from "@doze/ui/components/ui/button";
 import { Alert, errorWords } from "@doze/ui/components/app/alert";
 import { Callout } from "@doze/ui/components/app/callout";
 import { Input } from "@doze/ui/components/ui/input";
@@ -10,9 +12,35 @@ import { DetailError, Field, FormPage, FormSection, type PreviewRequest, RuleHel
 import { useOp } from "../deep/api";
 import type { OwnProps } from "../deep/registry";
 import { KeyRow, RowChoice } from "./controls";
-import { blankIndex, createIndexInput, type IndexForm, indexProblems, indexWhyOff, knownType } from "./index-model";
-import type { Projection } from "./model";
+import { blankIndex, createIndexInput, type IndexForm, indexProblems, indexWhyOff, type KeyDraft, knownType, MOST_KEY_ATTRIBUTES } from "./index-model";
+import type { Projection, TableInfo } from "./model";
 import { crumbs, tableTarget, useTable, useTableNav } from "./parts";
+
+/** The further attributes of a multi-attribute key, each a row with a remove button, and the button that adds one. */
+function MoreKeys({ t, role, rows, onRows, enabled }: { t: TableInfo; role: "partition" | "sort"; rows: KeyDraft[]; onRows: (rows: KeyDraft[]) => void; enabled: boolean }) {
+  const tid = role === "partition" ? "index-pk" : "index-sk";
+  const put = (i: number, patch: Partial<KeyDraft>) => onRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  return (
+    <div className="grid gap-3" data-testid={`${tid}-more`}>
+      {rows.map((r, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <span className="w-6 flex-none text-right font-mono text-[12.5px] text-muted-foreground">{i + 2}</span>
+          <div className="min-w-0 flex-1">
+            <KeyRow name={r.name} type={r.type} onName={(name) => put(i, { name, ...(knownType(t, name) ? { type: knownType(t, name)! } : {}) })} onType={(type) => put(i, { type })} placeholder="" label={`${role === "partition" ? "Partition" : "Sort"} key attribute ${i + 2}`} testId={`${tid}-${i + 2}`} />
+          </div>
+          <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${role} key attribute ${i + 2}`} onClick={() => onRows(rows.filter((_, j) => j !== i))} data-testid={`${tid}-${i + 2}-remove`}>
+            <XIcon />
+          </Button>
+        </div>
+      ))}
+      <div>
+        <Button type="button" variant="outline" size="sm" className="bg-card" disabled={!enabled || rows.length + 1 >= MOST_KEY_ATTRIBUTES} onClick={() => onRows([...rows, { name: "", type: "S" }])} data-testid={`${tid}-add`}>
+          <PlusIcon /> Add {role} key attribute
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 export function IndexCreate({ name }: OwnProps) {
   const table = name!;
@@ -61,11 +89,21 @@ export function IndexCreate({ name }: OwnProps) {
         <Field label="Index name" error={p.name} help={<>3 to 255 characters: letters, numbers, underscore, hyphen and period. Unique among the table&apos;s indexes.{others.length > 0 && <> <span className="font-mono">{others.join(", ")}</span> {others.length === 1 ? "is the only other index" : "are the other indexes"}.</>}</>}>
           {(id) => <Input id={id} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="by-status" autoComplete="off" spellCheck={false} className="bg-card font-mono" data-testid="index-name" />}
         </Field>
-        <Field label="Partition key" error={p.pk} help="Each index key attribute must be a scalar: String, Number or Binary." hint={pkWas ? `${f.pk.trim()} is already defined in ${t.name}; its type is kept.` : undefined}>
-          {(id) => <KeyRow nameId={id} name={f.pk} type={f.pkType} onName={(pk) => set({ pk, ...(knownType(t, pk) ? { pkType: knownType(t, pk)! } : {}) })} onType={(pkType) => set({ pkType })} placeholder="status" label="Partition key" testId="index-pk" />}
+        <Field label="Partition key" error={p.pk} help={<>Each index key attribute must be a scalar: String, Number or Binary. Up to {MOST_KEY_ATTRIBUTES} partition and {MOST_KEY_ATTRIBUTES} sort key attributes make a multi-attribute key: a query gives every partition attribute, then sort attributes from the left.</>} hint={pkWas ? `${f.pk.trim()} is already defined in ${t.name}; its type is kept.` : undefined}>
+          {(id) => (
+            <div className="grid gap-3">
+              <KeyRow nameId={id} name={f.pk} type={f.pkType} onName={(pk) => set({ pk, ...(knownType(t, pk) ? { pkType: knownType(t, pk)! } : {}) })} onType={(pkType) => set({ pkType })} placeholder="status" label="Partition key" testId="index-pk" />
+              <MoreKeys t={t} role="partition" rows={f.morePk} onRows={(morePk) => set({ morePk })} enabled={Boolean(f.pk.trim())} />
+            </div>
+          )}
         </Field>
         <Field label={<>Sort key <span className="font-normal text-muted-foreground">optional</span></>} error={p.sk}>
-          {(id) => <KeyRow nameId={id} name={f.sk} type={f.skType} onName={(sk) => set({ sk, ...(knownType(t, sk) ? { skType: knownType(t, sk)! } : {}) })} onType={(skType) => set({ skType })} placeholder="" label="Sort key" testId="index-sk" />}
+          {(id) => (
+            <div className="grid gap-3">
+              <KeyRow nameId={id} name={f.sk} type={f.skType} onName={(sk) => set({ sk, ...(knownType(t, sk) ? { skType: knownType(t, sk)! } : {}) })} onType={(skType) => set({ skType })} placeholder="" label="Sort key" testId="index-sk" />
+              <MoreKeys t={t} role="sort" rows={f.moreSk} onRows={(moreSk) => set({ moreSk })} enabled={Boolean(f.sk.trim())} />
+            </div>
+          )}
         </Field>
       </FormSection>
       <FormSection title="Projection" description="Which attributes the index copies, besides the table and index keys.">

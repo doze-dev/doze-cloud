@@ -8,7 +8,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::meta::Table;
 
-pub(crate) const VERSION: u8 = 1;
+/// 2 since a backup's table record moved to version 2 (`migrate.rs` reads 1).
+pub(crate) const VERSION: u8 = 2;
 
 /// One record.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -20,6 +21,8 @@ pub(crate) enum Extra {
     Kinesis(Vec<Destination>),
     /// Where a restored table came from, for its describe's `RestoreSummary`.
     Restored(Restored),
+    /// A table's global-table settings (`global/<table>`, see `global.rs`).
+    Global(crate::global::Global),
 }
 
 /// A table made by a restore.

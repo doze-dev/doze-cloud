@@ -39,7 +39,8 @@ impl super::Parser {
             return Ok(inner);
         }
         if self.is_word("EXISTS") {
-            return Err(Error::NotBuilt("EXISTS"));
+            // EXISTS is a statement of a transaction, not a condition inside another statement.
+            return syntax("EXISTS is a statement of its own, in a transaction");
         }
         if let Some(f) = self.condition_function()? {
             self.at += 2;

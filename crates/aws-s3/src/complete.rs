@@ -141,6 +141,7 @@ impl Core {
             tags: upload.tags.clone(),
             lock,
             acl,
+            restore: None,
         };
         let used: Vec<String> = chosen.iter().map(|(_, p)| p.blob.clone()).collect();
         let stored = self.install(&bucket, v)?;

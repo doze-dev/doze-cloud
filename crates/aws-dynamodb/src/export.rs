@@ -66,13 +66,6 @@ fn not_found(arn: &str) -> ApiError {
 impl Core {
     pub(crate) fn export_table(&mut self, cx: &Cx<'_>) -> Result<Json, ApiError> {
         let body = &cx.body;
-        if body.get("FilterSpecification").is_some() {
-            return Err(ApiError::new(
-                501,
-                "NotImplemented",
-                "FilterSpecification of ExportTableToPointInTime is not built in doze-cloud; export the whole table.",
-            ));
-        }
         prefix_long_enough(body)?;
         let name = cx.table_name("TableArn")?;
         let t = self
@@ -90,12 +83,13 @@ impl Core {
                 format!("Point in time recovery is not enabled for table '{name}'"),
             ));
         }
+        let filter = Filter::of(body, &t)?;
         let window = window(&t, body, cx.now_ms)?;
         let ion = str_of(body, "ExportFormat") == Some("ION");
         let (lines, items) = match window {
-            Window::Full(at) => self.full_lines(&t, at, ion)?,
+            Window::Full(at) => self.full_lines(&t, at, ion, filter.as_ref())?,
             Window::Incremental { from, to, new_only } => {
-                self.incremental_lines(&t, from, to, new_only, ion)?
+                self.incremental_lines(&t, (from, to), new_only, ion, filter.as_ref())?
             }
         };
         let billed = lines.len() as u64;
@@ -166,8 +160,22 @@ impl Core {
         Ok(None)
     }
 
-    fn full_lines(&self, t: &Table, at: i64, ion: bool) -> Result<(Vec<String>, u64), ApiError> {
-        let items = self.items_at(t, at)?;
+    fn full_lines(
+        &self,
+        t: &Table,
+        at: i64,
+        ion: bool,
+        filter: Option<&Filter>,
+    ) -> Result<(Vec<String>, u64), ApiError> {
+        let items: Vec<Item> = self
+            .items_at(t, at)?
+            .into_iter()
+            .filter(|i| filter.is_none_or(|f| f.keeps(i)))
+            .map(|i| match filter {
+                Some(f) => f.shape(&i),
+                None => i,
+            })
+            .collect();
         let n = items.len() as u64;
         let lines = items
             .iter()
@@ -183,14 +191,15 @@ impl Core {
     }
 
     /// One line for each item that changed in the window: its keys, its image before (unless only new images are asked for) and
-    /// after, and the time of its last change. An item made and deleted inside the window has no line.
+    /// after, and the time of its last change. An item made and deleted inside the window has no line, nor one the filter keeps
+    /// neither before nor after; the images are projected.
     fn incremental_lines(
         &self,
         t: &Table,
-        from: i64,
-        to: i64,
+        (from, to): (i64, i64),
         new_only: bool,
         ion: bool,
+        filter: Option<&Filter>,
     ) -> Result<(Vec<String>, u64), ApiError> {
         let mut first: Vec<(Vec<u8>, Option<Item>, i64)> = Vec::new();
         let mut at: std::collections::HashMap<Vec<u8>, usize> = std::collections::HashMap::new();
@@ -218,6 +227,18 @@ impl Core {
                 continue;
             };
             let keys = crate::stage::key_of(t, basis);
+            if let Some(f) = filter
+                && ![&new, &old]
+                    .iter()
+                    .any(|i| i.as_ref().is_some_and(|i| f.keeps(i)))
+            {
+                continue;
+            }
+            let shape = |i: Item| match filter {
+                Some(f) => f.shape(&i),
+                None => i,
+            };
+            let (new, old) = (new.map(shape), old.map(shape));
             let micros = Value::N(Number::from_i64(last.saturating_mul(1000)));
             let mut record = Item::new();
             record.insert("Keys".into(), Value::M(keys));
@@ -343,8 +364,11 @@ impl Core {
     }
 }
 
+mod filter;
 mod shape;
 mod write;
+
+use filter::Filter;
 
 use shape::{Window, fingerprint, shown, summary, window};
 pub(crate) use write::{gzip, s3_failure, write};

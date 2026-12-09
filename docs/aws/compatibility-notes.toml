@@ -39,20 +39,24 @@ differences = [
   "A table's stream has one shard.",
   "Continuous backups are always on; point-in-time recovery keeps a day of history (a bounded change log, so the disk does not fill with five weeks of every write), whatever `RecoveryPeriodInDays` says. `EarliestRestorableDateTime` reports the window that can really be served; `LatestRestorableDateTime` is the present (AWS: about five minutes ago).",
   "Backups, restores, exports and imports are finished when the call answers (AWS takes minutes); the answer still says `CREATING` or `IN_PROGRESS`, as AWS's does, and the next describe says `AVAILABLE`, `ACTIVE` or `COMPLETED`.",
-  "An export writes one data file (AWS writes one per partition) in AWS's layout (`AWSDynamoDB/<id>/manifest-summary.json`, `manifest-files.json`, `data/*.json.gz`). `FilterSpecification` on an export and `ZSTD` input on an import are not built and are refused by name; an import's failed items are counted, not written to CloudWatch Logs.",
+  "An export writes one data file (AWS writes one per partition) in AWS's layout (`AWSDynamoDB/<id>/manifest-summary.json`, `manifest-files.json`, `data/*.json.gz`). An export's `FilterSpecification` (key condition, filter, projection) is applied; an import reads `NONE`, `GZIP` and `ZSTD` objects; an import's failed items are counted, not written to CloudWatch Logs.",
   "Resource policies apply at once (AWS: eventually). IAM weighs them with every request on the table, its indexes and its stream; a key IAM did not issue is the account root's and is allowed everything locally, so a deny in a resource policy binds IAM users and roles.",
   "A Kinesis streaming destination is sent each change after the call answers, one table to one active stream at a time; the record's partition key is the item's partition key value.",
   "AWS gives a new on-demand table's stream several shards (4 when recorded); doze-cloud gives it one, so `DescribeStream` lists one shard.",
   "A restore time outside the restorable window is refused with AWS's words; the window it names is doze-cloud's own (a day of history), so the times differ from AWS's.",
+  "Replicas of a table (`ReplicaUpdates`, `MultiRegionConsistency`, `GlobalTableWitnessUpdates`, `GlobalTableSettingsReplicationMode`) are kept and described, each replica `ACTIVE` at once, but no data is copied: the replica regions' tables are not made, as replication between regions is not built yet. Every region is served, so a client can still read and write each region's own table.",
+  "PartiQL `ORDER BY` sorts on key attributes of the table or index read, over every item the statement finds; `EXISTS(SELECT ...)` is a condition check in `ExecuteTransaction`. `UPSERT` and `REPLACE` are not DynamoDB PartiQL and are refused as a statement DynamoDB does not know.",
+  "Global secondary indexes take multi-attribute keys (up to four partition and four sort key attributes), with AWS's query rules: every partition attribute by equality, sort attributes from the left, only the last one a range. Refusal wording for a bad key schema or key condition is doze-cloud's own and not yet recorded.",
+  "`SearchVectors` is an exact search: it reads every item of the table and keeps the nearest `TopK` (AWS answers from an approximate index, so its ranking can differ near ties). Memory is bounded by `TopK`, not by the table; nothing is kept between searches. An item whose vector attribute is not a list of exactly `Dimensions` numbers is left out of the search, not refused on write. `ConsumedCapacity` is not reported, and a vector index's `ItemCount` and `IndexSizeBytes` are 0. Vector index refusals are doze-cloud's wording and not yet recorded.",
 ]
 not_planned = [
-  { why = "Global tables version 2017.11.29, superseded by replicas on the table itself; one machine has no second region to replicate to.", ops = ["CreateGlobalTable", "DescribeGlobalTable", "UpdateGlobalTable", "ListGlobalTables", "DescribeGlobalTableSettings", "UpdateGlobalTableSettings", "DescribeTableReplicaAutoScaling", "UpdateTableReplicaAutoScaling"] },
-  { why = "Vector search over a table is new and not yet in use by the local-development tools doze-cloud serves.", ops = ["SearchVectors"] },
+  { why = "Global tables version 2017.11.29, superseded by replicas on the table itself (`ReplicaUpdates` of `UpdateTable`, which doze-cloud keeps). Replication between regions is not built yet, so these older calls are not planned on their own.", ops = ["CreateGlobalTable", "DescribeGlobalTable", "UpdateGlobalTable", "ListGlobalTables", "DescribeGlobalTableSettings", "UpdateGlobalTableSettings", "DescribeTableReplicaAutoScaling", "UpdateTableReplicaAutoScaling"] },
 ]
 
 [api."S3"]
 differences = [
   "Lifecycle transitions are kept and not acted on: there is one storage class on disk.",
+  "`RestoreObject` of a `GLACIER` or `DEEP_ARCHIVE` object makes it readable for the days asked, with AWS's `x-amz-restore` header on reads. There is no archive, so the copy is ready at once (AWS takes minutes to hours); `DOZE_S3_RESTORE_SECONDS` delays it to show the in-progress state. A SELECT restore is refused by name.",
 ]
 not_planned = [
   { why = "S3 Express One Zone directory buckets.", ops = ["CreateSession", "ListDirectoryBuckets", "RenameObject"] },
@@ -109,6 +113,8 @@ differences = [
   "CancelUpdateStack stops what the update has not started and what is waiting (a wait condition, a custom resource's answer); a call to a service already under way finishes first, and the rollback puts it back.",
   "No hooks run: DescribeChangeSetHooks answers no hooks, ListHookResults no results, GetHookResult HookResultNotFoundException. DescribeEvents has no hook or validation events.",
   "DescribeAccountLimits answers AWS's default quotas; none of them is enforced.",
+  "`ImportExistingResources` adopts SQS queues, SNS topics, SSM parameters, log groups, S3 buckets, DynamoDB tables, IAM roles, Lambda functions and Secrets Manager secrets whose static custom name exists, under a `DeletionPolicy` of `Retain` or `RetainExceptOnCreate` and in no other stack; the change set shows them as `Import`, and they are not changed. A candidate of another named type is refused with a sentence (501) rather than created over what exists. `ChangeSetType: IMPORT` (`ResourcesToImport`) is not built and is refused by name.",
+  "The CDK's `BucketDeployment` is done natively: `Exclude` and `Include` filters choose files as `aws s3 sync` does (excludes, then includes, the last match deciding) and pruning spares what they leave out. CloudFront invalidation is not made.",
 ]
 not_planned = [
   { why = "The estimate AWS answers is a link to its Simple Monthly Calculator (now retired), filled in from AWS's prices; a local tool has no prices to give.", ops = ["EstimateTemplateCost"] },
@@ -151,7 +157,7 @@ not_planned = [
 [api."Lambda"]
 differences = [
   "Functions run as processes on this machine with the runtime's own interpreter (python3, node, ruby...), not in containers. Container-image functions are stored and cannot be invoked.",
-  "Event source mappings poll SQS, Kinesis and DynamoDB Streams.",
+  "Event source mappings poll SQS, Kinesis and DynamoDB Streams. Amazon MSK, self-managed Apache Kafka (`SelfManagedEventSource`), Amazon MQ and DocumentDB sources are refused with a sentence (501, `X-Doze-Not-Built`).",
   "Durable functions run with AWS's durable execution SDKs unchanged: checkpoints, replay, waits, step retries, callbacks, child contexts, map and parallel, chained invokes. Waits take real time unless `DOZE_LAMBDA_DURABLE_WAIT_SCALE` shortens them (0.01 makes an hour 36 seconds). The `KMSKeyArn` of a `DurableConfig` is stored, and payloads are not encrypted with it.",
   "A durable invocation that fails without an answer from the SDK (a crash, a timeout) is tried three times, one and two seconds apart, before the execution fails; AWS's retry policy for these is not recorded.",
   "Deleting a function deletes its durable executions. A chained invoke that was under way when doze-cloud stopped is made again when it starts.",
@@ -182,6 +188,7 @@ differences = [
   "`ANOMALY_DETECTION_BAND` is a statistical stand-in, not AWS's trained model: the mean of the metric's datapoints in the window read (for an alarm, its window and up to 50 periods before it), plus and minus the given number of standard deviations.",
   "`SEARCH` matches a partial term as a case-insensitive part of a namespace, metric name or dimension; AWS matches on the words of a name. A search finds a metric as soon as it has data; AWS can take minutes to index a new one.",
   "Log alarms (`PutLogAlarm`) run their Logs Insights query on its `rate()` schedule against the local CloudWatch Logs and are judged M out of N on the results. No scheduled query appears in CloudWatch Logs for them, and the query role is not assumed. A run with several contributors (`... by host`) counts as breaching when any contributor does: contributors are not judged one by one, and `PARTIAL_DATA` is never reported.",
+  "Contributor Insights rules are stored, listed, enabled and disabled, and not evaluated: nothing is counted, so `GetInsightRuleReport` is refused with a sentence (501) rather than answer an empty report.",
   "Composite alarms are judged on their rule as soon as they are made and whenever an alarm they name changes. `ActionsSuppressor` is kept and shown but never suppresses an action. Deleting an alarm that a composite names is accepted; the composite then finds it in no state.",
 ]
 not_planned = [

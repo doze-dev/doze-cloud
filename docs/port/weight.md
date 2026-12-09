@@ -805,3 +805,33 @@ distinct immutable statics may share an address, against Rust's guarantee; tests
 (review of #212): not `--icf=all`; `--icf=safe` gains nothing; the hand-written helpers are not worth the churn while doze-aws sits
 about 5 MB under its 20 MB line. Re-measure `--icf=safe` if rustc starts emitting address-significance tables.
 
+
+## DynamoDB imports read zstd (2026-12-09), release-aws
+
+`ImportTable` with `InputCompressionType` `ZSTD` decodes with `ruzstd` 0.9 (pure Rust, MIT), `default-features = false,
+features = ["std"]`: no checksum hashing, so no `twox-hash`. Its encoder is used only by a test. darwin release-aws doze-aws, the
+same tree with and without the decoder:
+
+| | before | after |
+|---|---|---|
+| file | 12,521,824 B | 12,588,464 B (+66,640 B, 0.5%) |
+| packages | 228 | 229 (`ruzstd`) |
+| idle | 7,824 KB | 7,760 KB (noise) |
+
+The line (20 MB, 310 packages, 16 MB idle) is unchanged. `cargo deny check` passes.
+
+## DynamoDB multi-attribute index keys and vector search (2026-12-10), release-aws
+
+Global secondary indexes with up to four partition and four sort key attributes, a version-2 table record with the migration
+that rewrites version-1 rows at open, and `SearchVectors` as an exact search over the table's items with a top-K heap. No crate
+was added. Nothing is held in memory for a vector index: a search streams the items and keeps at most `TopK` keys, then drops
+them. darwin release-aws doze-aws, `cargo xtask weight doze-aws` on the base (97103710) and on the branch:
+
+| | before | after |
+|---|---|---|
+| file | 12,588,464 B | 12,638,320 B (+49,856 B, 0.4%) |
+| packages | 229 | 229 |
+| idle | 7,808 KB | 7,584 KB (noise) |
+| after use, once idle | 11,456 KB | 11,200 KB (noise) |
+
+The line (20 MB, 310 packages, 16 MB idle) is unchanged.

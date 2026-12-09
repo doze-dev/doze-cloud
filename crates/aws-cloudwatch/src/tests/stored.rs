@@ -67,12 +67,13 @@ fn an_insight_rule_is_stored_and_reports_nothing_counted() {
         w.ok("DescribeInsightRules", &json!({}))["InsightRules"][0]["State"],
         "DISABLED"
     );
-    let report = w.ok(
+    // Nothing is counted, so a report is refused by name rather than answered empty.
+    let (code, message) = w.err(
         "GetInsightRuleReport",
         &json!({"RuleName": "ips", "StartTime": 0, "EndTime": 60, "Period": 60}),
     );
-    assert_eq!(report["KeyLabels"], json!(["$.ip"]));
-    assert_eq!(report["Contributors"], json!([]));
+    assert_eq!(code, "NotImplemented");
+    assert!(message.contains("no contributor is counted"), "{message}");
     let (code, _) = w.err(
         "PutInsightRule",
         &json!({"RuleName": "bad", "RuleDefinition": "not json"}),

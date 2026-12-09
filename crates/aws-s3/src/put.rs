@@ -201,6 +201,7 @@ impl Core {
             tags: req.s("Tagging").map(tags_of).unwrap_or_default(),
             lock,
             acl,
+            restore: None,
         };
         let stored = self.install(&bucket, v)?;
         self.note(&req, Kind::Object("ObjectCreated:Put"), &stored);

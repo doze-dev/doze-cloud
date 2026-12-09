@@ -138,7 +138,6 @@ pub(crate) fn built(op: Operation) -> bool {
             | O::DeleteInsightRules
             | O::EnableInsightRules
             | O::DisableInsightRules
-            | O::GetInsightRuleReport
             | O::PutAlarmMuteRule
             | O::GetAlarmMuteRule
             | O::ListAlarmMuteRules
@@ -355,7 +354,7 @@ impl Core {
         self.region.clone_from(&call.caller.region);
         self.remember_account(&call.caller.account_id);
         let Some(op) = Operation::from_index(call.op).filter(|op| built(*op)) else {
-            return Err(not_built());
+            return Err(refusal(Operation::from_index(call.op)));
         };
         let r = Req::new(call);
         let value = self.run(op, &r)?;
@@ -394,6 +393,18 @@ pub(crate) fn not_built() -> ApiError {
         "NotImplemented",
         "This operation is not built in doze-cloud.",
     )
+}
+
+/// The refusal of an operation that is not built: by name, with a sentence where the operation exists in a way that could mislead.
+fn refusal(op: Option<Operation>) -> ApiError {
+    match op {
+        Some(Operation::GetInsightRuleReport) => ApiError::new(
+            501,
+            "NotImplemented",
+            "GetInsightRuleReport is not built in doze-cloud: Contributor Insights rules are stored and not evaluated, so no contributor is counted and there is no report to give.",
+        ),
+        _ => not_built(),
+    }
 }
 
 /// The bus the host handed this service, if it did (directly, or inside the [`crate::Ext`] a region's actor is given).

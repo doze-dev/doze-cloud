@@ -6,9 +6,11 @@
     clippy::too_many_lines
 )]
 
+mod adopt;
 mod cdk;
 mod changes;
 mod data;
+mod deploy;
 mod drift;
 mod events_hooks;
 mod signals;

@@ -32,6 +32,7 @@ fn the_four_statements_read() {
                     Operand::Value(Lit::Str("Hi".into()))
                 )),
             )),
+            order: Vec::new(),
         }
     );
     assert!(matches!(
@@ -91,16 +92,35 @@ fn parameters_are_counted_in_order() {
 #[test]
 fn what_is_not_built_is_refused_by_name() {
     for (text, what) in [
-        ("SELECT * FROM t ORDER BY a", "ORDER BY"),
         ("SELECT COUNT(*) FROM t", "functions in a SELECT list"),
-        ("SELECT * FROM t WHERE EXISTS (SELECT * FROM u)", "EXISTS"),
-        ("UPSERT INTO t VALUE {}", "UPSERT and REPLACE"),
         (
             "UPDATE t SET a = set_add(b, <<1>>) WHERE pk = 1",
             "set_add and set_delete on an attribute other than the one assigned",
         ),
     ] {
         assert_eq!(parse(text).unwrap_err(), Error::NotBuilt(what), "{text}");
+    }
+}
+
+#[test]
+fn order_by_and_exists_read() {
+    assert!(matches!(
+        ok(r#"SELECT * FROM t WHERE pk = 1 ORDER BY sk DESC, "pk" ASC"#),
+        Statement::Select { order, .. } if order == vec![("sk".to_owned(), true), ("pk".to_owned(), false)]
+    ));
+    assert!(matches!(
+        ok("EXISTS(SELECT * FROM t WHERE pk = 1 AND sk = 2)"),
+        Statement::Exists { table, .. } if table == "t"
+    ));
+    for text in [
+        "SELECT * FROM t WHERE EXISTS (SELECT * FROM u)",
+        "EXISTS(SELECT * FROM t)",
+        "EXISTS(SELECT * FROM t.i WHERE pk = 1)",
+        "UPSERT INTO t VALUE {}",
+        "REPLACE INTO t VALUE {}",
+        "SELECT * FROM t ORDER BY",
+    ] {
+        assert!(matches!(parse(text), Err(Error::Syntax(_))), "{text}");
     }
 }
 

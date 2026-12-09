@@ -143,6 +143,7 @@ pub(crate) struct ChangeSet {
     pub(crate) role_arn: Option<String>,
     pub(crate) parent_id: Option<String>,
     pub(crate) root_id: Option<String>,
+    /// The resources executing it adopts rather than makes (`ImportExistingResources`), by logical id.
     pub(crate) imports: Vec<String>,
 }
 

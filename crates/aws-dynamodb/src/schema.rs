@@ -147,24 +147,21 @@ pub(crate) fn index(
     let name = str_of(e, "IndexName").unwrap_or_default().to_owned();
     check_index_name(&name)?;
     let elems = array_of(e, "KeySchema");
-    if !lsi.is_some() && elems.len() > 2 {
-        return Err(ApiError::new(
-            501,
-            "NotImplemented",
-            format!(
-                "Multi-attribute keys of global secondary index {name} are not built in doze-cloud."
-            ),
-        ));
-    }
-    let (hash, range) = key_schema(elems, defs, true)?;
+    let second = elems.get(1).and_then(|e| str_of(e, "KeyType"));
+    let (hash, range) = if lsi.is_none() && (elems.len() > 2 || second == Some("HASH")) {
+        multi_key_schema(elems, defs)?
+    } else {
+        let (h, r) = key_schema(elems, defs, true)?;
+        (vec![h], r.into_iter().collect())
+    };
     if let Some(table_hash) = lsi {
-        if hash.name != table_hash.name {
+        if hash.first().is_none_or(|h| h.name != table_hash.name) {
             return Err(bad_param(&format!(
                 "Index KeySchema does not have the same partition key as the table: {}",
                 table_hash.name
             )));
         }
-        if range.is_none() {
+        if range.is_empty() {
             return Err(bad_param(&format!(
                 "Index KeySchema does not have a range key for index: {name}"
             )));
@@ -187,6 +184,60 @@ pub(crate) fn index(
     })
 }
 
+/// The most partition and the most sort attributes of a global index's key (the model: "up to 4 partition and up to 4 sort keys").
+pub(crate) const MAX_KEY_ATTRIBUTES: usize = 4;
+
+/// A global index's key schema of more than two elements: up to four partition attributes, then up to four sort attributes, each
+/// defined in `defs`. The refusals' wording is `(memory)`.
+fn multi_key_schema(
+    elems: &[Json],
+    defs: &BTreeMap<String, char>,
+) -> Result<(Vec<Key>, Vec<Key>), ApiError> {
+    let (mut hash, mut range) = (Vec::new(), Vec::new());
+    let mut seen = std::collections::BTreeSet::new();
+    for e in elems {
+        let name = str_of(e, "AttributeName").unwrap_or_default();
+        let ty = *defs.get(name).ok_or_else(|| {
+            let keys: Vec<&str> = elems.iter().filter_map(|e| str_of(e, "AttributeName")).collect();
+            let known: Vec<&str> = defs.keys().map(String::as_str).collect();
+            bad_param(&format!(
+                "Some index key attributes are not defined in AttributeDefinitions. Keys: [{}], AttributeDefinitions: [{}]",
+                keys.join(", "),
+                known.join(", ")
+            ))
+        })?;
+        if !seen.insert(name) {
+            return Err(validation(
+                "Invalid KeySchema: Duplicate key attribute name",
+            ));
+        }
+        let key = Key {
+            name: name.to_owned(),
+            ty,
+        };
+        match str_of(e, "KeyType") {
+            Some("HASH") if range.is_empty() => hash.push(key),
+            Some("HASH") => {
+                return Err(validation(
+                    "Invalid KeySchema: Every HASH KeySchemaElement must come before the RANGE elements",
+                ));
+            }
+            Some("RANGE") if !hash.is_empty() => range.push(key),
+            _ => {
+                return Err(validation(
+                    "Invalid KeySchema: The first KeySchemaElement is not a HASH key type",
+                ));
+            }
+        }
+    }
+    if hash.len() > MAX_KEY_ATTRIBUTES || range.len() > MAX_KEY_ATTRIBUTES {
+        return Err(validation(format!(
+            "Invalid KeySchema: A global secondary index may have at most {MAX_KEY_ATTRIBUTES} HASH and {MAX_KEY_ATTRIBUTES} RANGE KeySchemaElements"
+        )));
+    }
+    Ok((hash, range))
+}
+
 fn index_throughput(
     e: &Json,
     pay_per_request: bool,
@@ -204,7 +255,7 @@ fn index_throughput(
     }
 }
 
-fn check_index_name(name: &str) -> Result<(), ApiError> {
+pub(crate) fn check_index_name(name: &str) -> Result<(), ApiError> {
     let ok_chars = name
         .bytes()
         .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'));
