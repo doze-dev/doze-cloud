@@ -129,7 +129,7 @@ test("home__connect-services: where each service answers, its variable, and what
   await go(page, "/connect", "Connect your app");
   await page.getByTestId("tab-services").click();
   const table = page.getByRole("table", { name: "Where each service answers" });
-  await expect(table.locator("tbody tr[data-row]")).toHaveCount(18);
+  await expect(table.locator("tbody tr[data-row]")).toHaveCount(19);
   const row = (name: string) => table.locator(`tr[data-row="${name}"]`);
   await expect(row("sqs")).toContainText("AWS_ENDPOINT_URL_SQS");
   await expect(row("sqs")).toContainText(`Queue URLs: /${world.server.account}/<queue>`);
