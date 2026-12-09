@@ -21,6 +21,7 @@ import "../logs";
 import "../s3";
 import "../ssm";
 import "../secretsmanager";
+import "../ses";
 import "../sns";
 import "../sqs";
 import "../stepfunctions";

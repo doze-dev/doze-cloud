@@ -36,6 +36,7 @@ pub mod regions;
 pub mod resources;
 pub mod ring;
 pub mod serve;
+pub mod ses;
 pub mod state;
 pub mod web;
 

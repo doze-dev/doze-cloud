@@ -67,6 +67,7 @@ mod s3_ops;
 mod scheduler;
 mod secrets;
 mod secrets_ops;
+mod ses;
 mod sns;
 mod sqs;
 mod ssm;
