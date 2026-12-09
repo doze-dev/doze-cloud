@@ -76,10 +76,9 @@ differences = [
   "Last-accessed data counts what IAM users and roles asked the authorizer, so it is recorded with `--iam soft` (the default) or `enforce`, not `off`. A policy action with a wildcard in its service part (`*`, `s3*:...`) is matched against the services doze-cloud runs, not all of AWS's; action-level reports list every action asked for, where AWS tracks a few services' actions.",
   "`SetSecurityTokenServicePreferences` is kept and shown in `GetAccountSummary`; doze-cloud has one STS endpoint and its session tokens work in every region.",
   "Action-level last-accessed reports list every action AWS tracks for DynamoDB and S3 (recorded); for other services they list only the actions asked for.",
-]
-not_planned = [
-  { why = "Partner delegation, role templates, outbound web-identity federation and account properties: new account-administration features with no local use yet.", families = ["Delegation", "AcquireRole", "RoleTemplate", "HumanReadableSummary", "OutboundWebIdentityFederation", "AccountProperties"] },
-  { why = "AWS Organizations administration: one account locally.", ops = ["GenerateOrganizationsAccessReport", "GetOrganizationsAccessReport", "ListOrganizationsFeatures", "EnableOrganizationsRootCredentialsManagement", "DisableOrganizationsRootCredentialsManagement", "EnableOrganizationsRootSessions", "DisableOrganizationsRootSessions"] },
+  "Outbound web identity federation: the issuer is on doze-cloud's own endpoint (`<endpoint>/_doze/sts/issuer/<id>`), where its OpenID configuration and JWKS are served unsigned to anyone, so a token verifies against doze-cloud itself (register the issuer URL with `CreateOpenIDConnectProvider` and STS accepts its tokens). Disabling and enabling the feature again keeps the issuer and its keys (AWS makes new keys).",
+  "Delegation requests run their whole life locally (states and expiry times as AWS documents them), with no partner onboarding: any policy template ARN is accepted and kept, no `PermissionPolicy` is resolved from it, a permission check answers `UNSURE`, and the credentials `GetDelegatedAccessToken` gives have the permissions of whoever accepted. The notifications are published to the request's topic on the local SNS, and the exchange token is also logged. `ConsoleDeepLink` opens the request as JSON on doze-cloud's endpoint; `GetHumanReadableSummary` is a fixed plain-English summary, not written by a language model.",
+  "The account is not in an organization: the centralized-root-access operations answer `OrganizationNotFoundException`, and an Organizations access report job fails. There are no role templates, so `AcquireRole` and `GetRoleTemplateVersion` answer `NoSuchEntity`. Account properties are kept after their keys are checked; their values are kept as text, since AWS does not publish each property's type.",
 ]
 
 [api."KMS"]
@@ -166,8 +165,9 @@ not_planned = [
 ]
 
 [api."STS"]
-not_planned = [
-  { why = "Tokens for outbound web-identity federation and partner delegation, which pair with IAM features not planned.", ops = ["GetWebIdentityToken", "GetDelegatedAccessToken"] },
+differences = [
+  "`GetWebIdentityToken` signs with keys doze-cloud makes (ES384 and RS256) and publishes at its issuer on the local endpoint; the token carries the standard claims and the AWS ones doze-cloud knows (`aws_account`, `source_region`, `principal_id`, `request_tags`, `original_session_exp`), not organization, EC2 or Lambda context. `SubjectMode` and `Scope` are not in this model and are not served.",
+  "`GetDelegatedAccessToken` exchanges a token for a delegation request finalized on this doze-cloud; the credentials end when the delegated access does (release time plus the approved duration).",
 ]
 
 [api."Kinesis"]

@@ -83,6 +83,8 @@ impl Core {
             Some(Operation::GetSessionToken) => self.get_session_token(r),
             Some(Operation::GetFederationToken) => self.get_federation_token(r),
             Some(Operation::GetAccessKeyInfo) => self.get_access_key_info(r),
+            Some(Operation::GetWebIdentityToken) => self.web_identity_token(r),
+            Some(Operation::GetDelegatedAccessToken) => self.delegated_access_token(r),
             Some(Operation::DecodeAuthorizationMessage) => Err(ApiError::modeled(
                 "InvalidAuthorizationMessageException",
                 "The message is invalid: doze-cloud has not written an authorization failure message that could be decoded.",
@@ -96,7 +98,7 @@ impl Core {
     }
 
     /// The credentials block for a session.
-    fn credentials(&self, s: &Session) -> Value {
+    pub(crate) fn credentials(&self, s: &Session) -> Value {
         let key = self.account().signing_key;
         json!({
             "AccessKeyId": s.access_key_id(&key), "SecretAccessKey": s.secret_access_key(&key),

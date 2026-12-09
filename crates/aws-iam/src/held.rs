@@ -1,7 +1,7 @@
 //! What IAM holds beside its identities, each in a table of its own (added after the first tables, so a file made before them opens
 //! with them empty): virtual MFA devices, server certificates, a user's other credentials (signing certificates, SSH keys,
 //! service-specific credentials), console password hashes, the credential report, last-accessed jobs, the record of which service each
-//! user and role last asked for, and the account's preferences.
+//! user and role last asked for, the account's preferences, and delegation requests.
 
 use std::collections::BTreeMap;
 
@@ -18,8 +18,19 @@ pub(crate) const REPORTS: &str = "reports";
 pub(crate) const JOBS: &str = "jobs";
 pub(crate) const ACCESS: &str = "last-accessed";
 pub(crate) const PREFS: &str = "preferences";
+pub(crate) const DELEGATIONS: &str = "delegation-requests";
 /// Every table here, for the database to make.
-pub(crate) const TABLES: [&str; 8] = [MFA, CERTS, CREDS, PASSWORDS, REPORTS, JOBS, ACCESS, PREFS];
+pub(crate) const TABLES: [&str; 9] = [
+    MFA,
+    CERTS,
+    CREDS,
+    PASSWORDS,
+    REPORTS,
+    JOBS,
+    ACCESS,
+    PREFS,
+    DELEGATIONS,
+];
 
 /// A virtual MFA device. Its key is its serial number (its ARN).
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -139,6 +150,12 @@ pub(crate) enum Pref {
     TokenVersion(u8),
     /// When this IAM first ran: the root's creation in the credential report.
     Created(i64),
+    /// Outbound web identity federation: the issuer and its signing keys (`outbound`).
+    Outbound(crate::outbound::Outbound),
+    /// `PutAccountProperties`: `Namespace/PropertyName` to its value.
+    Properties(BTreeMap<String, String>),
+    /// An Organizations access report job, by when it was asked for (`orgs`).
+    OrgReport(i64),
 }
 
 /// The tables.
@@ -152,6 +169,7 @@ pub(crate) struct Held {
     pub(crate) jobs: Records<Job>,
     pub(crate) access: Records<Access>,
     pub(crate) prefs: Records<Pref>,
+    pub(crate) delegations: Records<crate::delegation::Delegation>,
 }
 
 impl Held {
@@ -165,6 +183,7 @@ impl Held {
             jobs: Records::new(JOBS, "job", VERSION),
             access: Records::new(ACCESS, "last access", VERSION),
             prefs: Records::new(PREFS, "preference", VERSION),
+            delegations: Records::new(DELEGATIONS, "delegation request", VERSION),
         }
     }
 
@@ -179,6 +198,7 @@ impl Held {
             jobs: Records::load_or_new(JOBS, "job", VERSION, read)?,
             access: Records::load_or_new(ACCESS, "last access", VERSION, read)?,
             prefs: Records::load_or_new(PREFS, "preference", VERSION, read)?,
+            delegations: Records::load_or_new(DELEGATIONS, "delegation request", VERSION, read)?,
         })
     }
 
@@ -192,12 +212,13 @@ impl Held {
             self.jobs.stage()?,
             self.access.stage()?,
             self.prefs.stage()?,
+            self.delegations.stage()?,
         ]);
         Ok(())
     }
 
     /// How many records there are and their bytes (the preferences are not counted: the account's own).
-    pub(crate) fn count(&self) -> [(u64, u64); 7] {
+    pub(crate) fn count(&self) -> [(u64, u64); 8] {
         use crate::storage::tally;
         [
             tally(&self.mfa),
@@ -207,6 +228,7 @@ impl Held {
             tally(&self.reports),
             tally(&self.jobs),
             tally(&self.access),
+            tally(&self.delegations),
         ]
     }
 
@@ -220,5 +242,6 @@ impl Held {
         clear(&mut self.jobs);
         clear(&mut self.access);
         clear(&mut self.prefs);
+        clear(&mut self.delegations);
     }
 }

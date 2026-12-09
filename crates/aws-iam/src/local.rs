@@ -1,7 +1,8 @@
 //! IAM's local addresses (doze only, not AWS): `GET /_doze/iam/DozeAccessLog` (`?Reset=true` clears it),
 //! `GET /_doze/iam/DozeGeneratePolicy?Principal=<arn>&ScopeToResources=true` (see `accesslog`) and
 //! `GET /_doze/iam/DozePrincipals?AccessKeyIds=<id>,<id>` (the user each access key IAM issued belongs to: the console names a
-//! caller by it). IAM's own endpoint answers AWS's actions alone: an `Action` outside the model is AWS's `InvalidAction`.
+//! caller by it) and `GET /_doze/iam/DozeDelegationRequest?DelegationRequestId=<id>` (a delegation request, where AWS's
+//! `ConsoleDeepLink` would open the console). IAM's own endpoint answers AWS's actions alone: an `Action` outside the model is AWS's `InvalidAction`.
 //! Guarded by the gateway as every `/_doze/` address is.
 
 use aws_peers::Mode;
@@ -73,7 +74,7 @@ impl Shared {
             }
             other => web_reply(
                 404,
-                &json!({"Code": "UnknownOperation", "Message": format!("doze has no IAM extension called {other:?}: there are DozeAccessLog, DozeGeneratePolicy and DozePrincipals.")}),
+                &json!({"Code": "UnknownOperation", "Message": format!("doze has no IAM extension called {other:?}: there are DozeAccessLog, DozeGeneratePolicy, DozePrincipals and DozeDelegationRequest.")}),
             ),
         }
     }
@@ -144,6 +145,17 @@ impl Web for Iam {
                 let form = aws_wire::query::parse_form(&request.query);
                 let asked = form.get("AccessKeyIds").map_or("", String::as_str);
                 return web_reply(200, &self.0.principals(asked).await);
+            }
+            if request.path.trim_start_matches(DOZE_PATH) == "DozeDelegationRequest" {
+                let form = aws_wire::query::parse_form(&request.query);
+                let id = form.get("DelegationRequestId").cloned().unwrap_or_default();
+                return match self.0.actor.call(crate::core::Ask::Delegation(id)).await {
+                    Ok(crate::core::Answer::Json(Some(found))) => web_reply(200, &found),
+                    _ => web_reply(
+                        404,
+                        &json!({"Code": "NoSuchEntity", "Message": "There is no such delegation request."}),
+                    ),
+                };
             }
             self.0.doze(&request)
         })

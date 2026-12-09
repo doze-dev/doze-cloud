@@ -14,6 +14,8 @@ mod authz;
 mod awsmanaged;
 mod certs;
 mod core;
+mod delegated;
+mod delegation;
 mod der;
 mod details;
 mod entity;
@@ -23,6 +25,7 @@ mod grants;
 mod groups;
 mod held;
 mod heldops;
+mod issuer;
 mod keys;
 mod lastaccess;
 mod local;
@@ -33,6 +36,8 @@ mod names;
 mod needs;
 mod oidc;
 mod ops;
+mod orgs;
+mod outbound;
 mod password;
 mod profiles;
 mod providers;
@@ -103,13 +108,16 @@ impl Shared {
         if which == Which::Sts {
             oidc::verify(self, &call).await?;
         }
+        let call_caller = call.caller.clone();
         let (mut reply, durable) = match self.actor.call(Ask::Call { which, call }).await {
             Ok(Answer::Call {
                 reply,
                 durable,
                 seen,
+                publish,
             }) => {
                 self.record(seen);
+                self.publish(&call_caller, publish).await;
                 (reply, durable)
             }
             Ok(_) => (
@@ -367,6 +375,10 @@ impl Service for Iam {
 }
 
 impl Service for Sts {
+    fn web(&self) -> Option<&dyn Web> {
+        Some(self)
+    }
+
     fn meta(&self) -> &'static aws_schema::meta::ServiceMeta {
         &aws_model_sts::meta::META
     }
@@ -389,6 +401,8 @@ impl Service for Sts {
                     | O::GetAccessKeyInfo
                     | O::DecodeAuthorizationMessage
                     | O::AssumeRoot
+                    | O::GetWebIdentityToken
+                    | O::GetDelegatedAccessToken
             )
         )
     }
