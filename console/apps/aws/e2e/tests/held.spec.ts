@@ -15,7 +15,9 @@ test("a held call is marked in Live, and what it stored is listed apart on the s
   await expect(held).toContainText("doze-cloud does not build this operation");
   await expect(held).toContainText("X-Doze-Held: stored, not active");
   await held.getByRole("link", { name: "See what is stored" }).click();
-  await expect(page).toHaveURL(/\/resources\/ssm$/);
+  // The link names the service; its page opens the first kind's list as soon as the catalogue is read, and the held
+  // group sits under that list. Wait for the list, not the address on the way to it.
+  await expect(page).toHaveURL(/\/resources\/ssm\/parameters$/);
 
   const section = page.getByTestId("held-section");
   await expect(section).toContainText("Stored, not active locally");
