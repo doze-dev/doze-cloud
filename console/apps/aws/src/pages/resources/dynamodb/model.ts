@@ -4,6 +4,7 @@
 import { number, plural } from "@doze/ui/lib/format";
 import type { ResourceRow } from "../../../api/types/ResourceRow";
 import { timeMs } from "../model";
+import { type Replicas, replicasOf } from "./replicas";
 
 export type KeyType = "S" | "N" | "B";
 export type KeyAttr = { name: string; type: KeyType };
@@ -33,7 +34,7 @@ export type Described = {
     StreamSpecification?: { StreamEnabled?: boolean; StreamViewType?: string };
     LatestStreamArn?: string;
     SSEDescription?: { Status?: string; SSEType?: string; KMSMasterKeyArn?: string };
-  };
+  } & Parameters<typeof replicasOf>[0];
 };
 
 export type TableInfo = {
@@ -53,6 +54,8 @@ export type TableInfo = {
   encryption: Encryption;
   global: IndexInfo[];
   local: IndexInfo[];
+  /** Null for a table of one Region. */
+  replicas: Replicas | null;
 };
 
 const keyOf = (types: Map<string, KeyType>, s: Schema | undefined, role: "HASH" | "RANGE"): KeyAttr | null => {
@@ -95,6 +98,7 @@ export function tableOf(d: Described | undefined): TableInfo | null {
     encryption: sse?.Status === "ENABLED" ? { kind: sse.KMSMasterKeyArn ? "customer" : "aws", key: sse.KMSMasterKeyArn ?? null } : { kind: "owned", key: null },
     global: (t.GlobalSecondaryIndexes ?? []).map(index(true)),
     local: (t.LocalSecondaryIndexes ?? []).map(index(false)),
+    replicas: replicasOf(t),
   };
 }
 

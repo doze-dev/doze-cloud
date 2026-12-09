@@ -235,6 +235,10 @@ impl Core {
             serde_json::from_str(&c.changes).unwrap_or(json!([])),
         );
         o.insert("IncludeNestedStacks".into(), c.include_nested.into());
+        // The request flag is not kept on the record (its shape is fixed); a set that adopted something was made with it.
+        if !c.imports.is_empty() {
+            o.insert("ImportExistingResources".into(), true.into());
+        }
         if let Some(f) = &c.on_failure {
             o.insert("OnStackFailure".into(), f.clone().into());
         }

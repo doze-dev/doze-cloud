@@ -14,6 +14,7 @@ const OBJECTS: &[Op] = &[
     op("GetObjectTagging", BUCKET),
     op("DeleteObject", BUCKET),
     op("DeleteObjects", BUCKET),
+    op("RestoreObject", BUCKET),
 ];
 
 const PROPERTIES: &[Op] = &[
