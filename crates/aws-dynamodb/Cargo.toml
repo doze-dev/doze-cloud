@@ -30,6 +30,8 @@ tokio = { version = "1", default-features = false, features = ["sync"] }
 tracing = "0.1"
 # Exports are written gzip-compressed and imports read it; the pure-Rust backend, already linked for gzip request bodies.
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# A pure-Rust zstd decoder for imports (`InputCompressionType` ZSTD); no checksum hashing, to stay light.
+ruzstd = { version = "0.9", default-features = false, features = ["std"] }
 # The MD5 checksums of an export's manifest; already linked by S3.
 md-5 = "0.11"
 aws-iam-policy = { path = "../aws-iam-policy" }

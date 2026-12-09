@@ -681,3 +681,15 @@ def test_anonymous_reads_need_a_public_grant(client, names, cleanup, snapshot):
             time.sleep(1)
     snapshot.outcome("anonymous-allowed", lambda: anon.get_object(Bucket=name, Key="k"))
     s3.delete_bucket_policy(Bucket=name)
+
+
+def test_an_archived_object_is_restored_before_it_is_read(client, names, cleanup, snapshot):
+    # On AWS a Standard restore takes hours, so only what both sides answer at once is held here: the read refused before the
+    # restore, and the restore accepted (202). doze-cloud's copy is ready at once (`DOZE_S3_RESTORE_SECONDS` delays it).
+    s3 = client("s3")
+    name = bucket(s3, names, cleanup)
+    s3.put_object(Bucket=name, Key="cold", Body=b"frozen", StorageClass="GLACIER")
+    snapshot.error("read-archived", lambda: s3.get_object(Bucket=name, Key="cold"))
+    snapshot.match("head-archived", s3.head_object(Bucket=name, Key="cold"), opaque=("LastModified",))
+    snapshot.match("restore", s3.restore_object(
+        Bucket=name, Key="cold", RestoreRequest={"Days": 1, "GlacierJobParameters": {"Tier": "Standard"}}))

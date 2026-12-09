@@ -148,7 +148,7 @@ impl Core {
             return Err(no_such_bucket(&b));
         }
         let v = self.readable(&b, &k, id.as_deref())?;
-        crate::get::check_readable(&v)?;
+        crate::get::check_readable(&v, self.now_ms())?;
         let at = |name: &str| req.s(name).and_then(parse_http_date);
         let modified = v.modified_ms / 1000;
         let etag_ok = |list: &str| {
@@ -235,6 +235,7 @@ impl Core {
             tags,
             lock,
             acl,
+            restore: None,
         };
         let stored = self.install(&bucket, v)?;
         self.note(&req, Kind::Object("ObjectCreated:Copy"), &stored);

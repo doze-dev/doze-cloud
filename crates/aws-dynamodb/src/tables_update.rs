@@ -14,14 +14,9 @@ use crate::schema::{MAX_GSI, billing, definitions, index, throughput};
 use crate::tables::{new_stream, on_demand_of, warm_of};
 
 /// Members of UpdateTable that name things doze-aws does not build.
-const UNBUILT: [&str; 4] = [
-    "ReplicaUpdates",
-    "MultiRegionConsistency",
-    "GlobalTableWitnessUpdates",
-    "VectorIndexUpdates",
-];
+const UNBUILT: [&str; 1] = ["VectorIndexUpdates"];
 /// Members that count as asking for a change.
-const CHANGES: [&str; 9] = [
+const CHANGES: [&str; 13] = [
     "BillingMode",
     "ProvisionedThroughput",
     "GlobalSecondaryIndexUpdates",
@@ -31,6 +26,10 @@ const CHANGES: [&str; 9] = [
     "DeletionProtectionEnabled",
     "OnDemandThroughput",
     "WarmThroughput",
+    "ReplicaUpdates",
+    "MultiRegionConsistency",
+    "GlobalTableWitnessUpdates",
+    "GlobalTableSettingsReplicationMode",
 ];
 
 impl Core {
@@ -76,17 +75,19 @@ impl Core {
             self.drop_stream_records(&old);
         }
         update_settings(&mut t, body);
+        changing |= self.update_global(&mut t, cx)?;
         if changing {
             t.status = Status::Updating;
             t.status_until_ms = cx.now_ms + self.windows.update_ms;
         }
-        let shown = description(
+        let mut shown = description(
             &t,
             cx.region(),
             cx.account(),
             Shape::Describe,
             &Sizes::default(),
         );
+        self.show_global(&name, cx.account(), &mut shown);
         self.tables.insert(name, t);
         Ok(json!({ "TableDescription": shown }))
     }

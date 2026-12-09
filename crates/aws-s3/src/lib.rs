@@ -50,6 +50,7 @@ mod put;
 mod receive;
 mod regions;
 mod req;
+mod restore;
 mod storage;
 mod store;
 mod tagging;

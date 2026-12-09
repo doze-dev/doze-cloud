@@ -84,6 +84,8 @@ pub(crate) struct Job {
     pub(crate) done: Option<oneshot::Sender<Outcome>>,
     /// Whether the stack's tags changed (every taggable resource is updated).
     pub(crate) tags_changed: bool,
+    /// Resources the change set adopts rather than makes (`ImportExistingResources`), by logical id.
+    pub(crate) imports: BTreeSet<String>,
 }
 
 /// What a job reports to: the region's actor, and what resources are made with.

@@ -1,5 +1,6 @@
 // One object: its overview (what HeadObject says, its addresses, its tags and metadata) and its versions, with Download and the
-// Object actions (a presigned link, copy, move, rename). The presigned link is a dialog over this page.
+// Object actions (a presigned link, copy, move, rename). The presigned link is a dialog over this page, as is Restore for an
+// archived object.
 import { DownloadIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { Alert, errorWords } from "@doze/ui/components/app/alert";
@@ -26,9 +27,11 @@ import { notificationRules, SSE_WORDS, isSse } from "./config";
 import { rowId, type Versions, versionRowsOf, type Row, selToText } from "./listing";
 import { ActionsMenu } from "./objects-menu";
 import { ActionPage, FlashBanner, Mono, Reading, Rows, useFlash } from "./parts";
+import { RestoreCard, RestoreDialog } from "./restore";
+import { isArchived, restoreState } from "./restore-state";
 import { baseName, bucketArn, clock, count, longDate, notifiedWords, s3Uri, shortDate, size, storageWords } from "./words";
 
-type Head = { ContentType?: string; ContentLength?: number; ETag?: string; LastModified?: string | number; StorageClass?: string; VersionId?: string; CacheControl?: string; ContentEncoding?: string; ContentDisposition?: string; ContentLanguage?: string; ServerSideEncryption?: string; Metadata?: Record<string, string> };
+type Head = { ContentType?: string; ContentLength?: number; ETag?: string; LastModified?: string | number; StorageClass?: string; VersionId?: string; CacheControl?: string; ContentEncoding?: string; ContentDisposition?: string; ContentLanguage?: string; ServerSideEncryption?: string; Metadata?: Record<string, string>; Restore?: string };
 
 const UNITS = { minutes: 60, hours: 3600 } as const;
 
@@ -95,6 +98,9 @@ export function ObjectPage({ name, search }: OwnProps) {
   const sel = versions.filter((v) => picked.has(rowId(v)));
   const dl = async (versionId?: string) => downloadObject(name!, key, undefined, versionId).catch(setError);
   const here: Row = { key, folder: false, size: h?.ContentLength };
+  const archived = isArchived(h?.StorageClass);
+  const restored = restoreState(h?.Restore);
+  const back = () => go({ do: "object", key, ...(search.ver ? { ver: search.ver } : {}) });
   const menu = (
     <ActionsMenu t={t} rows={h ? [here] : []} one={h ? here : null} label="Object actions" testId="object-actions" align="end"
       go={(action, mode) => go(action === "presign" ? { do: "object", key, dialog: "presign" } : { do: action, key, ...(mode ? { mode } : {}) })}
@@ -121,6 +127,7 @@ export function ObjectPage({ name, search }: OwnProps) {
           <Card title="Properties" className="mt-6">
             <Rows rows={[["Storage class", storageWords(h?.StorageClass)], ["Server-side encryption settings", h?.ServerSideEncryption && isSse(h.ServerSideEncryption) ? SSE_WORDS[h.ServerSideEncryption] : (h?.ServerSideEncryption ?? "None")]]} />
           </Card>
+          {archived && <RestoreCard state={restored} onRestore={() => go({ do: "object", key, dialog: "restore", ...(search.ver ? { ver: search.ver } : {}) })} />}
           <div className="mt-6 grid gap-6 lg:grid-cols-2" data-testid="tags-and-metadata">
             <Card title="Tags" testId="object-tags">
               {(tags.data?.TagSet ?? []).length > 0 ? <DataTable aria-label="Tags" data={tags.data!.TagSet!} rowId={(x) => x.Key} maxHeight={240} columns={[{ id: "k", header: "Key", accessorKey: "Key", size: 180, meta: { mono: true } }, { id: "v", header: "Value", accessorKey: "Value", meta: { mono: true } }]} /> : <p className="text-[13.5px] text-muted-foreground" data-testid="object-tags-none">{tags.isPending ? "Reading…" : "This object has no tags."}</p>}
@@ -144,7 +151,8 @@ export function ObjectPage({ name, search }: OwnProps) {
           </Card>
         </Reading>
       )}
-      <PresignDialog name={name!} objectKey={key} versionId={search.ver} open={search.dialog === "presign"} onClose={() => go({ do: "object", key, ...(search.ver ? { ver: search.ver } : {}) })} />
+      <PresignDialog name={name!} objectKey={key} versionId={search.ver} open={search.dialog === "presign"} onClose={back} />
+      {archived && <RestoreDialog t={t} objectKey={key} versionId={search.ver} open={search.dialog === "restore"} onClose={back} onDone={() => { back(); void head.refetch(); }} />}
     </ActionPage>
   );
 }

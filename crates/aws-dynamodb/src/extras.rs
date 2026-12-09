@@ -20,6 +20,8 @@ pub(crate) enum Extra {
     Kinesis(Vec<Destination>),
     /// Where a restored table came from, for its describe's `RestoreSummary`.
     Restored(Restored),
+    /// A table's global-table settings (`global/<table>`, see `global.rs`).
+    Global(crate::global::Global),
 }
 
 /// A table made by a restore.

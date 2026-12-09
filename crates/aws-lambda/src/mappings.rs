@@ -87,7 +87,10 @@ impl Core {
         check_filters(r)?;
         let source_arn = r.text("EventSourceArn");
         let Some(source) = Source::of(source_arn) else {
-            return Err(unsupported_source(source_arn));
+            return Err(unsupported_source(
+                source_arn,
+                r.value("SelfManagedEventSource"),
+            ));
         };
         let f = r.function()?;
         let function = self.find(r, &f)?;
@@ -267,7 +270,10 @@ impl Core {
             )
         };
         let Some(source) = Source::of(&source_arn) else {
-            return Err(unsupported_source(&source_arn));
+            return Err(unsupported_source(
+                &source_arn,
+                r.value("SelfManagedEventSource"),
+            ));
         };
         let f = arn::parse(&function_name, None, &self.region, r.account())?;
         let function = self.find(r, &f)?;
@@ -418,9 +424,16 @@ fn account_of(cfg: &Map<String, Value>) -> &str {
         .unwrap_or("000000000000")
 }
 
-/// A source Lambda has and doze-aws does not poll (Kafka, MQ, DocumentDB, self-managed): refused by name, never faked.
-fn unsupported_source(arn: &str) -> ApiError {
-    if Source::of(arn).is_none() && arn.starts_with("arn:") {
+/// A source Lambda has and doze-aws does not poll (Kafka, MQ, DocumentDB, self-managed): refused by name, never faked. A
+/// self-managed Kafka cluster is named by `SelfManagedEventSource` and has no ARN.
+fn unsupported_source(arn: &str, self_managed: Option<&Value>) -> ApiError {
+    if arn.is_empty() && self_managed.is_some() {
+        ApiError::new(
+            501,
+            "NotImplemented",
+            "A self-managed Apache Kafka event source is not built in doze-cloud: only SQS queues, Kinesis streams and DynamoDB streams are polled.",
+        )
+    } else if Source::of(arn).is_none() && arn.starts_with("arn:") {
         ApiError::new(
             501,
             "NotImplemented",

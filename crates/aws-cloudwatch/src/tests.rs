@@ -116,7 +116,6 @@ fn what_is_not_built_is_refused_by_name() {
         "PutDashboard",
         "GetMetricData",
         "PutMetricStream",
-        "GetInsightRuleReport",
         "PutAlarmMuteRule",
     ] {
         assert!(w.h.serves(op), "{op} is built");
@@ -125,6 +124,7 @@ fn what_is_not_built_is_refused_by_name() {
         "GetMetricWidgetImage",
         "StartOTelEnrichment",
         "PutManagedInsightRules",
+        "GetInsightRuleReport",
     ] {
         assert!(!w.h.serves(op), "{op} is refused");
     }

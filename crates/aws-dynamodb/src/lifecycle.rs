@@ -122,6 +122,7 @@ impl Core {
         self.drop_log(&t.id);
         self.extras.remove(&crate::extras::kinesis_key(name));
         self.extras.remove(&crate::extras::restored_key(name));
+        self.extras.remove(&crate::global::global_key(name));
         self.drop_policies(name);
     }
 

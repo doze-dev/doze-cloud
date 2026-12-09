@@ -614,7 +614,7 @@ test("s3__object-copy (Specify settings), Move and Rename: the copy has the stor
   await expect(page.getByTestId("copy-tags-value-0")).toHaveValue("web");
   await expect(page.getByTestId("copy-specify")).toContainText("Stored, not applied locally");
   await page.getByTestId("storage-GLACIER").click();
-  await expect(page.getByTestId("storage-archive-note")).toContainText("cannot be read afterwards");
+  await expect(page.getByTestId("storage-archive-note")).toContainText("cannot be read until it is restored");
   await page.getByTestId("storage-STANDARD_IA").click();
   await expect(page.getByTestId("storage-archive-note")).toHaveCount(0);
   await page.getByTestId("copy-acl").selectOption("authenticated-read");

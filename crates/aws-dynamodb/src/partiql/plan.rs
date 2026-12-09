@@ -13,6 +13,10 @@ use crate::req::{str_of, validation};
 pub(super) enum Plan {
     Get(Json),
     Scan(Json),
+    /// A `SELECT` with `ORDER BY`: every item the scan finds, put in order (see `order.rs`).
+    Ordered(super::order::Ordered),
+    /// `EXISTS`: a condition check, in a transaction only.
+    Check(Json),
     Put(Json),
     Update(Json),
     Delete(Json),
@@ -75,7 +79,11 @@ impl Builder<'_> {
         index: Option<&String>,
         columns: Option<&Vec<Path>>,
         filter: Option<&Expr>,
+        order: &[(String, bool)],
     ) -> Result<Plan, ApiError> {
+        if !order.is_empty() {
+            return self.ordered(index, columns, filter, order);
+        }
         if let Some(cols) = columns {
             let proj: Vec<String> = cols.iter().map(|c| self.ph.path(c)).collect();
             self.set("ProjectionExpression", json!(proj.join(", ")));
@@ -108,6 +116,66 @@ impl Builder<'_> {
             "Limit",
             "ReturnConsumedCapacity",
         ])))
+    }
+
+    /// A `SELECT ... ORDER BY`: each attribute ordered by must be a key attribute of the table, or of the index read.
+    fn ordered(
+        mut self,
+        index: Option<&String>,
+        columns: Option<&Vec<Path>>,
+        filter: Option<&Expr>,
+        order: &[(String, bool)],
+    ) -> Result<Plan, ApiError> {
+        let t = self.t;
+        let (hash, range) = match index {
+            Some(i) => {
+                let ix = t.index(i).ok_or_else(crate::req::not_found)?;
+                (&ix.hash, ix.range.as_ref())
+            }
+            None => (&t.hash, t.range.as_ref()),
+        };
+        for (key, _) in order {
+            if hash.name != *key && range.is_none_or(|r| r.name != *key) {
+                // (memory) AWS's words are not recorded.
+                return Err(validation(format!(
+                    "ORDER BY must name a key attribute of the table or index: {key}"
+                )));
+            }
+        }
+        if let Some(cols) = columns {
+            let proj: Vec<String> = cols.iter().map(|c| self.ph.path(c)).collect();
+            self.set("ProjectionExpression", json!(proj.join(", ")));
+        }
+        if let Some(i) = index {
+            self.set("IndexName", json!(i));
+        }
+        if let Some(f) = filter {
+            let text = self.params.condition(&mut self.ph, f)?;
+            self.set("FilterExpression", json!(text));
+        }
+        let start = str_of(self.options, "NextToken")
+            .map(read_token)
+            .transpose()?;
+        let limit = self.options.get("Limit").and_then(Json::as_u64);
+        let body = self.finish(&["ConsistentRead", "ReturnConsumedCapacity"]);
+        Ok(Plan::Ordered(super::order::Ordered {
+            body,
+            order: order.to_vec(),
+            start,
+            limit,
+        }))
+    }
+
+    /// `EXISTS`: the item the `WHERE` names must be there, and the rest of the `WHERE` hold.
+    pub(super) fn exists(mut self, filter: &Expr) -> Result<Plan, ApiError> {
+        let t = self.t;
+        let (key, rest) = split_key(t, filter).ok_or_else(no_key)?;
+        self.key(&key)?;
+        let exists = format!("attribute_exists({})", self.ph.name(&t.hash.name));
+        self.condition(vec![exists], &rest)?;
+        Ok(Plan::Check(
+            self.finish(&["ReturnValuesOnConditionCheckFailure"]),
+        ))
     }
 
     pub(super) fn insert(mut self, item: &[(String, Lit)]) -> Result<Plan, ApiError> {
@@ -236,8 +304,10 @@ impl Core {
                 index,
                 columns,
                 filter,
+                order,
                 ..
-            } => b.select(index.as_ref(), columns.as_ref(), filter.as_ref()),
+            } => b.select(index.as_ref(), columns.as_ref(), filter.as_ref(), order),
+            Statement::Exists { filter, .. } => b.exists(filter),
             Statement::Insert { item, .. } => b.insert(item),
             Statement::Update {
                 set,

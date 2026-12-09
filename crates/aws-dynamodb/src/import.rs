@@ -2,7 +2,7 @@
 //! in the developer guide's three formats ("Amazon S3 import formats for DynamoDB"): DynamoDB JSON lines (`{"Item": ...}`, one item
 //! a line), Ion (`$ion_1_0 {Item:{...}}` lines, or one list of such structs), or CSV (the first line the header unless `HeaderList`
 //! gives it, RFC 4180 quoting, the key attributes of the table and its indexes typed by their definitions and every other column a
-//! string, an empty column left out). Objects may be gzip-compressed (`GZIP`) or not (`NONE`).
+//! string, an empty column left out). Objects may be gzip-compressed (`GZIP`), zstd-compressed (`ZSTD`) or not (`NONE`).
 //!
 //! The table is made `CREATING` when the call is made; the objects are read outside the actor (`work.rs`), and the items written in
 //! one go when they are in, so a describe right after the call says `COMPLETED` (the answer itself says `IN_PROGRESS`, as AWS's does)
@@ -34,9 +34,17 @@ pub(crate) struct Job {
     pub(crate) bucket: String,
     pub(crate) prefix: String,
     pub(crate) format: Format,
-    pub(crate) gzip: bool,
+    pub(crate) compression: Compression,
     /// The attributes a CSV column is typed by: the key attributes of the table and its indexes.
     pub(crate) keys: Vec<(String, char)>,
+}
+
+/// How the objects are compressed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Compression {
+    None,
+    Gzip,
+    Zstd,
 }
 
 #[derive(Clone, Debug)]
@@ -83,16 +91,10 @@ impl Core {
                 format!("Table already exists: {name}"),
             ));
         }
-        let gzip = match str_of(body, "InputCompressionType").unwrap_or("NONE") {
-            "GZIP" => true,
-            "ZSTD" => {
-                return Err(ApiError::new(
-                    501,
-                    "NotImplemented",
-                    "InputCompressionType ZSTD is not built in doze-cloud; compress the objects with GZIP, or none.",
-                ));
-            }
-            _ => false,
+        let compression = match str_of(body, "InputCompressionType").unwrap_or("NONE") {
+            "GZIP" => Compression::Gzip,
+            "ZSTD" => Compression::Zstd,
+            _ => Compression::None,
         };
         let format = format_of(body);
         let made = Cx {
@@ -129,7 +131,7 @@ impl Core {
                 .unwrap_or_default()
                 .to_owned(),
             format,
-            gzip,
+            compression,
             keys,
         })));
         Ok(json!({ "ImportTableDescription": shown }))

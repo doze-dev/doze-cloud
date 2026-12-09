@@ -305,6 +305,7 @@ mod tests {
                 .collect(),
             lock: crate::model::Lock::default(),
             acl: None,
+            restore: None,
         }
     }
 
