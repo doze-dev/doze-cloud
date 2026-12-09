@@ -29,6 +29,12 @@ const fn described(service: &'static str, group: &'static str, d: &'static Descr
 pub static ALL: &[Entry] = &[
     described("sqs", "Messaging and events", &super::sqs::SQS),
     described("sns", "Messaging and events", &super::sns::SNS),
+    Entry {
+        service: "ses",
+        group: "Messaging and events",
+        descriptor: None,
+        note: "The sent mail is read at /_doze/ses/messages (docs/aws/ses.md); the console's SES pages are not built yet.",
+    },
     described(
         "eventbridge",
         "Messaging and events",

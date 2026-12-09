@@ -60,7 +60,7 @@ test("home__home-services: where the list of services is set, and what this run 
   await page.getByTestId("which-services").click();
   const sheet = page.getByTestId("services-sheet");
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByTestId("services-sheet-lede")).toContainText("All 18 services run by default.");
+  await expect(sheet.getByTestId("services-sheet-lede")).toContainText("All 19 services run by default.");
   await expect(sheet.getByTestId("services-toml")).toContainText('services = ["sqs", "sns", "s3"]');
   await expect(sheet.getByTestId("services-flag")).toContainText("doze-aws --services sqs,sns,s3");
   await expect(sheet).toContainText("Takes a restart.");
