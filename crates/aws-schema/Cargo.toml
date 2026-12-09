@@ -13,3 +13,5 @@ workspace = true
 
 [dependencies]
 regex-lite = "0.1"
+# The generated tables are zstd frames, unpacked on first read (src/tables.rs): the decoder DynamoDB's imports already link.
+ruzstd = { version = "0.9", default-features = false, features = ["std"] }

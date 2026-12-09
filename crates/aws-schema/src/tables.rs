@@ -1,7 +1,12 @@
-//! The schema tables a model crate generates, read in place.
+//! The schema tables a model crate generates.
 //!
 //! The tables are one word array and one string pool, with no pointer in either, so the linker records no
-//! relocations and the data sits in read-only pages. A string is `offset (20 bits) | length (12 bits)` into the pool.
+//! relocations. A string is `offset (20 bits) | length (12 bits)` into the pool. The binary holds both as one zstd frame
+//! (about a quarter of their size: 759 KB of tables are 192 KB, docs/port/weight.md, "Trim pass 2"), unpacked the first
+//! time the model is read, which is when its service first works: a service that sleeps never pays for its model, and a
+//! model that has been read stays, as the read-only pages it replaces did.
+
+use std::sync::OnceLock;
 
 pub const K_BOOL: u8 = 0;
 pub const K_INT: u8 = 1;
@@ -103,22 +108,52 @@ pub struct Layout {
 
 #[derive(Debug)]
 pub struct Tables {
-    w: &'static [u32],
-    pool: &'static str,
+    packed: &'static [u8],
+    n_words: u32,
+    pool_len: u32,
     l: Layout,
+    unpacked: OnceLock<Unpacked>,
+}
+
+/// The tables as they are read.
+#[derive(Debug, Default)]
+struct Unpacked {
+    w: Box<[u32]>,
+    pool: Box<str>,
 }
 
 impl Tables {
+    /// The tables of one model: `packed` is the zstd frame of `n_words` little-endian words and then a `pool_len`-byte pool.
     #[must_use]
-    pub const fn new(w: &'static [u32], pool: &'static str, l: Layout) -> Self {
-        Self { w, pool, l }
+    pub const fn new(packed: &'static [u8], n_words: u32, pool_len: u32, l: Layout) -> Self {
+        Self {
+            packed,
+            n_words,
+            pool_len,
+            l,
+            unpacked: OnceLock::new(),
+        }
+    }
+
+    /// Whether the frame unpacked to the sizes the generator wrote (a test of every model, `aws-modelcheck`).
+    #[must_use]
+    pub fn is_whole(&self) -> bool {
+        let u = self.unpacked();
+        u.w.len() == self.n_words as usize && u.pool.len() == self.pool_len as usize
+    }
+
+    // WHY: the frame is generated and checked by a test of every model, so a frame that does not unpack is a generator bug;
+    // empty tables answer "none" everywhere, as an out-of-range read does below, instead of a crash.
+    fn unpacked(&self) -> &Unpacked {
+        self.unpacked
+            .get_or_init(|| unpack(self.packed, self.n_words, self.pool_len).unwrap_or_default())
     }
 
     // WHY: the words are generated and the generator's self-check walks every index, so an out-of-range read is a generator bug; a
     // zero is the "none" value of every field, which is what the walk would report. A panic here would be a crash on a bad table
     // instead of a refused request.
     fn word(&self, i: u32) -> u32 {
-        self.w.get(i as usize).copied().unwrap_or(0)
+        self.unpacked().w.get(i as usize).copied().unwrap_or(0)
     }
 
     fn string(&self, r: u32) -> &str {
@@ -126,7 +161,7 @@ impl Tables {
             return "";
         }
         let (off, len) = ((r >> 12) as usize, (r & 0xfff) as usize);
-        self.pool.get(off..off + len).unwrap_or("")
+        self.unpacked().pool.get(off..off + len).unwrap_or("")
     }
 
     fn opt_string(&self, r: u32) -> Option<&str> {
@@ -321,4 +356,25 @@ impl Tables {
             .map(|k| self.string(self.word(start + 1 + k)))
             .collect()
     }
+}
+
+/// The words and the pool out of their frame, if it holds exactly what the generator said.
+fn unpack(packed: &[u8], n_words: u32, pool_len: u32) -> Option<Unpacked> {
+    use std::io::Read;
+    let (n_words, pool_len) = (n_words as usize, pool_len as usize);
+    let mut raw = Vec::with_capacity(n_words * 4 + pool_len);
+    ruzstd::decoding::StreamingDecoder::new(packed)
+        .ok()?
+        .read_to_end(&mut raw)
+        .ok()?;
+    if raw.len() != n_words * 4 + pool_len {
+        return None;
+    }
+    let (words, pool) = raw.split_at_checked(n_words * 4)?;
+    let w = words
+        .chunks_exact(4)
+        .map(|b| u32::from_le_bytes(b.try_into().unwrap_or([0; 4])))
+        .collect();
+    let pool = String::from_utf8(pool.to_vec()).ok()?.into_boxed_str();
+    Some(Unpacked { w, pool })
 }
