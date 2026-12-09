@@ -64,6 +64,11 @@ fn a_number_is_verified_with_the_password_doze_keeps() {
         w.core.sandbox_view()["PhoneNumbers"][0]["OneTimePassword"],
         first
     );
+    removed(&mut w);
+}
+
+/// The number removed, and then unknown.
+fn removed(w: &mut World) {
     w.ok(
         "DeleteSMSSandboxPhoneNumber",
         &json!({"PhoneNumber": PHONE}),
