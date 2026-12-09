@@ -805,3 +805,17 @@ distinct immutable statics may share an address, against Rust's guarantee; tests
 (review of #212): not `--icf=all`; `--icf=safe` gains nothing; the hand-written helpers are not worth the churn while doze-aws sits
 about 5 MB under its 20 MB line. Re-measure `--icf=safe` if rustc starts emitting address-significance tables.
 
+
+## DynamoDB imports read zstd (2026-12-09), release-aws
+
+`ImportTable` with `InputCompressionType` `ZSTD` decodes with `ruzstd` 0.9 (pure Rust, MIT), `default-features = false,
+features = ["std"]`: no checksum hashing, so no `twox-hash`. Its encoder is used only by a test. darwin release-aws doze-aws, the
+same tree with and without the decoder:
+
+| | before | after |
+|---|---|---|
+| file | 12,521,824 B | 12,588,464 B (+66,640 B, 0.5%) |
+| packages | 228 | 229 (`ruzstd`) |
+| idle | 7,824 KB | 7,760 KB (noise) |
+
+The line (20 MB, 310 packages, 16 MB idle) is unchanged. `cargo deny check` passes.

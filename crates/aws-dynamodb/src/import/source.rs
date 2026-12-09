@@ -7,7 +7,7 @@ use aws_expr::{Item, Number, Value, item_from_json};
 use aws_peers::Peers;
 use serde_json::{Value as Json, json};
 
-use super::{Format, Job, MAX_OBJECT_BYTES, Read};
+use super::{Compression, Format, Job, MAX_OBJECT_BYTES, Read};
 use crate::req::set;
 use crate::work::Failure;
 
@@ -27,7 +27,7 @@ pub(crate) async fn read(peers: &Arc<Peers>, job: &Job) -> Result<Read, Failure>
     for key in keys {
         let raw = object(peers, job, &key).await?;
         out.bytes += raw.len() as u64;
-        let text = match inflate(&raw, job.gzip) {
+        let text = match inflate(&raw, job.compression) {
             Ok(t) => t,
             Err(_) => {
                 out.errors += 1;
@@ -98,15 +98,34 @@ async fn object(peers: &Arc<Peers>, job: &Job, key: &str) -> Result<Vec<u8>, Fai
     Ok(bytes)
 }
 
-fn inflate(raw: &[u8], gzip: bool) -> Result<String, String> {
-    if !gzip {
-        return String::from_utf8(raw.to_vec()).map_err(|e| e.to_string());
-    }
+fn inflate(raw: &[u8], compression: Compression) -> Result<String, String> {
     let mut out = String::new();
-    flate2::read::MultiGzDecoder::new(raw)
-        .take(MAX_OBJECT_BYTES)
-        .read_to_string(&mut out)
-        .map_err(|e| e.to_string())?;
+    match compression {
+        Compression::None => return String::from_utf8(raw.to_vec()).map_err(|e| e.to_string()),
+        Compression::Gzip => {
+            flate2::read::MultiGzDecoder::new(raw)
+                .take(MAX_OBJECT_BYTES)
+                .read_to_string(&mut out)
+                .map_err(|e| e.to_string())?;
+        }
+        Compression::Zstd => {
+            // One frame after another, as `zstd` writes concatenated input; the whole object is held to the same bound.
+            let mut bytes = Vec::new();
+            let mut rest = raw;
+            while !rest.is_empty() {
+                let left = MAX_OBJECT_BYTES.saturating_sub(bytes.len() as u64);
+                if left == 0 {
+                    return Err("the object inflates past 1 GiB".to_owned());
+                }
+                ruzstd::decoding::StreamingDecoder::new(&mut rest)
+                    .map_err(|e| e.to_string())?
+                    .take(left)
+                    .read_to_end(&mut bytes)
+                    .map_err(|e| e.to_string())?;
+            }
+            out = String::from_utf8(bytes).map_err(|e| e.to_string())?;
+        }
+    }
     Ok(out)
 }
 
@@ -130,7 +149,7 @@ pub fn check(text: &str) -> usize {
             bucket: String::new(),
             prefix: String::new(),
             format,
-            gzip: false,
+            compression: Compression::None,
             keys: keys.to_vec(),
         };
         parse(text, &job, &mut out);

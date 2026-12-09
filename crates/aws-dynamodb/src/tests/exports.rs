@@ -256,3 +256,48 @@ async fn an_export_or_import_without_a_bucket_fails_and_says_why() {
         .unwrap_err();
     assert_eq!(e.code, "PointInTimeRecoveryUnavailableException");
 }
+
+#[tokio::test]
+async fn a_filtered_export_keeps_the_items_and_attributes_asked_for() {
+    let bus = Bus::new();
+    with_recovery(&bus, "flt").await;
+    for (pk, n) in [("a", "1"), ("b", "5"), ("c", "9")] {
+        bus.ok("PutItem", json!({"TableName": "flt", "Item": {"pk": {"S": pk}, "n": {"N": n}, "x": {"S": "drop"}}}))
+            .await;
+    }
+    bus.s3("CreateBucket", json!({"Bucket": "flt-out"})).await;
+    let spec = json!({"FilterExpression": "n > :min", "ProjectionExpression": "pk, n",
+        "ExpressionAttributeValues": {":min": {"N": "2"}}});
+    let out = bus
+        .ok(
+            "ExportTableToPointInTime",
+            json!({"TableArn": "arn:aws:dynamodb:us-east-1:000000000000:table/flt", "S3Bucket": "flt-out",
+                "FilterSpecification": spec}),
+        )
+        .await;
+    assert_eq!(out["ExportDescription"]["FilterSpecification"], spec);
+    let keys = bus.keys("flt-out").await;
+    let data = keys.iter().find(|k| k.ends_with(".json.gz")).unwrap();
+    let mut lines: Vec<String> = gunzip(&bus.object("flt-out", data).await)
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    lines.sort();
+    assert_eq!(
+        lines,
+        [
+            r#"{"Item":{"n":{"N":"5"},"pk":{"S":"b"}}}"#,
+            r#"{"Item":{"n":{"N":"9"},"pk":{"S":"c"}}}"#
+        ]
+    );
+    let bad = bus
+        .call(
+            "ExportTableToPointInTime",
+            json!({"TableArn": "arn:aws:dynamodb:us-east-1:000000000000:table/flt", "S3Bucket": "flt-out",
+                "FilterSpecification": {"KeyConditionExpression": "pk = :p", "FilterExpression": "pk = :p",
+                    "ExpressionAttributeValues": {":p": {"S": "a"}}}}),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(bad.code, "ValidationException");
+}

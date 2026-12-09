@@ -214,13 +214,18 @@ fn refusals_say_what_and_parameters_must_match() {
         message(&e),
         "Number of parameters in request and statement don't match."
     );
-    let e = fail(&mut w, "SELECT * FROM music ORDER BY pk", json!([]));
+    let e = fail(&mut w, "SELECT * FROM music ORDER BY title", json!([]));
+    assert_eq!(e.code, "ValidationException", "only a key attribute orders");
+    let e = fail(
+        &mut w,
+        "UPSERT INTO music VALUE {'pk': 'a', 'sk': 1}",
+        json!([]),
+    );
     assert_eq!(
-        (e.status, e.code.as_ref(), message(&e)),
+        (e.code.as_ref(), message(&e)),
         (
-            501,
-            "NotImplemented",
-            "PartiQL ORDER BY is not built in doze-cloud."
+            "ValidationException",
+            "Statement wasn't well formed, can't be processed: Expected data manipulation"
         )
     );
     let e = fail(&mut w, "SELEKT * FROM music", json!([]));

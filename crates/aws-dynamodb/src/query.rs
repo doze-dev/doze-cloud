@@ -351,7 +351,10 @@ fn range_bounds(prefix: &[u8], range: Option<&Range>, forward: bool) -> (Vec<u8>
 }
 
 /// A query's filter may not look at a key attribute. The text is `(memory)`.
-fn forbid_key_filter(filter: Option<&Cond>, keys: [Option<&Key>; 4]) -> Result<(), ApiError> {
+pub(crate) fn forbid_key_filter(
+    filter: Option<&Cond>,
+    keys: [Option<&Key>; 4],
+) -> Result<(), ApiError> {
     let Some(f) = filter else { return Ok(()) };
     match f
         .roots()

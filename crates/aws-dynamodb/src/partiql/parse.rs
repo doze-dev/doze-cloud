@@ -1,8 +1,11 @@
-//! The PartiQL that DynamoDB takes, read into a statement: `SELECT`, `INSERT`, `UPDATE` and `DELETE`, one at a time.
+//! The PartiQL that DynamoDB takes, read into a statement: `SELECT` (with `ORDER BY`), `INSERT`, `UPDATE`, `DELETE` and
+//! `EXISTS(SELECT ...)`, one at a time. `UPSERT` and `REPLACE` are PartiQL that DynamoDB does not take: refused as a statement
+//! that is not one it knows.
 //!
 //! Bounded: the model caps a statement at 8,192 characters, and nesting (parentheses, `NOT`, lists and maps) is cut off at
-//! [`MAX_DEPTH`], so no input makes the parser recurse without end. What is recognised but not built (`ORDER BY`, `EXISTS`, functions
-//! in a select list) is refused by name ([`Error::NotBuilt`]), never read as something else. Every message is `(memory)`.
+//! [`MAX_DEPTH`], so no input makes the parser recurse without end. What is recognised but not built (functions in a select list)
+//! is refused by name ([`Error::NotBuilt`]), never read as something else. Every message is `(memory)` but the one for a
+//! statement that is not one DynamoDB takes (recorded 2026-11-15).
 
 mod ast;
 mod expr;
@@ -135,10 +138,11 @@ impl Parser {
         if self.eat_word("DELETE") {
             return self.delete();
         }
-        if self.is_word("UPSERT") || self.is_word("REPLACE") {
-            return Err(Error::NotBuilt("UPSERT and REPLACE"));
+        if self.eat_word("EXISTS") {
+            return self.exists();
         }
-        // Recorded 2026-11-15 for `SELEKT * FROM ...`: AWS names no token here.
+        // Recorded 2026-11-15 for `SELEKT * FROM ...`: AWS names no token here. `UPSERT` and `REPLACE` (PartiQL that DynamoDB does
+        // not take) are answered the same: not yet recorded.
         syntax("Expected data manipulation")
     }
 
@@ -173,15 +177,49 @@ impl Parser {
         } else {
             None
         };
-        if self.is_word("ORDER") {
-            return Err(Error::NotBuilt("ORDER BY"));
+        let mut order = Vec::new();
+        if self.eat_word("ORDER") {
+            self.word("BY")?;
+            loop {
+                let key = self.name()?;
+                let desc = self.eat_word("DESC");
+                if !desc {
+                    self.eat_word("ASC");
+                }
+                order.push((key, desc));
+                if !self.eat_sym(",") {
+                    break;
+                }
+            }
         }
         Ok(Statement::Select {
             table,
             index,
             columns,
             filter,
+            order,
         })
+    }
+
+    /// `EXISTS(SELECT * FROM t WHERE ...)`, after the word.
+    fn exists(&mut self) -> Result<Statement, Error> {
+        self.sym("(")?;
+        self.word("SELECT")?;
+        let Statement::Select {
+            table,
+            index,
+            filter,
+            order,
+            ..
+        } = self.select()?
+        else {
+            return syntax("expected a SELECT in EXISTS");
+        };
+        self.sym(")")?;
+        match (index, filter) {
+            (None, Some(filter)) if order.is_empty() => Ok(Statement::Exists { table, filter }),
+            _ => syntax("EXISTS takes a SELECT of one item of a table, with a WHERE"),
+        }
     }
 
     fn column(&mut self) -> Result<Path, Error> {
