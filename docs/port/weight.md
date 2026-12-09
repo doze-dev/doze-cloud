@@ -932,3 +932,20 @@ Tried and not taken:
   generics (`doze_runtime`'s task harness, `doze_store`'s rows), which belong to doze-dev/doze.
 
 The line (20,000,000 B, 310 packages, 16,384 KB idle) is unchanged.
+
+## SES, both APIs, in doze-aws (2026-12-10, branch `ses`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws`, before (main edf98899) and after (the same tree with SES v1 and v2, `aws-ses`, `mail-parser` without
+`full_encoding`):
+
+| | before | after |
+|---|---|---|
+| file | 12,505,024 B | 13,135,888 B (+630,864 B, +5.0%) |
+| packages | | 235 |
+| idle resident, median of 3 | 7,488 KB | 8,016 KB (+528 KB) |
+| after use, once idle | 10,816 KB | 11,744 KB |
+
+The two generated model crates are most of the file's growth (SES v2 has 117 operations); `mail-parser` (without `full_encoding`:
+no `encoding_rs` tables) reads raw messages. The idle rise is clean pages of the larger binary: the process's physical footprint
+at idle is 3.4 MB and SES makes nothing at start (one lazy actor, opened by the first SES call or `/_doze/ses/` request).
+Every line stays under `xtask/weight-limits.txt` (20 MB, 310 packages, 16 MB idle); no limit moved.

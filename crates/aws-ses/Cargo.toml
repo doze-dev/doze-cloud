@@ -1,0 +1,38 @@
+[package]
+name = "aws-ses"
+version = "0.0.0"
+description = "SES, both APIs (v1 Query and v2 REST) over one store: sending with MIME built here, templates, identities, configuration sets and their events, the suppression list, contact lists, and every sent message kept to read back"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aws-model-ses = { path = "../aws-model-ses" }
+aws-model-sesv2 = { path = "../aws-model-sesv2" }
+aws-schema = { path = "../aws-schema" }
+aws-wire = { path = "../aws-wire" }
+aws-core = { path = "../aws-core" }
+aws-peers = { path = "../aws-peers" }
+# The relay's TCP and TLS: the outbound client's trust store and rustls, only touched when a relay is configured.
+aws-webhook = { path = "../aws-webhook" }
+doze-runtime = { workspace = true }
+doze-store = { workspace = true }
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+bytes = "1"
+tokio = { version = "1", default-features = false, features = ["sync", "time", "macros", "net", "io-util"] }
+tracing = "0.1"
+# Reading a message someone else wrote (SendRawEmail, the test endpoint's parsed view): headers, encoded words, charsets,
+# multipart trees. Apache-2.0 OR MIT; no default features (encoding_rs is left out: its own tables cover the common charsets).
+mail-parser = { version = "1.0.4", default-features = false }
+
+[dev-dependencies]
+aws-testkit = { path = "../aws-testkit" }
+aws-sns = { path = "../aws-sns" }
+aws-sqs = { path = "../aws-sqs" }
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "time", "test-util", "sync", "net", "io-util"] }

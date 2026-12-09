@@ -48,6 +48,7 @@ const TITLE: Record<string, string> = {
   SFN: "Step Functions", SSM: "SSM (Parameter Store and Documents)", Scheduler: "EventBridge Scheduler",
   ApiGatewayV2: "API Gateway v2 (HTTP and WebSocket APIs)", "API Gateway": "API Gateway (REST APIs)",
   ApiGatewayManagementApi: "API Gateway Management API (@connections)",
+  SES: "SES (v1, the email API)", SESv2: "SES v2",
 };
 
 type Score = { labels: number; exact: number; wording: number; behaviour: number; unverified: number; scored: string };

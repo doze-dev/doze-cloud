@@ -746,6 +746,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "aws-model-ses"
+version = "0.0.0"
+dependencies = [
+ "aws-schema",
+]
+
+[[package]]
+name = "aws-model-sesv2"
+version = "0.0.0"
+dependencies = [
+ "aws-schema",
+]
+
+[[package]]
 name = "aws-model-sfn"
 version = "0.0.0"
 dependencies = [
@@ -800,6 +814,8 @@ dependencies = [
  "aws-model-s3",
  "aws-model-scheduler",
  "aws-model-secrets-manager",
+ "aws-model-ses",
+ "aws-model-sesv2",
  "aws-model-sfn",
  "aws-model-sns",
  "aws-model-sqs",
@@ -913,6 +929,30 @@ dependencies = [
  "aws-wire",
  "doze-runtime",
  "doze-store",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "aws-ses"
+version = "0.0.0"
+dependencies = [
+ "aws-core",
+ "aws-model-ses",
+ "aws-model-sesv2",
+ "aws-peers",
+ "aws-schema",
+ "aws-sns",
+ "aws-sqs",
+ "aws-testkit",
+ "aws-webhook",
+ "aws-wire",
+ "bytes",
+ "doze-runtime",
+ "doze-store",
+ "mail-parser",
  "serde",
  "serde_json",
  "tokio",
@@ -1629,6 +1669,7 @@ dependencies = [
  "aws-scheduler",
  "aws-schema",
  "aws-secrets",
+ "aws-ses",
  "aws-sfn",
  "aws-sns",
  "aws-sqs",
@@ -1910,6 +1951,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
+name = "encodify"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab7f638cb35e10aa08efd439d11ddcbeef7d52dd987c4956a6ff2cc1061020f3"
+dependencies = [
+ "memchr",
+ "simdutf8",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2092,6 +2143,17 @@ name = "hashbrown"
 version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+
+[[package]]
+name = "hashify"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "04a037b1848eada162d6534c206770180e6bfc0eaa97292250c3e7179d8b1f73"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
 
 [[package]]
 name = "hcl-edit"
@@ -2351,6 +2413,18 @@ name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
+
+[[package]]
+name = "mail-parser"
+version = "1.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d8327f86a65209fd5f54006de983f5ee116135a85e6e529442c069adc098ae21"
+dependencies = [
+ "encodify",
+ "hashify",
+ "memchr",
+ "simdutf8",
+]
 
 [[package]]
 name = "matchit"
@@ -3135,6 +3209,12 @@ name = "simd-adler32"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
+
+[[package]]
+name = "simdutf8"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
 
 [[package]]
 name = "slab"
