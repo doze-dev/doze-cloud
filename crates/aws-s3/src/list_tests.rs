@@ -26,6 +26,7 @@ fn row(key: &str, seq: u64) -> (String, Vec<u8>) {
         tags: Vec::new(),
         lock: Lock::default(),
         acl: None,
+        restore: None,
     };
     (
         crate::store::row_key("bkt", key, seq),
