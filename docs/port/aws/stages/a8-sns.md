@@ -28,7 +28,9 @@ publish and mobile push as stored, nothing sent) is built, so nothing needed to 
 
 **Built since (2026-12-09):** the six are served. The sandbox keeps its numbers in the `sms-sandbox` table; the one-time password
 no SMS carries is written to the log and served at `GET /_doze/sns/DozeSmsSandbox?Region=<region>` (`sandbox.rs`).
-`GetSMSSandboxAccountStatus` answers `IsInSandbox: true`; `ListOriginationNumbers` lists none.
+`GetSMSSandboxAccountStatus` answers `IsInSandbox: true`; `ListOriginationNumbers` lists none. The console's SNS pages have a
+third tab, Text messaging (SMS) (the kind `sms-sandbox`): the account's status, its origination numbers, and the numbers with
+their status and password, which it reads in process through `GET /api/v1/sns/sms-sandbox`; Add, Verify and Delete are dialogs.
 
 What the operations do:
 

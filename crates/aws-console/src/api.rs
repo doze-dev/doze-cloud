@@ -42,6 +42,7 @@ pub mod regions;
 pub mod render;
 pub mod resources;
 pub mod settings;
+pub mod sns;
 pub mod tags;
 #[cfg(test)]
 mod types;
@@ -71,6 +72,7 @@ fn spaces() -> Router<Shared> {
             get(lab::operation).post(lab::send),
         )
         .route("/api/v1/preview", post(preview::preview))
+        .route("/api/v1/sns/sms-sandbox", get(sns::sandbox))
 }
 
 /// The Lab's forced events (`lab_once`).

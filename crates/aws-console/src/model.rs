@@ -18,6 +18,7 @@ mod lab_once;
 mod lab_rules;
 mod regions;
 mod resources;
+mod sns;
 mod spaces;
 mod wiring;
 pub use deep::*;
@@ -28,6 +29,7 @@ pub use lab_once::*;
 pub use lab_rules::*;
 pub use regions::*;
 pub use resources::*;
+pub use sns::*;
 pub use spaces::*;
 pub use wiring::*;
 

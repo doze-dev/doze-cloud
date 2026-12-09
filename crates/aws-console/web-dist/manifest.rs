@@ -3,155 +3,155 @@
 /// Every file of the bundle.
 pub const FILES: &[(&str, Served)] = &[
     (
-        "assets/access-DFdJAQ0c.js",
+        "assets/access-key-new-Bpmp1Dub.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/access-DFdJAQ0c.js.gz"
+                "/web-dist/assets/access-key-new-Bpmp1Dub.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/access-key-new-DRngcyA6.js",
+        "assets/access-qF9RPPhh.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/access-key-new-DRngcyA6.js.gz"
+                "/web-dist/assets/access-qF9RPPhh.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/activities-B3bVD7u-.js",
+        "assets/activities-B9XApfZF.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/activities-B3bVD7u-.js.gz"
+                "/web-dist/assets/activities-B9XApfZF.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/alarm-detail-_FJ6lxMj.js",
+        "assets/alarm-detail-_NaIJuJ0.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/alarm-detail-_FJ6lxMj.js.gz"
+                "/web-dist/assets/alarm-detail-_NaIJuJ0.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/alarms-list-CrbPnD16.js",
+        "assets/alarms-list-DaUGsiAH.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/alarms-list-CrbPnD16.js.gz"
+                "/web-dist/assets/alarms-list-DaUGsiAH.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/alias-create-DgAIZTOW.js",
+        "assets/alias-create-BgTAIFWx.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/alias-create-DgAIZTOW.js.gz"
+                "/web-dist/assets/alias-create-BgTAIFWx.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/api-B-UtbDhw.js",
+        "assets/api-BweQOCed.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/api-B-UtbDhw.js.gz"
+                "/web-dist/assets/api-BweQOCed.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/api-CSyNXaX_.js",
+        "assets/api-CbtkUbAw.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/api-CSyNXaX_.js.gz"
+                "/web-dist/assets/api-CbtkUbAw.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/api-CchjNNf1.js",
+        "assets/api-DHYwhLH1.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/api-CchjNNf1.js.gz"
+                "/web-dist/assets/api-DHYwhLH1.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/api-delete-M6Xq92iP.js",
+        "assets/api-WcQH-HOB.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/api-delete-M6Xq92iP.js.gz"
+                "/web-dist/assets/api-WcQH-HOB.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/api-lE8BMNnY.js",
+        "assets/api-delete-DNe5JmH5.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/api-lE8BMNnY.js.gz"
+                "/web-dist/assets/api-delete-DNe5JmH5.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/archives-list-Cs6zpw15.js",
+        "assets/archives-list-7jYHwVB2.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/archives-list-Cs6zpw15.js.gz"
+                "/web-dist/assets/archives-list-7jYHwVB2.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/attach-to-CfBGYdXB.js",
+        "assets/attach-to-CQ76x-im.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/attach-to-CfBGYdXB.js.gz"
+                "/web-dist/assets/attach-to-CQ76x-im.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/authorizer-model-BlTs6Cqb.js",
+        "assets/authorizer-model-DcBhwWXW.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/authorizer-model-BlTs6Cqb.js.gz"
+                "/web-dist/assets/authorizer-model-DcBhwWXW.js.gz"
             )),
             gzip: true,
         },
@@ -168,67 +168,67 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/bucket-create-Dzf_L7EM.js",
+        "assets/bucket-create-fMgzOTDo.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/bucket-create-Dzf_L7EM.js.gz"
+                "/web-dist/assets/bucket-create-fMgzOTDo.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/bucket-danger-DT5PxxLJ.js",
+        "assets/bucket-danger-DJeuJHm9.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/bucket-danger-DT5PxxLJ.js.gz"
+                "/web-dist/assets/bucket-danger-DJeuJHm9.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/bucket-page-C1u2o2PN.js",
+        "assets/bucket-page-Dg7pVUIv.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/bucket-page-C1u2o2PN.js.gz"
+                "/web-dist/assets/bucket-page-Dg7pVUIv.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/buckets-list-C1tbE5Rm.js",
+        "assets/buckets-list-Djur7x6B.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/buckets-list-C1tbE5Rm.js.gz"
+                "/web-dist/assets/buckets-list-Djur7x6B.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/bus-detail-CQloPu7C.js",
+        "assets/bus-detail-BZ8PaeEm.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/bus-detail-CQloPu7C.js.gz"
+                "/web-dist/assets/bus-detail-BZ8PaeEm.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/buses-list-CxgFjjwg.js",
+        "assets/buses-list-C1xAnEcB.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/buses-list-CxgFjjwg.js.gz"
+                "/web-dist/assets/buses-list-C1xAnEcB.js.gz"
             )),
             gzip: true,
         },
@@ -267,34 +267,34 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/cfg-api-DSHJfvSd.js",
+        "assets/cfg-api-WxAx-wW5.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/cfg-api-DSHJfvSd.js.gz"
+                "/web-dist/assets/cfg-api-WxAx-wW5.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/changeset-page-pbwh27GW.js",
+        "assets/changeset-page-Dr-WFOiG.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/changeset-page-pbwh27GW.js.gz"
+                "/web-dist/assets/changeset-page-Dr-WFOiG.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/changeset-parts-BtWmsiPo.js",
+        "assets/changeset-parts-DyLscVGF.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/changeset-parts-BtWmsiPo.js.gz"
+                "/web-dist/assets/changeset-parts-DyLscVGF.js.gz"
             )),
             gzip: true,
         },
@@ -355,56 +355,56 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/config-BYrBUu5n.js",
+        "assets/config-Dui1x583.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/config-BYrBUu5n.js.gz"
+                "/web-dist/assets/config-Dui1x583.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/confirm-dialog-DxXmBJmA.js",
+        "assets/confirm-dialog-Bo1wGGKN.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/confirm-dialog-DxXmBJmA.js.gz"
+                "/web-dist/assets/confirm-dialog-Bo1wGGKN.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/connect-BFho_nA5.js",
+        "assets/connect-Dxg0pxh7.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/connect-BFho_nA5.js.gz"
+                "/web-dist/assets/connect-Dxg0pxh7.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/controls-BlpSx9GG.js",
+        "assets/controls-BERwLzRy.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/controls-BlpSx9GG.js.gz"
+                "/web-dist/assets/controls-BERwLzRy.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/controls-CsMpwB57.js",
+        "assets/controls-CiublWoU.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/controls-CsMpwB57.js.gz"
+                "/web-dist/assets/controls-CiublWoU.js.gz"
             )),
             gzip: true,
         },
@@ -421,45 +421,45 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/create-b8ckm82K.js",
+        "assets/create-Xfw4Fd4H.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/create-b8ckm82K.js.gz"
+                "/web-dist/assets/create-Xfw4Fd4H.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/create-model-DA-NTlKw.js",
+        "assets/create-model-D92xnUDp.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/create-model-DA-NTlKw.js.gz"
+                "/web-dist/assets/create-model-D92xnUDp.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/create-model-yQ-JVPbj.js",
+        "assets/create-model-YuiOEQxE.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/create-model-yQ-JVPbj.js.gz"
+                "/web-dist/assets/create-model-YuiOEQxE.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/dashboard-NoT07IwX.js",
+        "assets/dashboard-DMj20-j5.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/dashboard-NoT07IwX.js.gz"
+                "/web-dist/assets/dashboard-DMj20-j5.js.gz"
             )),
             gzip: true,
         },
@@ -487,188 +487,188 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/dashboard-view-BqMAWG4f.js",
+        "assets/dashboard-view-CdNcFl71.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/dashboard-view-BqMAWG4f.js.gz"
+                "/web-dist/assets/dashboard-view-CdNcFl71.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/dashboards-list-C734GHHw.js",
+        "assets/dashboards-list-LgDqXbwv.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/dashboards-list-C734GHHw.js.gz"
+                "/web-dist/assets/dashboards-list-LgDqXbwv.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/delete-DVLH3Knd.js",
+        "assets/delete-RSHmmNsM.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/delete-DVLH3Knd.js.gz"
+                "/web-dist/assets/delete-RSHmmNsM.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/delete-entity-Rn29Ff2f.js",
+        "assets/delete-entity-q6pztQYS.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/delete-entity-Rn29Ff2f.js.gz"
+                "/web-dist/assets/delete-entity-q6pztQYS.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/dests-list-ChGNiAYC.js",
+        "assets/dests-list-DpnqiJiG.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/dests-list-ChGNiAYC.js.gz"
+                "/web-dist/assets/dests-list-DpnqiJiG.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/detail-BLpGl3wM.js",
+        "assets/detail-8zE_jehQ.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/detail-BLpGl3wM.js.gz"
+                "/web-dist/assets/detail-8zE_jehQ.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/detail-BmzEh2oH.js",
+        "assets/detail-BIM3x3wk.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/detail-BmzEh2oH.js.gz"
+                "/web-dist/assets/detail-BIM3x3wk.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/detail-BuQwapcG.js",
+        "assets/detail-BmJnaPqx.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/detail-BuQwapcG.js.gz"
+                "/web-dist/assets/detail-BmJnaPqx.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/detail-D-g54yJy.js",
+        "assets/detail-Bsl5Tgac.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/detail-D-g54yJy.js.gz"
+                "/web-dist/assets/detail-Bsl5Tgac.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/detail-D2BUu2ku.js",
+        "assets/detail-BwNCQ0i-.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/detail-D2BUu2ku.js.gz"
+                "/web-dist/assets/detail-BwNCQ0i-.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/detail-D7E2S0DZ.js",
+        "assets/detail-Cj-MyUyP.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/detail-D7E2S0DZ.js.gz"
+                "/web-dist/assets/detail-Cj-MyUyP.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/detail-DMHO5kRa.js",
+        "assets/detail-DItOmKIG.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/detail-DMHO5kRa.js.gz"
+                "/web-dist/assets/detail-DItOmKIG.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/detail-Dvfd1fsI.js",
+        "assets/detail-DdXSz0bD.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/detail-Dvfd1fsI.js.gz"
+                "/web-dist/assets/detail-DdXSz0bD.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/detail-bCFvxkt5.js",
+        "assets/detail-DzV3QOsq.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/detail-bCFvxkt5.js.gz"
+                "/web-dist/assets/detail-DzV3QOsq.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/detail-necO4YY8.js",
+        "assets/detail-MBy7JQpo.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/detail-necO4YY8.js.gz"
+                "/web-dist/assets/detail-MBy7JQpo.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/details-card-B5slJmL6.js",
+        "assets/details-card-BOK4xPHo.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/details-card-B5slJmL6.js.gz"
+                "/web-dist/assets/details-card-BOK4xPHo.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/dialogs-CsTJBdxe.js",
+        "assets/dialogs-CYI8xOsF.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/dialogs-CsTJBdxe.js.gz"
+                "/web-dist/assets/dialogs-CYI8xOsF.js.gz"
             )),
             gzip: true,
         },
@@ -696,67 +696,67 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/duration-select-6_UGH687.js",
+        "assets/duration-select-Cb3ot1Mu.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/duration-select-6_UGH687.js.gz"
+                "/web-dist/assets/duration-select-Cb3ot1Mu.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/edit-C1KjbxV7.js",
+        "assets/edit-BJXeRQyB.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/edit-C1KjbxV7.js.gz"
+                "/web-dist/assets/edit-BJXeRQyB.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/edit-C94iQAwI.js",
+        "assets/edit-oXPUf--0.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/edit-C94iQAwI.js.gz"
+                "/web-dist/assets/edit-oXPUf--0.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/edits-a-BSJbf3P-.js",
+        "assets/edits-a-Bd2br5j5.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/edits-a-BSJbf3P-.js.gz"
+                "/web-dist/assets/edits-a-Bd2br5j5.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/edits-b-BwJ5Q_du.js",
+        "assets/edits-b-FwJ3JyGE.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/edits-b-BwJ5Q_du.js.gz"
+                "/web-dist/assets/edits-b-FwJ3JyGE.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/edits-c-StbYguG1.js",
+        "assets/edits-c-BhV4sP4R.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/edits-c-StbYguG1.js.gz"
+                "/web-dist/assets/edits-c-BhV4sP4R.js.gz"
             )),
             gzip: true,
         },
@@ -773,56 +773,56 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/entity-DNfvuB59.js",
+        "assets/entity-DCgS3p4e.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/entity-DNfvuB59.js.gz"
+                "/web-dist/assets/entity-DCgS3p4e.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/events-BGw_LImA.js",
+        "assets/events-kjX_FAz5.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/events-BGw_LImA.js.gz"
+                "/web-dist/assets/events-kjX_FAz5.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/executions-tab-Bq2zGP2L.js",
+        "assets/executions-tab-1XoIbVEx.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/executions-tab-Bq2zGP2L.js.gz"
+                "/web-dist/assets/executions-tab-1XoIbVEx.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/explore-D7OEJh26.js",
+        "assets/explore-DSRruUfV.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/explore-D7OEJh26.js.gz"
+                "/web-dist/assets/explore-DSRruUfV.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/exports-DLbkBcUD.js",
+        "assets/exports-C-9-bdyD.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/exports-DLbkBcUD.js.gz"
+                "/web-dist/assets/exports-C-9-bdyD.js.gz"
             )),
             gzip: true,
         },
@@ -850,12 +850,12 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/filter-bar-DzHrm4u8.js",
+        "assets/filter-bar-CaYUZQ4i.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/filter-bar-DzHrm4u8.js.gz"
+                "/web-dist/assets/filter-bar-CaYUZQ4i.js.gz"
             )),
             gzip: true,
         },
@@ -894,45 +894,45 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/form-QoW_abnk.js",
+        "assets/form-COGZbKuT.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/form-QoW_abnk.js.gz"
+                "/web-dist/assets/form-COGZbKuT.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/form-sections-CoEZxuup.js",
+        "assets/form-sections-DPHfK3qE.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/form-sections-CoEZxuup.js.gz"
+                "/web-dist/assets/form-sections-DPHfK3qE.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/forms-DqrJ31Rn.js",
+        "assets/forms-CdlSnFgH.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/forms-DqrJ31Rn.js.gz"
+                "/web-dist/assets/forms-CdlSnFgH.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/forms-page-DtcbayQL.js",
+        "assets/forms-page-CojD7KUY.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/forms-page-DtcbayQL.js.gz"
+                "/web-dist/assets/forms-page-CojD7KUY.js.gz"
             )),
             gzip: true,
         },
@@ -971,56 +971,56 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/group-detail-DN7ghVB6.js",
+        "assets/group-detail-CVsSBlwD.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/group-detail-DN7ghVB6.js.gz"
+                "/web-dist/assets/group-detail-CVsSBlwD.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/groups-list-C9F-WK0O.js",
+        "assets/groups-list-DQRuJa1E.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/groups-list-C9F-WK0O.js.gz"
+                "/web-dist/assets/groups-list-DQRuJa1E.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/hooks-ELk1Lqib.js",
+        "assets/hooks-CQoTCVcz.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/hooks-ELk1Lqib.js.gz"
+                "/web-dist/assets/hooks-CQoTCVcz.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/http-authorizer-create-BVzCRvOh.js",
+        "assets/http-authorizer-create-DhOyFa9Q.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/http-authorizer-create-BVzCRvOh.js.gz"
+                "/web-dist/assets/http-authorizer-create-DhOyFa9Q.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/http-detail-C_-zUg_z.js",
+        "assets/http-detail-CgwFPUV-.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/http-detail-C_-zUg_z.js.gz"
+                "/web-dist/assets/http-detail-CgwFPUV-.js.gz"
             )),
             gzip: true,
         },
@@ -1037,23 +1037,23 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/http-wizard-DVxmtycP.js",
+        "assets/http-wizard-DeEaPyGX.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/http-wizard-DVxmtycP.js.gz"
+                "/web-dist/assets/http-wizard-DeEaPyGX.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/identity-menu-Z1ju3X2B.js",
+        "assets/identity-menu-CY-4aIvw.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/identity-menu-Z1ju3X2B.js.gz"
+                "/web-dist/assets/identity-menu-CY-4aIvw.js.gz"
             )),
             gzip: true,
         },
@@ -1070,78 +1070,78 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/index-CWOmt5XS.css",
+        "assets/index-CtpOM1xu.css",
         Served {
             content_type: "text/css; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/index-CWOmt5XS.css.gz"
+                "/web-dist/assets/index-CtpOM1xu.css.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/index-bZ2sjFfU.js",
+        "assets/index-create-IF8-EOVb.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/index-bZ2sjFfU.js.gz"
+                "/web-dist/assets/index-create-IF8-EOVb.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/index-create-B9Hhwul0.js",
+        "assets/index-model-CWe0bGz-.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/index-create-B9Hhwul0.js.gz"
+                "/web-dist/assets/index-model-CWe0bGz-.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/index-model-pgWLgeOp.js",
+        "assets/index-page-Dv6tFEk-.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/index-model-pgWLgeOp.js.gz"
+                "/web-dist/assets/index-page-Dv6tFEk-.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/index-page-DE0b1JHT.js",
+        "assets/index-zkYDe_ak.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/index-page-DE0b1JHT.js.gz"
+                "/web-dist/assets/index-zkYDe_ak.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/inline-policy-pNd2zePc.js",
+        "assets/inline-policy-C3W55QhT.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/inline-policy-pNd2zePc.js.gz"
+                "/web-dist/assets/inline-policy-C3W55QhT.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/integration-create-BZU3VHCw.js",
+        "assets/integration-create-DLQlalYd.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/integration-create-BZU3VHCw.js.gz"
+                "/web-dist/assets/integration-create-DLQlalYd.js.gz"
             )),
             gzip: true,
         },
@@ -1158,12 +1158,12 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/item-pages-Clz0TPlS.js",
+        "assets/item-pages-BOYxrhQf.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/item-pages-Clz0TPlS.js.gz"
+                "/web-dist/assets/item-pages-BOYxrhQf.js.gz"
             )),
             gzip: true,
         },
@@ -1202,12 +1202,12 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/json-box-Dlt3MNCK.js",
+        "assets/json-box-FrH2FsrZ.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/json-box-Dlt3MNCK.js.gz"
+                "/web-dist/assets/json-box-FrH2FsrZ.js.gz"
             )),
             gzip: true,
         },
@@ -1224,34 +1224,34 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/key-picker-fsTXhi6m.js",
+        "assets/key-picker-BJBWU_9U.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/key-picker-fsTXhi6m.js.gz"
+                "/web-dist/assets/key-picker-BJBWU_9U.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/kit-DhYJdosC.js",
+        "assets/kit-CrWmmGFr.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/kit-DhYJdosC.js.gz"
+                "/web-dist/assets/kit-CrWmmGFr.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/lab-ClVFkc-V.js",
+        "assets/lab-Cm1_JfEX.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/lab-ClVFkc-V.js.gz"
+                "/web-dist/assets/lab-Cm1_JfEX.js.gz"
             )),
             gzip: true,
         },
@@ -1268,12 +1268,12 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/layers-BpW1g39p.js",
+        "assets/layers-DSpPczKg.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/layers-BpW1g39p.js.gz"
+                "/web-dist/assets/layers-DSpPczKg.js.gz"
             )),
             gzip: true,
         },
@@ -1290,67 +1290,78 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/list-1bE8H1Dq.js",
+        "assets/list-B8ZDEyay.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/list-1bE8H1Dq.js.gz"
+                "/web-dist/assets/list-B8ZDEyay.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/list-B13R0-s7.js",
+        "assets/list-BJoFISoV.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/list-B13R0-s7.js.gz"
+                "/web-dist/assets/list-BJoFISoV.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/list-BDiF1leU.js",
+        "assets/list-Bk0z8lUC.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/list-BDiF1leU.js.gz"
+                "/web-dist/assets/list-Bk0z8lUC.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/list-Bd6JIkHk.js",
+        "assets/list-BmtiN0Ul.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/list-Bd6JIkHk.js.gz"
+                "/web-dist/assets/list-BmtiN0Ul.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/list-Bjl-iBRq.js",
+        "assets/list-BqMj-soC.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/list-Bjl-iBRq.js.gz"
+                "/web-dist/assets/list-BqMj-soC.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/list-C4GhWJzG.js",
+        "assets/list-BtAYwHTI.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/list-C4GhWJzG.js.gz"
+                "/web-dist/assets/list-BtAYwHTI.js.gz"
+            )),
+            gzip: true,
+        },
+    ),
+    (
+        "assets/list-C2bxu-89.js",
+        Served {
+            content_type: "text/javascript; charset=utf-8",
+            bytes: include_bytes!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/web-dist/assets/list-C2bxu-89.js.gz"
             )),
             gzip: true,
         },
@@ -1367,67 +1378,56 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/list-COSM0SPA.js",
+        "assets/list-CIjmHfv8.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/list-COSM0SPA.js.gz"
+                "/web-dist/assets/list-CIjmHfv8.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/list-Cpdtjxqc.js",
+        "assets/list-DBWhTnpj.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/list-Cpdtjxqc.js.gz"
+                "/web-dist/assets/list-DBWhTnpj.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/list-Z9EVuZ7W.js",
+        "assets/list-D_ZNAJMF.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/list-Z9EVuZ7W.js.gz"
+                "/web-dist/assets/list-D_ZNAJMF.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/list-mNdy5Mfe.js",
+        "assets/list-fQHqbRXK.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/list-mNdy5Mfe.js.gz"
+                "/web-dist/assets/list-fQHqbRXK.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/list-model-D6dsZ5rQ.js",
+        "assets/list-model-CaOOIlGG.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/list-model-D6dsZ5rQ.js.gz"
-            )),
-            gzip: true,
-        },
-    ),
-    (
-        "assets/list-xnAbv-JW.js",
-        Served {
-            content_type: "text/javascript; charset=utf-8",
-            bytes: include_bytes!(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/list-xnAbv-JW.js.gz"
+                "/web-dist/assets/list-model-CaOOIlGG.js.gz"
             )),
             gzip: true,
         },
@@ -1444,100 +1444,89 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/live-cErKMJ5H.js",
+        "assets/live-Be-BopUv.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/live-cErKMJ5H.js.gz"
+                "/web-dist/assets/live-Be-BopUv.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/messages-cK6arTbs.js",
+        "assets/messages-DOTrzvcq.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/messages-cK6arTbs.js.gz"
+                "/web-dist/assets/messages-DOTrzvcq.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/method-create-D7nDzE_q.js",
+        "assets/method-create-C3PqGTOo.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/method-create-D7nDzE_q.js.gz"
+                "/web-dist/assets/method-create-C3PqGTOo.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/method-page-CHFeRVUz.js",
+        "assets/method-page-Ce72kbmI.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/method-page-CHFeRVUz.js.gz"
+                "/web-dist/assets/method-page-Ce72kbmI.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/metric-filter-B-rtUafk.js",
+        "assets/metric-filter-C91jN51x.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/metric-filter-B-rtUafk.js.gz"
+                "/web-dist/assets/metric-filter-C91jN51x.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/metrics-browse-BFW7zAyO.js",
+        "assets/metrics-browse-Coi3jYak.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/metrics-browse-BFW7zAyO.js.gz"
+                "/web-dist/assets/metrics-browse-Coi3jYak.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/metrics-graphed-YuE9EN2R.js",
+        "assets/metrics-graphed-CqPBkxPC.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/metrics-graphed-YuE9EN2R.js.gz"
+                "/web-dist/assets/metrics-graphed-CqPBkxPC.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/metrics-page-BUBgssxb.js",
+        "assets/metrics-page-CPP8EUZ0.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/metrics-page-BUBgssxb.js.gz"
-            )),
-            gzip: true,
-        },
-    ),
-    (
-        "assets/model-ClqnxbSN.js",
-        Served {
-            content_type: "text/javascript; charset=utf-8",
-            bytes: include_bytes!(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/model-ClqnxbSN.js.gz"
+                "/web-dist/assets/metrics-page-CPP8EUZ0.js.gz"
             )),
             gzip: true,
         },
@@ -1554,12 +1543,23 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/model-iOdjDDgm.js",
+        "assets/model-Dc_kDoo9.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/model-iOdjDDgm.js.gz"
+                "/web-dist/assets/model-Dc_kDoo9.js.gz"
+            )),
+            gzip: true,
+        },
+    ),
+    (
+        "assets/model-pnSBdd-V.js",
+        Served {
+            content_type: "text/javascript; charset=utf-8",
+            bytes: include_bytes!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/web-dist/assets/model-pnSBdd-V.js.gz"
             )),
             gzip: true,
         },
@@ -1576,12 +1576,12 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/multi-select-DzoHIAkY.js",
+        "assets/multi-select-j79LOpUO.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/multi-select-DzoHIAkY.js.gz"
+                "/web-dist/assets/multi-select-j79LOpUO.js.gz"
             )),
             gzip: true,
         },
@@ -1609,67 +1609,67 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/object-copy-DJ1zIy8_.js",
+        "assets/object-copy-C2zJUsnH.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/object-copy-DJ1zIy8_.js.gz"
+                "/web-dist/assets/object-copy-C2zJUsnH.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/object-delete-B_OdehK0.js",
+        "assets/object-delete-BUbOy0ns.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/object-delete-B_OdehK0.js.gz"
+                "/web-dist/assets/object-delete-BUbOy0ns.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/object-page-Dfq58vFC.js",
+        "assets/object-page-CYPZWf6i.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/object-page-Dfq58vFC.js.gz"
+                "/web-dist/assets/object-page-CYPZWf6i.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/objects-menu-BKauohGi.js",
+        "assets/objects-menu-CLg6zqxv.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/objects-menu-BKauohGi.js.gz"
+                "/web-dist/assets/objects-menu-CLg6zqxv.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/overview-BP8leUvU.js",
+        "assets/overview-DUPKDb3g.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/overview-BP8leUvU.js.gz"
+                "/web-dist/assets/overview-DUPKDb3g.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/own-detail-D_leFaQs.js",
+        "assets/own-detail-Bacpo9i7.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/own-detail-D_leFaQs.js.gz"
+                "/web-dist/assets/own-detail-Bacpo9i7.js.gz"
             )),
             gzip: true,
         },
@@ -1686,111 +1686,111 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/part-deletes-cCuLInMx.js",
+        "assets/part-deletes-HIl8QjBz.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/part-deletes-cCuLInMx.js.gz"
+                "/web-dist/assets/part-deletes-HIl8QjBz.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/partiql-t4wJvPU-.js",
+        "assets/partiql-DQuBAm_8.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/partiql-t4wJvPU-.js.gz"
+                "/web-dist/assets/partiql-DQuBAm_8.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/parts-BprIz6p7.js",
+        "assets/parts-BWr4VZcv.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/parts-BprIz6p7.js.gz"
+                "/web-dist/assets/parts-BWr4VZcv.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/parts-Bv7XuNZG.js",
+        "assets/parts-BpIbFjlY.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/parts-Bv7XuNZG.js.gz"
+                "/web-dist/assets/parts-BpIbFjlY.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/parts-DQkuqICF.js",
+        "assets/parts-CBgJT5d1.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/parts-DQkuqICF.js.gz"
+                "/web-dist/assets/parts-CBgJT5d1.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/parts-DrMwOBg3.js",
+        "assets/parts-CnZdxSB8.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/parts-DrMwOBg3.js.gz"
+                "/web-dist/assets/parts-CnZdxSB8.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/parts-DyIeFTzb.js",
+        "assets/parts-DDgryguE.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/parts-DyIeFTzb.js.gz"
+                "/web-dist/assets/parts-DDgryguE.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/parts-NKRC4ERp.js",
+        "assets/parts-DV9Vy5Sr.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/parts-NKRC4ERp.js.gz"
+                "/web-dist/assets/parts-DV9Vy5Sr.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/parts-vqDW3_oB.js",
+        "assets/parts-Dkd0iHha.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/parts-vqDW3_oB.js.gz"
+                "/web-dist/assets/parts-Dkd0iHha.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/pass-dialog-BUI2DPAD.js",
+        "assets/pass-dialog-xTvcqTE2.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/pass-dialog-BUI2DPAD.js.gz"
+                "/web-dist/assets/pass-dialog-xTvcqTE2.js.gz"
             )),
             gzip: true,
         },
@@ -1807,12 +1807,12 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/plan-detail-DZZV4vuR.js",
+        "assets/plan-detail-BFPoPLuN.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/plan-detail-DZZV4vuR.js.gz"
+                "/web-dist/assets/plan-detail-BFPoPLuN.js.gz"
             )),
             gzip: true,
         },
@@ -1829,12 +1829,12 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/plans-list-BCcfXI9i.js",
+        "assets/plans-list-BsQxt7CV.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/plans-list-BCcfXI9i.js.gz"
+                "/web-dist/assets/plans-list-BsQxt7CV.js.gz"
             )),
             gzip: true,
         },
@@ -1851,309 +1851,309 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/policies-list-CmXsE1VF.js",
+        "assets/policies-list-Ba7ioAUz.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/policies-list-CmXsE1VF.js.gz"
+                "/web-dist/assets/policies-list-Ba7ioAUz.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/policy-data-BjC6P0CQ.js",
+        "assets/policy-data-CXAqkqpS.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/policy-data-BjC6P0CQ.js.gz"
+                "/web-dist/assets/policy-data-CXAqkqpS.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/policy-detail-QSB5ys2p.js",
+        "assets/policy-detail-DR4DhOdQ.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/policy-detail-QSB5ys2p.js.gz"
+                "/web-dist/assets/policy-detail-DR4DhOdQ.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/policy-json-DMJsSJrI.js",
+        "assets/policy-json-Bv2dsBdg.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/policy-json-DMJsSJrI.js.gz"
+                "/web-dist/assets/policy-json-Bv2dsBdg.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/policy-version-new-DGnZtRj3.js",
+        "assets/policy-version-new-hyQ2k6RT.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/policy-version-new-DGnZtRj3.js.gz"
+                "/web-dist/assets/policy-version-new-hyQ2k6RT.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/publish-DkDh2GUN.js",
+        "assets/publish-DQOZPhDz.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/publish-DkDh2GUN.js.gz"
+                "/web-dist/assets/publish-DQOZPhDz.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/publish-dialog-D-jt1-Va.js",
+        "assets/publish-dialog-D4wDPQWu.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/publish-dialog-D-jt1-Va.js.gz"
+                "/web-dist/assets/publish-dialog-D4wDPQWu.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/queue-model-CWwPppyn.js",
+        "assets/queue-model-DhG3Jrn8.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/queue-model-CWwPppyn.js.gz"
+                "/web-dist/assets/queue-model-DhG3Jrn8.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/range-DYm3GsqG.js",
+        "assets/range-CJ-6XsUn.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/range-DYm3GsqG.js.gz"
+                "/web-dist/assets/range-CJ-6XsUn.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/range-controls-BXKiB95q.js",
+        "assets/range-controls-D7QaxlhI.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/range-controls-BXKiB95q.js.gz"
+                "/web-dist/assets/range-controls-D7QaxlhI.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/record-BJ9LCXjt.js",
+        "assets/record-CdO2-pvZ.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/record-BJ9LCXjt.js.gz"
+                "/web-dist/assets/record-CdO2-pvZ.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/redrive-vfVRPZFR.js",
+        "assets/redrive-4vz5yfP4.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/redrive-vfVRPZFR.js.gz"
+                "/web-dist/assets/redrive-4vz5yfP4.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/replays-list-xPtflcUg.js",
+        "assets/replays-list-DozhvGl2.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/replays-list-xPtflcUg.js.gz"
+                "/web-dist/assets/replays-list-DozhvGl2.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/resource-create-BSMKDgXN.js",
+        "assets/resource-create-CZQIGLK7.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/resource-create-BSMKDgXN.js.gz"
+                "/web-dist/assets/resource-create-CZQIGLK7.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/rest-authorizer-create-_MmTjtig.js",
+        "assets/rest-authorizer-create-DmRRmh10.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/rest-authorizer-create-_MmTjtig.js.gz"
+                "/web-dist/assets/rest-authorizer-create-DmRRmh10.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/rest-create-BrwB04V9.js",
+        "assets/rest-create-BlO8Asui.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/rest-create-BrwB04V9.js.gz"
+                "/web-dist/assets/rest-create-BlO8Asui.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/rest-detail-NR7xZ0uy.js",
+        "assets/rest-detail-BP7AwRs7.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/rest-detail-NR7xZ0uy.js.gz"
+                "/web-dist/assets/rest-detail-BP7AwRs7.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/retention-dialog-C2Yyv-D7.js",
+        "assets/retention-dialog-Dcga_yK0.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/retention-dialog-C2Yyv-D7.js.gz"
+                "/web-dist/assets/retention-dialog-Dcga_yK0.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/role-detail-CvUyWbCs.js",
+        "assets/role-detail-bUgPIhFO.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/role-detail-CvUyWbCs.js.gz"
+                "/web-dist/assets/role-detail-bUgPIhFO.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/role-trust-edit-98UDIObF.js",
+        "assets/role-trust-edit-BkURRc-9.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/role-trust-edit-98UDIObF.js.gz"
+                "/web-dist/assets/role-trust-edit-BkURRc-9.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/roles-list-DjqOo3Bs.js",
+        "assets/roles-list-CRXxUnRM.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/roles-list-DjqOo3Bs.js.gz"
+                "/web-dist/assets/roles-list-CRXxUnRM.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/route-create-W-II9D1I.js",
+        "assets/route-create-zmff521L.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/route-create-W-II9D1I.js.gz"
+                "/web-dist/assets/route-create-zmff521L.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/routes-Bo2zUJWZ.js",
+        "assets/routes-DLePq91h.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/routes-Bo2zUJWZ.js.gz"
+                "/web-dist/assets/routes-DLePq91h.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/routes-DnCbjvob.js",
+        "assets/routes-_hEb8kHw.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/routes-DnCbjvob.js.gz"
+                "/web-dist/assets/routes-_hEb8kHw.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/rule-detail-1LZq4Dfr.js",
+        "assets/rule-detail-Dk4NVrSM.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/rule-detail-1LZq4Dfr.js.gz"
+                "/web-dist/assets/rule-detail-Dk4NVrSM.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/rule-model-BVmmKcmA.js",
+        "assets/rule-model-DSDddutr.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/rule-model-BVmmKcmA.js.gz"
+                "/web-dist/assets/rule-model-DSDddutr.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/rules-list-CoS8WL3F.js",
+        "assets/rules-list-Bgf7z3E_.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/rules-list-CoS8WL3F.js.gz"
+                "/web-dist/assets/rules-list-Bgf7z3E_.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/schedule-B1_I0Nxm.js",
+        "assets/schedule-COz1McZJ.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/schedule-B1_I0Nxm.js.gz"
+                "/web-dist/assets/schedule-COz1McZJ.js.gz"
             )),
             gzip: true,
         },
@@ -2170,12 +2170,12 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/search-page-DXoPYfGG.js",
+        "assets/search-page-DwgtCOtQ.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/search-page-DXoPYfGG.js.gz"
+                "/web-dist/assets/search-page-DwgtCOtQ.js.gz"
             )),
             gzip: true,
         },
@@ -2192,45 +2192,45 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/sentences-BevaiKvq.js",
+        "assets/sentences-BKxhzJ1T.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/sentences-BevaiKvq.js.gz"
+                "/web-dist/assets/sentences-BKxhzJ1T.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/sentences-CXiBlRtt.js",
+        "assets/sentences-BzBTaTTF.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/sentences-CXiBlRtt.js.gz"
+                "/web-dist/assets/sentences-BzBTaTTF.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/sentences-Ck-5FAkb.js",
+        "assets/sentences-DC8LOAKp.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/sentences-Ck-5FAkb.js.gz"
+                "/web-dist/assets/sentences-DC8LOAKp.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/settings-CEu8xBuC.js",
+        "assets/settings-CJxrNf-F.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/settings-CEu8xBuC.js.gz"
+                "/web-dist/assets/settings-CJxrNf-F.js.gz"
             )),
             gzip: true,
         },
@@ -2247,23 +2247,23 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/settings-forms-XsB7m7fF.js",
+        "assets/settings-forms-D6FZt53z.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/settings-forms-XsB7m7fF.js.gz"
+                "/web-dist/assets/settings-forms-D6FZt53z.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/sharing-CKGVyEoZ.js",
+        "assets/sharing-DCliK7b5.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/sharing-CKGVyEoZ.js.gz"
+                "/web-dist/assets/sharing-DCliK7b5.js.gz"
             )),
             gzip: true,
         },
@@ -2302,12 +2302,23 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/stage-create-D1hGwEj7.js",
+        "assets/sms-list-x0CVbg0p.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/stage-create-D1hGwEj7.js.gz"
+                "/web-dist/assets/sms-list-x0CVbg0p.js.gz"
+            )),
+            gzip: true,
+        },
+    ),
+    (
+        "assets/stage-create-D_HGwc8K.js",
+        Served {
+            content_type: "text/javascript; charset=utf-8",
+            bytes: include_bytes!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/web-dist/assets/stage-create-D_HGwc8K.js.gz"
             )),
             gzip: true,
         },
@@ -2324,12 +2335,12 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/sts-switch-CiYvJ42K.js",
+        "assets/sts-switch-BF125wP6.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/sts-switch-CiYvJ42K.js.gz"
+                "/web-dist/assets/sts-switch-BF125wP6.js.gz"
             )),
             gzip: true,
         },
@@ -2346,89 +2357,89 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/studio-pages-C9i9qPeI.js",
+        "assets/studio-pages-DH8hRFAJ.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/studio-pages-C9i9qPeI.js.gz"
+                "/web-dist/assets/studio-pages-DH8hRFAJ.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/sub-detail-wQNR9Rtg.js",
+        "assets/sub-detail-B-3i8PA3.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/sub-detail-wQNR9Rtg.js.gz"
+                "/web-dist/assets/sub-detail-B-3i8PA3.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/sub-dialogs-Qt9m2ZGn.js",
+        "assets/sub-dialogs-DmaoIwHR.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/sub-dialogs-Qt9m2ZGn.js.gz"
+                "/web-dist/assets/sub-dialogs-DmaoIwHR.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/sub-edit-sV3gIdGr.js",
+        "assets/sub-edit-Kj8ZLr6t.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/sub-edit-sV3gIdGr.js.gz"
+                "/web-dist/assets/sub-edit-Kj8ZLr6t.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/sub-form-sections-CfrNYVx0.js",
+        "assets/sub-form-sections-DQ9a9IKY.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/sub-form-sections-CfrNYVx0.js.gz"
+                "/web-dist/assets/sub-form-sections-DQ9a9IKY.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/subs-list-CWkY1DhI.js",
+        "assets/subs-list-C5tBoRkg.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/subs-list-CWkY1DhI.js.gz"
+                "/web-dist/assets/subs-list-C5tBoRkg.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/subs-table-CTKBHVLh.js",
+        "assets/subs-table-CBqbz4qm.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/subs-table-CTKBHVLh.js.gz"
+                "/web-dist/assets/subs-table-CBqbz4qm.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/subscription-4RyyKIvO.js",
+        "assets/subscription-DOhzk3y9.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/subscription-4RyyKIvO.js.gz"
+                "/web-dist/assets/subscription-DOhzk3y9.js.gz"
             )),
             gzip: true,
         },
@@ -2445,12 +2456,12 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/table-delete-D8NKTb9y.js",
+        "assets/table-delete-BMUNXQRt.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/table-delete-D8NKTb9y.js.gz"
+                "/web-dist/assets/table-delete-BMUNXQRt.js.gz"
             )),
             gzip: true,
         },
@@ -2467,45 +2478,45 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/tags-page-2AVU_qft.js",
+        "assets/tags-page-CkFE8Pwj.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/tags-page-2AVU_qft.js.gz"
+                "/web-dist/assets/tags-page-CkFE8Pwj.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/tags-page-BuCL0zbv.js",
+        "assets/tags-page-DT1HdXPe.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/tags-page-BuCL0zbv.js.gz"
+                "/web-dist/assets/tags-page-DT1HdXPe.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/tail-page-vfrRiNdV.js",
+        "assets/tail-page-CxbZbhhY.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/tail-page-vfrRiNdV.js.gz"
+                "/web-dist/assets/tail-page-CxbZbhhY.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/target-form-BUK2psxG.js",
+        "assets/target-form-Cxy14wYQ.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/target-form-BUK2psxG.js.gz"
+                "/web-dist/assets/target-form-Cxy14wYQ.js.gz"
             )),
             gzip: true,
         },
@@ -2522,89 +2533,89 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/toggle-group-C4mj0_CD.js",
+        "assets/toggle-group-PskbIxpi.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/toggle-group-C4mj0_CD.js.gz"
+                "/web-dist/assets/toggle-group-PskbIxpi.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/topic-detail-BOXA7PQs.js",
+        "assets/topic-detail-CDnWjodJ.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/topic-detail-BOXA7PQs.js.gz"
+                "/web-dist/assets/topic-detail-CDnWjodJ.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/topic-edit-BhUQGsnj.js",
+        "assets/topic-edit-DBlDEmfs.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/topic-edit-BhUQGsnj.js.gz"
+                "/web-dist/assets/topic-edit-DBlDEmfs.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/topic-form-fields-BxXArh1u.js",
+        "assets/topic-form-fields-B-9xfeCt.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/topic-form-fields-BxXArh1u.js.gz"
+                "/web-dist/assets/topic-form-fields-B-9xfeCt.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/topic-model-7fj4lZKO.js",
+        "assets/topic-model-BgTK9YMH.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/topic-model-7fj4lZKO.js.gz"
+                "/web-dist/assets/topic-model-BgTK9YMH.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/topics-list-B5YvdsLO.js",
+        "assets/topics-list-COs1PQhG.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/topics-list-B5YvdsLO.js.gz"
+                "/web-dist/assets/topics-list-COs1PQhG.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/trust-note-IhD4cQ7U.js",
+        "assets/trust-note-DKZwhfWv.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/trust-note-IhD4cQ7U.js.gz"
+                "/web-dist/assets/trust-note-DKZwhfWv.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/typed-confirm-Ds8mFnGz.js",
+        "assets/typed-confirm-DsU-f8hE.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/typed-confirm-Ds8mFnGz.js.gz"
+                "/web-dist/assets/typed-confirm-DsU-f8hE.js.gz"
             )),
             gzip: true,
         },
@@ -2621,23 +2632,23 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/upload-Cvzw3u-9.js",
+        "assets/upload-CgpOFlsK.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/upload-Cvzw3u-9.js.gz"
+                "/web-dist/assets/upload-CgpOFlsK.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/upload-controls-ARwgYkRe.js",
+        "assets/upload-controls-CltkloGo.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/upload-controls-ARwgYkRe.js.gz"
+                "/web-dist/assets/upload-controls-CltkloGo.js.gz"
             )),
             gzip: true,
         },
@@ -2654,12 +2665,12 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/use-url-param-y6gI4syi.js",
+        "assets/use-url-param-CUAhmyzc.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/use-url-param-y6gI4syi.js.gz"
+                "/web-dist/assets/use-url-param-CUAhmyzc.js.gz"
             )),
             gzip: true,
         },
@@ -2676,100 +2687,89 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/user-data-LvfgIDX2.js",
+        "assets/user-data-C_lUI-Nk.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/user-data-LvfgIDX2.js.gz"
+                "/web-dist/assets/user-data-C_lUI-Nk.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/user-detail-DWS8egy8.js",
+        "assets/user-detail-q4d6hE3c.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/user-detail-DWS8egy8.js.gz"
+                "/web-dist/assets/user-detail-q4d6hE3c.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/users-list-h9flF-oD.js",
+        "assets/users-list-CVqDzEVC.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/users-list-h9flF-oD.js.gz"
+                "/web-dist/assets/users-list-CVqDzEVC.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/utc-datetime-picker-BqX2bC6d.js",
+        "assets/utc-datetime-picker-B7G8Vazw.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/utc-datetime-picker-BqX2bC6d.js.gz"
+                "/web-dist/assets/utc-datetime-picker-B7G8Vazw.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/widget-page-BtzUeT3Z.js",
+        "assets/widget-page-oxLw8CgA.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/widget-page-BtzUeT3Z.js.gz"
+                "/web-dist/assets/widget-page-oxLw8CgA.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/widgets-BxiZa76D.js",
+        "assets/widgets-Cgvd8M5c.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/widgets-BxiZa76D.js.gz"
+                "/web-dist/assets/widgets-Cgvd8M5c.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/wizard-BNB0FRFK.js",
+        "assets/wizard-C94frFHG.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/wizard-BNB0FRFK.js.gz"
+                "/web-dist/assets/wizard-C94frFHG.js.gz"
             )),
             gzip: true,
         },
     ),
     (
-        "assets/wizard-model-w1N349ma.js",
+        "assets/wizard-model-jlnMp4p_.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/wizard-model-w1N349ma.js.gz"
-            )),
-            gzip: true,
-        },
-    ),
-    (
-        "assets/words-BUM344M2.js",
-        Served {
-            content_type: "text/javascript; charset=utf-8",
-            bytes: include_bytes!(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/words-BUM344M2.js.gz"
+                "/web-dist/assets/wizard-model-jlnMp4p_.js.gz"
             )),
             gzip: true,
         },
@@ -2786,12 +2786,23 @@ pub const FILES: &[(&str, Served)] = &[
         },
     ),
     (
-        "assets/ws-create-uGczS82V.js",
+        "assets/words-D6D08nnX.js",
         Served {
             content_type: "text/javascript; charset=utf-8",
             bytes: include_bytes!(concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/web-dist/assets/ws-create-uGczS82V.js.gz"
+                "/web-dist/assets/words-D6D08nnX.js.gz"
+            )),
+            gzip: true,
+        },
+    ),
+    (
+        "assets/ws-create-HCev_B2I.js",
+        Served {
+            content_type: "text/javascript; charset=utf-8",
+            bytes: include_bytes!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/web-dist/assets/ws-create-HCev_B2I.js.gz"
             )),
             gzip: true,
         },

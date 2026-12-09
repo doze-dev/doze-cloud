@@ -190,8 +190,9 @@ impl Bus {
         .await
     }
 
-    /// An unsigned GET of an address `target` owns (Lambda's package download), made without the network: the service answers it as it
-    /// would the gateway's request. `None` when `target` runs no such service.
+    /// An unsigned GET of an address `target` owns (Lambda's package download, SNS's SMS sandbox), made without the network: the
+    /// service answers it as it would the gateway's request. `path` may carry a query after `?`. `None` when `target` runs no such
+    /// service.
     pub async fn web_get(&self, target: &str, path: &str) -> Option<aws_wire::service::WebReply> {
         let service = self
             .peers
@@ -204,12 +205,13 @@ impl Bus {
             .map_or(endpoint.as_str(), |(_, h)| h)
             .to_owned();
         let web = service.web()?;
+        let (path, query) = path.split_once('?').unwrap_or((path, ""));
         Some(
             web.serve(aws_wire::service::WebRequest {
                 method: "GET".to_owned(),
                 host,
                 path: path.to_owned(),
-                query: String::new(),
+                query: query.to_owned(),
                 headers: Vec::new(),
                 body: Bytes::new(),
                 endpoint,
