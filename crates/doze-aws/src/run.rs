@@ -34,13 +34,7 @@ fn raise_open_files() {
 pub(crate) fn main(cfg: &Config, started: Instant) -> i32 {
     let colour = std::io::IsTerminal::is_terminal(&std::io::stderr())
         && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty());
-    tracing_subscriber::fmt()
-        .with_writer(std::io::stderr)
-        .with_ansi(colour)
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
-        )
-        .init();
+    crate::logging::init(colour);
     // A flush on macOS is fsync(2), not F_FULLFSYNC, as doze-kafka's is: it keeps a write through a crash of doze-aws or of macOS,
     // and does not empty the drive's cache for every program on the machine once per durable write (weight.md, "Workstream 2").
     // `--full-fsync` asks for F_FULLFSYNC, so an acknowledged write survives a power cut too (docs/port/aws/durability.md).

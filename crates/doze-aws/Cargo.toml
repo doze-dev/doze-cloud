@@ -63,7 +63,7 @@ http = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "ansi", "registry"] }
 # One thread (weight is a feature), and the signals a stop arrives by.
 tokio = { version = "1", default-features = false, features = ["rt", "signal", "net", "time", "macros"] }
 
