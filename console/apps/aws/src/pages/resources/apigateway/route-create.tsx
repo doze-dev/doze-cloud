@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { Alert } from "@doze/ui/components/app/alert";
 import { Input } from "@doze/ui/components/ui/input";
+import { Label } from "@doze/ui/components/ui/label";
+import { Switch } from "@doze/ui/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@doze/ui/components/ui/select";
 import { ApiFailure } from "@doze/ui/lib/api";
 import { Field, FormPage, FormSection } from "../../../kit";
@@ -20,13 +22,14 @@ export function RouteCreate({ api, apiName, websocket, crumbs, onClose }: { api:
   const [method, setMethod] = useState("ANY");
   const [path, setPath] = useState("");
   const [integration, setIntegration] = useState(NONE);
+  const [twoWay, setTwoWay] = useState(true);
   const [tried, setTried] = useState(false);
   const make = useWrite<Route>(HTTP, "CreateRoute");
   const key = websocket ? path.trim() : routeKeyOf(method, path);
   const problem = routeProblem(method, path, taken, websocket);
   // Until a path is typed the call says what is still to be given, not `ANY ` with a trailing space.
   const shownKey = path.trim() === "" ? (websocket || method === "" ? "<route key>" : `${method} <path>`) : key;
-  const input = useMemo(() => routeInput(api, shownKey, integration === NONE ? null : integration), [api, shownKey, integration]);
+  const input = useMemo(() => routeInput(api, shownKey, integration === NONE ? null : integration, websocket && twoWay && shownKey !== "$connect" && shownKey !== "$disconnect"), [api, shownKey, integration, websocket, twoWay]);
   const failure = make.error instanceof ApiFailure ? { code: make.error.code, message: make.error.message } : null;
   return (
     <FormPage
@@ -78,6 +81,12 @@ export function RouteCreate({ api, apiName, websocket, crumbs, onClose }: { api:
             </Select>
           )}
         </Field>
+        {websocket && key !== "$connect" && key !== "$disconnect" && (
+          <div className="flex items-start gap-3">
+            <Switch id="two-way" checked={twoWay} onCheckedChange={setTwoWay} className="mt-0.5" data-testid="route-two-way" />
+            <div className="grid gap-0.5"><Label htmlFor="two-way">Send the integration&apos;s answer back to the client</Label><p className="text-[13px] text-muted-foreground">Two-way: the route gets the route response selection expression <span className="font-mono">$default</span>, and the answer, after its integration response, is sent on the connection. Off: the route is one-way.</p></div>
+          </div>
+        )}
       </FormSection>
     </FormPage>
   );

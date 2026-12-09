@@ -1,5 +1,6 @@
 // Edit integration request (apigateway__rest-integration-request, Edit): the timeout, the mapping templates and the parameters mapped from the
-// method request, as UpdateIntegration's patches (`integration-model.ts`). A proxy integration has its timeout to edit and no more.
+// method request, as UpdateIntegration's patches (`integration-model.ts`). A proxy integration has its timeout to edit and no more. An AWS service
+// integration also has what it calls: the service, and an action or a path override with its verb.
 import { PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { Alert, errorWords } from "@doze/ui/components/app/alert";
@@ -12,12 +13,16 @@ import { Switch } from "@doze/ui/components/ui/switch";
 import { Textarea } from "@doze/ui/components/ui/textarea";
 import { Field } from "../../../kit";
 import { REST, useWrite } from "./api";
-import { DEFAULT_TIMEOUT, type IntegrationEdit, PASSTHROUGH, type ParamRow, type Passthrough, type Where, editProblem, fromIntegration, integrationPatches, newId, shapes } from "./integration-model";
+import { AwsTargetFields } from "./aws-target-fields";
+import { DEFAULT_TIMEOUT, type IntegrationEdit, PASSTHROUGH, type ParamRow, type Passthrough, type Where, editProblem, fromIntegration, integrationPatches, newId, shapes, unfilled } from "./integration-model";
 import type { Integration } from "./types";
+import { placeholders as placeholdersIn } from "./words";
 
 const PASS: Record<Passthrough, string> = { WHEN_NO_MATCH: "When no template matches the content type", WHEN_NO_TEMPLATES: "Only when the integration has no template", NEVER: "Never: refuse it (415)" };
 
-export function IntegrationEditDialog({ api, resource, method, integration, onClose }: { api: string; resource: string; method: string; integration: Integration; onClose: () => void }) {
+const FROM: Record<Where, string> = { querystring: "method.request.querystring.page", path: "method.request.path.key", header: "method.request.header.X-Id" };
+
+export function IntegrationEditDialog({ api, resource, resourcePath = "/", method, integration, onClose }: { api: string; resource: string; resourcePath?: string; method: string; integration: Integration; onClose: () => void }) {
   const save = useWrite(REST, "UpdateIntegration");
   const [e, setE] = useState<IntegrationEdit>(() => fromIntegration(integration));
   const [tried, setTried] = useState(false);
@@ -33,11 +38,18 @@ export function IntegrationEditDialog({ api, resource, method, integration, onCl
     save.mutate({ restApiId: api, resourceId: resource, httpMethod: method, patchOperations: patches } as never, { onSuccess: onClose });
   };
   const setParam = (id: number, p: Partial<ParamRow>) => set({ params: e.params.map((x) => (x.id === id ? { ...x, ...p } : x)) });
+  const open = unfilled(e);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-[720px]" data-testid="integration-dialog">
-        <DialogHeader><DialogTitle className="text-[21px] font-semibold">Edit integration request</DialogTitle><DialogDescription className="text-[14px] leading-[22px]">What {method} sends to its backend: how long it waits{proxy ? "." : ", the templates that shape the body and the parameters mapped from the method request."}</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle className="text-[21px] font-semibold">Edit integration request</DialogTitle><DialogDescription className="text-[14px] leading-[22px]">What {method} sends to its backend: how long it waits{proxy ? "." : `${e.aws ? ", what it calls" : ""}, the templates that shape the body and the parameters mapped from the method request.`}</DialogDescription></DialogHeader>
         <form className="grid gap-6" noValidate onSubmit={(ev) => { ev.preventDefault(); submit(); }}>
+          {e.aws && (
+            <div className="grid gap-4" data-testid="edit-aws">
+              <h3 className="text-[15px] font-semibold text-bright">AWS service</h3>
+              <AwsTargetFields value={e.aws} onChange={(p) => set({ aws: { ...e.aws!, ...p } })} verb={e.aws.awsMethod || "GET"} resourcePath={resourcePath} maps={false} error={tried ? (problem ?? undefined) : undefined} />
+            </div>
+          )}
           <div className="grid gap-3">
             <div className="flex items-center gap-3"><Switch id="timeout-default" checked={e.defaultTimeout} onCheckedChange={(defaultTimeout) => set({ defaultTimeout })} data-testid="timeout-default" /><Label htmlFor="timeout-default">Default timeout ({DEFAULT_TIMEOUT / 1000} seconds)</Label></div>
             {!e.defaultTimeout && <Field label="Custom timeout" error={tried && problem?.startsWith("A custom timeout") ? problem : undefined} help="Milliseconds, from 50 to 29,000. A backend that is slower is answered with a 504.">{(id) => <div className="flex items-center gap-3"><Input id={id} value={e.timeout} onChange={(ev) => set({ timeout: ev.target.value })} inputMode="numeric" className="w-36 font-mono" data-testid="timeout-ms" /><span className="text-[13.5px] text-muted-foreground">ms</span></div>}</Field>}
@@ -70,15 +82,21 @@ export function IntegrationEditDialog({ api, resource, method, integration, onCl
                   <div key={p.id} className="grid items-center gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1.4fr)_auto]" data-testid="param-row">
                     <Select value={p.where} onValueChange={(w) => setParam(p.id, { where: w as Where })}><SelectTrigger className="w-full bg-card" aria-label="Where" data-testid="param-where"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="querystring">Query string</SelectItem><SelectItem value="path">Path</SelectItem><SelectItem value="header">Header</SelectItem></SelectContent></Select>
                     <Input value={p.name} onChange={(ev) => setParam(p.id, { name: ev.target.value })} placeholder="name" aria-label="Name" className="font-mono" autoComplete="off" spellCheck={false} data-testid="param-name" />
-                    <Input value={p.from} onChange={(ev) => setParam(p.id, { from: ev.target.value })} placeholder="method.request.querystring.page" aria-label="Mapped from" className="font-mono" autoComplete="off" spellCheck={false} data-testid="param-from" />
+                    <Input value={p.from} onChange={(ev) => setParam(p.id, { from: ev.target.value })} placeholder={FROM[p.where]} aria-label="Mapped from" className="font-mono" autoComplete="off" spellCheck={false} data-testid="param-from" />
                     <Button type="button" variant="ghost" size="icon" aria-label="Remove parameter" onClick={() => set({ params: e.params.filter((x) => x.id !== p.id) })}><XIcon /></Button>
                   </div>
                 ))}
-                <div><Button type="button" variant="outline" size="sm" className="bg-card" onClick={() => set({ params: [...e.params, { id: newId(), where: "querystring", name: "", from: "" }] })} data-testid="add-param"><PlusIcon /> Add parameter</Button></div>
+                {open.length > 0 && (
+                  <p className="text-[13px] leading-5 text-warn" data-testid="unfilled-paths">
+                    The path override&apos;s {open.map((n) => `{${n}}`).join(", ")} {open.length === 1 ? "has" : "have"} no path parameter: the braces are sent as they are.{" "}
+                    <Button type="button" variant="link" size="sm" className="h-auto p-0 text-[13px]" onClick={() => set({ params: [...e.params, ...open.map((n) => ({ id: newId(), where: "path" as const, name: n, from: placeholdersIn(resourcePath).includes(n) ? `method.request.path.${n}` : "" }))] })} data-testid="map-unfilled">Map {open.length === 1 ? "it" : "them"}</Button>
+                  </p>
+                )}
+                <div><Button type="button" variant="outline" size="sm" className="bg-card" onClick={() => set({ params: [...e.params, { id: newId(), where: e.aws?.awsBy === "path" ? "path" : "querystring", name: "", from: "" }] })} data-testid="add-param"><PlusIcon /> Add parameter</Button></div>
               </div>
             </>
           )}
-          {tried && problem && !problem.startsWith("A custom timeout") && <p className="text-[13px] text-bad" role="alert" data-testid="integration-problem">{problem}</p>}
+          {tried && problem && !/^(A custom timeout|Enter the action|Enter the path override|A path override)/.test(problem) && <p className="text-[13px] text-bad" role="alert" data-testid="integration-problem">{problem}</p>}
           {failed && <Alert tone="bad" title={`UpdateIntegration was refused${failed.code ? `: ${failed.code}` : ""}`} testId="integration-error">{failed.message}</Alert>}
           <DialogFooter>
             <Button type="button" variant="outline" className="bg-card" onClick={onClose}>Cancel</Button>

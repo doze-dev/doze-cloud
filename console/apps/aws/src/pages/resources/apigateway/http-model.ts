@@ -32,7 +32,8 @@ export function routeProblem(method: string, path: string, taken: readonly strin
   if (/\s/.test(path.trim())) return "A path has no spaces.";
   return taken.includes(key) ? `The API already has the route ${key}.` : null;
 }
-export const routeInput = (api: string, key: string, integration: string | null): Record<string, unknown> => ({ ApiId: api, routeKey: key, ...(integration ? { target: `integrations/${integration}` } : {}) });
+/** `twoWay`: a WebSocket route that sends its integration's answer back to the client (a route response selection expression of `$default`). */
+export const routeInput = (api: string, key: string, integration: string | null, twoWay = false): Record<string, unknown> => ({ ApiId: api, routeKey: key, ...(integration ? { target: `integrations/${integration}` } : {}), ...(twoWay ? { routeResponseSelectionExpression: "$default" } : {}) });
 
 /** One backend of the wizard: an integration, and the route that sends requests to it (the wizard makes one route for each integration). */
 export type Backend = { integration: IntegrationForm; method: string; path: string };

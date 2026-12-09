@@ -11,7 +11,8 @@ import { Field, FormPage, FormSection, FunctionPicker, RadioCards, RolePicker, R
 import { Emphasis } from "@doze/ui/components/app/emphasis";
 import { REST, runCalls, useFunctionSentence, useAuthorizers, useRefreshReads, useResources } from "./api";
 import { sdkShown } from "./calls";
-import { type IntegrationKind, type MethodForm, METHODS, SERVICES, emptyMethod, methodCalls, methodProblem, settingsSummary } from "./method-model";
+import { AwsTargetFields } from "./aws-target-fields";
+import { type IntegrationKind, type MethodForm, METHODS, awsVerb, emptyMethod, methodCalls, methodProblem, settingsSummary } from "./method-model";
 import { useWhere } from "./parts";
 import { list, methodsOf } from "./words";
 
@@ -33,9 +34,9 @@ export function MethodCreate({ api, apiName, resource, crumbs, onClose }: { api:
   const [error, setError] = useState<{ code: string; message: string; after: string | null } | null>(null);
   const [working, setWorking] = useState(false);
   const set = (patch: Partial<MethodForm>) => { if (patch.method !== undefined) setPicked(patch.method); setF((x) => ({ ...x, ...patch })); setError(null); };
-  const w = { api, resource: res?.id ?? "", region: where.region, account: where.account };
-  const calls = useMemo(() => methodCalls(f, w), [f, api, res?.id, where.region, where.account]); // eslint-disable-line react-hooks/exhaustive-deps
-  const problem = methodProblem(f, taken);
+  const w = { api, resource: res?.id ?? "", region: where.region, account: where.account, path: res?.path ?? "/" };
+  const calls = useMemo(() => methodCalls(f, w), [f, api, res?.id, res?.path, where.region, where.account]); // eslint-disable-line react-hooks/exhaustive-deps
+  const problem = methodProblem(f, taken, res?.path ?? "/");
   const submit = async () => {
     setTried(true);
     if (problem || working) return;
@@ -65,7 +66,7 @@ export function MethodCreate({ api, apiName, resource, crumbs, onClose }: { api:
       shown={sdkShown}
       refusal={error}
       callTitle="The calls this will make"
-      callNote={f.kind === "lambda" ? <>A Lambda integration always calls the function with <span className="font-mono">POST</span>, whatever the method type is. The proxy toggle chooses <span className="font-mono">AWS_PROXY</span> over <span className="font-mono">AWS</span>.</> : f.kind === "mock" ? <>A mock integration answers from API Gateway itself: the request template picks the status, the 200 responses carry the answer.</> : undefined}
+      callNote={f.kind === "lambda" ? <>A Lambda integration always calls the function with <span className="font-mono">POST</span>, whatever the method type is. The proxy toggle chooses <span className="font-mono">AWS_PROXY</span> over <span className="font-mono">AWS</span>.</> : f.kind === "mock" ? <>A mock integration answers from API Gateway itself: the request template picks the status, the 200 responses carry the answer.</> : f.kind === "aws" && f.awsBy === "path" ? <>A path override is sent as the request API Gateway would make to the service&apos;s endpoint: the <span className="font-mono">integrationHttpMethod</span> and the path, with each <span className="font-mono">{"{name}"}</span> filled from <span className="font-mono">integration.request.path.name</span>. PutMethod declares the method&apos;s path parameters those mappings read.</> : undefined}
       banner={error ? <Alert tone="bad" title={error.after ? `The method was made, but ${error.after} was refused.` : "The method wasn't created."} testId="create-refused">The service answered <span className="font-mono font-semibold text-bright">{error.code}</span>: “{error.message}”</Alert> : undefined}
       submitLabel="Create method"
       pending={working}
@@ -90,7 +91,7 @@ export function MethodCreate({ api, apiName, resource, crumbs, onClose }: { api:
             { value: "lambda", title: "Lambda function", body: "Run a Lambda function." },
             { value: "http", title: "HTTP", body: "Forward to an HTTP endpoint." },
             { value: "mock", title: "Mock", body: "Answer from API Gateway itself." },
-            { value: "aws", title: "AWS service", body: "Call an action of a service doze-cloud runs." },
+            { value: "aws", title: "AWS service", body: "Call a service doze-cloud runs: an action, or a path such as an S3 object." },
           ]} />
         </div>
         {(lambda || f.kind === "http") && (
@@ -124,17 +125,7 @@ export function MethodCreate({ api, apiName, resource, crumbs, onClose }: { api:
         )}
         {f.kind === "aws" && (
           <>
-            <Field label="AWS service">
-              {(id) => (
-                <Select value={f.service} onValueChange={(service) => set({ service })}>
-                  <SelectTrigger id={id} className="w-full bg-card font-mono" data-testid="method-service"><SelectValue /></SelectTrigger>
-                  <SelectContent>{SERVICES.map((s) => <SelectItem key={s} value={s} className="font-mono">{s}</SelectItem>)}</SelectContent>
-                </Select>
-              )}
-            </Field>
-            <Field label="Action" error={tried && f.action.trim() === "" ? "Enter the action to call." : undefined} help="An action of the service, such as SendMessage. The mapped request body is its input; a mapping template builds it.">
-              {(id) => <Input id={id} value={f.action} onChange={(e) => set({ action: e.target.value })} className="font-mono" autoComplete="off" spellCheck={false} data-testid="method-action" />}
-            </Field>
+            <AwsTargetFields value={f} onChange={(patch) => set(patch)} verb={awsVerb(f)} resourcePath={res?.path ?? "/"} maps error={tried ? (problem ?? undefined) : undefined} />
             <Field label="Execution role" optional>{(id) => <RolePicker id={id} by="name" value={f.role} onChange={(role) => set({ role })} />}</Field>
           </>
         )}

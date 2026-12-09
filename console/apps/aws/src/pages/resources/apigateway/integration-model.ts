@@ -1,8 +1,12 @@
 // A REST method's integration request, edited (apigateway__rest-integration-request): the timeout, the mapping templates, the parameters mapped from the
 // method request and what happens to a body no template matches. UpdateIntegration takes them as patches of the integration's own fields
-// (`/timeoutInMillis`, `/requestTemplates/<content type>`, `/requestParameters/integration.request.<where>.<name>`, `/passthroughBehavior`).
+// (`/timeoutInMillis`, `/requestTemplates/<content type>`, `/requestParameters/integration.request.<where>.<name>`, `/passthroughBehavior`), and
+// for an AWS service integration what it calls (`/uri`, `/httpMethod`): an action, or a path override such as S3's `path/<bucket>/{key}`.
 import type { Patch } from "./api";
+import type { AwsTargetValue } from "./aws-target-fields";
+import { cleanPath } from "./method-model";
 import type { Integration } from "./types";
+import { awsTarget, placeholders } from "./words";
 
 export const DEFAULT_TIMEOUT = 29_000;
 export const TIMEOUT_LEAST = 50;
@@ -12,7 +16,8 @@ export type Where = "querystring" | "path" | "header";
 
 export type TemplateRow = { id: number; type: string; text: string };
 export type ParamRow = { id: number; where: Where; name: string; from: string };
-export type IntegrationEdit = { defaultTimeout: boolean; timeout: string; passthrough: Passthrough; templates: TemplateRow[]; params: ParamRow[] };
+/** `aws`: what an AWS service integration (not a Lambda function) calls, with the region its URI names; `null` for any other integration. */
+export type IntegrationEdit = { defaultTimeout: boolean; timeout: string; passthrough: Passthrough; templates: TemplateRow[]; params: ParamRow[]; aws: (AwsTargetValue & { region: string }) | null };
 
 let next = 0;
 export const newId = (): number => ++next;
@@ -31,7 +36,21 @@ export function fromIntegration(i: Integration): IntegrationEdit {
     return where ? [{ id: newId(), where, name: key.slice(`${PREFIX}${where}.`.length), from }] : [];
   });
   const passthrough = (PASSTHROUGH as readonly string[]).includes(i.passthroughBehavior ?? "") ? (i.passthroughBehavior as Passthrough) : "WHEN_NO_MATCH";
-  return { defaultTimeout: timeout === DEFAULT_TIMEOUT, timeout: String(timeout), passthrough, templates: Object.entries(i.requestTemplates ?? {}).map(([type, text]) => ({ id: newId(), type, text })), params };
+  const t = i.type === "AWS" ? awsTarget(i.uri) : null;
+  const aws = t ? { region: t.region, service: t.service, awsBy: t.by, action: t.by === "action" ? t.target : "", path: t.by === "path" ? t.target : "", awsMethod: i.httpMethod ?? "POST", pathMaps: {} } : null;
+  return { defaultTimeout: timeout === DEFAULT_TIMEOUT, timeout: String(timeout), passthrough, templates: Object.entries(i.requestTemplates ?? {}).map(([type, text]) => ({ id: newId(), type, text })), params, aws };
+}
+
+/** The URI and verb an AWS service integration is left with: an action is called with POST, a path with its own verb. */
+export function awsCall(a: NonNullable<IntegrationEdit["aws"]>): { uri: string; httpMethod: string } {
+  return a.awsBy === "action" ? { uri: `arn:aws:apigateway:${a.region}:${a.service}:action/${a.action.trim()}`, httpMethod: "POST" } : { uri: `arn:aws:apigateway:${a.region}:${a.service}:path/${cleanPath(a.path)}`, httpMethod: a.awsMethod || "GET" };
+}
+
+/** The `{name}`s of a path override that no path parameter row fills. */
+export function unfilled(e: IntegrationEdit): string[] {
+  if (!e.aws || e.aws.awsBy !== "path") return [];
+  const mapped = new Set(e.params.filter((p) => p.where === "path" && p.from.trim() !== "").map((p) => p.name.trim()));
+  return placeholders(e.aws.path).filter((n) => !mapped.has(n));
 }
 
 /** What is wrong with the form; `null` when it can be saved. */
@@ -41,6 +60,9 @@ export function editProblem(e: IntegrationEdit, proxy: boolean): string | null {
     if (!/^\d+$/.test(e.timeout.trim()) || n < TIMEOUT_LEAST || n > DEFAULT_TIMEOUT) return `A custom timeout is ${TIMEOUT_LEAST} to ${DEFAULT_TIMEOUT.toLocaleString("en-US")} milliseconds.`;
   }
   if (proxy) return null;
+  if (e.aws?.awsBy === "action" && e.aws.action.trim() === "") return "Enter the action to call.";
+  if (e.aws?.awsBy === "path" && cleanPath(e.aws.path) === "") return "Enter the path override, such as market-uploads/{key}.";
+  if (e.aws?.awsBy === "path" && /\s/.test(cleanPath(e.aws.path))) return "A path override has no spaces.";
   const types = e.templates.map((t) => t.type.trim());
   if (types.some((t) => t === "")) return "Give each template its content type, such as application/json.";
   if (new Set(types).size !== types.length) return "Each content type has one template.";
@@ -69,6 +91,11 @@ export function integrationPatches(i: Integration, e: IntegrationEdit): Patch[] 
   const timeout = e.defaultTimeout ? DEFAULT_TIMEOUT : Number(e.timeout);
   if (timeout !== (i.timeoutInMillis ?? DEFAULT_TIMEOUT)) out.push({ op: "replace", path: "/timeoutInMillis", value: String(timeout) });
   if (!shapes(i)) return out;
+  if (e.aws) {
+    const c = awsCall(e.aws);
+    if (c.uri !== i.uri) out.push({ op: "replace", path: "/uri", value: c.uri });
+    if (c.httpMethod !== (i.httpMethod ?? "POST")) out.push({ op: "replace", path: "/httpMethod", value: c.httpMethod });
+  }
   if (e.passthrough !== (i.passthroughBehavior ?? "WHEN_NO_MATCH")) out.push({ op: "replace", path: "/passthroughBehavior", value: e.passthrough });
   out.push(...mapPatches("requestTemplates", i.requestTemplates ?? {}, Object.fromEntries(e.templates.map((t) => [t.type.trim(), t.text]))));
   // Only the keys of the three mapped places are the form's: any other key of requestParameters is left as it is.
