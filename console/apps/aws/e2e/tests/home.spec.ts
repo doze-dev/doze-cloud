@@ -25,7 +25,8 @@ test("Settings lists every service of the build, with its state and how much of 
     await expect(row.locator("td").nth(1)).toHaveText(s.name);
     await expect(row.locator("td").nth(2)).toHaveText(s.served ? "Served" : "Not served");
     await expect(row.locator("td").nth(4)).toHaveText(`${s.built.toLocaleString("en-US")} of ${s.total.toLocaleString("en-US")}`);
-    await expect(row.locator("td").nth(6)).toHaveText(s.apis.map((x) => x.sdk_id).join(", "));
+    await expect(row.locator("td").nth(5)).toHaveText(String(s.held));
+    await expect(row.locator("td").nth(7)).toHaveText(s.apis.map((x) => x.sdk_id).join(", "));
   }
   const served = list.filter((s) => s.served).length;
   await expect(page.getByTestId("services-counts")).toContainText(`${served} of ${list.length} are served in this run`);

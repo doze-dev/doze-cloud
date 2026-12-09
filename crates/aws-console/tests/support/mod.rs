@@ -64,6 +64,7 @@ pub(crate) fn facts() -> Facts {
         flags: Vec::new(),
         data: None,
         lab: aws_console::LabFacts::default(),
+        held: None,
         console_url: String::new(),
     }
 }

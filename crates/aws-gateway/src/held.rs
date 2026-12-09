@@ -20,6 +20,7 @@ use serde_json::Value;
 mod book;
 mod engine;
 mod fill;
+mod kept;
 mod notes;
 mod regex;
 mod synth;
@@ -28,6 +29,7 @@ mod verb;
 
 pub use book::Book;
 pub use engine::{Ask, answer, sample};
+pub use kept::Kept;
 pub use verb::{Kind, family, kind};
 
 use crate::pipeline::Entry;
@@ -93,7 +95,7 @@ pub(crate) fn gate(entry: &Entry, op: u32) -> Result<bool, ApiError> {
 
 /// The held book of a gateway, opened when first needed.
 #[derive(Debug)]
-pub(crate) struct Held {
+pub struct Held {
     dir: Option<PathBuf>,
     book: tokio::sync::Mutex<Option<Book>>,
     /// The operations already warned about this run.
@@ -101,7 +103,9 @@ pub(crate) struct Held {
 }
 
 impl Held {
-    pub(crate) fn new(dir: Option<PathBuf>) -> Self {
+    /// The held book in `dir` (`<data-dir>/held`), opened when first needed; in memory only without one.
+    #[must_use]
+    pub fn new(dir: Option<PathBuf>) -> Self {
         Self {
             dir,
             book: tokio::sync::Mutex::new(None),
@@ -194,6 +198,22 @@ impl Held {
         }
         let v = self.tags(entry, call).await?;
         Some(v.and_then(|v| tree(entry, call.op, &v)))
+    }
+
+    /// Every held resource, for a reader outside the gateway (the console). Opens the book only when it is on disk: reading it
+    /// makes nothing.
+    ///
+    /// # Errors
+    /// The book is on disk and could not be read.
+    pub async fn kept(&self) -> Result<Vec<Kept>, String> {
+        let mut guard = self.book.lock().await;
+        if guard.is_none() {
+            let Some(dir) = self.dir.as_ref().filter(|d| book::exists(d)) else {
+                return Ok(Vec::new());
+            };
+            *guard = Some(Book::open(dir).map_err(|e| e.to_string())?);
+        }
+        Ok(guard.as_ref().map(kept::all).unwrap_or_default())
     }
 
     fn open(&self) -> Result<Book, ApiError> {

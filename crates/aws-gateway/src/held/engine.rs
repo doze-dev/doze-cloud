@@ -222,6 +222,10 @@ fn keep(book: &mut Book, plan: &Plan<'_>, mut rec: Map<String, Value>, seed: &st
         .and_then(Value::as_str)
         .map_or_else(|| seed.to_owned(), str::to_owned);
     rec.insert(SEED.to_owned(), Value::String(seed.to_owned()));
+    rec.insert(
+        super::kept::MADE_BY.to_owned(),
+        Value::String(plan.name.to_owned()),
+    );
     let held = Held {
         fields: Value::Object(rec).to_string(),
         created_ms: created,
@@ -232,7 +236,7 @@ fn keep(book: &mut Book, plan: &Plan<'_>, mut rec: Map<String, Value>, seed: &st
 }
 
 /// The member a record keeps its own key under (not in any model: a name no AWS member has).
-const SEED: &str = "doze:key";
+pub(super) const SEED: &str = "doze:key";
 
 /// The resource the call names: by the ids in its input; the family's only resource when it names none.
 fn find(book: &Book, plan: &Plan<'_>) -> Option<(String, Held, Map<String, Value>)> {

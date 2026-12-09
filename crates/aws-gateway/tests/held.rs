@@ -53,7 +53,7 @@ impl Service for TagsBuilt {
 
 async fn start(dir: &std::path::Path) -> (aws_gateway::Running, SocketAddr) {
     let mut config = Config::new("127.0.0.1:0".parse().unwrap());
-    config.held_dir = Some(dir.to_path_buf());
+    config.held = Arc::new(aws_gateway::held::Held::new(Some(dir.to_path_buf())));
     let running = Gateway::new(config)
         .with(Arc::new(TagsBuilt))
         .bind()

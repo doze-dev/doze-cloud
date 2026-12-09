@@ -26,6 +26,7 @@ pub mod code;
 pub mod copy;
 pub mod deep;
 pub mod flows;
+pub mod held;
 pub mod home;
 pub mod lab;
 mod lab_body;
@@ -88,6 +89,7 @@ pub fn routes() -> Router<Shared> {
     Router::new()
         .route("/api/v1/about", get(about::about))
         .route("/api/v1/services", get(about::services))
+        .route("/api/v1/held", get(held::held))
         .route("/api/v1/calls", get(calls::calls))
         .route("/api/v1/tail/live", get(calls::tail))
         .route("/api/v1/calls/{seq}/copy", get(copy::copy))

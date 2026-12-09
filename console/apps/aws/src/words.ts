@@ -41,10 +41,10 @@ export const OUTCOMES: Record<Outcome, { label: string; tone: OutcomeTone }> = {
 };
 
 /** One sentence on why a call ended as it did. */
-export function outcomeSentence(call: Pick<CallRecord, "outcome" | "status" | "error_code">): string {
+export function outcomeSentence(call: Pick<CallRecord, "outcome" | "status" | "error_code"> & Partial<Pick<CallRecord, "held">>): string {
   switch (call.outcome) {
     case "ok":
-      return "Answered as asked.";
+      return call.held ? "Accepted and stored, not active: the operation is not built, so nothing runs what the call gave." : "Answered as asked.";
     case "denied":
       return "IAM refused it: the caller's policies do not allow this (--iam enforce).";
     case "not-built":
@@ -70,6 +70,12 @@ export function labSentence(lab: LabTag): string {
 }
 
 /** What the would-be-denied marker says: only `--iam soft` lets a refused call through. */
+/** A call to an operation doze-cloud does not build, accepted and stored, not active (`X-Doze-Held`). */
+export const HELD = {
+  short: "Accepted, not active",
+  sentence: "doze-cloud does not build this operation. The call was checked against AWS's model and answered as AWS would, and what it was given is stored, so a later Get, Describe or List finds it and a Delete removes it. Nothing acts on it.",
+};
+
 export const WOULD_BE_DENIED = {
   short: "Would be denied",
   sentence: "IAM is soft: the caller's policies refuse this call, and it was let through. Under --iam enforce it would be DENIED.",

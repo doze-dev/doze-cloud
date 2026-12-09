@@ -63,7 +63,7 @@ pub(crate) struct Shared {
     /// When the gateway started (for `/_doze/health`).
     started: std::time::Instant,
     /// What operations no service builds have been given ([`crate::held`]).
-    pub(crate) held: crate::held::Held,
+    pub(crate) held: std::sync::Arc<crate::held::Held>,
 }
 
 impl Shared {
@@ -78,7 +78,7 @@ impl Shared {
             .enumerate()
             .map(|(i, e)| (e.service.meta().shape_name, i))
             .collect();
-        let held = crate::held::Held::new(config.held_dir.clone());
+        let held = std::sync::Arc::clone(&config.held);
         Self {
             entries,
             by_signing_name,

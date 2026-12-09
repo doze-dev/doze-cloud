@@ -19,6 +19,8 @@ pub struct Call {
     pub status: u16,
     /// `--iam soft` would have refused it and let it through.
     pub would_be_denied: bool,
+    /// The operation is not built: the call was accepted and stored, not active.
+    pub held: bool,
     /// The service's name in a credential scope; empty when the request named no service of this build.
     pub signing_name: &'static str,
     /// The service's SDK id (`DynamoDB Streams`).

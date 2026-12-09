@@ -347,6 +347,7 @@ export function LivePage() {
               <p className="mb-3 flex flex-wrap gap-x-6 gap-y-1 text-[12px] text-muted-foreground" data-testid="wire-legend">
                 <span><b className="font-bold tracking-[0.04em] text-refused">REFUSED</b> AWS itself would refuse the request</span>
                 <span><b className="font-bold tracking-[0.04em] text-warn">WOULD BE DENIED</b> AWS would deny this identity; soft IAM let it through</span>
+                <span><b className="font-semibold text-cool">Accepted, not active</b> not built here: stored, and nothing runs it</span>
               </p>
               <Filters search={search} set={set} services={services} callers={callers} titles={titles} shown={kept.length} held={visible.length} labCalls={labCalls} />
               <DataTable

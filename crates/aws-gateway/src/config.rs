@@ -58,8 +58,9 @@ pub struct Config {
     /// it with an error of the service's own, or close the connection (the `fault` module). `None`, the default, costs a request one
     /// `Option` test.
     pub faults: Option<Arc<dyn crate::Faults>>,
-    /// Where the resources of held operations are kept ([`crate::held`]): `None`, the default, keeps them in memory.
-    pub held_dir: Option<std::path::PathBuf>,
+    /// Where the resources of held operations are kept ([`crate::held`]); the default keeps them in memory. Shared, so the console
+    /// can list them.
+    pub held: std::sync::Arc<crate::held::Held>,
 }
 
 impl Config {
@@ -82,7 +83,7 @@ impl Config {
             observer: None,
             would_deny: None,
             faults: None,
-            held_dir: None,
+            held: std::sync::Arc::new(crate::held::Held::new(None)),
         }
     }
 }
