@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CallPanel, Field, PlainConfirm, RuleHelp } from "../../../kit";
 import { HINT } from "../index-page";
 import { HTTP, useIntegrations, useRoutes, useWrite } from "./api";
-import { ApiChips, Caption } from "./parts";
+import { ApiChips, Caption, Slashed, Url } from "./parts";
 import { httpSections } from "./sections";
 import type { HttpApi, HttpIntegration, Route } from "./types";
 import { awsTarget, httpTarget, lambdaName, serviceWords } from "./words";
@@ -26,11 +26,11 @@ const awsWords = (i: HttpIntegration): string | null => {
 };
 const words = (i: HttpIntegration): string => lambdaName(i.integrationUri) ? `${lambdaName(i.integrationUri)} Lambda` : (awsWords(i) ?? (i.integrationUri ? (i.integrationType === "HTTP" ? `${i.integrationMethod ? `${i.integrationMethod} ` : ""}${i.integrationUri}` : i.integrationUri) : i.integrationType));
 const explain = (i: HttpIntegration): React.ReactNode =>
-  i.integrationType === "HTTP_PROXY" ? <>HTTP proxy to <span className="font-mono break-all">{i.integrationUri}</span>. A <span className="font-mono">{"{param}"}</span> placeholder is filled from the request path, and the request&apos;s method is used unless the integration names one.</> :
+  i.integrationType === "HTTP_PROXY" ? <>HTTP proxy to <Url text={i.integrationUri ?? ""} />. A <span className="font-mono">{"{param}"}</span> placeholder is filled from the request path, and the request&apos;s method is used unless the integration names one.</> :
   lambdaName(i.integrationUri) ? <>Lambda function <span className="font-mono">{lambdaName(i.integrationUri)}</span>, payload format {i.payloadFormatVersion ?? "2.0"}. API Gateway sends the request to it as an event and returns what it answers.</> :
-  i.integrationType === "HTTP" ? <>HTTP, mapped: a request template turns each message into a {i.integrationMethod ?? "POST"} to <span className="font-mono break-all">{i.integrationUri}</span>, and an integration response maps the answer.</> :
-  awsWords(i) ? <>AWS service: <span className="font-mono break-all">{awsWords(i)}</span>, called over doze-cloud&apos;s own bus.</> :
-  <>{i.integrationType}: <span className="font-mono break-all">{i.integrationUri}</span></>;
+  i.integrationType === "HTTP" ? <>HTTP, mapped: a request template turns each message into a {i.integrationMethod ?? "POST"} to <Url text={i.integrationUri ?? ""} />, and an integration response maps the answer.</> :
+  awsWords(i) ? <>AWS service: <Url text={awsWords(i) ?? ""} />, called over doze-cloud&apos;s own bus.</> :
+  <>{i.integrationType}: <Url text={i.integrationUri ?? ""} /></>;
 
 export function HttpIntegrations({ id, api, selected, integration }: { id: string; api: HttpApi; selected: string | undefined; /** The integration whose details are shown (a WebSocket API's). */ integration?: string }) {
   const navigate = useNavigate();
@@ -63,7 +63,7 @@ export function HttpIntegrations({ id, api, selected, integration }: { id: strin
   const intColumns: DataColumn<HttpIntegration>[] = [
     { id: "id", header: "Integration ID", size: 170, accessorFn: (i) => i.integrationId, meta: { mono: true }, cell: (c) => <span className="font-mono text-[13px]">{c.row.original.integrationId}</span> },
     { id: "type", header: "Integration type", size: 190, accessorFn: (i) => i.integrationType, cell: (c) => <span className="font-mono text-[13px]">{c.row.original.integrationType}</span> },
-    { id: "uri", header: "Integration URI", min: 240, accessorFn: (i) => i.integrationUri ?? "", cell: (c) => <span className="font-mono text-[13px]">{lambdaName(c.row.original.integrationUri) ? `function:${lambdaName(c.row.original.integrationUri)}` : (awsWords(c.row.original) ?? httpTarget(c.row.original.integrationType, c.row.original.integrationUri))}</span> },
+    { id: "uri", header: "Integration URI", min: 240, accessorFn: (i) => i.integrationUri ?? "", cell: (c) => <span className="font-mono text-[13px] break-words"><Slashed text={lambdaName(c.row.original.integrationUri) ? `function:${lambdaName(c.row.original.integrationUri)}` : (awsWords(c.row.original) ?? httpTarget(c.row.original.integrationType, c.row.original.integrationUri))} /></span> },
     { id: "delete", header: "", size: 72, enableSorting: false, cell: (c) => <Button variant="ghost" size="icon" aria-label={`Delete integration ${c.row.original.integrationId}`} onClick={() => setDeleting(c.row.original)} data-testid={`delete-${c.row.original.integrationId}`}><Trash2Icon /></Button> },
   ];
   if (ints.length === 0) {
@@ -91,7 +91,7 @@ export function HttpIntegrations({ id, api, selected, integration }: { id: strin
                   {(fid) => (
                     <Select value={pick} onValueChange={(v) => { setPicked({ route: chosen.routeId, value: v }); attach.reset(); }}>
                       <SelectTrigger id={fid} className="w-full bg-card font-mono" data-testid="attach-pick"><SelectValue placeholder="Choose an integration" /></SelectTrigger>
-                      <SelectContent>{options.map((i) => <SelectItem key={i.integrationId} value={i.integrationId} className="font-mono">{lambdaName(i.integrationUri) ? `${lambdaName(i.integrationUri)} (${i.integrationId})` : `${words(i)} (${i.integrationId})`}</SelectItem>)}</SelectContent>
+                      <SelectContent>{options.map((i) => <SelectItem key={i.integrationId} value={i.integrationId} className="font-mono break-words"><span className="min-w-0"><Slashed text={lambdaName(i.integrationUri) ? `${lambdaName(i.integrationUri)} (${i.integrationId})` : `${words(i)} (${i.integrationId})`} /></span></SelectItem>)}</SelectContent>
                     </Select>
                   )}
                 </Field>

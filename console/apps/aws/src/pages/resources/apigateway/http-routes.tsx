@@ -14,7 +14,7 @@ import { HINT } from "../index-page";
 import { HTTP, useHttpAuthorizers, useHttpStages, useIntegrations, useRoutes, useWrite } from "./api";
 import { sampleOf } from "./http-model";
 import { httpSections } from "./sections";
-import { ApiChips, ApiLink, Caption, Mono, Rows, Said } from "./parts";
+import { ApiChips, ApiLink, Caption, Mono, Rows, Said, Slashed } from "./parts";
 import type { HttpApi, HttpIntegration, Route } from "./types";
 import { authorizationWords, httpTarget, lambdaName, routesSentence } from "./words";
 
@@ -69,7 +69,7 @@ export function HttpRoutes({ id, api, calls, selected }: { id: string; api: Http
         <Rows rows={[
           { label: "Route key", value: <Mono>{chosen.routeKey}</Mono> },
           { label: "Route ID", value: <Mono>{chosen.routeId}</Mono> },
-          { label: "Integration", value: byId(chosen.target) ? <><span className="font-medium">{name(chosen)}</span> <span className="text-muted-foreground">({byId(chosen.target)!.integrationType}{websocket ? <>, <ApiLink kind="apis" id={id} search={{ tab: "integrations", key: chosen.routeId, int: byId(chosen.target)!.integrationId }} testId="route-integration-link">details</ApiLink></> : null}, <ApiLink kind="apis" id={id} search={{ tab: "integrations", key: chosen.routeId }}>change</ApiLink>)</span></> : <>No integration is attached to this route. Attach one on the <ApiLink kind="apis" id={id} search={{ tab: "integrations", key: chosen.routeId }} testId="attach-link">Integrations</ApiLink> page.</> },
+          { label: "Integration", value: byId(chosen.target) ? <><span className="font-medium break-words"><Slashed text={name(chosen) ?? ""} /></span> <span className="text-muted-foreground">({byId(chosen.target)!.integrationType}{websocket ? <>, <ApiLink kind="apis" id={id} search={{ tab: "integrations", key: chosen.routeId, int: byId(chosen.target)!.integrationId }} testId="route-integration-link">details</ApiLink></> : null}, <ApiLink kind="apis" id={id} search={{ tab: "integrations", key: chosen.routeId }}>change</ApiLink>)</span></> : <>No integration is attached to this route. Attach one on the <ApiLink kind="apis" id={id} search={{ tab: "integrations", key: chosen.routeId }} testId="attach-link">Integrations</ApiLink> page.</> },
           ...(websocket ? [{ label: "Answer to the client", value: chosen.routeResponseSelectionExpression ? <span data-testid="route-two-way">Sent back: the integration&apos;s answer, after its integration response, goes to the client. Route response selection expression: <span className="font-mono text-[13px] whitespace-nowrap">{chosen.routeResponseSelectionExpression}</span>.</span> : <span data-testid="route-one-way">Not sent: the route is one-way, and the integration runs without an answer to the client.</span> }] : []),
           { label: "Authorization type", value: auth === "NONE" ? <>NONE: no authorizer, the route is open.</> : <>{auth}: {authorizationWords(auth)}{authorizer ? <> <span className="font-mono">{authorizer.name}</span></> : null}</> },
         ]} />

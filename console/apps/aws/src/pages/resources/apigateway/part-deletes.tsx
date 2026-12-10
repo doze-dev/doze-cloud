@@ -6,6 +6,7 @@ import { Callout } from "@doze/ui/components/app/callout";
 import { TypedConfirm } from "@doze/ui/components/app/typed-confirm";
 import type { Kind } from "../../../kit";
 import { HTTP, REST, useWrite } from "./api";
+import { Url } from "./parts";
 import { deploymentBlocker, methodImpact, plansListing, resourceImpact, stagesServing } from "./delete-model";
 import type { Deployment, HttpDeployment, HttpStage, RestMethod, RestResource, Stage, UsagePlan } from "./types";
 import { list, when } from "./words";
@@ -44,7 +45,7 @@ export function RestStageDelete({ api, apiName, stage, url, plans, ...rest }: Sh
   const listed = plansListing(plans, api, stage.stageName);
   return (
     <PartDelete {...rest} kind={REST} operation="DeleteStage" input={{ restApiId: api, stageName: stage.stageName }} title="Delete stage?" word={stage.stageName} noun="stage name" testId="stage-delete"
-      description={<>Delete the stage <b className={mono}>{stage.stageName}</b> of <b className={mono}>{apiName}</b>? Its invoke URL <span className="font-mono break-all">{url}</span> stops answering.</>}>
+      description={<>Delete the stage <b className={mono}>{stage.stageName}</b> of <b className={mono}>{apiName}</b>? Its invoke URL <Url text={url} /> stops answering.</>}>
       <div className="grid gap-3 text-[13.5px] leading-[21px]">
         <p data-testid="stage-delete-stays">{stage.deploymentId ? <>The deployment <span className="font-mono">{stage.deploymentId}</span> stays in the deployment history, and a new stage can point at it.</> : "The stage has no deployment."}</p>
         {listed.length > 0 && <p data-testid="stage-delete-plans">The usage {listed.length === 1 ? "plan" : "plans"} <b className={mono}>{list(listed)}</b> {listed.length === 1 ? "lists" : "list"} <span className="font-mono">{apiName}:{stage.stageName}</span> and keep{listed.length === 1 ? "s" : ""} listing it: DeleteStage does not touch a plan.</p>}
@@ -90,7 +91,7 @@ export function MethodDelete({ api, resource, method, ...rest }: Shared & { api:
 export function HttpStageDelete({ api, apiName, stage, url, ...rest }: Shared & { api: string; apiName: string; stage: HttpStage; url: string }) {
   return (
     <PartDelete {...rest} kind={HTTP} operation="DeleteStage" input={{ ApiId: api, StageName: stage.stageName }} title="Delete stage?" word={stage.stageName} noun="stage name" testId="stage-delete"
-      description={<>Delete the stage <b className={mono}>{stage.stageName}</b> of <b className={mono}>{apiName}</b>? Its invoke URL <span className="font-mono break-all">{url}</span> stops answering.</>}>
+      description={<>Delete the stage <b className={mono}>{stage.stageName}</b> of <b className={mono}>{apiName}</b>? Its invoke URL <Url text={url} /> stops answering.</>}>
       <p className="text-[13.5px] leading-[21px]" data-testid="stage-delete-stays">{stage.deploymentId ? <>The deployment <span className="font-mono">{stage.deploymentId}</span> stays in the deployment history.</> : "The stage has no deployment."}</p>
     </PartDelete>
   );

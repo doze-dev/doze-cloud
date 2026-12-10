@@ -15,7 +15,7 @@ import { RecentCalls, RuleHelp } from "../../../kit";
 import { HINT } from "../index-page";
 import { useDeployments, useRestPlans, useStages } from "./api";
 import { RestDeploymentDelete, RestStageDelete } from "./part-deletes";
-import { ApiChips, ApiLink, Card, Dim, Mono, Rows, Said, useWhere } from "./parts";
+import { ApiChips, ApiLink, Card, Dim, Mono, Rows, Said, useWhere, Url } from "./parts";
 import { REST_SECTIONS } from "./sections";
 import { type EditKind, StageEdit } from "./stage-edit";
 import { DEFAULT_BURST, DEFAULT_RATE, detailsOf, levelWords, loggingOf } from "./stage-model";
@@ -76,7 +76,7 @@ export function RestStages({ id, name, stage: asked, calls, region }: { id: stri
           <Card title="Stage details" action={<div className="flex flex-wrap gap-2">{edit("details", "Edit stage details")}<Button variant="outline" size="sm" className="bg-card text-bad hover:text-bad" onClick={() => setDropStage(true)} data-testid="delete-stage"><Trash2Icon /> Delete</Button></div>} testId="stage-details">
             <Rows rows={[
               { label: "Stage name", value: <Mono>{stage.stageName}</Mono> },
-              { label: "Invoke URL", value: <Mono>{urls.aws}</Mono>, note: <>Also at <span className="font-mono break-all">{urls.local}</span></> },
+              { label: "Invoke URL", value: <Mono>{urls.aws}</Mono>, note: <>Also at <Url text={urls.local} /></> },
               { label: "Active deployment", value: active ? <>{when(active.createdDate)} <span className="font-mono text-[13px] text-muted-foreground">{active.id}</span></> : <Dim>None</Dim> },
               { label: "Stage description", value: stage.description || <Dim /> },
               { label: "Provision API cache", value: onOff(d.cache), note: "Stored, not applied locally." },

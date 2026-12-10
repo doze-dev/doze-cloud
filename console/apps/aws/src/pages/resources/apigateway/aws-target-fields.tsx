@@ -59,7 +59,7 @@ export function AwsTargetFields({ value: v, onChange, verb, resourcePath, maps, 
               <div className="grid items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
                 {names.map((n) => (
                   <div key={n} className="contents" data-testid="aws-path-map">
-                    <span className="font-mono text-[13px] break-all text-bright">integration.request.path.{n}</span>
+                    <span className="font-mono text-[13px] break-words text-bright">integration.request.path.{n}</span>
                     <Input value={pathSource(v, n, resourcePath)} onChange={(e) => onChange({ pathMaps: { ...v.pathMaps, [n]: e.target.value } })} placeholder={`method.request.path.${n}`} aria-label={`{${n}} is mapped from`} className="font-mono" autoComplete="off" spellCheck={false} data-testid={`aws-path-from-${n}`} />
                   </div>
                 ))}

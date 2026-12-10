@@ -13,7 +13,7 @@ import { Field, FormPage, FormSection, RadioCards, RuleHelp, useServiceCrumbs } 
 import { HTTP, useHttpApis, useRefreshReads, useRestApis, useRoutes } from "./api";
 import { type Backend, type Wizard, emptyBackend, emptyWizard, keyOfBackend, pathOf, routeKeysWords, wizardCalls, wizardProblem } from "./http-model";
 import { IntegrationFields, RouteFields } from "./http-wizard-parts";
-import { useWhere } from "./parts";
+import { useWhere, Url } from "./parts";
 import { callKindOp } from "../../../kit";
 import { haveApis, invokeUrls } from "./words";
 import { sdkShown } from "./calls";
@@ -141,7 +141,7 @@ export function HttpWizard() {
             </div>
           </FormSection>
           <FormSection title="What a stage does" testId="section-stage-help">
-            <RuleHelp>The <span className="font-mono">$default</span> stage is served from the base of the API&apos;s URL, with no stage name in the path. This API will answer at <span className="font-mono break-all">{urls.aws}{path}</span>.</RuleHelp>
+            <RuleHelp>The <span className="font-mono">$default</span> stage is served from the base of the API&apos;s URL, with no stage name in the path. This API will answer at <Url text={`${urls.aws}${path}`} />.</RuleHelp>
             <RuleHelp>With automatic deployment on, a change to a route, integration or authorizer is released for you. With it off, you publish with a deployment. Through the API itself, a new stage starts with it off.</RuleHelp>
           </FormSection>
         </>
@@ -150,7 +150,7 @@ export function HttpWizard() {
         <FormSection title="Summary" testId="section-summary">
           <div className="grid gap-4">
             {section("API name", 0, [["Name", <span key="n" className="font-mono">{w.name}</span>], ["Protocol", "HTTP"], ["IP address type", w.ip === "ipv4" ? "IPv4" : "Dualstack"]])}
-            {w.backends.map((b, i) => section(w.backends.length > 1 ? `Integration ${i + 1}` : "Integration", 0, [["Type", b.integration.kind === "lambda" ? "Lambda function" : "HTTP URI"], ...(b.integration.kind === "lambda" ? ([["Function", <span key="f" className="font-mono">{b.integration.fn}</span>], ["Payload format version", b.integration.version]] as [string, React.ReactNode][]) : ([["Endpoint URL", <span key="u" className="font-mono break-all">{b.integration.url}</span>]] as [string, React.ReactNode][]))], i))}
+            {w.backends.map((b, i) => section(w.backends.length > 1 ? `Integration ${i + 1}` : "Integration", 0, [["Type", b.integration.kind === "lambda" ? "Lambda function" : "HTTP URI"], ...(b.integration.kind === "lambda" ? ([["Function", <span key="f" className="font-mono">{b.integration.fn}</span>], ["Payload format version", b.integration.version]] as [string, React.ReactNode][]) : ([["Endpoint URL", <Url key="u" text={b.integration.url} />]] as [string, React.ReactNode][]))], i))}
             {w.backends.map((b, i) => section(w.backends.length > 1 ? `Route ${i + 1}` : "Route", 1, [["Route", <span key="r" className="font-mono">{keyOfBackend(b)}</span>], ["Integration", b.integration.kind === "lambda" ? b.integration.fn : "HTTP endpoint"]], i))}
             {section("Stage", 2, [["Stage name", <span key="s" className="font-mono">{w.stage}</span>], ["Automatic deployments", w.auto ? "On" : "Off"]])}
           </div>

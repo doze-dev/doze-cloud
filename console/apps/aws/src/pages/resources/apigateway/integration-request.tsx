@@ -7,7 +7,7 @@ import { Button } from "@doze/ui/components/ui/button";
 import { CodeBlock } from "@doze/ui/components/app/code-block";
 import { RuleHelp } from "../../../kit";
 import { IntegrationEditDialog } from "./integration-edit";
-import { Card, Dim, Mono, Rows } from "./parts";
+import { Card, Dim, Mono, Rows, Slashed } from "./parts";
 import type { RestMethod } from "./types";
 import { awsTarget, integrationKind, placeholders, serviceWords } from "./words";
 
@@ -21,7 +21,7 @@ const PASS: Record<string, string> = { WHEN_NO_MATCH: "When no template matches 
 
 /** A path override with each `{name}` marked, so the placeholders read as what is filled in. */
 function PathOverride({ path }: { path: string }) {
-  return <span className="font-mono text-[13px] break-all" data-testid="aws-path-shown">/{path.split(/(\{[^}]+\})/).map((part, n) => (/^\{[^}]+\}$/.test(part) ? <span key={n} className="rounded-sm bg-muted px-0.5 font-medium text-bright">{part}</span> : part))}</span>;
+  return <span className="font-mono text-[13px] break-words" data-testid="aws-path-shown">/{path.split(/(\{[^}]+\})/).map((part, n) => (/^\{[^}]+\}$/.test(part) ? <span key={n} className="rounded-sm bg-muted px-0.5 font-medium text-bright">{part}</span> : <Slashed key={n} text={part} />))}</span>;
 }
 
 export function IntegrationRequest({ api, resource, resourcePath = "/", method: m }: { api: string; resource: string; resourcePath?: string; method: RestMethod }) {
@@ -33,7 +33,7 @@ export function IntegrationRequest({ api, resource, resourcePath = "/", method: 
   const timeout = i.timeoutInMillis ?? 29000;
   const columns: DataColumn<Mapped>[] = [
     { id: "name", header: "Name", min: 200, accessorFn: (p) => p.name, cell: (c) => <span className="font-mono font-medium text-bright">{c.row.original.name}</span> },
-    { id: "from", header: "Mapped from", size: 380, accessorFn: (p) => p.from, cell: (c) => <span className="font-mono text-[13px] break-all">{c.row.original.from}</span> },
+    { id: "from", header: "Mapped from", size: 380, accessorFn: (p) => p.from, cell: (c) => <span className="font-mono text-[13px] break-words">{c.row.original.from}</span> },
     { id: "caching", header: "Caching", size: 160, accessorFn: (p) => (p.caching ? "Yes" : "No") },
   ];
   const queries = mapped(m, "querystring");

@@ -1,5 +1,6 @@
 // What the API Gateway pages share: a sentence with its names in bold, the chip navigation of the boards (`ACCOUNT  APIs  Usage plans`,
 // `MARKET-PUBLIC  Resources  Stages  Authorizers`), a section's heading, the details card, and where the console is.
+import { Fragment } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChartNoAxesColumnIcon, Share2Icon } from "lucide-react";
 import { Emphasis } from "@doze/ui/components/app/emphasis";
@@ -112,8 +113,16 @@ export function Card({ title, sub, action, children, className, testId }: { titl
   );
 }
 
-/** A value that is an address, a name or an ARN: monospace, wrapping where it must. */
-export const Mono = ({ children }: { children: React.ReactNode }) => <span className="font-mono text-[13px] break-all">{children}</span>;
+/** A URL, a path or an ARN with a place to break after each `/`: it wraps between its parts, never inside one, unless a part alone is wider than
+ * the line. It is copied whole (a break is a `<wbr>`). */
+export function Slashed({ text }: { text: string }) {
+  const parts = text.split(/(?<=\/)/);
+  return <>{parts.map((p, i) => <Fragment key={i}>{p}{i < parts.length - 1 ? <wbr /> : null}</Fragment>)}</>;
+}
+/** A URL, a path or an ARN in running text: monospace, wrapping only after a `/`. */
+export const Url = ({ text, className }: { text: string; className?: string }) => <span className={cn("font-mono break-words", className)}><Slashed text={text} /></span>;
+/** A value that is an address, a name or an ARN: monospace, wrapping after a `/` (text), or where it must. */
+export const Mono = ({ children }: { children: React.ReactNode }) => <span className="font-mono text-[13px] break-words">{typeof children === "string" ? <Slashed text={children} /> : children}</span>;
 export const Dim = ({ children = "–" }: { children?: React.ReactNode }) => <span className="text-muted-foreground">{children}</span>;
 
 /** The chips between the sections of one API (`MARKET-PUBLIC  Resources  Stages  Authorizers`): each a `?tab=` of the API's page. */
