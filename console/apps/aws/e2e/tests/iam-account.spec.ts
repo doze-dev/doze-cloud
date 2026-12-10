@@ -35,7 +35,8 @@ test("a delegation request goes from its link to finalized through its page", as
   // The link a provider hands out opens the request's page in the console.
   await page.goto(made.ConsoleDeepLink);
   await expect(page).toHaveURL(`${server.console}/resources/iam/delegation-requests/${id}`);
-  await expect(page.locator("h1").first()).toHaveText(id);
+  await expect(page.locator("h1").first()).toHaveText("Read the reports bucket");
+  await expect(page.getByTestId("detail-id")).toHaveText(id);
   await expect(page.getByTestId("detail-state")).toHaveAttribute("data-state", "UNASSIGNED");
   await expect(page.getByTestId("detail-summary")).toContainText("asks for temporary access");
   await expect(page.getByTestId("fact-owner")).toHaveText("Nobody yet");

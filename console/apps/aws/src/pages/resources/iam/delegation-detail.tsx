@@ -3,6 +3,7 @@
 // over the page (delegation-action.tsx).
 import { useState } from "react";
 import { type DataColumn, DataTable } from "@doze/ui/components/app/data-table";
+import { CopyButton } from "@doze/ui/components/app/copy-button";
 import { RefreshControl } from "@doze/ui/components/app/refresh-control";
 import { Stepper } from "@doze/ui/components/app/stepper";
 import { Button } from "@doze/ui/components/ui/button";
@@ -77,7 +78,9 @@ function DelegationView({ d, updatedAt, fetching, refresh }: { d: ResourceDetail
     <>
       <ResourcePage
         detail={shown}
-        meta={r?.CreateDate ? `Asked by account ${r.RequestorId ?? "unknown"} on ${utc(r.CreateDate)}.` : undefined}
+        title={r?.Description?.trim() || "Delegation request"}
+        mono={false}
+        meta={<HeadingMeta id={d.name} asked={r?.CreateDate ? `Asked by account ${r.RequestorId ?? "unknown"} on ${utc(r.CreateDate)}.` : undefined} />}
         refresh={<RefreshControl updatedAt={updatedAt} fetching={fetching} onRefresh={again} interval={false} />}
         after={actions.map((a, i) => (
           <Button key={a.id} type="button" variant={i === 0 ? "default" : "outline"} className={cn(i > 0 && "bg-card", a.danger && "border-bad/40 text-bad hover:bg-bad/10 hover:text-bad")} onClick={() => setDoing(a)} data-testid={`act-${a.id}`}>
@@ -92,7 +95,7 @@ function DelegationView({ d, updatedAt, fetching, refresh }: { d: ResourceDetail
                 <div data-testid="detail-state" data-state={state}><Stepper steps={stepsOf(r).steps} current={stepsOf(r).current} className="overflow-x-auto pb-1" /></div>
               </Card>
               <Summary columns={2} className="mb-0" facts={[
-                { label: "Request ID", value: <span className="font-mono">{r.DelegationRequestId}</span>, testId: "fact-id" },
+                { label: "Request ID", value: <IdValue id={r.DelegationRequestId} />, testId: "fact-id" },
                 { label: "Requestor", value: <span className="font-mono">{r.RequestorId ?? "–"}</span>, testId: "fact-requestor" },
                 { label: "Owner account", value: r.OwnerAccountId ? <span className="font-mono">{r.OwnerAccountId}</span> : <span className="text-muted-foreground">Any account that takes it</span>, testId: "fact-owner-account" },
                 { label: "Owner", value: arnOr(r.OwnerId, <span className="text-muted-foreground">Nobody yet</span>), testId: "fact-owner" },
@@ -116,5 +119,26 @@ function DelegationView({ d, updatedAt, fetching, refresh }: { d: ResourceDetail
       <div className="mt-12"><RecentCalls calls={d.calls} noun="request" title="Recent calls" /></div>
       {r && <DelegationAction action={doing} d={r} onOpenChange={(o) => !o && setDoing(null)} />}
     </>
+  );
+}
+
+/** Under the request's description: its ID, whole and copyable (it never wraps mid-ID; a narrow page cuts it with the whole in a
+ * tooltip), then who asked and when. */
+function HeadingMeta({ id, asked }: { id: string; asked?: string }) {
+  return (
+    <span className="grid gap-1">
+      <IdValue id={id} testId="detail-id" />
+      {asked && <span>{asked}</span>}
+    </span>
+  );
+}
+
+/** A request ID on one line: cut with an ellipsis when there is no room, the whole of it in the tooltip and the copy button. */
+function IdValue({ id, testId }: { id: string; testId?: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <span className="min-w-0 truncate font-mono" title={id} data-testid={testId}>{id}</span>
+      <CopyButton text={id} what="Request ID" iconOnly variant="ghost" size="icon-sm" className="shrink-0" />
+    </span>
   );
 }

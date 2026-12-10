@@ -1,1 +1,0 @@
-export{t as SharingCreate}from"./detail-D_zlCfLe.js";

@@ -37,12 +37,14 @@ export function DelegationsList() {
     void list.refetch();
     refreshAll();
   };
+  // At 1024 px every column gives up width down to its min and Description, which takes the rest, keeps 160: the table fits its box and
+  // never scrolls sideways. A cut cell has its whole value in its tooltip.
   const columns: DataColumn<Delegation>[] = [
-    { id: "id", header: "Request ID", size: 330, min: 220, accessorFn: (r) => r.DelegationRequestId, cell: (c) => <To kind="delegation-requests" name={c.row.original.DelegationRequestId} /> },
-    { id: "state", header: "State", size: 170, accessorFn: (r) => stateLabel(r.State), cell: (c) => <StateDot state={c.row.original.State} /> },
-    { id: "requestor", header: "Requestor", size: 150, accessorFn: (r) => r.RequestorId ?? "", cell: (c) => <span className="font-mono text-[13px]">{c.row.original.RequestorId ?? "–"}</span> },
-    { id: "description", header: "Description", size: 320, accessorFn: (r) => r.Description ?? "", cell: (c) => <span className="line-clamp-2">{c.row.original.Description}</span> },
-    { id: "created", header: "Created", size: 190, accessorFn: (r) => r.CreateDate ?? 0, cell: (c) => (c.row.original.CreateDate ? dateTimeUtc(c.row.original.CreateDate * 1000) : "–") },
+    { id: "id", header: "Request ID", size: 330, min: 170, accessorFn: (r) => r.DelegationRequestId, cell: (c) => <To kind="delegation-requests" name={c.row.original.DelegationRequestId} /> },
+    { id: "state", header: "State", size: 170, min: 150, accessorFn: (r) => stateLabel(r.State), cell: (c) => <StateDot state={c.row.original.State} /> },
+    { id: "requestor", header: "Requestor", size: 150, min: 125, accessorFn: (r) => r.RequestorId ?? "", cell: (c) => <span className="font-mono text-[13px]">{c.row.original.RequestorId ?? "–"}</span> },
+    { id: "description", header: "Description", min: 160, accessorFn: (r) => r.Description ?? "" },
+    { id: "created", header: "Created", size: 190, min: 160, accessorFn: (r) => r.CreateDate ?? 0, cell: (c) => (c.row.original.CreateDate ? dateTimeUtc(c.row.original.CreateDate * 1000) : "–") },
   ];
   return (
     <>

@@ -110,6 +110,7 @@ function SwitchDialog({ to, onOpenChange }: { to: "on" | "off" | null; onOpenCha
       request={to ? { service: "iam", operation, input: {} } : null}
       onSave={() => void run()}
       saveLabel={to === "off" ? "Disable" : "Enable"}
+      destructive={to === "off"}
       pending={pending}
       error={failed}
       testId="outbound-switch"

@@ -62,6 +62,7 @@ export function DelegationAction({ action, d, onOpenChange }: { action: Action |
       request={action ? { service: "iam", operation: action.operation, input } : null}
       onSave={() => void run()}
       saveLabel={action?.label ?? "Save"}
+      destructive={action?.danger === true}
       pending={pending}
       error={failed}
       testId="delegation-action"
