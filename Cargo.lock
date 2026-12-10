@@ -54,15 +54,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "aho-corasick"
-version = "1.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba"
-dependencies = [
- "memchr",
-]
-
-[[package]]
 name = "anstream"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -344,11 +335,11 @@ dependencies = [
  "axum",
  "doze-hostguard",
  "doze-runtime",
- "flate2",
  "futures-util",
  "http-body-util",
  "hyper",
  "hyper-util",
+ "ruzstd",
  "serde",
  "serde_json",
  "tempfile",
@@ -479,11 +470,13 @@ dependencies = [
  "aws-wire",
  "bytes",
  "doze-runtime",
+ "doze-store",
  "flate2",
  "http",
  "http-body-util",
  "hyper",
  "hyper-util",
+ "serde",
  "serde_json",
  "tokio",
  "tokio-util",
@@ -507,6 +500,7 @@ dependencies = [
  "aws-wire",
  "doze-runtime",
  "doze-store",
+ "getrandom 0.4.3",
  "hmac",
  "md-5",
  "p256",
@@ -753,6 +747,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "aws-model-ses"
+version = "0.0.0"
+dependencies = [
+ "aws-schema",
+]
+
+[[package]]
+name = "aws-model-sesv2"
+version = "0.0.0"
+dependencies = [
+ "aws-schema",
+]
+
+[[package]]
 name = "aws-model-sfn"
 version = "0.0.0"
 dependencies = [
@@ -792,18 +800,23 @@ name = "aws-modelcheck"
 version = "0.0.0"
 dependencies = [
  "aws-model-api-gateway",
+ "aws-model-apigatewaymanagementapi",
  "aws-model-apigatewayv2",
  "aws-model-cloudformation",
  "aws-model-cloudwatch",
  "aws-model-cloudwatch-logs",
  "aws-model-dynamodb",
+ "aws-model-dynamodb-streams",
  "aws-model-eventbridge",
  "aws-model-iam",
  "aws-model-kinesis",
  "aws-model-kms",
  "aws-model-lambda",
  "aws-model-s3",
+ "aws-model-scheduler",
  "aws-model-secrets-manager",
+ "aws-model-ses",
+ "aws-model-sesv2",
  "aws-model-sfn",
  "aws-model-sns",
  "aws-model-sqs",
@@ -891,6 +904,7 @@ name = "aws-schema"
 version = "0.0.0"
 dependencies = [
  "regex-lite",
+ "ruzstd",
 ]
 
 [[package]]
@@ -916,6 +930,30 @@ dependencies = [
  "aws-wire",
  "doze-runtime",
  "doze-store",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "aws-ses"
+version = "0.0.0"
+dependencies = [
+ "aws-core",
+ "aws-model-ses",
+ "aws-model-sesv2",
+ "aws-peers",
+ "aws-schema",
+ "aws-sns",
+ "aws-sqs",
+ "aws-testkit",
+ "aws-webhook",
+ "aws-wire",
+ "bytes",
+ "doze-runtime",
+ "doze-store",
+ "mail-parser",
  "serde",
  "serde_json",
  "tokio",
@@ -1306,6 +1344,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4ff2a8126fff0f8c839080d619675a585e61720bb12d2baceae45769fd66f155"
 dependencies = [
  "find-msvc-tools",
+ "jobserver",
+ "libc",
  "shlex",
 ]
 
@@ -1393,6 +1433,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "zstd",
 ]
 
 [[package]]
@@ -1629,6 +1670,7 @@ dependencies = [
  "aws-scheduler",
  "aws-schema",
  "aws-secrets",
+ "aws-ses",
  "aws-sfn",
  "aws-sns",
  "aws-sqs",
@@ -1910,6 +1952,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
+name = "encodify"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab7f638cb35e10aa08efd439d11ddcbeef7d52dd987c4956a6ff2cc1061020f3"
+dependencies = [
+ "memchr",
+ "simdutf8",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2092,6 +2144,17 @@ name = "hashbrown"
 version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+
+[[package]]
+name = "hashify"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "04a037b1848eada162d6534c206770180e6bfc0eaa97292250c3e7179d8b1f73"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
 
 [[package]]
 name = "hcl-edit"
@@ -2300,6 +2363,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "jobserver"
+version = "0.1.35"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1c00acbd29eabad4a2392fa0e921c874934dbbf4194312ad20f04a0ed67a3cb3"
+dependencies = [
+ "getrandom 0.4.3",
+ "libc",
+]
+
+[[package]]
 name = "js-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2343,12 +2416,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
-name = "matchers"
-version = "0.2.0"
+name = "mail-parser"
+version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d1525a2a28c7f4fa0fc98bb91ae755d1e2d1505079e05539e35bc876b5d65ae9"
+checksum = "d8327f86a65209fd5f54006de983f5ee116135a85e6e529442c069adc098ae21"
 dependencies = [
- "regex-automata",
+ "encodify",
+ "hashify",
+ "memchr",
+ "simdutf8",
 ]
 
 [[package]]
@@ -2614,6 +2690,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "pkg-config"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
+
+[[package]]
 name = "polyval"
 version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2790,17 +2872,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8b317ef681e18f6091efbfab532eaf924a135c492d9d0299d0fbfae07e92a39b"
 dependencies = [
  "libc",
-]
-
-[[package]]
-name = "regex-automata"
-version = "0.4.18"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad8553b9b26413251cbf30e620595c7a41b3887f03da04579c0e6b0d6a06b4b2"
-dependencies = [
- "aho-corasick",
- "memchr",
- "regex-syntax",
 ]
 
 [[package]]
@@ -3141,6 +3212,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
+name = "simdutf8"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
+
+[[package]]
 name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3454,13 +3531,9 @@ version = "0.3.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cb7f578e5945fb242538965c2d0b04418d38ec25c79d160cd279bf0731c8d319"
 dependencies = [
- "matchers",
  "nu-ansi-term",
- "once_cell",
- "regex-automata",
  "sharded-slab",
  "thread_local",
- "tracing",
  "tracing-core",
 ]
 
@@ -3831,3 +3904,31 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[package]]
+name = "zstd"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b04655dc7bf4abd8ebe23dac6bef20fceea52a29ad19e37a4101b3951d7e8b45"
+dependencies = [
+ "zstd-safe",
+]
+
+[[package]]
+name = "zstd-safe"
+version = "7.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "df2575690b2a3eccad509fe7898cdde32a5afca06a06449ff4dcfb318c7b7281"
+dependencies = [
+ "zstd-sys",
+]
+
+[[package]]
+name = "zstd-sys"
+version = "2.2.0+zstd.1.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3f4089cda6dda4dc43c43dd9f8964140064fd2f752f3da46c3a483c3c175160"
+dependencies = [
+ "cc",
+ "pkg-config",
+]

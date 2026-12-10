@@ -12,7 +12,8 @@ use ts_rs::{Config, TS};
 use crate::model::Invoked;
 use crate::model::{
     About, AllowedBy, ApiCoverage, ApiError, CallRecord, CallVia, CallsPage, CopyCommands, FlowRow,
-    FlowsResponse, Outcome, RingFill, ServiceName, ServiceRow, ServicesResponse, TailReady,
+    FlowsResponse, HeldResources, HeldRow, Outcome, RingFill, ServiceName, ServiceRow,
+    ServicesResponse, TailReady,
 };
 use crate::model::{
     AccessView, Attached, CallerSeen, DataUse, DenialGroup, FlagRow, HeldPolicies, HeldPolicy,
@@ -59,6 +60,8 @@ fn all() -> BTreeMap<String, String> {
     one::<ServicesResponse>(&cfg, &mut out);
     one::<ServiceRow>(&cfg, &mut out);
     one::<ApiCoverage>(&cfg, &mut out);
+    one::<HeldResources>(&cfg, &mut out);
+    one::<HeldRow>(&cfg, &mut out);
     one::<CallsPage>(&cfg, &mut out);
     one::<CallRecord>(&cfg, &mut out);
     one::<Outcome>(&cfg, &mut out);

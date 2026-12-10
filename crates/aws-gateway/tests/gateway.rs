@@ -197,23 +197,28 @@ async fn a_body_the_model_refuses_never_reaches_the_service() {
 }
 
 #[tokio::test]
-async fn an_operation_the_service_does_not_serve_is_refused_before_its_body_is_read() {
+async fn an_operation_the_service_does_not_serve_is_held_after_its_body_is_checked() {
     let (running, addr) = start(Auth::Trust).await;
     let auth = format!("AWS4-HMAC-SHA256 {SCOPE}");
-    // The body is nonsense for the operation, and is never looked at: the refusal names the operation.
-    let (status, head, body) = send(
+    // The body is checked against the model as a built operation's is.
+    let (status, _, body) = send(
         addr,
         &trusting_headers("AmazonSQS.PurgeQueue", &auth),
         "this is not json",
     )
     .await;
-    assert_eq!(status, 501, "{body}");
-    assert!(head.contains("x-doze-not-built: 1"), "{head}");
-    assert!(body.contains("NotImplemented"), "{body}");
-    assert!(
-        body.contains("PurgeQueue is not built in doze-cloud."),
-        "{body}"
-    );
+    assert_eq!(status, 400, "{body}");
+    assert!(body.contains("ValidationException"), "{body}");
+    // A good one is accepted, said to be held, and never reaches the service.
+    let (status, head, body) = send(
+        addr,
+        &trusting_headers("AmazonSQS.PurgeQueue", &auth),
+        r#"{"QueueUrl":"http://sqs/q"}"#,
+    )
+    .await;
+    assert_eq!(status, 200, "{body}");
+    assert!(head.contains("x-doze-held: stored, not active"), "{head}");
+    assert!(!head.contains("x-doze-not-built"), "{head}");
     running.shutdown().await;
 }
 
@@ -225,10 +230,18 @@ async fn requests_that_cannot_be_routed_are_refused_by_name() {
     let (status, _, body) = send(addr, &[("X-Amz-Target", "AmazonSQS.ListQueues")], "{}").await;
     assert_eq!(status, 400);
     assert!(body.contains("MissingAuthenticationToken"), "{body}");
-    // A service this gateway does not have.
+    // A service AWS has and this gateway does not run: not implemented, never a word an SDK reads as a bad key.
     let other = "AWS4-HMAC-SHA256 Credential=test/20130524/us-east-1/s3/aws4_request,SignedHeaders=host;x-amz-date,Signature=00";
     let (status, _, body) =
         send(addr, &trusting_headers("AmazonSQS.ListQueues", other), "{}").await;
+    assert_eq!(status, 501);
+    assert!(
+        body.contains("NotImplemented") && body.contains("Amazon Simple Storage Service"),
+        "{body}"
+    );
+    // A service AWS does not have at all.
+    let none = "AWS4-HMAC-SHA256 Credential=test/20130524/us-east-1/nope/aws4_request,SignedHeaders=host;x-amz-date,Signature=00";
+    let (status, _, body) = send(addr, &trusting_headers("AmazonSQS.ListQueues", none), "{}").await;
     assert_eq!(status, 400);
     assert!(body.contains("UnrecognizedClientException"), "{body}");
     // An operation the model does not have.

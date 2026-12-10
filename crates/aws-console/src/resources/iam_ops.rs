@@ -34,6 +34,15 @@ pub(super) const USER_OPS: &[Op] = &[
     free("ListSAMLProviders"),
     // Create role's web identity choice offers the client ids of the provider chosen.
     free("GetOpenIDConnectProvider"),
+    // The account's outbound web identity federation, a token its issuer signs for the console's own identity, and its properties.
+    free("GetOutboundWebIdentityFederationInfo"),
+    free("EnableOutboundWebIdentityFederation"),
+    free("DisableOutboundWebIdentityFederation"),
+    free("GetWebIdentityToken").of("sts"),
+    free("GetAccountProperties"),
+    free("PutAccountProperties"),
+    // The dashboard counts the delegation requests the account owns.
+    free("ListDelegationRequests"),
 ];
 
 /// A group's pages: the form (with its members and policies), and what each group holds.

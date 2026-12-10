@@ -61,6 +61,8 @@ pub struct Facts {
     pub data: Option<Arc<dyn LocalData>>,
     /// The Lab's fault rules: the table the gateway asks, or why there is none.
     pub lab: LabFacts,
+    /// What the gateway holds for operations no service builds (accepted and stored, not active); `None` lists nothing.
+    pub held: Option<Arc<aws_gateway::held::Held>>,
     /// The URL people reach the console at when it is not the address it listens on (`--advertise-console`: under doze, the
     /// front doze put before it). Empty: the address it listens on.
     pub console_url: String,

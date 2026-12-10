@@ -1,0 +1,1 @@
+{{#* inline "x"}}{{name}}{{/inline}}Hi {{> x}} {{#each items}}{{@index}}:{{n}}{{#if @last}}.{{else}},{{/if}}{{/each}} {{#with o}}{{a.b}}{{/with}} {{#unless missing}}none{{/unless}}

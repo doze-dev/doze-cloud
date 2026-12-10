@@ -17,6 +17,10 @@ signing_name: string,
  */
 built: number, 
 /**
+ * Operations it does not build and accepts: checked against AWS's model, stored, and not acted on.
+ */
+held: number, 
+/**
  * Operations in AWS's model.
  */
 total: number, };

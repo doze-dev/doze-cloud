@@ -1,0 +1,206 @@
+//! v1's four sends, read into one [`Outgoing`] each: `SendEmail`, `SendRawEmail`, `SendTemplatedEmail`,
+//! `SendBulkTemplatedEmail`.
+
+use aws_wire::ApiError;
+use serde_json::{Value, json};
+
+use crate::core::Core;
+use crate::mime::Simple;
+use crate::req::{Api, Req, invalid, strings_of, tags_of};
+use crate::send::{Body, Outgoing};
+use crate::templates::{data_of, no_template, render_parts};
+
+/// `{"ToAddresses": [...], "CcAddresses": [...], "BccAddresses": [...]}` into the send.
+pub(crate) fn destination(out: &mut Outgoing, d: Option<&Value>) {
+    let list = |k: &str| strings_of(d.and_then(|d| d.get(k)));
+    out.to = list("ToAddresses");
+    out.cc = list("CcAddresses");
+    out.bcc = list("BccAddresses");
+}
+
+/// Message tags (`[{"Name": .., "Value": ..}]`) in order.
+pub(crate) fn message_tags(v: Option<&Value>) -> Vec<(String, String)> {
+    tags_of(v, "Name").into_iter().collect()
+}
+
+/// `TemplateData` laid over `DefaultTemplateData` (a bulk entry's own values win).
+pub(crate) fn merged(default: &Value, own: &Value) -> Value {
+    match (default, own) {
+        (Value::Object(d), Value::Object(o)) => {
+            let mut m = d.clone();
+            for (k, v) in o {
+                m.insert(k.clone(), v.clone());
+            }
+            Value::Object(m)
+        }
+        (d, Value::Null) => d.clone(),
+        (_, o) => o.clone(),
+    }
+}
+
+impl Core {
+    /// The common members of every v1 send.
+    fn v1_outgoing(r: &Req<'_>, op: &'static str, body: Body) -> Outgoing {
+        let mut out = Outgoing::new(Api::V1, op, body);
+        out.source = r.s("Source").to_owned();
+        out.reply_to = r.strings("ReplyToAddresses");
+        out.set = r.opt("ConfigurationSetName").map(str::to_owned);
+        out.tags = message_tags(r.get("Tags"));
+        destination(&mut out, r.get("Destination"));
+        out
+    }
+
+    pub(crate) fn v1_send_email(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+        let m = r.get("Message").cloned().unwrap_or(Value::Null);
+        let data = |p: &str| m.pointer(p).and_then(Value::as_str).map(str::to_owned);
+        let simple = Simple {
+            subject: data("/Subject/Data").unwrap_or_default(),
+            text: data("/Body/Text/Data"),
+            html: data("/Body/Html/Data"),
+            ..Simple::default()
+        };
+        let out = Self::v1_outgoing(r, "SendEmail", Body::Simple(simple));
+        let id = self.send(&r.call.caller, out)?;
+        Ok(json!({"MessageId": id}))
+    }
+
+    pub(crate) fn v1_send_raw(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+        let data = r
+            .get("RawMessage")
+            .and_then(|m| m.get("Data"))
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let raw = aws_core::base64::decode(data)
+            .ok_or_else(|| invalid(Api::V1, "RawMessage.Data is not base64."))?;
+        let mut out = Self::v1_outgoing(r, "SendRawEmail", Body::Raw(raw));
+        out.to = r.strings("Destinations");
+        let id = self.send(&r.call.caller, out)?;
+        Ok(json!({"MessageId": id}))
+    }
+
+    /// A templated send's body: the rendered parts, or the failure SES reports by event rather than by error.
+    pub(crate) fn templated(
+        &self,
+        api: Api,
+        region: &str,
+        name: &str,
+        data: &str,
+    ) -> Result<Body, ApiError> {
+        let t = self
+            .template(region, name)
+            .ok_or_else(|| no_template(api, name))?;
+        let data = data_of(api, data)?;
+        Ok(templated_body(t, &data))
+    }
+
+    pub(crate) fn v1_send_templated(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+        let name = template_name(r.s("Template"), r.opt("TemplateArn"));
+        let body = self.templated(Api::V1, r.region(), &name, r.s("TemplateData"))?;
+        let mut out = Self::v1_outgoing(r, "SendTemplatedEmail", body);
+        out.template = Some(name);
+        let id = self.send(&r.call.caller, out)?;
+        Ok(json!({"MessageId": id}))
+    }
+
+    pub(crate) fn v1_send_bulk(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+        let name = template_name(r.s("Template"), r.opt("TemplateArn"));
+        let t = self
+            .template(r.region(), &name)
+            .cloned()
+            .ok_or_else(|| no_template(Api::V1, &name))?;
+        let default = data_of(Api::V1, r.s("DefaultTemplateData"))?;
+        let defaults = message_tags(r.get("DefaultTags"));
+        let entries = r
+            .get("Destinations")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let mut status = Vec::new();
+        for e in &entries {
+            let own = data_of(
+                Api::V1,
+                e.get("ReplacementTemplateData")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default(),
+            )?;
+            let mut out = Self::v1_outgoing(
+                r,
+                "SendBulkTemplatedEmail",
+                templated_body(&t, &merged(&default, &own)),
+            );
+            destination(&mut out, e.get("Destination"));
+            out.template = Some(name.clone());
+            out.tags = merged_tags(&defaults, &message_tags(e.get("ReplacementTags")));
+            status.push(match self.send(&r.call.caller, out) {
+                Ok(id) => json!({"Status": "Success", "MessageId": id}),
+                Err(err) => json!({"Status": bulk_status(&err, Api::V1), "Error": err.message}),
+            });
+        }
+        Ok(json!({"Status": status}))
+    }
+}
+
+/// A rendered template as a send's body.
+pub(crate) fn templated_body(t: &crate::model::Template, data: &Value) -> Body {
+    match render_parts(t, data) {
+        Ok((subject, text, html)) => Body::Simple(Simple {
+            subject,
+            text,
+            html,
+            ..Simple::default()
+        }),
+        Err(e) => Body::Failed {
+            template: t.name.clone(),
+            error: e.to_string(),
+        },
+    }
+}
+
+/// The template a send names, by name or by the last part of its ARN.
+pub(crate) fn template_name(name: &str, arn: Option<&str>) -> String {
+    if !name.is_empty() {
+        return name.to_owned();
+    }
+    arn.and_then(|a| a.rsplit('/').next())
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// Default tags with an entry's own laid over them.
+pub(crate) fn merged_tags(
+    defaults: &[(String, String)],
+    own: &[(String, String)],
+) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = defaults
+        .iter()
+        .filter(|(k, _)| !own.iter().any(|(o, _)| o == k))
+        .cloned()
+        .collect();
+    out.extend(own.iter().cloned());
+    out
+}
+
+/// A bulk entry's status for the error it met, in the API's spelling.
+pub(crate) fn bulk_status(err: &ApiError, api: Api) -> &'static str {
+    let code = err.shape.as_deref().unwrap_or(&err.code);
+    let (v1, v2) = match code {
+        "MessageRejected" => ("MessageRejected", "MESSAGE_REJECTED"),
+        "ConfigurationSetDoesNotExistException" | "NotFoundException" => (
+            "ConfigurationSetDoesNotExist",
+            "CONFIGURATION_SET_NOT_FOUND",
+        ),
+        "AccountSendingPausedException" => ("AccountSendingPaused", "ACCOUNT_SENDING_PAUSED"),
+        "ConfigurationSetSendingPausedException" | "SendingPausedException" => (
+            "ConfigurationSetSendingPaused",
+            "CONFIGURATION_SET_SENDING_PAUSED",
+        ),
+        "Throttling" | "LimitExceededException" => {
+            ("AccountDailyQuotaExceeded", "ACCOUNT_DAILY_QUOTA_EXCEEDED")
+        }
+        "InvalidParameterValue" | "BadRequestException" => {
+            ("InvalidParameterValue", "INVALID_PARAMETER")
+        }
+        _ => ("Failed", "FAILED"),
+    };
+    if api == Api::V1 { v1 } else { v2 }
+}

@@ -10,6 +10,7 @@ import { Button } from "@doze/ui/components/ui/button";
 import { Skeleton } from "@doze/ui/components/ui/skeleton";
 import { useCatalogue } from "../../api/resources";
 import { ResourceDetailPage } from "./detail-page";
+import { HeldSection } from "./held-section";
 import { HINT } from "./index-page";
 import { ResourceListPage } from "./list-page";
 import { resolve } from "./model";
@@ -61,7 +62,13 @@ export function ServicePage() {
   const { service } = serviceRoute.useParams();
   const own = serviceOf(service);
   const r = useResolved(service, null);
-  if (own) return <Own Page={own as never} props={{ service, kind: "", name: null, search: {} }} />;
+  if (own)
+    return (
+      <>
+        <Own Page={own as never} props={{ service, kind: "", name: null, search: {} }} />
+        <HeldSection service={service} />
+      </>
+    );
   if ("page" in r) return r.page;
   return <Navigate to="/resources/$service/$second" params={{ service, second: r.kind }} search={{}} replace />;
 }
@@ -89,8 +96,22 @@ export function SecondPage() {
   if ("page" in r) return r.page;
   const props: OwnProps = { service, kind: r.kind, name: r.name, search: more };
   const Page = ownPage(service, r.kind, r.name, more);
-  if (Page) return <Own key={ownKey(props)} Page={Page} props={props} />;
-  if (r.name === null) return <ResourceListPage key={`${service}/${r.kind}`} service={service} kind={r.kind} all={all === "yes"} />;
+  // A list (a service's own, or the generic one) has the service's held resources under it, apart from its live ones.
+  const held = r.name === null && !more.do ? <HeldSection service={service} /> : null;
+  if (Page)
+    return (
+      <>
+        <Own key={ownKey(props)} Page={Page} props={props} />
+        {held}
+      </>
+    );
+  if (r.name === null)
+    return (
+      <>
+        <ResourceListPage key={`${service}/${r.kind}`} service={service} kind={r.kind} all={all === "yes"} />
+        {held}
+      </>
+    );
   return <ResourceDetailPage key={`${service}/${r.kind}/${r.name}`} service={service} kind={r.kind} name={r.name} />;
 }
 

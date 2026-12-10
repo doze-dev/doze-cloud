@@ -38,6 +38,18 @@ function columns(now: number): DataColumn<Row>[] {
       },
     },
     { id: "built", header: "Operations built", size: 170, accessorKey: "built", sortDescFirst: true, meta: { numeric: true }, cell: (c) => `${number(c.row.original.built)} of ${number(c.row.original.total)}` },
+    {
+      id: "held",
+      // Short, so the table keeps its width: the words in full are the header's title and the lede's.
+      header: () => <span title="Accepted, not active: operations this build does not run, checked against AWS's model and stored">Accepted</span>,
+      fit: 96,
+      size: 110,
+      min: 96,
+      accessorKey: "held",
+      sortDescFirst: true,
+      meta: { numeric: true },
+      cell: (c) => (c.row.original.held > 0 ? number(c.row.original.held) : <span className="text-muted-foreground">0</span>),
+    },
     { id: "share", header: "Share", size: 90, accessorFn: percent, sortDescFirst: true, meta: { numeric: true }, cell: (c) => `${c.getValue<number>()}%` },
     { id: "apis", header: "APIs", size: 220, min: 76, enableSorting: false, accessorFn: (r) => r.apis.map((a) => a.sdk_id).join(", ") },
   ];
@@ -50,7 +62,7 @@ export function BuildServices({ called, now }: { called: ServiceSeen[]; now: num
   const list = services.data?.services;
   const rows = useMemo<Row[] | undefined>(() => list?.map((s) => ({ ...s, seen: called.find((c) => c.service === s.name) ?? null })), [list, called]);
   const cols = useMemo(() => columns(now), [now]);
-  const counts = list ? { served: list.filter((r) => r.served).length, all: list.length, built: list.reduce((n, r) => n + r.built, 0), total: list.reduce((n, r) => n + r.total, 0) } : null;
+  const counts = list ? { served: list.filter((r) => r.served).length, all: list.length, built: list.reduce((n, r) => n + r.built, 0), held: list.reduce((n, r) => n + r.held, 0), total: list.reduce((n, r) => n + r.total, 0) } : null;
   return (
     <Section
       title="Services"
@@ -58,7 +70,7 @@ export function BuildServices({ called, now }: { called: ServiceSeen[]; now: num
       lede={
         counts ? (
           <span data-testid="services-counts">
-            {number(counts.served)} of {number(counts.all)} are served in this run; {number(counts.built)} of {number(counts.total)} operations are built. A service sleeps until its first call and costs almost nothing until then.
+            {number(counts.served)} of {number(counts.all)} are served in this run; {number(counts.built)} of {number(counts.total)} operations are built, and {number(counts.held)} more are accepted, not active: checked against AWS's model and stored, with nothing run. A service sleeps until its first call and costs almost nothing until then.
           </span>
         ) : (
           "Every service of this build, and how many of AWS's operations each answers."

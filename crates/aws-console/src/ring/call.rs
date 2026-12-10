@@ -19,6 +19,11 @@ pub struct Call {
     pub status: u16,
     /// `--iam soft` would have refused it and let it through.
     pub would_be_denied: bool,
+    /// The operation is not built: the call was accepted and stored, not active.
+    pub held: bool,
+    /// The call was for an AWS service this build does not run (501, `X-Doze-Not-Built: service`); the operation it named, when it
+    /// could be read, is the extra's `operation`.
+    pub not_run: bool,
     /// The service's name in a credential scope; empty when the request named no service of this build.
     pub signing_name: &'static str,
     /// The service's SDK id (`DynamoDB Streams`).
@@ -117,6 +122,9 @@ pub struct Extra {
     pub lab: Option<Lab>,
     /// The name of the identity policy that allowed the call (`PowerUserAccess`), empty when none did or IAM was off.
     pub allowed_by: Box<str>,
+    /// The operation a call for a service this build does not run named (`InitiateAuth`): that service has no model here, so the
+    /// call has no `action`. Empty otherwise.
+    pub operation: Box<str>,
     /// Where that policy is attached; `None` with an empty `allowed_by`.
     pub allowed_kind: Option<PolicyKind>,
 }
@@ -156,6 +164,7 @@ impl Call {
                     + e.message.len()
                     + e.function_error.len()
                     + e.allowed_by.len()
+                    + e.operation.len()
             })
     }
 }

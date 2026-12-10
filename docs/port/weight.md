@@ -835,3 +835,118 @@ them. darwin release-aws doze-aws, `cargo xtask weight doze-aws` on the base (97
 | after use, once idle | 11,456 KB | 11,200 KB (noise) |
 
 The line (20 MB, 310 packages, 16 MB idle) is unchanged.
+
+## Held operations: accept and store instead of 501 (2026-12-09, branch `held-ops`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws`, origin/main edf98899 and this branch measured the same afternoon, each run twice (idle is the
+median of three fresh starts):
+
+| | main | held-ops |
+|---|---|---|
+| Binary | 12,505,024 B | 12,554,928 B (+49,904 B) |
+| Packages | 228 | 228 (`doze-store` and `serde` were already linked; the gateway now names them) |
+| Idle RSS | 7,552 / 7,664 KB | 7,744 / 7,824 / 7,840 KB (about +200 KB) |
+| After use, once idle | 10,880 KB, 1 thread | 10,896-11,200 KB, 1 thread |
+
+Where the idle rise is (`vmmap --summary` of each binary idle, empty data directory, twice each): `__TEXT` resident 9,628 KB to
+9,788 KB and `__DATA_CONST` 813 KB to 829 KB; every other region, the heap included, is the same. It is clean code pages of the
+larger binary that startup touches and 16 KB of relocated constants (the embedded `refuse` table), not memory anything holds:
+nothing of the held layer is made at start. The held book (`<data-dir>/held/held.redb`) is opened by the first held call, and a
+tag call opens it only when the file exists.
+
+## Trim pass 2: room for SES under the line (2026-12-10, branch `trim-aws`), release-aws
+
+SES (PR #20) measured 20,378,672 B on CI's Linux x86_64 weight job (run 48405549138), over the 20,000,000 B line; main was
+19,484,200 B (run 48394805374). This pass wins the room back without dropping a feature, a service, a console page or a font. The
+line is unchanged.
+
+Linux x86_64 here is a cross-build (zig 0.15.2 as the linker, glibc 2.35 target), which links libunwind statically and so reads
+about 33 KB more than CI (main: 19,517,440 B here, 19,484,200 B on CI). Each step against the one before:
+
+| step | Linux x86_64 file | change |
+|---|---|---|
+| main (ebba6037) | 19,517,440 B | |
+| 1. `RUST_LOG` filtered by `Targets`, not `EnvFilter` | 19,214,336 B | -303,104 B |
+| 2. the console's text files as zstd against a trained dictionary | 19,010,656 B | -203,680 B |
+| 3. the model tables as zstd, unpacked on first read | 18,431,264 B | -579,392 B |
+| 4. CloudWatch series built from a `Vec` | 18,397,344 B | -33,920 B |
+| total | | -1,120,096 B (-5.7%) |
+
+Rebased on main fbac433e (DynamoDB multi-attribute keys and vector search, +69,728 B): main 19,587,168 B, this branch
+18,473,136 B (-1,114,032 B).
+
+darwin/arm64, `cargo xtask weight doze-aws`:
+
+| | file | packages | idle | after use, once idle |
+|---|---|---|---|---|
+| main | 12,588,464 B | 229 | 7,904 KB | 11,696 KB |
+| this branch | 11,595,952 B (-992,512 B) | 226 | 7,824 KB | 11,792 KB |
+
+SES on this branch (origin/ses merged, its two models regenerated, the console rebuilt), Linux x86_64 cross-build: 19,307,160 B
+on main fbac433e (19,231,352 B on ebba6037), against 20,412,856 B for SES alone, so about 19.27 MB on CI: about 0.7 MB under
+the line.
+
+Where the bytes were (Linux, main): `.text` 12.4 MB, `.rodata` 3.3 MB (1.25 MB of it the console), `.eh_frame` and its header
+2.3 MB, `.rela.dyn` 0.8 MB (33,923 relative relocations, 27,194 of them pointers from `.data.rel.ro` into `.rodata`: panic
+locations and `&str`s), `.data.rel.ro` 0.7 MB. By crate (`cargo bloat`): std 1.0 MiB, CloudFormation 940 KiB, DynamoDB 640 KiB,
+Lambda 633 KiB; `regex-automata` and `regex-syntax` 171 KiB, there only for `EnvFilter`.
+
+1. **Logging.** `EnvFilter` brings a regex engine for span and field filters nobody passes to doze-aws. `Targets` (the same filter
+   doze-broker uses since 2026-11-15) reads `info`, `aws_sqs=debug` and `warn,aws_s3=trace`; a filter it cannot read (a span or
+   field filter) prints one line to stderr and logs at `info`, as `EnvFilter` did with a bad filter. `regex-automata` and
+   `regex-syntax` leave the tree.
+2. **Console.** The embedded files were gzip (1,250,830 B). They are now zstd level 22 against a 64 KiB dictionary trained on the
+   bundle (`console/apps/aws/scripts/train-dict.ts`, run by hand; the dictionary is `web-dist/zstd.dict`, outside `console/` so
+   Tailwind does not scan it): 1,026,355 B with the dictionary. The server unpacks a file with `ruzstd` (already linked for DynamoDB
+   imports) and serves it plain, with its `ETag` and a 304 when it matches; no `Content-Encoding`, so every browser gets the same
+   bytes (the e2e suite runs in Firefox, WebKit and Chromium). The console is local: the unpacking costs well under a millisecond
+   a file and only when a page is opened. Measured and not taken: zstd per file without a dictionary (-45 KB), brotli (better
+   ratio, but a decoder of about 100 KB plus its 120 KB dictionary), solid chunks of several files (about the same size, but a
+   request unpacks a whole chunk).
+3. **Model tables.** The 21 models' words and string pools were 757,982 B of read-only data. The generator now writes each as one
+   zstd frame (level 19, the `zstd` crate, build time only; same bytes on every machine), 191,712 B in all, and
+   `aws_schema::tables::Tables` unpacks a model the first time it is read and keeps it. A service that is never called never
+   unpacks its model. The largest (SSM, 110,075 B) unpacks in 0.6-0.9 ms, once; a lookup after that costs 10 ns (one `OnceLock`
+   load more than before). Idle is unchanged (the tables were pages only mapped when read; now they are heap only allocated when
+   read). A test unpacks every model and checks the sizes the generator wrote (`aws-modelcheck`, `walk.rs`). With the `ruzstd`
+   encoder instead (Fastest is the only level it implements) the frames would be 310,150 B.
+4. **CloudWatch.** `BTreeMap`'s `FromIterator` makes a sort and a builder per iterator type: metric math had 14 of them, 43 KB.
+   `Ts::new` takes a `Vec`, and a series made from a map keeps the map.
+
+Hot path: SQS SendMessage, ReceiveMessage, DeleteMessage and DynamoDB PutItem, GetItem, 4 loops of 1,500 rounds (30,000
+requests), main and this branch alternating, three runs each, on a busy machine (load 13-17, so wall time is noise). Server CPU:
+main 5.17 s, 5.01 s, 4.70 s (mean 4.96 s); this branch 4.80 s, 4.91 s, 5.23 s (mean 4.98 s): +0.4%, within noise.
+
+Tried and not taken:
+
+- `-Cforce-unwind-tables=no`: no change under fat LTO (std's unwind-table attribute survives inlining; the FDE count drops only
+  without LTO). `.eh_frame` stays.
+- Packed relative relocations (`-z pack-relative-relocs`, RELR): about -0.8 MB, but the loader must be glibc 2.36 or newer and
+  release builds target Ubuntu 22.04 (glibc 2.35). A choice for the owner when the glibc floor moves.
+- A non-PIE binary: would drop the relocations too, and ASLR with them. Not taken.
+- `--icf=all`: refused in #212's review (it can merge distinct statics); unchanged.
+- Duplicate crates: only `getrandom` (two versions) and build-time `syn`; nothing to win.
+- `rt-multi-thread` in tokio: only dev builds have it.
+- Still on the table, not needed now: one non-generic `spawn` for the services' tracked futures (about 120 KB, 45 call sites),
+  shared helpers for `BTreeMap<String, String>` collection and string sorts (150-200 KB over many crates), and the SDK's own
+  generics (`doze_runtime`'s task harness, `doze_store`'s rows), which belong to doze-dev/doze.
+
+The line (20,000,000 B, 310 packages, 16,384 KB idle) is unchanged.
+
+## SES, both APIs, in doze-aws (2026-12-10, branch `ses`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws`, before (main 2fac5198, after trim pass 2) and after (the same tree with SES v1 and v2, `aws-ses`,
+`mail-parser` without `full_encoding`, the two models generated as zstd frames like the rest):
+
+| | before | after |
+|---|---|---|
+| file | 11,595,952 B | 12,244,032 B (+648,080 B, +5.6%) |
+| packages | 226 | 233 (+7) |
+| idle resident, median of 3 | 7,824 KB | 7,968 KB (+144 KB) |
+| after use, once idle | 11,792 KB | 11,552 KB (noise) |
+
+The two generated model crates are most of the file's growth (SES v2 has 117 operations); their tables are zstd frames, unpacked
+the first time SES is called. `mail-parser` (without `full_encoding`: no `encoding_rs` tables) reads raw messages. SES makes
+nothing at start (one lazy actor, opened by the first SES call or `/_doze/ses/` request). Before trim pass 2, SES measured
+20,378,672 B on CI's Linux job, over the line; trim pass 2 measured SES on its branch at about 19.3 MB on Linux. Every line stays
+under `xtask/weight-limits.txt` (20 MB, 310 packages, 16 MB idle); no limit moved.

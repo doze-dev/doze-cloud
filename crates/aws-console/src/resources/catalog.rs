@@ -29,6 +29,7 @@ const fn described(service: &'static str, group: &'static str, d: &'static Descr
 pub static ALL: &[Entry] = &[
     described("sqs", "Messaging and events", &super::sqs::SQS),
     described("sns", "Messaging and events", &super::sns::SNS),
+    described("ses", "Messaging and events", &super::ses::SES),
     described(
         "eventbridge",
         "Messaging and events",

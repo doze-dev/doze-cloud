@@ -19,8 +19,11 @@ use crate::services::{Off, Svc};
 /// (the console counts what the build can do).
 pub(crate) type Apis = Vec<(&'static Svc, Arc<dyn Service>)>;
 
+/// Services by their catalogue name.
+type Named = Vec<(&'static str, Arc<dyn Service>)>;
+
 /// Which services are served, and every API that was put on the gateway.
-struct On<'a> {
+pub(crate) struct On<'a> {
     on: &'a [&'static Svc],
     apis: std::cell::RefCell<Apis>,
 }
@@ -36,7 +39,7 @@ impl<'a> On<'a> {
     }
 
     /// `service` as it is served: itself, or [`Off`].
-    fn wrap(&self, name: &str, service: Arc<dyn Service>) -> Arc<dyn Service> {
+    pub(crate) fn wrap(&self, name: &str, service: Arc<dyn Service>) -> Arc<dyn Service> {
         let Some(svc) = crate::services::find(name) else {
             return service;
         };
@@ -124,8 +127,8 @@ pub(crate) fn gateway(
         peers.register(Arc::clone(&service));
         gateway = gateway.with(on.wrap(name, service));
     }
-    let (gateway, apis) = paired(gateway, &on, peers, &dynamodb, ctx("apigateway"));
-    kept.extend(catalogued(&[("apigateway", apis)]));
+    let (gateway, shared) = paired(gateway, (&on, cfg), peers, &dynamodb, &ctx);
+    kept.extend(catalogued(&shared));
     let data = Arc::new(crate::data::Data::new(data.clone(), kept));
     hook.set(Arc::clone(&data));
     let resumable = Resumable {
@@ -142,18 +145,19 @@ pub(crate) fn gateway(
 }
 
 /// The services that share a signing name with another, which the bus cannot key by it.
+/// Answers, for each, the one that answers for its data.
 fn paired(
     gateway: Gateway,
-    on: &On<'_>,
+    (on, cfg): (&On<'_>, &Config),
     peers: &Arc<Peers>,
     dynamodb: &Arc<aws_dynamodb::Dynamodb>,
-    apigateway: Arc<Ctx>,
-) -> (Gateway, Arc<dyn Service>) {
+    ctx: &dyn Fn(&str) -> Arc<Ctx>,
+) -> (Gateway, Named) {
     // DynamoDB Streams signs as `dynamodb` too: the gateway routes it by its target prefix, and it is not on the peer bus.
     let streams = aws_dynamodb_streams::Streams::new(dynamodb.clone(), Some(peers.clone()));
     let gateway = gateway.with(on.wrap("dynamodb", Arc::new(streams)));
     // API Gateway's two APIs sign alike (`apigateway`); the gateway tells them apart by path, the bus by name.
-    let (rest_apis, http_apis) = aws_apigateway::services(apigateway);
+    let (rest_apis, http_apis) = aws_apigateway::services(ctx("apigateway"));
     // The `@connections` management API signs as `execute-api`, a name of its own.
     let management: Arc<dyn Service> = Arc::new(rest_apis.management());
     peers.register(Arc::clone(&management));
@@ -171,7 +175,9 @@ fn paired(
     let gateway = gateway
         .with(on.wrap("apigateway", rest_apis))
         .with(on.wrap("apigateway", http_apis));
-    (gateway, data)
+    // SES's two APIs sign alike too (`ses`).
+    let (gateway, ses) = crate::ses::wire(gateway, on, peers, &ctx("ses"), cfg);
+    (gateway, vec![("apigateway", data), ("ses", ses)])
 }
 
 /// IAM's mode on the bus, and the console's Live record. With the record, the gateway tells it each request it answers and the

@@ -15,9 +15,12 @@ mod authz;
 mod certs;
 mod credentials;
 mod data;
+mod delegation;
 mod details;
 mod entities;
 mod mfa;
+mod orgs;
+mod outbound;
 mod persistence;
 mod policies;
 mod principals;
@@ -152,12 +155,5 @@ fn every_operation_the_list_names_is_run_and_the_rest_are_refused() {
             "{name} is on the list but the service refuses it"
         );
     }
-    for name in [
-        "GenerateOrganizationsAccessReport",
-        "AcceptDelegationRequest",
-        "GetAccountProperties",
-        "ListOrganizationsFeatures",
-    ] {
-        assert!(!w.iam.serves(name), "{name} is refused");
-    }
+    assert_eq!(crate::ops::BUILT.len(), 180, "every IAM operation is built");
 }

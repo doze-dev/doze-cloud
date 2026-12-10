@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { ServiceRow } from "../../api/types/ServiceRow";
 import { awakeCount, awakeGroups } from "./awake";
 
-const row = (name: string, group: string, served = true): ServiceRow => ({ name, title: name.toUpperCase(), group, served, built: 1, total: 2, apis: [] });
+const row = (name: string, group: string, served = true): ServiceRow => ({ name, title: name.toUpperCase(), group, served, built: 1, held: 0, total: 2, apis: [] });
 const seen = (service: string, last_ms: number) => ({ service, title: service, calls: 3, last_ms });
 
 describe("awakeGroups", () => {

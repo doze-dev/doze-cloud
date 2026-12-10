@@ -1,4 +1,4 @@
-// IAM's pages: its users, groups, roles and policies, drawn by the console's app in place of the generic list and detail pages.
+// IAM's pages: its users, groups, roles, policies and delegation requests, drawn by the console's app in place of the generic list and detail pages.
 import { lazy } from "react";
 import { registerKind, registerService } from "../deep/registry";
 
@@ -17,6 +17,10 @@ registerKind("iam", "roles", {
 registerKind("iam", "policies", {
   list: lazy(() => import("./policies-list").then((m) => ({ default: m.PoliciesList }))),
   detail: lazy(() => import("./policy-detail").then((m) => ({ default: m.PolicyDetail }))),
+});
+registerKind("iam", "delegation-requests", {
+  list: lazy(() => import("./delegations-list").then((m) => ({ default: m.DelegationsList }))),
+  detail: lazy(() => import("./delegation-detail").then((m) => ({ default: m.DelegationDetail }))),
 });
 registerService("iam", lazy(() => import("./dashboard").then((m) => ({ default: m.Dashboard }))));
 registerService("sts", lazy(() => import("./sts-switch").then((m) => ({ default: m.SwitchRole }))));
