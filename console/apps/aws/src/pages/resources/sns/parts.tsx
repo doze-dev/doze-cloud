@@ -1,7 +1,7 @@
 // What the SNS pages share: the Topics | Subscriptions tabs of the service, a sentence with its names in bold, the calls that touched
 // the service or one topic, and a table whose rows are chosen one at a time (the board's radio column).
 import { Link } from "@tanstack/react-router";
-import { LinkIcon, WaypointsIcon } from "lucide-react";
+import { LinkIcon, MessageSquareTextIcon, WaypointsIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import type { DataColumn } from "@doze/ui/components/app/data-table";
 import { RadioGroup, RadioGroupItem } from "@doze/ui/components/ui/radio-group";
@@ -11,12 +11,12 @@ import type { CallRecord } from "../../../api/types/CallRecord";
 import type { CallsPage } from "../../../api/types/CallsPage";
 import type { Part } from "./sentences";
 
-/** The two kinds of the service as the pills under the title. */
-export function ServiceTabs({ active }: { active: "topics" | "subscriptions" }) {
+/** The kinds of the service as the pills under the title: its topics, its subscriptions and its text messaging (the SMS sandbox). */
+export function ServiceTabs({ active }: { active: "topics" | "subscriptions" | "sms-sandbox" }) {
   const pill = "inline-flex h-9 items-center gap-2 rounded-full border px-4 text-[14px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
   return (
     <nav aria-label="SNS" className="mb-6 flex gap-2" data-testid="sns-tabs">
-      {([["topics", "Topics", WaypointsIcon], ["subscriptions", "Subscriptions", LinkIcon]] as const).map(([id, label, Icon]) => (
+      {([["topics", "Topics", WaypointsIcon], ["subscriptions", "Subscriptions", LinkIcon], ["sms-sandbox", "Text messaging (SMS)", MessageSquareTextIcon]] as const).map(([id, label, Icon]) => (
         <Link key={id} to="/resources/$service/$second" params={{ service: "sns", second: id }} search={{}} aria-current={id === active ? "page" : undefined} className={cn(pill, id === active ? "border-primary/40 bg-pick text-bright" : "bg-card text-muted-foreground hover:text-foreground")} data-testid={`sns-tab-${id}`}>
           <Icon aria-hidden className="size-4" /> {label}
         </Link>

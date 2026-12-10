@@ -42,7 +42,7 @@ pub(crate) struct Session {
     pub(crate) mfa_ms: Option<i64>,
 }
 
-fn mac(key: &[u8], data: &[u8]) -> Vec<u8> {
+pub(crate) fn mac(key: &[u8], data: &[u8]) -> Vec<u8> {
     let Ok(mut m) = <Hmac<Sha256> as KeyInit>::new_from_slice(key) else {
         return Vec::new();
     };
@@ -50,7 +50,7 @@ fn mac(key: &[u8], data: &[u8]) -> Vec<u8> {
     m.finalize().into_bytes().to_vec()
 }
 
-fn same(a: &[u8], b: &[u8]) -> bool {
+pub(crate) fn same(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0_u8, |d, (x, y)| d | (x ^ y)) == 0
 }
 

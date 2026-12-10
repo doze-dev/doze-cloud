@@ -1,4 +1,4 @@
-//! The packed form of the tables: one `u32` word array and one string pool, nothing in it a pointer.
+//! The packed form of the tables: one `u32` word array and one string pool, nothing in it a pointer, written as one zstd frame.
 //! A string reference is `offset (20 bits) | length (12 bits)` into the pool; 0 means none. Strings and constraints
 //! are interned, so a repeated name or constraint costs one reference.
 
@@ -44,8 +44,12 @@ impl Pool {
     }
 }
 
-fn lit(s: &str) -> String {
-    format!("{s:?}")
+/// `raw` as one zstd frame: level 19, the content size in the header, no checksum, one thread.
+fn pack(raw: &[u8]) -> Result<Vec<u8>> {
+    let mut c = zstd::bulk::Compressor::new(19)?;
+    c.include_checksum(false)?;
+    c.include_contentsize(true)?;
+    Ok(c.compress(raw)?)
 }
 
 impl Model {
@@ -193,24 +197,40 @@ impl Model {
             offs.push(u32::try_from(words.len())?);
             words.extend(sec.iter());
         }
+        // The words (little-endian) and then the pool, as one zstd frame: about a quarter of their size, unpacked when the
+        // service first reads its model (aws_schema::tables). Level 19, one thread, no checksum: the same bytes on every machine.
+        let mut raw = Vec::with_capacity(words.len() * 4 + pool.buf.len());
+        for w in &words {
+            raw.extend_from_slice(&w.to_le_bytes());
+        }
+        raw.extend_from_slice(pool.buf.as_bytes());
+        let packed = pack(&raw)?;
         let mut o = String::from("use aws_schema::tables::{Layout, Tables};\n\n");
-        let _ = writeln!(o, "pub static WORDS: [u32; {}] = [", words.len());
-        for chunk in words.chunks(16) {
+        let _ = writeln!(
+            o,
+            "/// The tables' {} words (little-endian) and {}-byte string pool, one zstd frame ({} bytes unpacked).",
+            words.len(),
+            pool.buf.len(),
+            raw.len()
+        );
+        let _ = writeln!(o, "pub static PACKED: [u8; {}] = [", packed.len());
+        for chunk in packed.chunks(32) {
             let _ = writeln!(
                 o,
                 "{},",
                 chunk
                     .iter()
-                    .map(|w| format!("{w}"))
+                    .map(|b| format!("{b}"))
                     .collect::<Vec<_>>()
                     .join(",")
             );
         }
         o.push_str("];\n");
-        let _ = writeln!(o, "pub static POOL: &str = {};", lit(&pool.buf));
         let _ = writeln!(
             o,
-            "pub static TABLES: Tables = Tables::new(&WORDS, POOL, Layout {{ shapes: {}, members: {}, cons: {}, extras: {}, enum_index: {}, enum_data: {}, errs: {}, ops: {}, op_errs: {}, n_shapes: {}, n_ops: {} }});",
+            "pub static TABLES: Tables = Tables::new(&PACKED, {}, {}, Layout {{ shapes: {}, members: {}, cons: {}, extras: {}, enum_index: {}, enum_data: {}, errs: {}, ops: {}, op_errs: {}, n_shapes: {}, n_ops: {} }});",
+            words.len(),
+            pool.buf.len(),
             offs[0],
             offs[1],
             offs[2],

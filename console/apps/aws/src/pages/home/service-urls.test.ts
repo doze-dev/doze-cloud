@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { ServiceRow } from "../../api/types/ServiceRow";
 import { endpointVar, serviceUrls } from "./service-urls";
 
-const svc = (name: string, title: string, sdk: string[], served = true): ServiceRow => ({ name, title, group: "g", served, built: 1, total: 1, apis: sdk.map((sdk_id) => ({ sdk_id, signing_name: name, built: 1, total: 1 })) });
+const svc = (name: string, title: string, sdk: string[], served = true): ServiceRow => ({ name, title, group: "g", served, built: 1, held: 0, total: 1, apis: sdk.map((sdk_id) => ({ sdk_id, signing_name: name, built: 1, held: 0, total: 1 })) });
 
 describe("endpointVar", () => {
   test("is the SDK's: the service id in capitals, one underscore for each run of other characters", () => {

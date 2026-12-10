@@ -7,7 +7,7 @@ import type { PreviewRequest } from "./contract";
 /** A small edit of one part of a resource (a bucket's CORS, a stream's retention): a dialog with the fields, the call they make
  * shown live beside them, and the service's refusal in place when it says no. It is an overlay, not a page: the resource stays
  * behind it, and the page shows the change when it closes. Controlled. */
-export function SectionEdit({ open, onOpenChange, title, description, request, onSave, saveLabel = "Save changes", pending = false, error, disabled = false, disabledWhy, children, wide = false, callBelow = false, testId = "section-edit" }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; description?: React.ReactNode; request: PreviewRequest | null; onSave: () => void; saveLabel?: string; pending?: boolean; /** The service's refusal of the save. */ error?: unknown; disabled?: boolean; disabledWhy?: React.ReactNode; children: React.ReactNode; /** The fields need room (a JSON document). */ wide?: boolean; /** The call under the fields, full width, in place of beside them (the boards of a long call draw it so). */ callBelow?: boolean; testId?: string }) {
+export function SectionEdit({ open, onOpenChange, title, description, request, onSave, saveLabel = "Save changes", pending = false, error, disabled = false, disabledWhy, children, wide = false, callBelow = false, destructive = false, testId = "section-edit" }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; description?: React.ReactNode; request: PreviewRequest | null; onSave: () => void; saveLabel?: string; pending?: boolean; /** The service's refusal of the save. */ error?: unknown; disabled?: boolean; disabledWhy?: React.ReactNode; children: React.ReactNode; /** The fields need room (a JSON document). */ wide?: boolean; /** The call under the fields, full width, in place of beside them (the boards of a long call draw it so). */ callBelow?: boolean; /** The save takes something away or cannot be undone (a reject, a delete): the button says so in the bad colour. */ destructive?: boolean; testId?: string }) {
   const failed = error ? errorWords(error) : null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -38,7 +38,7 @@ export function SectionEdit({ open, onOpenChange, title, description, request, o
             <Button type="button" variant="outline" className="bg-card" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={disabled || pending} data-testid={`${testId}-save`}>
+            <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={disabled || pending} data-testid={`${testId}-save`}>
               {pending ? "Saving…" : saveLabel}
             </Button>
           </DialogFooter>

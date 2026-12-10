@@ -1,8 +1,8 @@
 //! The console's built files (`crates/aws-console/web-dist/`, written by the bundle's build script and committed, so `cargo build`
 //! needs no bun), embedded with `include_bytes!` and served from memory.
 //!
-//! - A text file (HTML, JS, CSS, SVG) is embedded as its `.gz`, held as a [`files::Served`](crate::files::Served) and answered
-//!   by [`crate::files::packed`] (as it is to a client that accepts gzip, inflated for another; ETag and 304). A font is embedded
+//! - A text file (HTML, JS, CSS, SVG) is embedded as its `.zst` (packed against [`DICTIONARY`]), held as a
+//!   [`files::Served`](crate::files::Served) and answered by [`crate::files::packed`] (unpacked; ETag and 304). A font is embedded
 //!   as it is (woff2 is already compressed).
 //! - A hashed file (`assets/*`) is cached for a year (`immutable`): its name changes when its content does. `index.html` and the
 //!   files at the top are `no-cache`.
@@ -78,7 +78,7 @@ impl Bundle {
         res
     }
 
-    /// The file at `path` (no leading slash), if the bundle has it, served by [`crate::files::packed`] (gzip negotiation, ETag,
+    /// The file at `path` (no leading slash), if the bundle has it, served by [`crate::files::packed`] (unpacked, ETag,
     /// 304). `index.html` is always [`Bundle::index`] (rewritten). The path is looked up as it is written: nothing is read from
     /// a disk, so there is no directory to step out of.
     #[must_use]
@@ -100,10 +100,10 @@ impl Bundle {
         self.by_path.keys().copied()
     }
 
-    /// The embedded size in bytes (gzipped where gzipped), for the weight notes.
+    /// The embedded size in bytes (packed where packed, the dictionary included), for the weight notes.
     #[must_use]
     pub fn embedded_bytes() -> usize {
-        FILES.iter().map(|(_, f)| f.bytes.len()).sum()
+        DICTIONARY.len() + FILES.iter().map(|(_, f)| f.bytes.len()).sum::<usize>()
     }
 }
 

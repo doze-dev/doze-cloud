@@ -105,7 +105,7 @@ impl Core {
     fn token_version(&self) -> u8 {
         match self.held.prefs.get(TOKEN_VERSION) {
             Some(Pref::TokenVersion(v)) => *v,
-            Some(Pref::Created(_)) | None => 1,
+            _ => 1,
         }
     }
 

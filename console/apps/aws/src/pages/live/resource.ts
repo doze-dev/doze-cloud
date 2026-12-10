@@ -46,13 +46,15 @@ export function resourceShown(call: Pick<CallRecord, "resource" | "member" | "se
 
 /** Where the Resources space shows it: `/resources/<service>/<name>` (with {@link resourceSearchOf}, which says its kind); null
  * without a service or a name. */
-export function resourceHref(call: Pick<CallRecord, "resource" | "member" | "service">): string | null {
+export function resourceHref(call: Pick<CallRecord, "resource" | "member" | "service"> & Partial<Pick<CallRecord, "held">>): string | null {
   const name = resourceName(call);
   if (!name || !call.service) return null;
+  // A held resource is not one of the service's own: it is listed under the service's list, in "Stored, not active locally".
+  if (call.held) return `/resources/${encodeURIComponent(call.service)}`;
   return `/resources/${encodeURIComponent(call.service)}/${encodeURIComponent(name)}`;
 }
 
 /** The search of {@link resourceHref}: the input member that named the resource, by which the Resources space knows its kind. */
-export function resourceSearchOf(call: Pick<CallRecord, "member">): { m?: string } {
-  return call.member ? { m: call.member } : {};
+export function resourceSearchOf(call: Pick<CallRecord, "member"> & Partial<Pick<CallRecord, "held">>): { m?: string } {
+  return call.member && !call.held ? { m: call.member } : {};
 }

@@ -62,6 +62,35 @@ impl Core {
             Op::ResetServiceSpecificCredential => self.reset_service_specific_credential(r),
             Op::UpdateServiceSpecificCredential => self.update_service_specific_credential(r),
             Op::DeleteServiceSpecificCredential => self.delete_service_specific_credential(r),
+            _ => self.run_account(op, r),
+        }
+    }
+
+    /// Outbound federation, delegation requests, account properties, and what an account outside an organization is told.
+    fn run_account(&mut self, op: Op, r: &Req<'_>) -> Result<Value, ApiError> {
+        match op {
+            Op::EnableOutboundWebIdentityFederation => self.enable_outbound(r),
+            Op::DisableOutboundWebIdentityFederation => self.disable_outbound(),
+            Op::GetOutboundWebIdentityFederationInfo => self.outbound_info(r),
+            Op::CreateDelegationRequest => self.create_delegation(r),
+            Op::GetDelegationRequest => self.get_delegation(r),
+            Op::ListDelegationRequests => self.list_delegations(r),
+            Op::AssociateDelegationRequest => self.associate_delegation(r),
+            Op::AcceptDelegationRequest => self.accept_delegation(r),
+            Op::RejectDelegationRequest => self.reject_delegation(r),
+            Op::UpdateDelegationRequest => self.update_delegation(r),
+            Op::SendDelegationToken => self.send_delegation_token(r),
+            Op::GetHumanReadableSummary => self.human_readable_summary(r),
+            Op::AcquireRole | Op::GetRoleTemplateVersion => Self::no_role_template(r),
+            Op::GetAccountProperties => Ok(self.get_account_properties()),
+            Op::PutAccountProperties => self.put_account_properties(r),
+            Op::GenerateOrganizationsAccessReport => self.generate_org_report(),
+            Op::GetOrganizationsAccessReport => self.get_org_report(r),
+            Op::ListOrganizationsFeatures
+            | Op::EnableOrganizationsRootCredentialsManagement
+            | Op::DisableOrganizationsRootCredentialsManagement
+            | Op::EnableOrganizationsRootSessions
+            | Op::DisableOrganizationsRootSessions => Self::organizations_feature(),
             _ => Err(ApiError::new(
                 501,
                 "NotImplemented",

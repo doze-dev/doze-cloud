@@ -6,7 +6,11 @@ Firebase key or an Apple certificate), and a text message costs money and goes t
 Against real AWS they are skipped. They count in no fidelity score.
 """
 
+import json
+import urllib.request
+
 import pytest
+from botocore.exceptions import ClientError
 
 
 @pytest.fixture
@@ -60,8 +64,20 @@ def test_a_text_message_is_accepted_and_sent_nowhere(client, local_only):
     sns.opt_in_phone_number(phoneNumber="+14155552671")
 
 
-def test_the_sms_sandbox_is_refused_by_name(client, local_only):
+def test_a_sandbox_number_is_verified_with_the_password_doze_serves(client, target, local_only):
+    # No SMS is sent: the one-time password is read where doze-aws serves it, as the phone's owner would read the text.
     sns = client("sns")
-    with pytest.raises(Exception) as refused:
-        sns.get_sms_sandbox_account_status()
-    assert "NotImplemented" in str(refused.value) or "501" in str(refused.value)
+    number = "+14155550123"
+    sns.create_sms_sandbox_phone_number(PhoneNumber=number, LanguageCode="en-GB")
+    with urllib.request.urlopen(f"{target.endpoint}/_doze/sns/DozeSmsSandbox?Region={target.region}") as r:
+        held = {n["PhoneNumber"]: n for n in json.load(r)["PhoneNumbers"]}
+    assert held[number]["Status"] == "Pending"
+    with pytest.raises(ClientError) as wrong:
+        sns.verify_sms_sandbox_phone_number(PhoneNumber=number, OneTimePassword="00000000")
+    assert wrong.value.response["Error"]["Code"] == "VerificationException"
+    sns.verify_sms_sandbox_phone_number(PhoneNumber=number, OneTimePassword=held[number]["OneTimePassword"])
+    listed = sns.list_sms_sandbox_phone_numbers()["PhoneNumbers"]
+    assert {"PhoneNumber": number, "Status": "Verified"} in listed
+    sns.delete_sms_sandbox_phone_number(PhoneNumber=number)
+    assert sns.get_sms_sandbox_account_status()["IsInSandbox"] is True
+    assert sns.list_origination_numbers()["PhoneNumbers"] == []

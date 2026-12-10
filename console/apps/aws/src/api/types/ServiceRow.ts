@@ -14,6 +14,10 @@ group: string, served: boolean,
  */
 built: number, 
 /**
+ * Operations accepted and stored, not active, over every API of the service.
+ */
+held: number, 
+/**
  * Operations in AWS's models of them.
  */
 total: number, 

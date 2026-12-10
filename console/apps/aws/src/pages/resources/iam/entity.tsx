@@ -7,7 +7,7 @@ import type { ResourceDetail } from "../../../api/types/ResourceDetail";
 import { ResourcePageSkeleton } from "../../../kit";
 import { HINT } from "../index-page";
 import { useRefresh } from "./api";
-import { KINDS, NotThere } from "./parts";
+import { KINDS, NotThere, NOUNS } from "./parts";
 
 const GONE = /NoSuchEntity|NOT_FOUND|NotFound/i;
 
@@ -25,7 +25,7 @@ export function Entity({ kind, name, render }: { kind: keyof typeof KINDS; name:
   if (detail.isError && !detail.data) {
     const e = detail.error;
     if (e instanceof ApiFailure && e.status > 0 && e.status < 500 && GONE.test(e.code)) return <NotThere kind={kind} name={name} />;
-    return <ErrorBlock what={`This ${{ users: "user", groups: "user group", roles: "role", policies: "policy" }[kind]} could not be read`} error={e} hint={HINT} onRetry={refresh} retrying={detail.isFetching} testId="detail-error" />;
+    return <ErrorBlock what={`This ${NOUNS[kind]} could not be read`} error={e} hint={HINT} onRetry={refresh} retrying={detail.isFetching} testId="detail-error" />;
   }
   if (!detail.data) return <ResourcePageSkeleton />;
   return <>{render(detail.data, { updatedAt: detail.dataUpdatedAt, fetching: detail.isFetching, refresh })}</>;

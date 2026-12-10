@@ -5,8 +5,9 @@
 //! **What is stored and not delivered:** SQS, Lambda, `http` and `https` endpoints are delivered to (an endpoint is sent its
 //! `SubscriptionConfirmation` and confirms through the `SubscribeURL`, `webhook.rs`). Subscriptions for
 //! `email`, `email-json` and `firehose` are kept (the first two wait for a confirmation no one is sent), and SMS and mobile-push
-//! messages are accepted (decision D1) and sent nowhere; the log says so for each. The SMS sandbox and origination numbers are refused
-//! by name.
+//! messages are accepted (decision D1) and sent nowhere; the log says so for each. The SMS sandbox keeps its numbers and verifies
+//! them with a one-time password written to the log and served at `/_doze/sns/DozeSmsSandbox` (`sandbox`); there are no
+//! origination numbers.
 
 mod arn;
 mod authz;
@@ -24,6 +25,7 @@ mod perms;
 mod platform;
 mod publish;
 mod req;
+mod sandbox;
 mod sms;
 mod storage;
 mod sub_attrs;
@@ -121,14 +123,49 @@ impl Service for Sns {
     }
 }
 
-/// The `SubscribeURL` an `http` endpoint is sent: an unsigned `ConfirmSubscription`, as AWS's is.
+/// The `SubscribeURL` an `http` endpoint is sent: an unsigned `ConfirmSubscription`, as AWS's is. And doze's own
+/// `GET /_doze/sns/DozeSmsSandbox?Region=<region>`: the SMS sandbox's numbers with their one-time passwords (`sandbox`), refused to a
+/// page from another origin as the gateway refuses one at every `/_doze/` address.
 impl Web for Sns {
     fn owns(&self, _host: &str, path: &str) -> bool {
-        path == webhook::CONFIRM_PATH
+        path == webhook::CONFIRM_PATH || path == SANDBOX_PATH
     }
 
     fn serve(&self, request: WebRequest) -> BoxFuture<'_, WebReply> {
+        if request.path == SANDBOX_PATH {
+            return Box::pin(self.sandbox_numbers(request));
+        }
         Box::pin(self.confirm_by_url(request))
+    }
+}
+
+/// Where the sandbox's passwords are read.
+const SANDBOX_PATH: &str = "/_doze/sns/DozeSmsSandbox";
+
+impl Sns {
+    async fn sandbox_numbers(&self, request: WebRequest) -> WebReply {
+        let reply = |status: u16, body: serde_json::Value| WebReply {
+            status,
+            headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+            body: body.to_string().into(),
+        };
+        if let Some(refused) = aws_wire::local::guard(&request, None) {
+            return refused;
+        }
+        let form = aws_wire::query::parse_form(&request.query);
+        let region = form.get("Region").map_or(HOME_REGION, String::as_str);
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let asked = match self.actors.actor(region) {
+            Ok(actor) => actor.call(crate::core::Ask::Sandbox(tx)).await.is_ok(),
+            Err(_) => false,
+        };
+        match rx.await {
+            Ok(view) if asked => reply(200, view),
+            _ => reply(
+                500,
+                serde_json::json!({"Code": "InternalFailure", "Message": "SNS could not be asked."}),
+            ),
+        }
     }
 }
 

@@ -3,7 +3,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@doze/ui/components/ui/
 import { cn } from "@doze/ui/lib/utils";
 import type { CallRecord } from "../../api/types/CallRecord";
 import { answerWords } from "./answer";
-import { OUTCOMES, type OutcomeTone, WOULD_BE_DENIED, allowedBySentence } from "../../words";
+import { HELD, NOT_RUN, OUTCOMES, type OutcomeTone, WOULD_BE_DENIED, allowedBySentence } from "../../words";
 import { LabTag } from "./lab-tag";
 
 /** Each outcome its own look. Error and denied share the `--bad` hue; denied is told apart by its shield and an outlined word.
@@ -19,7 +19,7 @@ const TONE: Record<OutcomeTone, { ink: string; icon: LucideIcon; word?: string }
  * refused hue; the same answer from a service that failed (5xx) stays ERROR. */
 export const isRefused = (c: Pick<CallRecord, "outcome" | "status">) => c.outcome === "error" && c.status > 0 && c.status < 500;
 
-type ResultCall = Pick<CallRecord, "outcome" | "status" | "error_code" | "would_be_denied"> & Partial<Pick<CallRecord, "action" | "answer_bytes" | "function_error" | "summary" | "dropped" | "lab" | "allowed_by">>;
+type ResultCall = Pick<CallRecord, "outcome" | "status" | "error_code" | "would_be_denied"> & Partial<Pick<CallRecord, "action" | "answer_bytes" | "function_error" | "summary" | "dropped" | "lab" | "allowed_by" | "held" | "not_run">>;
 
 /** How a call ended, on one line: an icon and the status for a success; for anything else the contract's word in capitals
  * (ERROR, DENIED, NOT BUILT), the status and the error code. The word and the icon carry the meaning; the colour repeats it.
@@ -66,10 +66,14 @@ export function Result({ call, className }: { call: ResultCall; className?: stri
         <>
           <span className={cn("shrink-0 text-[11.5px] font-bold tracking-[0.05em]", t.ink, t.word)}>{call.status === 0 ? "NO ANSWER" : word}</span>
           {call.status !== 0 && <span className="shrink-0 font-mono text-[12px] tabular-nums">{call.status}</span>}
-          {call.error_code && (
-            <span className="min-w-0 truncate font-mono text-[12px]" title={call.error_code}>
-              {call.error_code}
-            </span>
+          {call.not_run === true ? (
+            <Marker words={NOT_RUN} testId="not-run-badge" className="text-muted-foreground" />
+          ) : (
+            call.error_code && (
+              <span className="min-w-0 truncate font-mono text-[12px]" title={call.error_code}>
+                {call.error_code}
+              </span>
+            )
           )}
         </>
       )}
@@ -83,9 +87,26 @@ export function Result({ call, className }: { call: ResultCall; className?: stri
           · allowed by <span className="font-medium text-foreground">{call.allowed_by.policy}</span>
         </span>
       )}
+      {call.held === true && call.outcome === "ok" && <Marker words={HELD} testId="held-badge" className="text-cool" />}
       {call.would_be_denied && !soft && <WouldBeDenied status={call.status} />}
       {call.lab && <LabTag lab={call.lab} />}
     </span>
+  );
+}
+
+/** An outlined marker that reads as a state, explained on hover and focus: on a call to an operation that is not built and was
+ * accepted and stored, not active (the answer is real, nothing runs what it was given), and on a call to a service doze-cloud
+ * does not run (in place of its code, which is always NotImplemented). */
+function Marker({ words, testId, className }: { words: { short: string; sentence: string }; testId: string; className: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span tabIndex={0} className={cn("inline-flex shrink-0 items-center rounded-[4px] border border-current px-1 py-px text-[11px] leading-none font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring", className)} data-testid={testId} aria-label={`${words.short}. ${words.sentence}`}>
+          {words.short}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-[300px]">{words.sentence}</TooltipContent>
+    </Tooltip>
   );
 }
 

@@ -152,3 +152,16 @@ def test_an_action_outside_the_model_is_invalid(client, snapshot):
     for action in ("DozeAccessLog", "DozeGeneratePolicy", "NoSuchAction"):
         snapshot.match(f"unknown-action-{action}", send(
             iam, "POST", "/", body=f"Action={action}&Version=2010-05-08".encode(), headers=form))
+
+
+def test_account_administration_with_no_organization_and_no_role_templates(client, snapshot):
+    # Written 2026-12-09, not yet recorded (the recorder's credentials had expired). Read-only on purpose: what an account that
+    # is not an organization's management account is told, and a role template that does not exist. Against an account that is
+    # in an organization the first label will differ, and that is the finding to look at.
+    iam = client("iam")
+    snapshot.error("list-organizations-features", lambda: iam.list_organizations_features())
+    template = "arn:aws:iam::aws:role-template/DozeConformanceNoSuchTemplate"
+    snapshot.error("acquire-absent-role-template", lambda: iam.acquire_role(TemplateArn=template))
+    snapshot.error("get-absent-role-template", lambda: iam.get_role_template_version(TemplateArn=template))
+    snapshot.error("account-property-without-namespace", lambda: iam.put_account_properties(
+        Properties={"NoNamespace": "true"}))

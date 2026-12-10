@@ -29,14 +29,20 @@ pub const SECURITY_LINES: &str = concat!(
     "\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\nX-Frame-Options: DENY\r\n"
 );
 
-/// Adds the headers; a handler that set its own cache rule keeps it, any other answer is not stored.
+/// Adds the headers; a handler that set its own cache rule keeps it, any other answer is not stored. A handler that set its own
+/// policy and framing rule keeps them: only a sent message's frame does (`crate::ses::frame`), with a stricter policy than this.
 pub async fn security_headers(req: Request, next: Next) -> Response {
     let mut res = next.run(req).await;
     let h = res.headers_mut();
-    h.insert(CONTENT_SECURITY_POLICY, HeaderValue::from_static(CSP));
+    let own_policy = h.contains_key(CONTENT_SECURITY_POLICY) && h.contains_key(X_FRAME_OPTIONS);
+    if !own_policy {
+        h.insert(CONTENT_SECURITY_POLICY, HeaderValue::from_static(CSP));
+    }
     h.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
     h.insert(REFERRER_POLICY, HeaderValue::from_static("same-origin"));
-    h.insert(X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    if !own_policy {
+        h.insert(X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    }
     if !h.contains_key(CACHE_CONTROL) {
         h.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
     }

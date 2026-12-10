@@ -6,6 +6,9 @@
 //!
 //! Each `models/<name>.json` becomes `<out>/aws-model-<name>/`. With `--check` nothing is written: the
 //! generator reports every file that differs from what is on disk and exits non-zero if there is one.
+//!
+//! `models/aws-services.tsv` (every AWS service by its names) becomes aws-gateway's table of the services this build does not
+//! run (`services`); `--only services` names it alone.
 
 mod emit;
 mod ir;
@@ -13,6 +16,7 @@ mod legacy;
 mod model;
 mod names;
 mod overlay;
+mod services;
 
 use std::path::{Path, PathBuf};
 
@@ -35,6 +39,9 @@ fn main() -> Result<()> {
     let mut stale = Vec::new();
     for stem in stems(&args)? {
         stale.extend(one(&args, &stem)?);
+    }
+    if args.only.is_empty() || args.only.iter().any(|o| o == "services") {
+        stale.extend(services::one(&args.models, &args.out, args.check)?);
     }
     if args.check && !stale.is_empty() {
         for s in &stale {

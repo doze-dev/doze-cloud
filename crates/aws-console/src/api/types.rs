@@ -12,7 +12,8 @@ use ts_rs::{Config, TS};
 use crate::model::Invoked;
 use crate::model::{
     About, AllowedBy, ApiCoverage, ApiError, CallRecord, CallVia, CallsPage, CopyCommands, FlowRow,
-    FlowsResponse, Outcome, RingFill, ServiceName, ServiceRow, ServicesResponse, TailReady,
+    FlowsResponse, HeldResources, HeldRow, Outcome, RingFill, ServiceName, ServiceRow,
+    ServicesResponse, TailReady,
 };
 use crate::model::{
     AccessView, Attached, CallerSeen, DataUse, DenialGroup, FlagRow, HeldPolicies, HeldPolicy,
@@ -29,7 +30,7 @@ use crate::model::{
     KindCount, ResourceDetail, ResourceLink, ResourceList, ResourceRow, ResourceService,
     ResourcesIndex, Revealed, SetAside, SubAdd, SubList, Uploaded, ValueFormat,
 };
-use crate::model::{RegionRow, RegionsView};
+use crate::model::{RegionRow, RegionsView, SandboxNumber, SmsSandbox};
 
 fn dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../console/apps/aws/src/api/types")
@@ -59,6 +60,8 @@ fn all() -> BTreeMap<String, String> {
     one::<ServicesResponse>(&cfg, &mut out);
     one::<ServiceRow>(&cfg, &mut out);
     one::<ApiCoverage>(&cfg, &mut out);
+    one::<HeldResources>(&cfg, &mut out);
+    one::<HeldRow>(&cfg, &mut out);
     one::<CallsPage>(&cfg, &mut out);
     one::<CallRecord>(&cfg, &mut out);
     one::<Outcome>(&cfg, &mut out);
@@ -72,6 +75,8 @@ fn all() -> BTreeMap<String, String> {
     one::<ResourcesIndex>(&cfg, &mut out);
     one::<RegionsView>(&cfg, &mut out);
     one::<RegionRow>(&cfg, &mut out);
+    one::<SmsSandbox>(&cfg, &mut out);
+    one::<SandboxNumber>(&cfg, &mut out);
     one::<ResourceService>(&cfg, &mut out);
     one::<KindCount>(&cfg, &mut out);
     one::<ValueFormat>(&cfg, &mut out);

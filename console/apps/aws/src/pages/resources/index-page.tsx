@@ -11,6 +11,8 @@ import { useResourcesIndex } from "../../api/resources";
 import type { KindCount } from "../../api/types/KindCount";
 import type { ResourceService } from "../../api/types/ResourceService";
 import { StateMark } from "../home/state-mark";
+import { useHeld } from "../../api/queries";
+import { heldWords } from "./held-section";
 import { iconOf } from "./model";
 import { groupId } from "./search";
 
@@ -37,7 +39,7 @@ export function cardWords(kinds: readonly KindCount[]): string {
   return shown.map(countWords).join(" · ");
 }
 
-function ServiceCard({ s }: { s: ResourceService }) {
+function ServiceCard({ s, held }: { s: ResourceService; /** `2 stored, not active`, when the service holds some. */ held: string | null }) {
   const first = s.kinds[0];
   const live = s.described && s.served && first;
   const body = (
@@ -50,6 +52,11 @@ function ServiceCard({ s }: { s: ResourceService }) {
         <div className="mt-0.5 text-[13px] text-muted-foreground" data-testid={`count-${s.name}`} title={s.asleep ? "Resting: nothing has called it lately, so it holds no memory and was not counted (counting is a call, which starts it). It starts on its next call, and what is due still runs. Open it to see what it holds." : undefined}>
           {!s.described ? (s.kinds.length === 0 && s.note?.startsWith("STS") ? "No resources" : "Not described yet") : !s.served ? "Not served in this run (--services)" : s.asleep ? <span className="inline-flex items-center gap-1.5 text-link"><StateMark state="asleep" /> Resting</span> : cardWords(s.kinds)}
         </div>
+        {held && (
+          <div className="mt-0.5 text-[12.5px] text-muted-foreground/80" data-testid={`held-${s.name}`} title="Made by operations doze-cloud does not build: stored so they can be read back, and not run">
+            {held}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -75,6 +82,7 @@ export function ResourcesPage() {
   // A service that is asleep is not counted (counting it is a list call, which wakes it) until the person asks.
   const [wake, setWake] = useState(false);
   const index = useResourcesIndex(true, wake);
+  const held = useHeld().data?.rows;
   const sleeping = (index.data?.services ?? []).filter((s) => s.asleep && s.group !== ACCESS_GROUP).length;
   const { refetch } = index;
   const refresh = useCallback(() => void refetch(), [refetch]);
@@ -127,7 +135,7 @@ export function ResourcesPage() {
               </h2>
               <div className="mt-4 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
                 {services.map((s) => (
-                  <ServiceCard key={s.name} s={s} />
+                  <ServiceCard key={s.name} s={s} held={heldWords(held, s.name)} />
                 ))}
               </div>
             </section>

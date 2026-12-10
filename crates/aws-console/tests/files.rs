@@ -1,10 +1,8 @@
 //! The page and the files of the bundle, answered by the router: `index.html` for every address that is not the API or a file,
-//! a hashed file as gzip and immutable, and no address that steps out of what is embedded.
+//! a hashed file unpacked and immutable, and no address that steps out of what is embedded.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;
-
-use std::io::Write;
 
 use aws_console::files::Served;
 use aws_console::web::Bundle;
@@ -53,11 +51,11 @@ async fn the_page_is_the_embedded_index_for_every_address_that_is_not_the_api_or
     assert_eq!(status, 404, "the API's own root is not a page");
 }
 
-/// `text` as gzip, as the build script packs a file.
-fn gz(text: &str) -> &'static [u8] {
-    let mut enc = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
-    enc.write_all(text.as_bytes()).unwrap();
-    Box::leak(enc.finish().unwrap().into_boxed_slice())
+/// `text` as a zstd frame, as the build script packs a file (without the bundle's dictionary: a frame names the dictionary
+/// it needs, and this one names none).
+fn zst(text: &str) -> &'static [u8] {
+    use ruzstd::encoding::{CompressionLevel, compress_to_vec};
+    Box::leak(compress_to_vec(text.as_bytes(), CompressionLevel::Fastest).into_boxed_slice())
 }
 
 const SCRIPT: &str = "console.log('the doze-cloud console');";
@@ -69,18 +67,18 @@ fn built() -> Bundle {
             "index.html",
             Served {
                 content_type: "text/html; charset=utf-8",
-                bytes: gz(
+                bytes: zst(
                     "<html><head>\n<script type=\"module\" src=\"./assets/app-1a2b.js\"></script></head></html>",
                 ),
-                gzip: true,
+                packed: true,
             },
         ),
         (
             "assets/app-1a2b.js",
             Served {
                 content_type: "text/javascript; charset=utf-8",
-                bytes: gz(SCRIPT),
-                gzip: true,
+                bytes: zst(SCRIPT),
+                packed: true,
             },
         ),
         (
@@ -88,7 +86,7 @@ fn built() -> Bundle {
             Served {
                 content_type: "font/woff2",
                 bytes: b"wOF2-not-really",
-                gzip: false,
+                packed: false,
             },
         ),
     ]));
@@ -96,7 +94,7 @@ fn built() -> Bundle {
 }
 
 #[tokio::test]
-async fn a_hashed_file_is_served_gzip_and_immutable_with_a_tag() {
+async fn a_hashed_file_is_served_unpacked_and_immutable_with_a_tag() {
     let s = state(8, &[]);
     assert!(s.serve_bundle(built()));
     let app = app(&s);
@@ -107,7 +105,8 @@ async fn a_hashed_file_is_served_gzip_and_immutable_with_a_tag() {
     );
     let res = tower::ServiceExt::oneshot(app.clone(), req).await.unwrap();
     assert_eq!(res.status(), StatusCode::OK);
-    assert_eq!(header_of(&res, "content-encoding"), "gzip");
+    // Whatever the client accepts, it gets the file itself: no browser reads a frame packed against our dictionary.
+    assert_eq!(header_of(&res, "content-encoding"), "");
     assert_eq!(
         header_of(&res, "content-type"),
         "text/javascript; charset=utf-8"
@@ -116,7 +115,7 @@ async fn a_hashed_file_is_served_gzip_and_immutable_with_a_tag() {
         header_of(&res, "cache-control"),
         "public, max-age=31536000, immutable"
     );
-    assert_eq!(header_of(&res, "vary"), "Accept-Encoding");
+    assert_eq!(header_of(&res, "vary"), "");
     assert_eq!(header_of(&res, "x-content-type-options"), "nosniff");
     let tag = header_of(&res, "etag").to_owned();
     assert_eq!(tag, "\"assets/app-1a2b.js\"");
@@ -124,15 +123,11 @@ async fn a_hashed_file_is_served_gzip_and_immutable_with_a_tag() {
         .await
         .unwrap()
         .to_bytes();
-    assert_eq!(
-        &body[..2],
-        [0x1f, 0x8b],
-        "the gzip bytes as they are embedded"
-    );
-    // A client that does not accept gzip is sent the file itself, under a tag of its own.
+    assert_eq!(&body[..], SCRIPT.as_bytes());
+    // A client that names no encoding gets the same answer under the same tag.
     let (res, text) = send(&app, get("/assets/app-1a2b.js")).await;
     assert_eq!(header_of(&res, "content-encoding"), "");
-    assert_eq!(header_of(&res, "etag"), "\"assets/app-1a2b.js.identity\"");
+    assert_eq!(header_of(&res, "etag"), "\"assets/app-1a2b.js\"");
     assert_eq!(text, SCRIPT);
     // The browser that holds it is told so.
     let mut again = get("/assets/app-1a2b.js");
@@ -175,6 +170,7 @@ async fn no_address_steps_out_of_the_bundle() {
         "/assets/app-1a2b.js/../../../Cargo.toml",
         "/assets/",
         "/assets",
+        "/assets/app-1a2b.js.zst",
         "/assets/app-1a2b.js.gz",
         "/assets/manifest.rs",
     ] {
@@ -190,6 +186,7 @@ async fn no_address_steps_out_of_the_bundle() {
         "/../Cargo.toml",
         "/%2e%2e/Cargo.toml",
         "/web-dist/manifest.rs",
+        "/zstd.dict",
         "/source-hash.txt",
         "/etc/passwd",
     ] {

@@ -2,17 +2,24 @@
 # `tools/compat/generate.ts` combines this with the operations the binary serves (`doze-aws compat`) and the last conformance scores
 # (`conformance/results.tsv`) into `docs/aws/COMPATIBILITY.md`. An operation not built and not listed under `not_planned` is shown
 # as planned. Operation names must match AWS's model exactly; the generator refuses one that does not.
+#
+# An operation not built is accepted and stored, not active (crates/aws-gateway/src/held), unless its API names it under
+# `refuse`: those keep the 501 because their answer is data an app acts on. `held_as = { Op = "read" }` overrides the kind
+# its verb gives (store, read, list, merge, remove, ack); `held_key = { Op = "Member" }` names the member whose value keys
+# what it stores; `held_missing = { Op = "404 Code" }` is the error a read of a missing resource gives where the model names none.
+# The gateway embeds these four keys at build time (crates/aws-gateway/build.rs), one line each.
 
 [global]
 differences = [
   "Requests are not signature-checked by default (`--auth trust`): any access key works, as with most local AWS tools. `--auth verify` checks every SigV4 signature against the configured key and the keys IAM issues.",
   "IAM refusals are logged and let through by default (`--iam soft`), so a missing permission is a warning in development rather than a failure. `--iam enforce` refuses as AWS does; `--iam off` skips evaluation.",
   "One account (`--account`, default 000000000000) and every region, each region kept apart on disk.",
-  "Nothing leaves the machine unless a target says so: SMS, email and mobile push are accepted and sent nowhere; HTTP(S) subscriptions, API destinations and webhooks are really called.",
+  "Nothing leaves the machine unless a target says so: SMS, SNS email and mobile push are accepted and sent nowhere; SES mail is kept to read back and leaves only through an SMTP relay the person sets, to the recipients its allowlist names; HTTP(S) subscriptions, API destinations and webhooks are really called.",
   "CloudFormation makes the resources of the services doze-cloud runs. A resource of a service it does not run (Cognito, ECS, AppSync, load balancers...) is not created: the stack carries on, the resource reports CREATE_COMPLETE with a status reason saying so, and a warning is logged.",
 ]
 
 [api."CloudWatch Logs"]
+refuse = ["GetLogObject", "GetLogFields", "ListAnomalies", "ListAggregateLogGroupSummaries"]
 differences = [
   "Events older than 7 days are removed (`--logs-retention-days`, 0 to keep them as AWS does), and a log group keeps at most 100,000 events (`--logs-max-events`). Local logs grow fast; this keeps the disk in check.",
   "Logs Insights runs the Logs Insights query language (CWLI) only: OpenSearch SQL and PPL, the `SOURCE` command and the `pattern`, `diff`, `anomaly`, `filterIndex`, `unnest` and `lookup` commands are refused with a sentence. `pct` is exact (AWS estimates). Queries and their results are kept in memory, the newest 200 queries and at most 1,000,000 result rows: a restart forgets them (AWS keeps results for days).",
@@ -34,6 +41,7 @@ not_planned = [
 ]
 
 [api."DynamoDB"]
+refuse = ["SearchVectors"]
 differences = [
   "Tables, indexes and streams become ACTIVE at once (AWS takes seconds); `--dynamodb-create-ms` and friends add AWS-like delays.",
   "A table's stream has one shard.",
@@ -54,6 +62,8 @@ not_planned = [
 ]
 
 [api."S3"]
+refuse = ["SelectObjectContent", "GetObjectTorrent", "CreateSession", "WriteGetObjectResponse"]
+held_missing = { GetBucketMetadataConfiguration = "404 MetadataConfigurationNotFound" }
 differences = [
   "Lifecycle transitions are kept and not acted on: there is one storage class on disk.",
   "`RestoreObject` of a `GLACIER` or `DEEP_ARCHIVE` object makes it readable for the days asked, with AWS's `x-amz-restore` header on reads. There is no archive, so the copy is ready at once (AWS takes minutes to hours); `DOZE_S3_RESTORE_SECONDS` delays it to show the in-progress state. A SELECT restore is refused by name.",
@@ -67,9 +77,35 @@ not_planned = [
 [api."SNS"]
 differences = [
   "SMS, email and mobile push are accepted and sent nowhere.",
+  "The SMS sandbox: no text carries the one-time password, so `CreateSMSSandboxPhoneNumber` writes it to doze-cloud's log and serves it at `GET /_doze/sns/DozeSmsSandbox?Region=<region>`, where a test reads it to verify the number. The account reports that it is in the sandbox, as a new AWS account is, but a text may be published to any number, since none is sent. There are no origination numbers: `ListOriginationNumbers` lists none.",
+]
+
+[api."SES"]
+differences = [
+  "An identity (address or domain) is verified the moment it is made: there is no DNS or inbox to check locally. Its DKIM tokens are made as AWS makes them and never looked up.",
+  "Nothing is delivered: every accepted message is kept under the data directory (the newest 1,000 or 50 MB, `--ses-max-messages`, `--ses-max-mb`) and read back at `/_doze/ses/messages` (docs/aws/ses.md) and in the console. With `--ses-relay-host` a copy also goes through that SMTP server, to the recipients `--ses-relay-allow` names and no one else.",
+  "The mailbox simulator's addresses behave as AWS documents (success, bounce, ooto, complaint, suppressionlist); every other address is delivered, since there is no receiving server to refuse it. A bounce or complaint from a real recipient is made to happen through `/_doze/ses/messages/<id>/bounce` and `/complaint`, and joins the suppression list as AWS would.",
+  "The account is out of the sandbox by default; `--ses-sandbox` holds it to verified recipients and 200 messages a day, as a new AWS account is. The sending rate is not enforced.",
+  "Events (Send, Delivery, Bounce, Complaint, Reject, Rendering Failure) go to SNS, EventBridge and CloudWatch destinations in AWS's JSON; Firehose and Pinpoint destinations are kept and not delivered. Open, Click, DeliveryDelay and Subscription events are never made (no mail client opens anything locally). A virus is the EICAR test file, as in AWS's simulator.",
+  "Templates render SES's Handlebars (values, nested paths, if, unless, each, with, inline partials) with doze-cloud's own renderer; helpers beyond these are refused when the template is made.",
+  "`ListManagementOptions` adds `List-Unsubscribe` headers whose address is doze's own (`/_doze/ses/unsubscribe`), which opts the contact out; a contact who opted out is still sent to.",
 ]
 not_planned = [
-  { why = "The SMS sandbox and origination numbers: no SMS is sent locally.", ops = ["CreateSMSSandboxPhoneNumber", "DeleteSMSSandboxPhoneNumber", "GetSMSSandboxAccountStatus", "ListSMSSandboxPhoneNumbers", "VerifySMSSandboxPhoneNumber", "ListOriginationNumbers"] },
+  { why = "Custom verification emails: there is no inbox locally to send the verification to, and identities are verified at once.", ops = ["CreateCustomVerificationEmailTemplate", "DeleteCustomVerificationEmailTemplate", "GetCustomVerificationEmailTemplate", "ListCustomVerificationEmailTemplates", "UpdateCustomVerificationEmailTemplate", "SendCustomVerificationEmail"] },
+]
+
+[api."SESv2"]
+differences = [
+  "The same store as SES (v1): an identity, template, configuration set or sent message made through one API is seen through the other. The differences listed for SES apply here too.",
+  "`GetAccount` answers `ProductionAccessEnabled` true unless `--ses-sandbox` is on, and `PutAccountDetails` is granted at once.",
+  "An account has one contact list, as AWS allows.",
+]
+not_planned = [
+  { why = "Dedicated IPs and their pools and warm-up: there is no sending infrastructure locally.", families = ["DedicatedIp"] },
+  { why = "The deliverability dashboard, Virtual Deliverability Manager, reputation entities, insights and recommendations measure delivery to real mailbox providers, which does not happen locally.", families = ["Deliverability", "DomainDeliverability", "DomainStatistics", "Vdm", "ReputationEntit", "MessageInsights", "EmailAddressInsights", "Recommendations", "BlacklistReports", "BatchGetMetricData"] },
+  { why = "Export and import jobs, tenants, multi-region endpoints and identity certificates are newer account features with no local use yet.", families = ["ExportJob", "ImportJob", "Tenant", "MultiRegionEndpoint", "EmailIdentityCertificate"] },
+  { why = "Custom verification emails: there is no inbox locally to send the verification to, and identities are verified at once.", families = ["CustomVerificationEmail"] },
+  { why = "Pricing and archiving options belong to AWS's billing and Mail Manager.", ops = ["PutAccountPricingAttributes", "PutConfigurationSetArchivingOptions"] },
 ]
 
 [api."IAM"]
@@ -80,10 +116,9 @@ differences = [
   "Last-accessed data counts what IAM users and roles asked the authorizer, so it is recorded with `--iam soft` (the default) or `enforce`, not `off`. A policy action with a wildcard in its service part (`*`, `s3*:...`) is matched against the services doze-cloud runs, not all of AWS's; action-level reports list every action asked for, where AWS tracks a few services' actions.",
   "`SetSecurityTokenServicePreferences` is kept and shown in `GetAccountSummary`; doze-cloud has one STS endpoint and its session tokens work in every region.",
   "Action-level last-accessed reports list every action AWS tracks for DynamoDB and S3 (recorded); for other services they list only the actions asked for.",
-]
-not_planned = [
-  { why = "Partner delegation, role templates, outbound web-identity federation and account properties: new account-administration features with no local use yet.", families = ["Delegation", "AcquireRole", "RoleTemplate", "HumanReadableSummary", "OutboundWebIdentityFederation", "AccountProperties"] },
-  { why = "AWS Organizations administration: one account locally.", ops = ["GenerateOrganizationsAccessReport", "GetOrganizationsAccessReport", "ListOrganizationsFeatures", "EnableOrganizationsRootCredentialsManagement", "DisableOrganizationsRootCredentialsManagement", "EnableOrganizationsRootSessions", "DisableOrganizationsRootSessions"] },
+  "Outbound web identity federation: the issuer is on doze-cloud's own endpoint (`<endpoint>/_doze/sts/issuer/<id>`), where its OpenID configuration and JWKS are served unsigned to anyone, so a token verifies against doze-cloud itself (register the issuer URL with `CreateOpenIDConnectProvider` and STS accepts its tokens). Disabling and enabling the feature again keeps the issuer and its keys (AWS makes new keys).",
+  "Delegation requests run their whole life locally (states and expiry times as AWS documents them), with no partner onboarding: any policy template ARN is accepted and kept, no `PermissionPolicy` is resolved from it, a permission check answers `UNSURE`, and the credentials `GetDelegatedAccessToken` gives have the permissions of whoever accepted. The notifications are published to the request's topic on the local SNS, and the exchange token is also logged. `ConsoleDeepLink` opens the request as JSON on doze-cloud's endpoint; `GetHumanReadableSummary` is a fixed plain-English summary, not written by a language model.",
+  "The account is not in an organization: the centralized-root-access operations answer `OrganizationNotFoundException`, and an Organizations access report job fails. There are no role templates, so `AcquireRole` and `GetRoleTemplateVersion` answer `NoSuchEntity`. Account properties are kept after their keys are checked; their values are kept as text, since AWS does not publish each property's type.",
 ]
 
 [api."KMS"]
@@ -95,6 +130,8 @@ not_planned = [
 ]
 
 [api."SSM"]
+refuse = ["GetCalendarState", "GetCommandInvocation", "ListCommandInvocations", "GetAutomationExecution", "GetInventory", "DescribeInstanceInformation", "GetOpsSummary", "GetDeployablePatchSnapshotForInstance", "GetAccessToken", "StartSession", "ResumeSession"]
+held_key = { CreateAssociation = "AssociationId" }
 differences = [
   "`GetServiceSetting` of a setting that does not exist: AWS answers `ServiceSettingNotFound` with an empty message; doze-cloud answers the same code, names the setting and says to check its id.",
   "Resource policies (`PutResourcePolicy`) on parameters and documents are read by the IAM evaluator as the resource-based layer of every request on them (a grant to a principal, an explicit deny). There is one account locally, so the cross-account sharing they exist for on AWS is not exercised, and no Resource Access Manager share is made; an `OpsItemGroup` takes no policy (OpsCenter is not run).",
@@ -107,6 +144,7 @@ not_planned = [
 ]
 
 [api."CloudFormation"]
+refuse = ["EstimateTemplateCost", "GetGeneratedTemplate", "ListResourceScanResources", "DescribeType"]
 differences = [
   "Resources of services doze-cloud does not run are not created and do not fail the stack (see the note at the top).",
   "Macros are refused; AWS::Serverless (SAM), AWS::LanguageExtensions and AWS::Include are applied.",
@@ -126,6 +164,7 @@ not_planned = [
 ]
 
 [api."API Gateway"]
+refuse = ["GetSdk"]
 differences = [
   "VPC links are kept and follow AWS's status lifecycle without the wait (`PENDING` when made, `AVAILABLE` when next read). There is no VPC locally: an integration with `connectionType: VPC_LINK` calls its integration URI directly, so point it at a local address.",
   "Client certificates are real self-signed certificates (RSA 2048, valid 365 days), but a stage's or test's `clientCertificateId` is not yet presented to HTTPS backends.",
@@ -175,11 +214,13 @@ not_planned = [
 ]
 
 [api."STS"]
-not_planned = [
-  { why = "Tokens for outbound web-identity federation and partner delegation, which pair with IAM features not planned.", ops = ["GetWebIdentityToken", "GetDelegatedAccessToken"] },
+differences = [
+  "`GetWebIdentityToken` signs with keys doze-cloud makes (ES384 and RS256) and publishes at its issuer on the local endpoint; the token carries the standard claims and the AWS ones doze-cloud knows (`aws_account`, `source_region`, `principal_id`, `request_tags`, `original_session_exp`), not organization, EC2 or Lambda context. `SubjectMode` and `Scope` are not in this model and are not served.",
+  "`GetDelegatedAccessToken` exchanges a token for a delegation request finalized on this doze-cloud; the credentials end when the delegated access does (release time plus the approved duration).",
 ]
 
 [api."Kinesis"]
+refuse = ["DescribeChannel"]
 differences = [
   "A registered stream consumer is `ACTIVE` at once (AWS takes seconds). `SubscribeToShard` is answered on the connection it came on (boto3's HTTP/1.1 included; AWS documents HTTP/2), with no per-consumer throughput limit: a subscription is pushed records as soon as they are written, and an empty event at least every five seconds otherwise. Every call takes the consumer's shard over, the one before ending with `ResourceInUseException`, as AWS did when recorded (the model says a call within 5 seconds is refused).",
 ]
@@ -188,6 +229,7 @@ not_planned = [
 ]
 
 [api."CloudWatch"]
+refuse = ["GetMetricWidgetImage", "DescribeAlarmContributors", "GetDataset"]
 differences = [
   "Metric math is worked out in `GetMetricData` and in metric math alarms: arithmetic, comparisons and logic, `ABS CEIL FLOOR LOG LOG10`, `AVG SUM MIN MAX STDDEV`, `DATAPOINT_COUNT`, `PERIOD`, `TIME_SERIES`, `IF`, `METRICS`, `REMOVE_EMPTY FIRST LAST SORT SLICE`, `FILL RATE DIFF DIFF_TIME RUNNING_SUM`, the time functions and `SEARCH`. Metrics Insights queries (`SELECT ...`) and `INSIGHT_RULE_METRIC`, `SERVICE_QUOTA`, `LAMBDA` and `DB_PERF_INSIGHTS` are refused with a sentence.",
   "`ANOMALY_DETECTION_BAND` is a statistical stand-in, not AWS's trained model: the mean of the metric's datapoints in the window read (for an alarm, its window and up to 50 periods before it), plus and minus the given number of standard deviations.",

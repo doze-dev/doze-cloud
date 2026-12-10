@@ -40,6 +40,8 @@ pub const MEMBERS: &[&str] = &[
     "RoleName",
     "GroupName",
     "UserName",
+    // IAM's delegation requests (`AcceptDelegationRequest` and its kin), so a request's page lists the calls that moved it.
+    "DelegationRequestId",
     "StackName",
     "RestApiId",
     "ApiId",

@@ -66,15 +66,20 @@ pub fn row(service: &ServiceFacts) -> ServiceRow {
         .iter()
         .map(|api| {
             let (meta, tables) = (api.meta(), api.tables());
-            let (mut built, mut total) = (0, 0);
+            let (mut built, mut held, mut total) = (0, 0, 0);
             while tables.op(total).is_some() {
-                built += u32::from(api.serves(total));
+                match aws_gateway::held::verdict(&**api, total) {
+                    aws_gateway::held::Verdict::Built => built += 1,
+                    aws_gateway::held::Verdict::Held => held += 1,
+                    aws_gateway::held::Verdict::Refused => {}
+                }
                 total += 1;
             }
             ApiCoverage {
                 sdk_id: meta.sdk_id.to_owned(),
                 signing_name: meta.signing_name.to_owned(),
                 built,
+                held,
                 total,
             }
         })
@@ -88,6 +93,7 @@ pub fn row(service: &ServiceFacts) -> ServiceRow {
             .map_or_else(String::new, |e| e.group.to_owned()),
         served: service.served,
         built: apis.iter().map(|a| a.built).sum(),
+        held: apis.iter().map(|a| a.held).sum(),
         total: apis.iter().map(|a| a.total).sum(),
         apis,
     }

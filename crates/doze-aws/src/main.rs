@@ -19,10 +19,13 @@ mod doctor;
 mod env;
 mod events;
 mod export;
+#[cfg(test)]
+mod held_tests;
 mod instance;
 mod keys;
 mod lab;
 mod locate;
+mod logging;
 #[cfg(feature = "module")]
 mod module;
 mod probe;
@@ -30,6 +33,7 @@ mod ready;
 mod resume;
 mod run;
 mod services;
+mod ses;
 mod show;
 mod startfail;
 mod style;
