@@ -61,7 +61,7 @@ built bundle must be byte-identical or explained), agreed with that session befo
 ## The doze-aws side (Rust)
 
 - A new crate `aws-console`: the axum routes under the gateway's existing `/_doze/` prefix (or its own listener; decided in R0):
-  `GET /assets/*` (embedded, gzip, immutable), `GET /api/v1/...` (JSON view-models), `POST /api/v1/...` (writes through the peer bus
+  `GET /assets/*` (embedded as zstd, served unpacked, immutable), `GET /api/v1/...` (JSON view-models), `POST /api/v1/...` (writes through the peer bus
   as the console's own caller, so IAM sees them), `GET /api/v1/tail/live` (SSE), `GET /*` → `index.html`. Host guard, origin
   proof, CSP `default-src 'self'` as Kafka's.
 - View-models in Rust with `serde` + `ts-rs` (a test writes `apps/aws/src/api/types/*.ts`; stale fails), so the UI cannot drift

@@ -254,7 +254,7 @@ impl MathAlarm {
         let held: Vec<(Stat, Ts)> = self
             .stats()
             .zip(plan.inputs.iter().zip(steps))
-            .map(|(s, (input, st))| (s.clone(), Ts::new("", periods(input, st, end))))
+            .map(|(s, (input, st))| (s.clone(), Ts::of_map("", periods(input, st, end))))
             .collect();
         let values = math::solve(&self.queries, &grid, period, &Held(&held)).unwrap_or_default();
         let from = end - spec.evaluation_periods * period;

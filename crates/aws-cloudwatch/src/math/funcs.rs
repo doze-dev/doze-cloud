@@ -145,7 +145,7 @@ fn count(v: Val) -> Result<Val, String> {
                     *at.entry(*t).or_default() += 1.0;
                 }
             }
-            Ok(Val::Series(Ts::new("", at)))
+            Ok(Val::Series(Ts::of_map("", at)))
         }
         other => Err(format!(
             "DATAPOINT_COUNT takes a time series, not {}",

@@ -25,6 +25,7 @@ mod instance;
 mod keys;
 mod lab;
 mod locate;
+mod logging;
 #[cfg(feature = "module")]
 mod module;
 mod probe;

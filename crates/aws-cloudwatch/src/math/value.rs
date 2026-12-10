@@ -16,16 +16,33 @@ pub(crate) struct Ts {
 }
 
 impl Ts {
-    pub(crate) fn new(label: impl Into<String>, points: BTreeMap<i64, f64>) -> Self {
+    /// A series of `points`, in any order (the map sorts them), without the ones that are not finite numbers. The points come as
+    /// a `Vec`, not as any iterator: every caller's iterator then makes the same map, where an iterator of each caller's own type
+    /// made a sort and a map builder each (about 40 KB of the binary, docs/port/weight.md, "Trim pass 2").
+    pub(crate) fn new(label: impl Into<String>, points: Vec<(i64, f64)>) -> Self {
         Self {
             label: label.into(),
             points: points.into_iter().filter(|(_, v)| v.is_finite()).collect(),
         }
     }
 
+    /// A series of the points of a map, without the ones that are not finite numbers.
+    pub(crate) fn of_map(label: impl Into<String>, mut points: BTreeMap<i64, f64>) -> Self {
+        points.retain(|_, v| v.is_finite());
+        Self {
+            label: label.into(),
+            points,
+        }
+    }
+
     /// The same label, other points.
-    pub(crate) fn with(&self, points: BTreeMap<i64, f64>) -> Self {
+    pub(crate) fn with(&self, points: Vec<(i64, f64)>) -> Self {
         Self::new(self.label.clone(), points)
+    }
+
+    /// The same label, the points of a map.
+    pub(crate) fn with_map(&self, points: BTreeMap<i64, f64>) -> Self {
+        Self::of_map(self.label.clone(), points)
     }
 
     fn map(&self, f: &dyn Fn(f64) -> f64) -> Self {
@@ -147,7 +164,7 @@ mod tests {
     use super::*;
 
     fn ts(points: &[(i64, f64)]) -> Ts {
-        Ts::new("x", points.iter().copied().collect())
+        Ts::new("x", points.to_vec())
     }
 
     #[test]
