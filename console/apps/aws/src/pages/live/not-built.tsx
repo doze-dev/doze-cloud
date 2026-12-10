@@ -24,7 +24,16 @@ export function NotBuilt({ call }: { call: CallRecord }) {
     <section className="mt-5 rounded-xl border bg-card p-4" aria-label="What happened" data-testid="not-built">
       <h3 className="text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase">What happened</h3>
       <p className="mt-1.5 text-[13.5px]">
-        {call.error_code === "OptInRequired" ? (
+        {call.not_run ? (
+          <>
+            <span className="font-medium">{call.api ?? call.service}</span> is a service AWS has and doze-cloud does not run{call.action && (
+              <>
+                {" "}(the call asked for <span className="font-mono">{call.action}</span>)
+              </>
+            )}
+            , so it was answered HTTP {call.status} NotImplemented in that service&apos;s own protocol: an SDK reports a missing service, not bad credentials. Nothing was stored.
+          </>
+        ) : call.error_code === "OptInRequired" ? (
           <>doze-cloud was started without this service, so it answers every call to it with how to turn it on.</>
         ) : (
           <>
@@ -33,7 +42,7 @@ export function NotBuilt({ call }: { call: CallRecord }) {
         )}
       </p>
       <div className="mt-2 flex flex-wrap gap-2 font-mono text-[11.5px]">
-        <span className="rounded-md border bg-muted px-2 py-0.5">X-Doze-Not-Built: 1</span>
+        <span className="rounded-md border bg-muted px-2 py-0.5">X-Doze-Not-Built: {call.not_run ? "service" : "1"}</span>
         <span className="rounded-md border bg-muted px-2 py-0.5">
           HTTP {call.status} {call.error_code ?? ""}
         </span>

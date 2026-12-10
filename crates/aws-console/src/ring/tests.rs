@@ -26,6 +26,7 @@ pub(super) fn call(n: u64) -> Finished<'static> {
         did: Did::NONE,
         lab: None,
         held: false,
+        not_run: None,
     }
 }
 

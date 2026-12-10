@@ -26,6 +26,7 @@ test("why a call ended as it did, by what the contract says of each outcome", ()
   expect(outcomeSentence({ outcome: "denied", status: 403, error_code: "AccessDenied" })).toContain("IAM refused it");
   expect(outcomeSentence({ outcome: "not-built", status: 501, error_code: "NotImplemented" })).toContain("not built");
   expect(outcomeSentence({ outcome: "not-built", status: 403, error_code: "OptInRequired" })).toContain("--services");
+  expect(outcomeSentence({ outcome: "not-built", status: 501, error_code: "NotImplemented", not_run: true })).toBe("doze-cloud does not run this service: every call to it is answered 501 NotImplemented, so an SDK reports a missing service.");
   expect(outcomeSentence({ outcome: "error", status: 400, error_code: "QueueDoesNotExist" })).toContain("caller's to fix");
   expect(outcomeSentence({ outcome: "error", status: 500, error_code: "InternalFailure" })).toContain("error of its own");
   // A validation error is an error like any other: no separate word for it.

@@ -230,10 +230,18 @@ async fn requests_that_cannot_be_routed_are_refused_by_name() {
     let (status, _, body) = send(addr, &[("X-Amz-Target", "AmazonSQS.ListQueues")], "{}").await;
     assert_eq!(status, 400);
     assert!(body.contains("MissingAuthenticationToken"), "{body}");
-    // A service this gateway does not have.
+    // A service AWS has and this gateway does not run: not implemented, never a word an SDK reads as a bad key.
     let other = "AWS4-HMAC-SHA256 Credential=test/20130524/us-east-1/s3/aws4_request,SignedHeaders=host;x-amz-date,Signature=00";
     let (status, _, body) =
         send(addr, &trusting_headers("AmazonSQS.ListQueues", other), "{}").await;
+    assert_eq!(status, 501);
+    assert!(
+        body.contains("NotImplemented") && body.contains("Amazon Simple Storage Service"),
+        "{body}"
+    );
+    // A service AWS does not have at all.
+    let none = "AWS4-HMAC-SHA256 Credential=test/20130524/us-east-1/nope/aws4_request,SignedHeaders=host;x-amz-date,Signature=00";
+    let (status, _, body) = send(addr, &trusting_headers("AmazonSQS.ListQueues", none), "{}").await;
     assert_eq!(status, 400);
     assert!(body.contains("UnrecognizedClientException"), "{body}");
     // An operation the model does not have.

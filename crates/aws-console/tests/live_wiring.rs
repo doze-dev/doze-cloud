@@ -41,6 +41,7 @@ fn wire(signing: &'static str) -> Finished<'static> {
         did: Did::NONE,
         lab: None,
         held: false,
+        not_run: None,
     }
 }
 

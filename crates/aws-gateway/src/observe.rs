@@ -78,6 +78,10 @@ pub struct Finished<'a> {
     pub lab: Option<LabNote<'a>>,
     /// The operation is not built and was accepted and stored, not acted on ([`crate::held`]).
     pub held: bool,
+    /// The request was for an AWS service this build does not run ([`crate::not_run`]; answered 501, `X-Doze-Not-Built: service`):
+    /// the operation it named, empty when that could not be read. `signing_name` and `sdk_id` are then that service's. `None` for
+    /// every other request.
+    pub not_run: Option<&'a str>,
 }
 
 /// The identity policy that let a request through.
@@ -128,6 +132,8 @@ struct Notes {
     detail: String,
     /// The Lab rule that touched the request, and what it did.
     lab: Option<(Tag, Done)>,
+    /// The AWS service this build does not run that the request was for, and the operation it named (empty when unread).
+    not_run: Option<(crate::not_run::Known, String)>,
 }
 
 fn note(parts: &Parts, write: impl FnOnce(&mut Notes)) {
@@ -151,6 +157,11 @@ pub(crate) fn service(parts: &Parts, entry: &Entry, claim: &Claim) {
         n.access_key_id.clone_from(&claim.access_key_id);
         n.region.clone_from(&claim.region);
     });
+}
+
+/// The request is for `known`, an AWS service this build does not run, and names `operation` (empty when it could not be read).
+pub(crate) fn not_run(parts: &Parts, known: crate::not_run::Known, operation: &str) {
+    note(parts, |n| n.not_run = Some((known, operation.to_owned())));
 }
 
 /// The request is operation `op` of `entry`'s model.
@@ -297,6 +308,39 @@ pub(crate) fn begin(shared: &Shared, id: &RequestId, parts: &mut Parts) -> Optio
 
 /// The policy that allowed the request, unless the answer is an access denial: another check of the same request refused it, and a
 /// policy that allowed one thing it did must not be named for a call that failed for want of another.
+/// The error code an SDK reports for an answer of `status`; empty for a success.
+fn code_of<'a>(
+    notes: &'a Notes,
+    status: u16,
+    header: &impl Fn(&str) -> Option<&'a str>,
+) -> &'a str {
+    // A query-compatible service (SQS) answers its JSON with the code its query protocol had, which is the code an SDK reports.
+    let query = (status >= 400)
+        .then(|| header("x-amzn-query-error"))
+        .flatten()
+        .and_then(|v| v.split(';').next())
+        .filter(|c| !c.is_empty());
+    // A refusal made before any service was known (no signature, an unknown service) noted no code: the JSON protocols say it in
+    // a header.
+    match query {
+        Some(code) => code,
+        None if notes.code.is_empty() && status >= 400 => {
+            header("x-amzn-errortype").map_or("", |v| v.split([':', '#']).next_back().unwrap_or(v))
+        }
+        None => &notes.code,
+    }
+}
+
+/// The signing name and SDK id of the service a request was for: one of this build's, else an AWS service it does not run; empty
+/// when it named neither.
+fn names(notes: &Notes) -> (&'static str, &'static str) {
+    match (notes.meta, &notes.not_run) {
+        (Some(m), _) => (m.signing_name, m.sdk_id),
+        (None, Some((k, _))) => (k.signing, k.id),
+        (None, None) => ("", ""),
+    }
+}
+
 fn allowed_by<'a>(notes: &'a Notes, code: &str) -> Option<AllowedBy<'a>> {
     let (policy, kind) = notes.allowed_by.as_ref()?;
     (!code.starts_with("AccessDenied")).then_some(AllowedBy { policy, kind })
@@ -328,25 +372,12 @@ pub(crate) fn end<B: hyper::body::Body>(
         response.status().as_u16()
     };
     let header = |name: &str| response.headers().get(name).and_then(|v| v.to_str().ok());
-    // A query-compatible service (SQS) answers its JSON with the code its query protocol had, which is the code an SDK reports.
-    let query = (status >= 400)
-        .then(|| header("x-amzn-query-error"))
-        .flatten()
-        .and_then(|v| v.split(';').next())
-        .filter(|c| !c.is_empty());
-    // A refusal made before any service was known (no signature, an unknown service) noted no code: the JSON protocols say it in
-    // a header.
-    let code = match query {
-        Some(code) => code,
-        None if notes.code.is_empty() && status >= 400 => {
-            header("x-amzn-errortype").map_or("", |v| v.split([':', '#']).next_back().unwrap_or(v))
-        }
-        None => &notes.code,
-    };
+    let code = code_of(&notes, status, &header);
+    let (signing_name, sdk_id) = names(&notes);
     observer.finished(&Finished {
         request_id: id.as_str(),
-        signing_name: notes.meta.map_or("", |m| m.signing_name),
-        sdk_id: notes.meta.map_or("", |m| m.sdk_id),
+        signing_name,
+        sdk_id,
         action: notes.action,
         member: notes.member,
         resource: &notes.resource,
@@ -384,5 +415,6 @@ pub(crate) fn end<B: hyper::body::Body>(
             done: *done,
         }),
         held: header(crate::held::HEADER).is_some(),
+        not_run: notes.not_run.as_ref().map(|(_, op)| op.as_str()),
     });
 }

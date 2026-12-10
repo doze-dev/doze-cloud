@@ -195,6 +195,12 @@ describe("generated code", () => {
     expect(p.crates).toContain("aws-model-sqs");
     expect(p.crates.some((c) => GENERATED.test(c))).toBe(true);
   });
+  test("the table of AWS services: aws-gateway is retested and codegen --check runs, the model crates are not rebuilt", () => {
+    const p = plan(["models/aws-services.tsv"]);
+    expect(p.changed).toEqual(["aws-gateway", "aws-modelcheck", "codegen"]);
+    expect(p.changed.some((c) => GENERATED.test(c))).toBe(false);
+    expect(plan(["tools/models/services.ts"]).crates).toEqual([]);
+  });
   test("the rules for generated code name the models, the generator and the model crates", () => {
     for (const f of ["models/sqs.json", "codegen/src/main.rs", "codegen/overlays/s3.json"]) expect(GENERATORS.some((r) => r.test(f))).toBe(true);
     for (const f of ["models/PROVENANCE.md", "crates/aws-model-sqs/src/lib.rs"]) expect(GENERATORS.some((r) => r.test(f))).toBe(false);

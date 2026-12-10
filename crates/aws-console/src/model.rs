@@ -185,6 +185,10 @@ pub struct CallRecord {
     pub lab: Option<LabTag>,
     /// The operation is not built and was accepted and stored, not active (`X-Doze-Held`): nothing acts on what it was given.
     pub held: bool,
+    /// The call was for an AWS service this build does not run: answered 501 `NotImplemented` with `X-Doze-Not-Built: service`,
+    /// in that service's own protocol. `service` is its signing name, `api` its SDK id, `action` the operation the request named
+    /// when it could be read.
+    pub not_run: bool,
 }
 
 /// The policy that let a call through.
@@ -222,7 +226,8 @@ impl CallRecord {
             at_ms: call.at_ms,
             service: some(facts.service_named(call.signing_name)),
             api: some(call.sdk_id),
-            action: some(call.action),
+            action: some(call.action)
+                .or_else(|| call.extra.as_ref().and_then(|e| some(&e.operation))),
             resource: some(&call.resource),
             member: some(call.member).filter(|_| !call.resource.is_empty()),
             caller: some(&call.caller),
@@ -261,6 +266,7 @@ impl CallRecord {
             ),
             dropped: call.summary.kind == aws_peers::summary::Kind::Dropped,
             held: call.held,
+            not_run: call.not_run,
             lab: call
                 .extra
                 .as_ref()

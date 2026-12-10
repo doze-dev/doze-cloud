@@ -272,17 +272,9 @@ async fn handle(
         return whole(crate::query::unsigned(shared, id, parts, body).await);
     };
     crate::observe::signed(parts, &claim);
-    let entry = shared.entry_for(&claim.service, parts).ok_or_else(|| {
-        early(
-            id,
-            parts,
-            &ApiError::new(
-                400,
-                "UnrecognizedClientException",
-                format!("No service is signed for as '{}'.", claim.service),
-            ),
-        )
-    })?;
+    let Some(entry) = shared.entry_for(&claim.service, parts) else {
+        return Err(crate::not_run::refuse(id, parts, body, &claim.service).await);
+    };
     crate::observe::service(parts, entry, &claim);
     let (meta, tables) = (entry.service.meta(), entry.service.tables());
     if aws_wire::cbor::is_request(parts) && meta.speaks(Protocol::Rpcv2Cbor) {
