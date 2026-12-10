@@ -100,17 +100,7 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
         .text("listen")
         .parse()
         .map_err(|e| format!("--listen: {e}"))?;
-    let mut me = Instance {
-        pid: std::process::id(),
-        region: cfg.text("region"),
-        account: cfg.text("account"),
-        auth: cfg.text("auth"),
-        services: on.iter().map(|s| s.name.to_owned()).collect(),
-        version: crate::VERSION.to_owned(),
-        started: unix_secs(),
-        data_dir: data.display().to_string(),
-        ..Instance::default()
-    };
+    let mut me = instance_of(cfg, &data, &on);
     let console = crate::console::plan(cfg).await?;
     let mut gw = aws_gateway::Config::new(listen);
     gw.account_id = cfg.text("account");
@@ -163,6 +153,21 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     Ok(())
 }
 
+/// What the instance file says of this process before it listens.
+fn instance_of(cfg: &Config, data: &std::path::Path, on: &[&crate::services::Svc]) -> Instance {
+    Instance {
+        pid: std::process::id(),
+        region: cfg.text("region"),
+        account: cfg.text("account"),
+        auth: cfg.text("auth"),
+        services: on.iter().map(|s| s.name.to_owned()).collect(),
+        version: crate::VERSION.to_owned(),
+        started: unix_secs(),
+        data_dir: data.display().to_string(),
+        ..Instance::default()
+    }
+}
+
 /// The instance file `doze-aws env` finds this process by (with the key, under `--auth verify`).
 fn write_instance(cfg: &Config, data: &std::path::Path, me: &mut Instance) {
     if cfg.text("auth") == "verify" {
@@ -177,7 +182,6 @@ fn write_instance(cfg: &Config, data: &std::path::Path, me: &mut Instance) {
     }
 }
 
-/// The URL `--advertise` (or `--advertise-console`) names (without a trailing slash), empty when none is given.
 /// Tells the bus where the console is, so a link IAM hands a person (a delegation request's ConsoleDeepLink) opens the
 /// console's page: at `--advertise-console` when it is set, else where the console listens. Nothing without a console.
 fn tell_console(bus: &aws_peers::Peers, url: Option<&str>, told: &str) {
@@ -186,6 +190,7 @@ fn tell_console(bus: &aws_peers::Peers, url: Option<&str>, told: &str) {
     }
 }
 
+/// The URL `--advertise` (or `--advertise-console`) names (without a trailing slash), empty when none is given.
 fn advertised(cfg: &Config, key: &str) -> Result<String, String> {
     let given = cfg.text(key);
     let url = given.trim().trim_end_matches('/');
