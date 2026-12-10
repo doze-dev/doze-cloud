@@ -19,6 +19,8 @@ mod doctor;
 mod env;
 mod events;
 mod export;
+#[cfg(test)]
+mod held_tests;
 mod instance;
 mod keys;
 mod lab;

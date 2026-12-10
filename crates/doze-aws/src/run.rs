@@ -121,6 +121,8 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     let mut gw = aws_gateway::Config::new(listen);
     gw.account_id = cfg.text("account");
     gw.default_region = cfg.text("region");
+    let held = std::sync::Arc::new(aws_gateway::held::Held::new(Some(data.join("held"))));
+    gw.held = std::sync::Arc::clone(&held);
     gw.auth = crate::wire::auth_of(cfg);
     gw.known_keys = crate::wire::configured_keys(cfg);
     // A verifying gateway serves an unsigned S3 request as the anonymous principal only when IAM is there to judge it.
@@ -151,7 +153,7 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     tracing::info!("doze-cloud listening on {}", running.local_addr());
     write_instance(cfg, &data, &mut me);
     let console = console
-        .map(|c| c.start(cfg, &me, (&on, peers, engine), apis))
+        .map(|c| c.start(cfg, &me, (&on, peers, engine, held), apis))
         .transpose()?;
     let url = console.as_ref().map(aws_console::Running::url);
     announce(cfg, &me, &on, started, url.as_deref());

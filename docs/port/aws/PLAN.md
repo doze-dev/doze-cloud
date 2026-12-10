@@ -105,7 +105,15 @@ Additions for this port:
     table is built on first use. A weight gate catches a miss.
 13. **No wire type derives serde.** Types are plain structs and enums; the schema tables and the
     per-protocol decoder do the work. (Size: spike A.)
-14. **A refused operation is a deliberate act:** it appears in the exhaustive `match` with its 501.
+14. **An operation a service does not build is accepted and kept, not refused** (owner decision 2026-12-09). The
+    gateway decodes it against the model like a built one, answers 200 with an answer the model allows, keeps what it
+    was given under `--data-dir` (committed before the answer) so a later Get, Describe or List finds it and a Delete
+    removes it, logs a warning once per operation and run, and marks the answer `X-Doze-Held: stored, not active`
+    (`crates/aws-gateway/src/held`). One generic layer, no per-operation stubs. **Refusing is still a deliberate act:**
+    an operation whose answer is data an app acts on (S3 `SelectObjectContent`, CloudWatch `GetMetricWidgetImage`,
+    API Gateway `GetSdk`...), where an empty 200 would mislead, is named under `refuse` in
+    `docs/aws/compatibility-notes.toml` and keeps its 501 `NotImplemented` with `X-Doze-Not-Built`, as does one whose input
+    or output is a stream.
 15. **Every parser has a fuzz target and a nesting or length cap** (CI checks the pairing).
 
 ### Rust principles we live by

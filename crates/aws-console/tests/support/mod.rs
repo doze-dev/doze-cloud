@@ -64,6 +64,7 @@ pub(crate) fn facts() -> Facts {
         flags: Vec::new(),
         data: None,
         lab: aws_console::LabFacts::default(),
+        held: None,
         console_url: String::new(),
     }
 }
@@ -112,6 +113,7 @@ pub(crate) fn sqs_call(action: &'static str, status: u16, code: &'static str) ->
         answer_bytes: None,
         did: Did::NONE,
         lab: None,
+        held: false,
     }
 }
 

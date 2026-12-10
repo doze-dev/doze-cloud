@@ -76,6 +76,8 @@ pub struct Finished<'a> {
     pub did: Did<'a>,
     /// The Lab rule that touched the request ([`crate::Config::faults`]); a dropped request has status 0.
     pub lab: Option<LabNote<'a>>,
+    /// The operation is not built and was accepted and stored, not acted on ([`crate::held`]).
+    pub held: bool,
 }
 
 /// The identity policy that let a request through.
@@ -381,5 +383,6 @@ pub(crate) fn end<B: hyper::body::Body>(
             name: &tag.name,
             done: *done,
         }),
+        held: header(crate::held::HEADER).is_some(),
     });
 }

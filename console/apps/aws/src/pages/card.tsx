@@ -22,7 +22,7 @@ export function Card({ title, lede, children, testId, className, actions }: { ti
 
 export function Section({ title, lede, children, testId, actions }: { title: string; lede?: React.ReactNode; children: React.ReactNode; testId: string; actions?: React.ReactNode }) {
   return (
-    <section className="mb-10" aria-labelledby={`${testId}-title`} data-testid={testId}>
+    <section className="mb-10 min-w-0" aria-labelledby={`${testId}-title`} data-testid={testId}>
       <div className="flex items-end justify-between gap-4">
         <h2 id={`${testId}-title`} className="text-[17px] leading-6 font-semibold tracking-[-0.01em] text-bright">
           {title}

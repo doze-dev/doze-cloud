@@ -220,8 +220,9 @@ pub trait Service: Send + Sync + 'static {
     /// Its model's tables.
     fn tables(&self) -> &'static Tables;
 
-    /// Whether the service serves operation `op`. One it does not is refused by name (501 `NotImplemented`, `X-Doze-Not-Built`)
-    /// before its body is read, so a service need not carry validation tables for operations it will never run.
+    /// Whether the service serves operation `op`. One it does not never reaches the service: the gateway holds it (accepts and
+    /// stores it, `aws_gateway::held`) or, when the notes refuse it, refuses it by name (501 `NotImplemented`, `X-Doze-Not-Built`)
+    /// before its body is read.
     fn serves(&self, _op: u32) -> bool {
         true
     }

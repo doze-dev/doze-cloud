@@ -3,7 +3,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@doze/ui/components/ui/
 import { cn } from "@doze/ui/lib/utils";
 import type { CallRecord } from "../../api/types/CallRecord";
 import { answerWords } from "./answer";
-import { OUTCOMES, type OutcomeTone, WOULD_BE_DENIED, allowedBySentence } from "../../words";
+import { HELD, OUTCOMES, type OutcomeTone, WOULD_BE_DENIED, allowedBySentence } from "../../words";
 import { LabTag } from "./lab-tag";
 
 /** Each outcome its own look. Error and denied share the `--bad` hue; denied is told apart by its shield and an outlined word.
@@ -19,7 +19,7 @@ const TONE: Record<OutcomeTone, { ink: string; icon: LucideIcon; word?: string }
  * refused hue; the same answer from a service that failed (5xx) stays ERROR. */
 export const isRefused = (c: Pick<CallRecord, "outcome" | "status">) => c.outcome === "error" && c.status > 0 && c.status < 500;
 
-type ResultCall = Pick<CallRecord, "outcome" | "status" | "error_code" | "would_be_denied"> & Partial<Pick<CallRecord, "action" | "answer_bytes" | "function_error" | "summary" | "dropped" | "lab" | "allowed_by">>;
+type ResultCall = Pick<CallRecord, "outcome" | "status" | "error_code" | "would_be_denied"> & Partial<Pick<CallRecord, "action" | "answer_bytes" | "function_error" | "summary" | "dropped" | "lab" | "allowed_by" | "held">>;
 
 /** How a call ended, on one line: an icon and the status for a success; for anything else the contract's word in capitals
  * (ERROR, DENIED, NOT BUILT), the status and the error code. The word and the icon carry the meaning; the colour repeats it.
@@ -83,9 +83,25 @@ export function Result({ call, className }: { call: ResultCall; className?: stri
           · allowed by <span className="font-medium text-foreground">{call.allowed_by.policy}</span>
         </span>
       )}
+      {call.held === true && call.outcome === "ok" && <Held />}
       {call.would_be_denied && !soft && <WouldBeDenied status={call.status} />}
       {call.lab && <LabTag lab={call.lab} />}
     </span>
+  );
+}
+
+/** The marker on a call to an operation that is not built and was accepted and stored, not active: the answer is real, nothing runs
+ * what it was given. Quiet (it is not an error), outlined so it reads as a state, explained on hover and focus. */
+function Held() {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span tabIndex={0} className="inline-flex shrink-0 items-center rounded-[4px] border border-current px-1 py-px text-[11px] leading-none font-semibold text-cool outline-none focus-visible:ring-2 focus-visible:ring-ring" data-slot="held" data-testid="held-badge" aria-label={`${HELD.short}. ${HELD.sentence}`}>
+          {HELD.short}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-[300px]">{HELD.sentence}</TooltipContent>
+    </Tooltip>
   );
 }
 

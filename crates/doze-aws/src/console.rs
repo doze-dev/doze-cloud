@@ -182,7 +182,12 @@ impl Planned {
         self,
         cfg: &Config,
         me: &Instance,
-        (on, peers, data): (&[&'static Svc], Arc<aws_peers::Peers>, Arc<Data>),
+        (on, peers, data, held): (
+            &[&'static Svc],
+            Arc<aws_peers::Peers>,
+            Arc<Data>,
+            Arc<aws_gateway::held::Held>,
+        ),
         apis: Apis,
     ) -> Result<Running, String> {
         let settings = Settings {
@@ -190,6 +195,7 @@ impl Planned {
         };
         let mut facts = facts(cfg, me, on, &apis);
         facts.peers = Some(peers);
+        facts.held = Some(held);
         facts.flags = flags(cfg);
         facts.data = Some(Arc::new(ConsoleData(data)));
         facts.lab = LabFacts {
@@ -291,6 +297,7 @@ fn facts(cfg: &Config, me: &Instance, on: &[&'static Svc], apis: &Apis) -> Facts
         flags: Vec::new(),
         data: None,
         lab: aws_console::LabFacts::default(),
+        held: None,
         console_url: String::new(),
     }
 }

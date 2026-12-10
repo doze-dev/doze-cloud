@@ -835,3 +835,21 @@ them. darwin release-aws doze-aws, `cargo xtask weight doze-aws` on the base (97
 | after use, once idle | 11,456 KB | 11,200 KB (noise) |
 
 The line (20 MB, 310 packages, 16 MB idle) is unchanged.
+
+## Held operations: accept and store instead of 501 (2026-12-09, branch `held-ops`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws`, origin/main edf98899 and this branch measured the same afternoon, each run twice (idle is the
+median of three fresh starts):
+
+| | main | held-ops |
+|---|---|---|
+| Binary | 12,505,024 B | 12,554,928 B (+49,904 B) |
+| Packages | 228 | 228 (`doze-store` and `serde` were already linked; the gateway now names them) |
+| Idle RSS | 7,552 / 7,664 KB | 7,744 / 7,824 / 7,840 KB (about +200 KB) |
+| After use, once idle | 10,880 KB, 1 thread | 10,896-11,200 KB, 1 thread |
+
+Where the idle rise is (`vmmap --summary` of each binary idle, empty data directory, twice each): `__TEXT` resident 9,628 KB to
+9,788 KB and `__DATA_CONST` 813 KB to 829 KB; every other region, the heap included, is the same. It is clean code pages of the
+larger binary that startup touches and 16 KB of relocated constants (the embedded `refuse` table), not memory anything holds:
+nothing of the held layer is made at start. The held book (`<data-dir>/held/held.redb`) is opened by the first held call, and a
+tag call opens it only when the file exists.

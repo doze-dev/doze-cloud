@@ -14,6 +14,7 @@ mod cors;
 mod fault;
 mod head;
 mod health;
+pub mod held;
 mod observe;
 mod pipeline;
 mod presign;

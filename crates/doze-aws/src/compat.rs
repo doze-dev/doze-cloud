@@ -1,8 +1,10 @@
-//! `doze-aws compat` (hidden): every API this build answers and, for each operation in AWS's model of it, whether it is built.
+//! `doze-aws compat` (hidden): every API this build answers and, for each operation in AWS's model of it, whether it is built,
+//! and if not whether it is held (accepted and stored, not active: `aws_gateway::held`) or refused by name.
 //! Read from the services themselves (`Service::serves`), so the compatibility page (`tools/compat/generate.ts`) cannot claim
 //! an operation the binary refuses, or miss one it serves. Nothing is opened: the services are made in a scratch directory and
 //! never called.
 
+use aws_gateway::held::Verdict;
 use serde_json::{Value, json};
 
 /// Runs the command; the exit code.
@@ -32,7 +34,14 @@ pub(crate) fn run(cfg: &crate::config::Config) -> i32 {
             let tables = s.tables();
             let ops: Vec<Value> = (0..)
                 .map_while(|i| tables.op(i).map(|op| (i, op.name)))
-                .map(|(i, name)| json!({"name": name, "built": s.serves(i)}))
+                .map(|(i, name)| {
+                    let verdict = aws_gateway::held::verdict(&**s, i);
+                    json!({
+                        "name": name,
+                        "built": verdict == Verdict::Built,
+                        "held": verdict == Verdict::Held,
+                    })
+                })
                 .collect();
             json!({
                 "sdk_id": meta.sdk_id,

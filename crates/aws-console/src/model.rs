@@ -18,6 +18,7 @@ mod lab_once;
 mod lab_rules;
 mod regions;
 mod resources;
+mod services;
 mod spaces;
 mod wiring;
 pub use deep::*;
@@ -28,6 +29,7 @@ pub use lab_once::*;
 pub use lab_rules::*;
 pub use regions::*;
 pub use resources::*;
+pub use services::*;
 pub use spaces::*;
 pub use wiring::*;
 
@@ -79,44 +81,6 @@ pub struct About {
     pub started: u64,
     /// Every service of the build, in catalogue order.
     pub services: Vec<ServiceName>,
-}
-
-/// One API of a service and how much of AWS's model of it is built.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-pub struct ApiCoverage {
-    /// The SDK id (`DynamoDB Streams`).
-    pub sdk_id: String,
-    /// The name in a credential scope (`dynamodb`).
-    pub signing_name: String,
-    /// Operations this build answers.
-    pub built: u32,
-    /// Operations in AWS's model.
-    pub total: u32,
-}
-
-/// One service and how much of it is built.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-pub struct ServiceRow {
-    pub name: String,
-    pub title: String,
-    /// What it is for, as the Resources index groups it (`Messaging and events`).
-    pub group: String,
-    pub served: bool,
-    /// Operations this build answers, over every API of the service.
-    pub built: u32,
-    /// Operations in AWS's models of them.
-    pub total: u32,
-    /// Each API (most services have one; DynamoDB has its Streams, API Gateway has three).
-    pub apis: Vec<ApiCoverage>,
-}
-
-/// `GET /api/v1/services`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-pub struct ServicesResponse {
-    pub services: Vec<ServiceRow>,
 }
 
 /// How a call ended.
@@ -219,6 +183,8 @@ pub struct CallRecord {
     pub dropped: bool,
     /// The Lab rule that touched this call (it was delayed, failed or dropped on purpose); `null` for a call no rule touched.
     pub lab: Option<LabTag>,
+    /// The operation is not built and was accepted and stored, not active (`X-Doze-Held`): nothing acts on what it was given.
+    pub held: bool,
 }
 
 /// The policy that let a call through.
@@ -294,6 +260,7 @@ impl CallRecord {
                     .map_or("", |e| &e.message),
             ),
             dropped: call.summary.kind == aws_peers::summary::Kind::Dropped,
+            held: call.held,
             lab: call
                 .extra
                 .as_ref()
