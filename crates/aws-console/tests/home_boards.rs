@@ -40,6 +40,8 @@ fn wire(key: &'static str, signing: &'static str, action: &'static str) -> Finis
         answer_bytes: None,
         did: Did::NONE,
         lab: None,
+        held: false,
+        not_run: None,
     }
 }
 

@@ -12,7 +12,7 @@ mod search;
 mod series_fns;
 mod value;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 use serde_json::Value;
 
@@ -284,7 +284,7 @@ pub(crate) fn grid(start: i64, end: i64, period_ms: i64, max: usize) -> Vec<i64>
 
 /// A scalar shown as a series: its value at every timestamp `at` holds.
 pub(crate) fn broadcast(x: f64, at: &[i64]) -> Ts {
-    Ts::new("", at.iter().map(|t| (*t, x)).collect::<BTreeMap<_, _>>())
+    Ts::new("", at.iter().map(|t| (*t, x)).collect())
 }
 
 /// Whether `text` reads as a metric math expression (and, for each `SEARCH` in it, a search expression). Exists so the parser can

@@ -34,13 +34,7 @@ fn raise_open_files() {
 pub(crate) fn main(cfg: &Config, started: Instant) -> i32 {
     let colour = std::io::IsTerminal::is_terminal(&std::io::stderr())
         && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty());
-    tracing_subscriber::fmt()
-        .with_writer(std::io::stderr)
-        .with_ansi(colour)
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
-        )
-        .init();
+    crate::logging::init(colour);
     // A flush on macOS is fsync(2), not F_FULLFSYNC, as doze-kafka's is: it keeps a write through a crash of doze-aws or of macOS,
     // and does not empty the drive's cache for every program on the machine once per durable write (weight.md, "Workstream 2").
     // `--full-fsync` asks for F_FULLFSYNC, so an acknowledged write survives a power cut too (docs/port/aws/durability.md).
@@ -121,6 +115,8 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     let mut gw = aws_gateway::Config::new(listen);
     gw.account_id = cfg.text("account");
     gw.default_region = cfg.text("region");
+    let held = std::sync::Arc::new(aws_gateway::held::Held::new(Some(data.join("held"))));
+    gw.held = std::sync::Arc::clone(&held);
     gw.auth = crate::wire::auth_of(cfg);
     gw.known_keys = crate::wire::configured_keys(cfg);
     // A verifying gateway serves an unsigned S3 request as the anonymous principal only when IAM is there to judge it.
@@ -152,7 +148,7 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     write_instance(cfg, &data, &mut me);
     let bus = std::sync::Arc::clone(&peers);
     let console = console
-        .map(|c| c.start(cfg, &me, (&on, peers, engine), apis))
+        .map(|c| c.start(cfg, &me, (&on, peers, engine, held), apis))
         .transpose()?;
     let url = console.as_ref().map(aws_console::Running::url);
     tell_console(&bus, url.as_deref(), &told_console);

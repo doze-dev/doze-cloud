@@ -11,7 +11,7 @@ use hyper::body::Incoming;
 
 use crate::fault::Step;
 use crate::pipeline::{
-    Entry, Fail, Out, Shared, authenticate, caller_of, decode_call, inflate, read_body, unbuilt,
+    Entry, Fail, Out, Shared, authenticate, caller_of, decode_call, inflate, read_body,
 };
 
 /// Answers a CBOR request to `entry`.
@@ -50,9 +50,7 @@ pub(crate) async fn handle(
     }
     let op = cbor::route(meta, tables, parts).map_err(|e| fail(&e))?;
     crate::observe::operation(parts, entry, op);
-    if let Some(refusal) = unbuilt(entry, op) {
-        return Err(fail(&refusal));
-    }
+    let held = crate::held::gate(entry, op).map_err(|e| fail(&e))?;
     let bytes = inflate(parts, bytes, shared.max_body_bytes()).map_err(|e| fail(&e))?;
     let json = cbor::to_json(&bytes).map_err(|e| {
         fail(&ApiError::new(
@@ -69,10 +67,15 @@ pub(crate) async fn handle(
         Step::Fail(e) => return Err(fail(&e)),
         Step::Drop => return Err(Box::new(crate::fault::marked_dropped())),
     }
-    let output = entry.service.call(call).await.map_err(|e| fail(&e))?;
+    let (output, held) = shared.held.serve(entry, call, held).await;
+    let output = output.map_err(|e| fail(&e))?;
     crate::observe::output(parts, entry, &output);
     let encoded = encode_output(entry, op, &output).map_err(|e| fail(&e))?;
-    Ok(cbor::success(id, encoded))
+    let mut out = cbor::success(id, encoded);
+    if held {
+        crate::pipeline::mark_held(out.headers_mut());
+    }
+    Ok(out)
 }
 
 /// The answer tree as CBOR: an operation with no output (or an empty one) answers an empty map.

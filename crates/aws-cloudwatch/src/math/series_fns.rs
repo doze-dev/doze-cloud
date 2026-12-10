@@ -105,7 +105,7 @@ fn fill(args: Vec<Val>, env: &Env<'_>) -> Result<Val, String> {
                 points.insert(*t, v);
             }
         }
-        ts.with(points)
+        ts.with_map(points)
     })
 }
 
@@ -147,8 +147,8 @@ fn band(args: Vec<Val>, env: &Env<'_>) -> Result<Val, String> {
     let xs: Vec<f64> = ts.points.values().copied().collect();
     let (Some(mean), Some(sd)) = (of("AVG", &xs), of("STDDEV", &xs)) else {
         return Ok(Val::Array(vec![
-            Ts::new(format!("{} Upper", ts.label), BTreeMap::new()),
-            Ts::new(format!("{} Lower", ts.label), BTreeMap::new()),
+            Ts::new(format!("{} Upper", ts.label), Vec::new()),
+            Ts::new(format!("{} Lower", ts.label), Vec::new()),
         ]));
     };
     let edge = |v: f64, name: &str| {

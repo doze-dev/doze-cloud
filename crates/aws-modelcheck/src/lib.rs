@@ -45,6 +45,8 @@ pub fn services() -> Vec<Service> {
         "lambda" => aws_model_lambda,
         "s3" => aws_model_s3,
         "secrets-manager" => aws_model_secrets_manager,
+        "ses" => aws_model_ses,
+        "sesv2" => aws_model_sesv2,
         "sfn" => aws_model_sfn,
         "sns" => aws_model_sns,
         "sqs" => aws_model_sqs,

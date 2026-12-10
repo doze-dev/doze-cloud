@@ -101,7 +101,7 @@ describe("everything", () => {
 
 describe("docs and notes", () => {
   test.each([
-    "README.md", "AGENTS.md", "CLAUDE.md", "SECURITY.md", "docs/aws/COMPATIBILITY.md", "docs/aws/compatibility-notes.toml", "docs/port/weight.md",
+    "README.md", "AGENTS.md", "CLAUDE.md", "SECURITY.md", "docs/aws/COMPATIBILITY.md", "docs/port/weight.md",
     "LICENSE", "NOTICE", "justfile", ".gitignore", ".prototools", "models/PROVENANCE.md", "conformance/tests/test_sqs.py", "conformance/results.tsv",
     "conformance/uv.lock", "tools/aws-rec/record.ts", "tools/compat/generate.ts", "tools/conformance/snap.ts", "tools/aws-parity/parity.ts",
     "tools/gen-tz-rules.ts", "tools/loop-probe.ts",
@@ -195,6 +195,12 @@ describe("generated code", () => {
     expect(p.crates).toContain("aws-model-sqs");
     expect(p.crates.some((c) => GENERATED.test(c))).toBe(true);
   });
+  test("the table of AWS services: aws-gateway is retested and codegen --check runs, the model crates are not rebuilt", () => {
+    const p = plan(["models/aws-services.tsv"]);
+    expect(p.changed).toEqual(["aws-gateway", "aws-modelcheck", "codegen"]);
+    expect(p.changed.some((c) => GENERATED.test(c))).toBe(false);
+    expect(plan(["tools/models/services.ts"]).crates).toEqual([]);
+  });
   test("the rules for generated code name the models, the generator and the model crates", () => {
     for (const f of ["models/sqs.json", "codegen/src/main.rs", "codegen/overlays/s3.json"]) expect(GENERATORS.some((r) => r.test(f))).toBe(true);
     for (const f of ["models/PROVENANCE.md", "crates/aws-model-sqs/src/lib.rs"]) expect(GENERATORS.some((r) => r.test(f))).toBe(false);
@@ -244,6 +250,11 @@ describe("fuzz folders and files outside the crates", () => {
     const p = plan([".githooks/pre-push"]);
     expect(p.crates).toEqual(["xtask"]);
     expect(ran(p)).toEqual(RUST);
+  });
+  test("the compatibility notes: aws-gateway embeds their held keys, doze-aws's tests check them", () => {
+    const p = plan(["docs/aws/compatibility-notes.toml"]);
+    expect(p.crates).toEqual(["aws-gateway", "doze-aws"]);
+    expect(ran(p)).toEqual([...RUST, "modules"]);
   });
 });
 

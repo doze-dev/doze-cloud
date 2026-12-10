@@ -26,6 +26,8 @@ aws-model-kms = { path = "../aws-model-kms" }
 aws-model-lambda = { path = "../aws-model-lambda" }
 aws-model-s3 = { path = "../aws-model-s3" }
 aws-model-secrets-manager = { path = "../aws-model-secrets-manager" }
+aws-model-ses = { path = "../aws-model-ses" }
+aws-model-sesv2 = { path = "../aws-model-sesv2" }
 aws-model-sfn = { path = "../aws-model-sfn" }
 aws-model-sns = { path = "../aws-model-sns" }
 aws-model-sqs = { path = "../aws-model-sqs" }
@@ -37,3 +39,7 @@ serde_json = "1"
 # Samples strings that match a model pattern, for the bodies test; seeded, so a failure repeats.
 rand = { version = "0.9", default-features = false, features = ["std", "std_rng"] }
 rand_regex = "0.18"
+# The three models outside `services()` (no raw-model agreement tests), for the test that every frame unpacks whole.
+aws-model-apigatewaymanagementapi = { path = "../aws-model-apigatewaymanagementapi" }
+aws-model-dynamodb-streams = { path = "../aws-model-dynamodb-streams" }
+aws-model-scheduler = { path = "../aws-model-scheduler" }

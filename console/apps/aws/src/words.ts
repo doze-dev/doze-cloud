@@ -41,13 +41,14 @@ export const OUTCOMES: Record<Outcome, { label: string; tone: OutcomeTone }> = {
 };
 
 /** One sentence on why a call ended as it did. */
-export function outcomeSentence(call: Pick<CallRecord, "outcome" | "status" | "error_code">): string {
+export function outcomeSentence(call: Pick<CallRecord, "outcome" | "status" | "error_code"> & Partial<Pick<CallRecord, "held" | "not_run">>): string {
   switch (call.outcome) {
     case "ok":
-      return "Answered as asked.";
+      return call.held ? "Accepted and stored, not active: the operation is not built, so nothing runs what the call gave." : "Answered as asked.";
     case "denied":
       return "IAM refused it: the caller's policies do not allow this (--iam enforce).";
     case "not-built":
+      if (call.not_run) return "doze-cloud does not run this service: every call to it is answered 501 NotImplemented, so an SDK reports a missing service.";
       if (call.error_code === "OptInRequired") return "doze-cloud was started without this service (--services), so it answers every call to it with how to turn it on.";
       return "doze-cloud does not do this yet: the operation is not built.";
     case "error":
@@ -70,6 +71,17 @@ export function labSentence(lab: LabTag): string {
 }
 
 /** What the would-be-denied marker says: only `--iam soft` lets a refused call through. */
+/** A call to an operation doze-cloud does not build, accepted and stored, not active (`X-Doze-Held`). */
+export const HELD = {
+  short: "Accepted, not active",
+  sentence: "doze-cloud does not build this operation. The call was checked against AWS's model and answered as AWS would, and what it was given is stored, so a later Get, Describe or List finds it and a Delete removes it. Nothing acts on it.",
+};
+
+export const NOT_RUN = {
+  short: "Service not run by doze-cloud",
+  sentence: "AWS has this service and doze-cloud does not run it, so every call to it is answered HTTP 501 NotImplemented in the service's own protocol, with X-Doze-Not-Built: service. An SDK reports a missing service, not bad credentials. Nothing was stored.",
+};
+
 export const WOULD_BE_DENIED = {
   short: "Would be denied",
   sentence: "IAM is soft: the caller's policies refuse this call, and it was let through. Under --iam enforce it would be DENIED.",

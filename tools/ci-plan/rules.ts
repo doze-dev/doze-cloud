@@ -19,7 +19,7 @@ export const EVERYTHING: RegExp[] = [
 
 /** Paths no build, test or check reads: docs, notes, and what a person runs by hand. */
 export const INERT: RegExp[] = [
-  /^docs\//,
+  /^docs\/(?!aws\/compatibility-notes\.toml$)/, // but the notes' held keys, which aws-gateway embeds (EXTRA)
   /^[^/]+\.md$/, // README.md, SECURITY.md, AGENTS.md, CLAUDE.md
   /^LICENSE$/,
   /^NOTICE$/,
@@ -29,7 +29,7 @@ export const INERT: RegExp[] = [
   /^models\/[^/]+\.md$/, // where the models came from; the generator and the tests read the .json files only
   /^conformance\//, // the boto3 suite and its recordings: `cargo xtask conformance`, run by hand against a server
   // Recorders, the parity and compatibility reports, and generators, all run by hand (bun).
-  /^tools\/(aws-parity|aws-rec|compat|conformance)\//,
+  /^tools\/(aws-parity|aws-rec|compat|conformance|models)\//,
   /^tools\/(gen-tz-rules|loop-probe)\.ts$/,
 ];
 
@@ -51,5 +51,17 @@ export const EXTRA: { path: RegExp; members: string[]; jobs: string[]; why: stri
     why: "the console's sources: the console jobs build and test them, and aws-console's tests hash them against the committed bundle and compare the API's types",
   },
   { path: /^models\//, members: ["aws-modelcheck"], jobs: [], why: "aws-modelcheck's tests read the models to hold the generated tables to them" },
+  {
+    path: /^models\/aws-services\.tsv$/,
+    members: ["aws-gateway", "codegen"],
+    jobs: [],
+    why: "codegen writes aws-gateway's table of the AWS services it does not run from it: aws-gateway is retested, and naming codegen makes check.sh run codegen --check",
+  },
   { path: /^\.githooks\//, members: ["xtask"], jobs: [], why: "xtask's test runs the hooks' shell test" },
+  {
+    path: /^docs\/aws\/compatibility-notes\.toml$/,
+    members: ["aws-gateway", "doze-aws"],
+    jobs: [],
+    why: "aws-gateway's build script embeds its refuse, held_as and held_key keys; doze-aws's tests check the refused names",
+  },
 ];

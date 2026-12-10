@@ -184,6 +184,30 @@ fn the_models_hold_every_operation_aws_defines() {
             s.name
         );
     }
-    // S1 counted 1,372 operations over the 18 models; a change here is a model change and should be read.
-    assert_eq!(all.iter().map(|s| s.operations).sum::<usize>(), 1372);
+    // S1 counted 1,372 operations over the 18 models; SES added 71 (v1) and 117 (v2). A change here is a model change and should
+    // be read.
+    assert_eq!(all.iter().map(|s| s.operations).sum::<usize>(), 1560);
+}
+
+#[test]
+fn every_models_frame_unpacks_to_the_words_and_pool_the_generator_wrote() {
+    let mut all: Vec<(&str, &Tables)> = services().iter().map(|s| (s.name, s.tables)).collect();
+    all.extend([
+        (
+            "apigatewaymanagementapi",
+            &aws_model_apigatewaymanagementapi::tables::TABLES,
+        ),
+        (
+            "dynamodb-streams",
+            &aws_model_dynamodb_streams::tables::TABLES,
+        ),
+        ("scheduler", &aws_model_scheduler::tables::TABLES),
+    ]);
+    for (name, t) in all {
+        assert!(
+            t.is_whole(),
+            "{name}: the packed tables do not unpack whole"
+        );
+        assert!(t.op(0).is_some_and(|o| !o.name.is_empty()), "{name}");
+    }
 }

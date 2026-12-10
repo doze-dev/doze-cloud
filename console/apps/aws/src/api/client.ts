@@ -24,6 +24,7 @@ export const client = createApi({
 export const PATHS = {
   about: "/api/v1/about",
   services: "/api/v1/services",
+  held: "/api/v1/held",
   calls: "/api/v1/calls",
   tail: "/api/v1/tail/live",
   flows: "/api/v1/flows",

@@ -109,6 +109,7 @@ async fn services_counts_each_api_s_operations_on_the_service_itself() {
     assert_eq!(keys(&apis[0]), ts_keys("ApiCoverage"));
     assert_eq!(
         apis[0],
-        serde_json::json!({"sdk_id": "SQS", "signing_name": "sqs", "built": built, "total": total})
+        // SQS holds nothing back: every operation it does not build is refused, none is accepted and stored.
+        serde_json::json!({"sdk_id": "SQS", "signing_name": "sqs", "built": built, "held": 0, "total": total})
     );
 }

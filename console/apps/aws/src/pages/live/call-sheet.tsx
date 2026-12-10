@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { clockMsUtc, dateTimeUtc, micros, number } from "@doze/ui/lib/format";
 import type { CallRecord } from "../../api/types/CallRecord";
 import { useAbout } from "../../api/queries";
-import { allowedByWords, outcomeSentence, WOULD_BE_DENIED } from "../../words";
+import { allowedByWords, HELD, outcomeSentence, WOULD_BE_DENIED } from "../../words";
 import { copyCommand } from "./actions";
 import { CauseChain, madeBy } from "./cause";
 import { Explain } from "./explain";
@@ -76,6 +76,19 @@ export function CallSheet({ seq, call, serviceTitle, titles, held, onOpen, onClo
                 <p className="mt-2 rounded-md bg-muted px-2.5 py-1.5 text-[13px] text-foreground" data-testid="call-lab">
                   {labSentence(call.lab)}
                 </p>
+              )}
+              {call.held && call.outcome === "ok" && (
+                <div className="mt-2 rounded-md bg-muted px-2.5 py-1.5 text-[13px] text-foreground" data-testid="call-held">
+                  <p>{HELD.sentence}</p>
+                  <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted-foreground">
+                    The answer carried <span className="rounded-md border bg-card px-1.5 py-px font-mono text-[11.5px] text-foreground">X-Doze-Held: stored, not active</span>
+                    {call.service && (
+                      <Link to="/resources/$service" params={{ service: call.service }} className="text-link underline-offset-2 hover:underline" data-testid="call-held-list">
+                        See what is stored
+                      </Link>
+                    )}
+                  </p>
+                </div>
               )}
               {call.would_be_denied && (
                 <p className="mt-2 rounded-md bg-tint-warn px-2.5 py-1.5 text-[13px] text-warn" data-testid="call-would-be-denied">

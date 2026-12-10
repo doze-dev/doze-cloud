@@ -48,6 +48,8 @@ fn wire<'a>(
         answer_bytes: None,
         did: Did::NONE,
         lab: None,
+        held: false,
+        not_run: None,
     }
 }
 

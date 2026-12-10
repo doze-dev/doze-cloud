@@ -94,7 +94,7 @@ fn the_embedded_bundle_was_built_from_the_current_sources() {
 #[test]
 fn every_text_file_of_the_bundle_inflates_to_its_source() {
     for (path, f) in FILES {
-        let plain = std::fs::read(dist().join(path)).expect("the plain file beside its .gz");
+        let plain = std::fs::read(dist().join(path)).expect("the plain file beside its .zst");
         assert_eq!(
             f.inflated().expect("inflates").as_ref(),
             plain.as_slice(),

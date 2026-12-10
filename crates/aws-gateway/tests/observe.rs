@@ -102,6 +102,7 @@ struct Told {
     message: String,
     answer_bytes: Option<u32>,
     resource: String,
+    held: bool,
 }
 
 #[derive(Debug, Default)]
@@ -124,6 +125,7 @@ impl Observer for Tape {
             message: call.message.to_owned(),
             answer_bytes: call.answer_bytes,
             resource: call.resource.to_owned(),
+            held: call.held,
         });
     }
 }
@@ -206,7 +208,7 @@ async fn each_api_request_is_told_once_with_what_the_gateway_learnt() {
     let (unknown_op, _) = call(addr, "AmazonSQS.NoSuchThing", "sqs", "{}").await;
     let (unknown_service, _) = call(addr, "Nope.Thing", "nope", "{}").await;
     let (unsigned, _) = send(addr, "POST /", &[], "{}").await;
-    assert_eq!((ok, missing, unbuilt), (200, 400, 501));
+    assert_eq!((ok, missing, unbuilt), (200, 400, 200));
     assert!(invalid >= 400 && unknown_op >= 400 && unknown_service >= 400 && unsigned >= 400);
 
     let told = tape.0.lock().unwrap().clone();
@@ -239,11 +241,12 @@ async fn each_api_request_is_told_once_with_what_the_gateway_learnt() {
         )
     );
     assert!(told.iter().all(|t| !t.would_be_denied));
-    // An operation this build does not serve is told by its name, with the refusal's code.
+    // An operation this build does not serve is told by its name, as held: accepted and stored, not acted on.
     assert_eq!(
-        (told[2].action, told[2].status, told[2].code.as_str()),
-        ("PurgeQueue", 501, "NotImplemented")
+        (told[2].action, told[2].status, told[2].held),
+        ("PurgeQueue", 200, true)
     );
+    assert!(told.iter().enumerate().all(|(i, t)| t.held == (i == 2)));
     // A body the model refuses: the operation is known, and the code is the validation's.
     assert_eq!((told[3].service, told[3].action), (sqs, "GetQueueUrl"));
     assert!(!told[3].code.is_empty(), "{:?}", told[3]);
