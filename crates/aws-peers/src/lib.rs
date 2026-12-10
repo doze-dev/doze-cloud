@@ -49,6 +49,7 @@ pub struct Peers {
     metrics: RwLock<metrics::Registry>,
     watcher: RwLock<Option<Arc<dyn CallWatcher>>>,
     rests: RwLock<Option<Arc<doze_runtime::Rests>>>,
+    console: RwLock<Option<String>>,
 }
 
 impl std::fmt::Debug for Peers {
@@ -75,6 +76,20 @@ impl Peers {
     #[must_use]
     pub fn rests(&self) -> Option<Arc<doze_runtime::Rests>> {
         self.rests.read().ok().and_then(|r| r.clone())
+    }
+
+    /// Tells the services where the web console is (`http://127.0.0.1:4567`), once it serves: a link a service hands out for a
+    /// person (a delegation request's) can then open the console's page of what it names.
+    pub fn set_console(&self, url: &str) {
+        if let Ok(mut slot) = self.console.write() {
+            *slot = Some(url.trim_end_matches('/').to_owned());
+        }
+    }
+
+    /// The web console's address, when there is one ([`Peers::set_console`]).
+    #[must_use]
+    pub fn console(&self) -> Option<String> {
+        self.console.read().ok().and_then(|c| c.clone())
     }
 
     /// Tells `watcher` about every call on the bus from now on (the console's Live record). Unset, a call pays one read lock.

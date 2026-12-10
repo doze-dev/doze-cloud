@@ -100,17 +100,7 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
         .text("listen")
         .parse()
         .map_err(|e| format!("--listen: {e}"))?;
-    let mut me = Instance {
-        pid: std::process::id(),
-        region: cfg.text("region"),
-        account: cfg.text("account"),
-        auth: cfg.text("auth"),
-        services: on.iter().map(|s| s.name.to_owned()).collect(),
-        version: crate::VERSION.to_owned(),
-        started: unix_secs(),
-        data_dir: data.display().to_string(),
-        ..Instance::default()
-    };
+    let mut me = instance_of(cfg, &data, &on);
     let console = crate::console::plan(cfg).await?;
     let mut gw = aws_gateway::Config::new(listen);
     gw.account_id = cfg.text("account");
@@ -142,14 +132,16 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     resumable.resume(&me.endpoint, &tasks);
     me.advertised = advertised(cfg, "advertise")?;
     // Refused here, with the gateway's, not found out when the console starts.
-    advertised(cfg, "advertise-console")?;
+    let told_console = advertised(cfg, "advertise-console")?;
     // The line a supervisor (and the conformance harness) waits for.
     tracing::info!("doze-cloud listening on {}", running.local_addr());
     write_instance(cfg, &data, &mut me);
+    let bus = std::sync::Arc::clone(&peers);
     let console = console
         .map(|c| c.start(cfg, &me, (&on, peers, engine, held), apis))
         .transpose()?;
     let url = console.as_ref().map(aws_console::Running::url);
+    tell_console(&bus, url.as_deref(), &told_console);
     announce(cfg, &me, &on, started, url.as_deref());
     mention_size(&data, cfg.count("data-warn-gb"), &tasks);
     wait_for_stop().await;
@@ -159,6 +151,21 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     tasks.shutdown().await;
     instance::remove(&data);
     Ok(())
+}
+
+/// What the instance file says of this process before it listens.
+fn instance_of(cfg: &Config, data: &std::path::Path, on: &[&crate::services::Svc]) -> Instance {
+    Instance {
+        pid: std::process::id(),
+        region: cfg.text("region"),
+        account: cfg.text("account"),
+        auth: cfg.text("auth"),
+        services: on.iter().map(|s| s.name.to_owned()).collect(),
+        version: crate::VERSION.to_owned(),
+        started: unix_secs(),
+        data_dir: data.display().to_string(),
+        ..Instance::default()
+    }
 }
 
 /// The instance file `doze-aws env` finds this process by (with the key, under `--auth verify`).
@@ -172,6 +179,14 @@ fn write_instance(cfg: &Config, data: &std::path::Path, me: &mut Instance) {
             "{}: {e} (`doze-aws env` will not find this instance by its data directory)",
             instance::FILE
         );
+    }
+}
+
+/// Tells the bus where the console is, so a link IAM hands a person (a delegation request's ConsoleDeepLink) opens the
+/// console's page: at `--advertise-console` when it is set, else where the console listens. Nothing without a console.
+fn tell_console(bus: &aws_peers::Peers, url: Option<&str>, told: &str) {
+    if let Some(url) = url {
+        bus.set_console(if told.is_empty() { url } else { told });
     }
 }
 

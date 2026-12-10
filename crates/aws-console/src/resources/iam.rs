@@ -3,6 +3,7 @@
 
 use super::Format::{Mono, Text as Plain, Time};
 use super::iam_blockers::{GROUP_BLOCKERS, USER_BLOCKERS};
+use super::iam_delegations::{ACCOUNT_CALM, DELEGATIONS};
 use super::iam_ops::{GROUP_OPS, USER_OPS};
 use super::iam_policies::POLICIES;
 use super::iam_roles::ROLES;
@@ -14,7 +15,7 @@ use super::{
 pub(super) static IAM: Descriptor = Descriptor {
     service: "iam",
     target: "iam",
-    kinds: &[USERS, ROLES, POLICIES, GROUPS],
+    kinds: &[USERS, ROLES, POLICIES, GROUPS, DELEGATIONS],
 };
 
 /// What a user call names: this user.
@@ -159,6 +160,7 @@ const USERS: Kind = Kind {
     )),
     blockers: USER_BLOCKERS,
     ops: USER_OPS,
+    calm: ACCOUNT_CALM,
     ..Kind::BARE
 };
 

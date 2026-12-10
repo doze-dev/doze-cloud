@@ -5,7 +5,7 @@ cloudwatch	63	63	0	0	0	2026-11-19
 dynamodb	184	181	0	3	0	2026-11-19
 eventbridge	95	95	0	0	0	2026-11-19
 eventbridge_local	0	0	0	0	0	2026-11-19
-iam	48	48	0	0	0	2026-11-19
+iam	52	48	0	0	4	2026-12-09
 iam_credentials	56	56	0	0	0	2026-11-19
 kinesis	64	64	0	0	0	2026-11-19
 kms	132	130	1	1	0	2026-11-19

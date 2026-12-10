@@ -54,6 +54,7 @@ mod eventbridge;
 mod eventbridge_blockers;
 mod iam;
 mod iam_blockers;
+mod iam_delegations;
 mod iam_ops;
 mod iam_policies;
 mod iam_roles;

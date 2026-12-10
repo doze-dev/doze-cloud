@@ -74,3 +74,37 @@ async fn keys_iam_cannot_have_issued_are_answered_without_waking_it() {
     let body: Value = serde_json::from_slice(&reply.body).unwrap();
     assert_eq!(body, json!({"Principals": []}));
 }
+
+#[tokio::test]
+async fn a_browser_opening_a_delegation_link_goes_to_the_console_and_a_program_gets_json() {
+    let dir = temp();
+    let peers = aws_peers::Peers::new();
+    let ext: Arc<dyn std::any::Any + Send + Sync> = peers.clone();
+    let ctx = Ctx {
+        dir: dir.path().to_owned(),
+        idle: std::time::Duration::from_secs(300),
+        tasks: Tasks::new(),
+        clock: Arc::new(SystemClock),
+        ext: Some(ext),
+    };
+    let (iam, _sts) = crate::services(Arc::new(ctx));
+    let web_side = iam.web().unwrap();
+    let ask = |accept: &str| WebRequest {
+        path: "/_doze/iam/DozeDelegationRequest".into(),
+        headers: vec![("accept".into(), accept.into())],
+        ..web("DelegationRequestId=dr-0123abcd")
+    };
+    // No console yet: the browser is answered as a program is (the request is not there).
+    assert_eq!(web_side.serve(ask("text/html,*/*")).await.status, 404);
+    peers.set_console("http://127.0.0.1:4567/");
+    let sent = web_side.serve(ask("text/html,application/xhtml+xml")).await;
+    assert_eq!(sent.status, 302);
+    assert_eq!(
+        sent.headers,
+        [(
+            "location".to_owned(),
+            "http://127.0.0.1:4567/resources/iam/delegation-requests/dr-0123abcd".to_owned()
+        )]
+    );
+    assert_eq!(web_side.serve(ask("application/json")).await.status, 404);
+}

@@ -500,6 +500,7 @@ dependencies = [
  "aws-wire",
  "doze-runtime",
  "doze-store",
+ "getrandom 0.4.3",
  "hmac",
  "md-5",
  "p256",

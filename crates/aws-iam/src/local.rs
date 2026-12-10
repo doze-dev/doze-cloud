@@ -1,7 +1,8 @@
 //! IAM's local addresses (doze only, not AWS): `GET /_doze/iam/DozeAccessLog` (`?Reset=true` clears it),
 //! `GET /_doze/iam/DozeGeneratePolicy?Principal=<arn>&ScopeToResources=true` (see `accesslog`) and
 //! `GET /_doze/iam/DozePrincipals?AccessKeyIds=<id>,<id>` (the user each access key IAM issued belongs to: the console names a
-//! caller by it). IAM's own endpoint answers AWS's actions alone: an `Action` outside the model is AWS's `InvalidAction`.
+//! caller by it) and `GET /_doze/iam/DozeDelegationRequest?DelegationRequestId=<id>` (a delegation request, where AWS's
+//! `ConsoleDeepLink` would open the console: a browser is sent on to the request's page in the web console). IAM's own endpoint answers AWS's actions alone: an `Action` outside the model is AWS's `InvalidAction`.
 //! Guarded by the gateway as every `/_doze/` address is.
 
 use aws_peers::Mode;
@@ -73,7 +74,7 @@ impl Shared {
             }
             other => web_reply(
                 404,
-                &json!({"Code": "UnknownOperation", "Message": format!("doze has no IAM extension called {other:?}: there are DozeAccessLog, DozeGeneratePolicy and DozePrincipals.")}),
+                &json!({"Code": "UnknownOperation", "Message": format!("doze has no IAM extension called {other:?}: there are DozeAccessLog, DozeGeneratePolicy, DozePrincipals and DozeDelegationRequest.")}),
             ),
         }
     }
@@ -117,6 +118,34 @@ impl Shared {
     }
 }
 
+impl Shared {
+    /// A browser that opens a delegation request's `ConsoleDeepLink` is sent to the request's page in the web console, as AWS's
+    /// link opens AWS's console; a program (no `text/html` in its `Accept`) is answered the request as JSON. Without a console
+    /// (`--no-console`, or a test) there is nowhere to send it, and the JSON is the answer.
+    fn console_page(&self, request: &WebRequest, id: &str) -> Option<WebReply> {
+        let browser = request
+            .headers
+            .iter()
+            .any(|(k, v)| k == "accept" && v.contains("text/html"));
+        let plain = !id.is_empty()
+            && id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        if !browser || !plain {
+            return None;
+        }
+        let console = self.peers.as_ref()?.console()?;
+        Some(WebReply {
+            status: 302,
+            headers: vec![(
+                "location".to_owned(),
+                format!("{console}/resources/iam/delegation-requests/{id}"),
+            )],
+            body: Vec::<u8>::new().into(),
+        })
+    }
+}
+
 /// Where IAM's doze-only addresses live. `_` cannot begin a bucket name, so no S3 path-style address is taken.
 const DOZE_PATH: &str = "/_doze/iam/";
 
@@ -144,6 +173,20 @@ impl Web for Iam {
                 let form = aws_wire::query::parse_form(&request.query);
                 let asked = form.get("AccessKeyIds").map_or("", String::as_str);
                 return web_reply(200, &self.0.principals(asked).await);
+            }
+            if request.path.trim_start_matches(DOZE_PATH) == "DozeDelegationRequest" {
+                let form = aws_wire::query::parse_form(&request.query);
+                let id = form.get("DelegationRequestId").cloned().unwrap_or_default();
+                if let Some(to) = self.0.console_page(&request, &id) {
+                    return to;
+                }
+                return match self.0.actor.call(crate::core::Ask::Delegation(id)).await {
+                    Ok(crate::core::Answer::Json(Some(found))) => web_reply(200, &found),
+                    _ => web_reply(
+                        404,
+                        &json!({"Code": "NoSuchEntity", "Message": "There is no such delegation request."}),
+                    ),
+                };
             }
             self.0.doze(&request)
         })

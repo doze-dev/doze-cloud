@@ -56,6 +56,10 @@ pub(crate) enum Ask {
     Issuer(String),
     /// From the console: the user each access key belongs to, when IAM issued it (a read: nothing is noted or written).
     Owners(Vec<String>),
+    /// From a verifier: the public keys of an outbound federation issuer, by its id (`issuer`).
+    IssuerKeys(String),
+    /// From `/_doze/iam/DozeDelegationRequest`: a delegation request, by its id.
+    Delegation(String),
 }
 
 /// What the actor answers. A call and a question both come back with the authorization questions they raised, for the access log.
@@ -66,6 +70,8 @@ pub(crate) enum Answer {
         reply: Reply,
         durable: Option<Ack>,
         seen: Vec<Seen>,
+        /// Messages to publish to SNS topics once the call is answered: (topic ARN, message).
+        publish: Vec<(String, String)>,
     },
     /// Yes, or the refusal.
     Authorize(Result<(), ApiError>, Vec<Seen>),
@@ -77,6 +83,8 @@ pub(crate) enum Answer {
     Issuer(bool),
     /// For each key asked about, in order: its user's name and ARN, or `None` for a key IAM did not issue.
     Owners(Vec<Option<(String, String)>>),
+    /// A JSON document, or `None` when there is no such thing.
+    Json(Option<Value>),
 }
 
 /// All of the account's identities. Owned by one task, so no operation needs a lock.
@@ -97,6 +105,8 @@ pub(crate) struct Core {
     sts: Patterns,
     /// The authorization questions answered since the last answer went out: handed to the access log with it.
     pub(crate) seen: Vec<Seen>,
+    /// The SNS messages the last call queued (`delegation`): handed out with its answer.
+    pub(crate) outbox: Vec<(String, String)>,
 }
 
 impl doze_runtime::Service for Core {
@@ -143,6 +153,8 @@ impl doze_runtime::Service for Core {
             }
             Ask::Issuer(url) => return Answer::Issuer(self.has_issuer(&url)),
             Ask::Owners(keys) => return Answer::Owners(self.owners(&keys)),
+            Ask::IssuerKeys(id) => return Answer::Json(self.issuer_keys(&id)),
+            Ask::Delegation(id) => return Answer::Json(self.delegation_view(&id)),
             Ask::Call { which, call } => (which, call),
         };
         let mut reply = self.dispatch(which, &call);
@@ -157,6 +169,7 @@ impl doze_runtime::Service for Core {
             reply,
             durable,
             seen: std::mem::take(&mut self.seen),
+            publish: std::mem::take(&mut self.outbox),
         }
     }
 
@@ -247,6 +260,7 @@ impl Core {
             iam: Patterns::new(&aws_model_iam::tables::TABLES),
             sts: Patterns::new(&aws_model_sts::tables::TABLES),
             seen: Vec::new(),
+            outbox: Vec::new(),
         }
     }
 
