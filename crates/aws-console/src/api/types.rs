@@ -30,7 +30,7 @@ use crate::model::{
     KindCount, ResourceDetail, ResourceLink, ResourceList, ResourceRow, ResourceService,
     ResourcesIndex, Revealed, SetAside, SubAdd, SubList, Uploaded, ValueFormat,
 };
-use crate::model::{RegionRow, RegionsView};
+use crate::model::{RegionRow, RegionsView, SandboxNumber, SmsSandbox};
 
 fn dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../console/apps/aws/src/api/types")
@@ -75,6 +75,8 @@ fn all() -> BTreeMap<String, String> {
     one::<ResourcesIndex>(&cfg, &mut out);
     one::<RegionsView>(&cfg, &mut out);
     one::<RegionRow>(&cfg, &mut out);
+    one::<SmsSandbox>(&cfg, &mut out);
+    one::<SandboxNumber>(&cfg, &mut out);
     one::<ResourceService>(&cfg, &mut out);
     one::<KindCount>(&cfg, &mut out);
     one::<ValueFormat>(&cfg, &mut out);

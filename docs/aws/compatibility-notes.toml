@@ -75,12 +75,9 @@ not_planned = [
 ]
 
 [api."SNS"]
-refuse = ["GetSMSSandboxAccountStatus", "ListOriginationNumbers"]
 differences = [
   "SMS, email and mobile push are accepted and sent nowhere.",
-]
-not_planned = [
-  { why = "The SMS sandbox and origination numbers: no SMS is sent locally.", ops = ["CreateSMSSandboxPhoneNumber", "DeleteSMSSandboxPhoneNumber", "GetSMSSandboxAccountStatus", "ListSMSSandboxPhoneNumbers", "VerifySMSSandboxPhoneNumber", "ListOriginationNumbers"] },
+  "The SMS sandbox: no text carries the one-time password, so `CreateSMSSandboxPhoneNumber` writes it to doze-cloud's log and serves it at `GET /_doze/sns/DozeSmsSandbox?Region=<region>`, where a test reads it to verify the number. The account reports that it is in the sandbox, as a new AWS account is, but a text may be published to any number, since none is sent. There are no origination numbers: `ListOriginationNumbers` lists none.",
 ]
 
 [api."SES"]

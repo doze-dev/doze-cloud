@@ -516,3 +516,15 @@ def test_fifo_deduplication(client, names, cleanup, snapshot, eventually):
 
     eventually(poll)
     snapshot.match("delivered", sorted(got))
+
+
+def test_the_sms_sandbox_read_only(client, snapshot):
+    # Written 2026-12-09, not yet recorded (the recorder's credentials had expired). Read-only: adding a number would text a real
+    # phone. A number never added is refused; the account's status and origination numbers are what a fresh account has.
+    sns = client("sns")
+    snapshot.match("sandbox-status", sns.get_sms_sandbox_account_status())
+    snapshot.match("origination-numbers", sns.list_origination_numbers())
+    snapshot.error("verify-a-number-never-added", lambda: sns.verify_sms_sandbox_phone_number(
+        PhoneNumber="+14155550199", OneTimePassword="123456"))
+    snapshot.error("delete-a-number-never-added", lambda: sns.delete_sms_sandbox_phone_number(
+        PhoneNumber="+14155550199"))

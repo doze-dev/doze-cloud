@@ -26,6 +26,8 @@ const SUBSCRIPTIONS: &str = "subscriptions";
 const APPLICATIONS: &str = "applications";
 const ENDPOINTS: &str = "endpoints";
 const SMS: &str = "sms";
+/// Added after the first tables: a file made before opens with it empty.
+const SANDBOX: &str = "sms-sandbox";
 /// The one record the SMS settings are kept in.
 pub(crate) const SMS_KEY: &str = "sms";
 /// The version of every record here. A change of a record's shape is a new version with a branch that reads the old one.
@@ -40,6 +42,8 @@ pub(crate) struct Core {
     pub(crate) apps: Records<Application>,
     pub(crate) endpoints: Records<Endpoint>,
     pub(crate) sms: Records<Sms>,
+    /// The SMS sandbox's destination numbers (`sandbox`).
+    pub(crate) sandbox: Records<crate::sandbox::Number>,
     /// The other services (SQS takes the notifications), when there are any.
     pub(crate) peers: Option<Arc<Peers>>,
     pub(crate) clock: Arc<dyn Clock>,
@@ -58,6 +62,8 @@ pub(crate) enum Ask {
     Call(Box<Call>),
     /// From `doze-aws data`: what SNS holds, or remove it all.
     Data(Box<crate::storage::DataCall>),
+    /// From `/_doze/sns/DozeSmsSandbox`: the sandbox's numbers with their passwords.
+    Sandbox(tokio::sync::oneshot::Sender<Value>),
 }
 
 /// What the actor answers: the reply, and the commit it must wait for.
@@ -67,18 +73,9 @@ pub(crate) struct Answer {
     pub(crate) durable: Option<Ack>,
 }
 
-/// The operations this service runs. The others are refused by name before their request is read: the SMS sandbox and origination numbers
-/// are cut (SCOPE.md), and nothing else of the model is left out.
-pub(crate) fn built(op: Operation) -> bool {
-    !matches!(
-        op,
-        Operation::CreateSMSSandboxPhoneNumber
-            | Operation::DeleteSMSSandboxPhoneNumber
-            | Operation::GetSMSSandboxAccountStatus
-            | Operation::ListSMSSandboxPhoneNumbers
-            | Operation::VerifySMSSandboxPhoneNumber
-            | Operation::ListOriginationNumbers
-    )
+/// The operations this service runs: every one of the model.
+pub(crate) fn built(_op: Operation) -> bool {
+    true
 }
 
 impl doze_runtime::Service for Core {
@@ -95,6 +92,15 @@ impl doze_runtime::Service for Core {
     async fn handle(&mut self, ask: Ask) -> Answer {
         let call = match ask {
             Ask::Call(call) => *call,
+            Ask::Sandbox(reply) => {
+                if reply.send(self.sandbox_view()).is_err() {
+                    // WHY: the person stopped waiting; nothing was changed.
+                }
+                return Answer {
+                    reply: aws_wire::handler::empty(),
+                    durable: None,
+                };
+            }
             Ask::Data(asked) => {
                 let crate::storage::DataCall { region, ask, reply } = *asked;
                 if reply.send(self.data(&region, ask).await).is_err() {
@@ -152,6 +158,7 @@ impl Core {
             tally(&self.apps),
             tally(&self.endpoints),
             tally(&self.sms),
+            tally(&self.sandbox),
         ]
         .iter()
         .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1))
@@ -165,6 +172,7 @@ impl Core {
         clear(&mut self.apps);
         clear(&mut self.endpoints);
         clear(&mut self.sms);
+        clear(&mut self.sandbox);
         drop(self.flush()?);
         Ok(())
     }
@@ -183,7 +191,7 @@ impl Core {
         let db = Db::open(
             dir,
             FILE,
-            &[TOPICS, SUBSCRIPTIONS, APPLICATIONS, ENDPOINTS, SMS],
+            &[TOPICS, SUBSCRIPTIONS, APPLICATIONS, ENDPOINTS, SMS, SANDBOX],
         )?;
         let read = db.read()?;
         let tables = Tables {
@@ -192,6 +200,7 @@ impl Core {
             apps: Records::load(APPLICATIONS, "application", VERSION, &read)?,
             endpoints: Records::load(ENDPOINTS, "endpoint", VERSION, &read)?,
             sms: Records::load(SMS, "SMS settings", VERSION, &read)?,
+            sandbox: Records::load_or_new(SANDBOX, "SMS sandbox number", VERSION, &read)?,
         };
         drop(read);
         Ok(Self::with(clock, tables, peers, Some(db)))
@@ -204,6 +213,7 @@ impl Core {
             apps: t.apps,
             endpoints: t.endpoints,
             sms: t.sms,
+            sandbox: t.sandbox,
             peers,
             clock,
             db,
@@ -225,6 +235,7 @@ impl Core {
             self.apps.stage()?,
             self.endpoints.stage()?,
             self.sms.stage()?,
+            self.sandbox.stage()?,
         ];
         Ok(self.db.as_ref().and_then(|db| db.submit(changes)))
     }
@@ -278,7 +289,7 @@ impl Core {
         }
     }
 
-    /// Mobile push and SMS: stored, nothing sent.
+    /// Mobile push, SMS and the SMS sandbox: stored, nothing sent.
     fn run_push(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
         match op {
             Operation::CreatePlatformApplication => self.create_platform_application(r),
@@ -296,6 +307,12 @@ impl Core {
             Operation::CheckIfPhoneNumberIsOptedOut => self.check_opted_out(r),
             Operation::OptInPhoneNumber => self.opt_in(r),
             Operation::ListPhoneNumbersOptedOut => Ok(self.list_opted_out()),
+            Operation::CreateSMSSandboxPhoneNumber => self.create_sandbox_number(r),
+            Operation::VerifySMSSandboxPhoneNumber => self.verify_sandbox_number(r),
+            Operation::DeleteSMSSandboxPhoneNumber => self.delete_sandbox_number(r),
+            Operation::ListSMSSandboxPhoneNumbers => self.list_sandbox_numbers(r),
+            Operation::GetSMSSandboxAccountStatus => Ok(serde_json::json!({"IsInSandbox": true})),
+            Operation::ListOriginationNumbers => Ok(serde_json::json!({"PhoneNumbers": []})),
             _ => Err(ApiError::new(
                 501,
                 "NotImplemented",
@@ -312,6 +329,7 @@ struct Tables {
     apps: Records<Application>,
     endpoints: Records<Endpoint>,
     sms: Records<Sms>,
+    sandbox: Records<crate::sandbox::Number>,
 }
 
 impl Tables {
@@ -323,6 +341,7 @@ impl Tables {
             apps: Records::new(APPLICATIONS, "application", VERSION),
             endpoints: Records::new(ENDPOINTS, "endpoint", VERSION),
             sms: Records::new(SMS, "SMS settings", VERSION),
+            sandbox: Records::new(SANDBOX, "SMS sandbox number", VERSION),
         }
     }
 }

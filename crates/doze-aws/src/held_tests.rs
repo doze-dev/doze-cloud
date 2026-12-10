@@ -314,5 +314,6 @@ fn every_refused_name_is_an_operation_and_is_refused() {
             checked += 1;
         }
     }
-    assert!(checked >= 30, "{checked}");
+    // A floor that shows the notes were read; it falls as refused operations are built.
+    assert!(checked >= 25, "{checked}");
 }

@@ -1,1 +1,0 @@
-export{t as SharingCreate}from"./detail-du5w1ArK.js";
