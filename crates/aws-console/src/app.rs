@@ -19,6 +19,7 @@ use crate::state::Shared;
 pub fn console(state: Shared) -> Router {
     crate::api::routes()
         .route("/healthz", get(health))
+        .route("/mail/{id}", get(crate::ses::frame))
         .fallback(dispatch)
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .layer(from_fn(body_limit))

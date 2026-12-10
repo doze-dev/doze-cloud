@@ -247,6 +247,34 @@ pub async fn fetch(r: &Request<'_>) -> Result<Answer, Failure> {
     client().fetch(r).await
 }
 
+/// A TCP connection to `host:port` (an address and `localhost` without the resolver, as [`fetch`] connects), for a caller that
+/// speaks another protocol than HTTP over it (SES's SMTP relay).
+///
+/// # Errors
+/// The connection could not be made.
+pub async fn connect_tcp(host: &str, port: u16) -> std::io::Result<TcpStream> {
+    connect(host, port).await
+}
+
+/// `tcp` wrapped in TLS for server `host`, trusting what the process's client trusts (the OS store, `--ca-file`,
+/// `--insecure-outbound-tls`). For a protocol that starts TLS on a connection it already holds (SMTP's `STARTTLS`).
+///
+/// # Errors
+/// The trust store could not be read, or the handshake failed (the message names the flag that fixes a refused certificate).
+pub async fn tls_wrap(
+    host: &str,
+    port: u16,
+    tcp: TcpStream,
+) -> Result<tokio_rustls::client::TlsStream<TcpStream>, Failure> {
+    let connectors = client().connectors().await?;
+    let name = tls::server_name(host).map_err(Failure::Tls)?;
+    connectors
+        .strict
+        .connect(name, tcp)
+        .await
+        .map_err(|e| Failure::Tls(tls::explain(host, port, &e)))
+}
+
 /// For the fuzz targets.
 pub mod fuzz {
     /// An HTTP answer read from any bytes.

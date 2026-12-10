@@ -99,6 +99,12 @@ pub fn routes() -> Router<Shared> {
         .merge(lab_rules::routes())
         .route("/api/v1/resources", get(resources::index))
         .route(
+            "/api/v1/ses/{*path}",
+            get(crate::ses::pass)
+                .post(crate::ses::pass)
+                .delete(crate::ses::pass),
+        )
+        .route(
             "/api/v1/resources/{service}/{kind}",
             get(resources::list).post(resources::create),
         )

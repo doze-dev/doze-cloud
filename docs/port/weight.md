@@ -932,3 +932,21 @@ Tried and not taken:
   generics (`doze_runtime`'s task harness, `doze_store`'s rows), which belong to doze-dev/doze.
 
 The line (20,000,000 B, 310 packages, 16,384 KB idle) is unchanged.
+
+## SES, both APIs, in doze-aws (2026-12-10, branch `ses`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws`, before (main 2fac5198, after trim pass 2) and after (the same tree with SES v1 and v2, `aws-ses`,
+`mail-parser` without `full_encoding`, the two models generated as zstd frames like the rest):
+
+| | before | after |
+|---|---|---|
+| file | 11,595,952 B | 12,244,032 B (+648,080 B, +5.6%) |
+| packages | 226 | 233 (+7) |
+| idle resident, median of 3 | 7,824 KB | 7,968 KB (+144 KB) |
+| after use, once idle | 11,792 KB | 11,552 KB (noise) |
+
+The two generated model crates are most of the file's growth (SES v2 has 117 operations); their tables are zstd frames, unpacked
+the first time SES is called. `mail-parser` (without `full_encoding`: no `encoding_rs` tables) reads raw messages. SES makes
+nothing at start (one lazy actor, opened by the first SES call or `/_doze/ses/` request). Before trim pass 2, SES measured
+20,378,672 B on CI's Linux job, over the line; trim pass 2 measured SES on its branch at about 19.3 MB on Linux. Every line stays
+under `xtask/weight-limits.txt` (20 MB, 310 packages, 16 MB idle); no limit moved.

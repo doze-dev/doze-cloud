@@ -32,6 +32,7 @@ aws-dynamodb-streams = { path = "../aws-dynamodb-streams" }
 aws-s3 = { path = "../aws-s3" }
 aws-iam = { path = "../aws-iam" }
 aws-sns = { path = "../aws-sns" }
+aws-ses = { path = "../aws-ses" }
 aws-kinesis = { path = "../aws-kinesis" }
 aws-logs = { path = "../aws-logs" }
 aws-cloudwatch = { path = "../aws-cloudwatch" }

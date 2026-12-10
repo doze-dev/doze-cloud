@@ -1,6 +1,6 @@
 # The AWS service models
 
-Smithy JSON AST (`"smithy": "2.0"`) models of 20 AWS services, the input of `cargo xtask codegen`. They are AWS's published
+Smithy JSON AST (`"smithy": "2.0"`) models of 23 AWS services, the input of `cargo xtask codegen`. They are AWS's published
 API models (the `aws/api-models-aws` repository, Apache-2.0, the same models the AWS SDKs are generated from), kept verbatim:
 nothing here is edited. Constraints the models lack (the SQS model has none at all) live in `codegen/overlays/`, each with the
 evidence it comes from.
@@ -20,6 +20,10 @@ targets such as `smithy.api#String`, and the Smithy 1.0 `@enum` trait), which `c
 `apigatewaymanagementapi.json` (the WebSocket `@connections` API) was fetched on 2026-11-14 from
 `models/apigatewaymanagementapi/service/2018-11-29/apigatewaymanagementapi-2018-11-29.json` at upstream commit
 `46135f8468cd5cb60d983b97290c9f6661e359c6` (the `main` branch that day).
+
+`ses.json` (SES v1, `email` 2010-12-01, awsQuery) and `sesv2.json` (SES v2, 2019-09-27, REST JSON) were fetched on 2026-12-10 from
+`models/ses/service/2010-12-01/ses-2010-12-01.json` and `models/sesv2/service/2019-09-27/sesv2-2019-09-27.json` at upstream commit
+`580ed39612b7e31e110ecae0e28780a3f4e2793a` (the `main` branch that day).
 
 `s3.reference.json` of the Go audit (a derived reference, not a model) is not carried over.
 
@@ -49,6 +53,8 @@ nothing else is kept. `cargo xtask codegen` turns it into aws-gateway's table of
 | s3.json | 57431518807d8565e103b9bcc8f2610950e725645e28374e746bdf8e300cc37a |
 | scheduler.json | 275f9e955563b99984d052e384b27b65b48a2f3a3a1d3a1c9b82c95e6f5d9dd1 |
 | secrets-manager.json | b1bce4d92db3876e6811dd5900a26e4b6b9af15833425dc7a07a5e23886fa886 |
+| ses.json | eb061a201fd24d227bc701e9a188146c1ccf39faae04fef37df2110bfbd152d3 |
+| sesv2.json | f0eb95521e2fc0623f3a18d569c1e841d4bfdf28d36376e1dc26644a04fade41 |
 | sfn.json | 2ef5bf10bf1b248a34d313f6bd6334e9f03e6eebf5c35784ab714ba01cca508a |
 | sns.json | 18f6b7a336227cb46df17f20108498357dbe79f255cf3bad759d0d58f6d0bcbf |
 | sqs.json | 38eef06ce5642b8a052282fd19a3ab275e0046d375474e2ff022d3e33aaeab72 |
