@@ -9,7 +9,7 @@ members = ["crates/*", "xtask", "codegen"]
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/doze-dev/doze-cloud"
-rust-version = "1.99"
+rust-version = "1.100"
 publish = false
 
 # The module SDK: doze's own crates, from doze-dev/doze by git, every one at the same commit (one source, so cargo never
