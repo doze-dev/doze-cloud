@@ -201,7 +201,7 @@ Every operation Go marks F or C is built. Go-served behaviour **not** built here
 | Go | Here | Why |
 |---|---|---|
 | `go1.x` and `provided` (Amazon Linux 1) runtimes accepted | refused at create/update ("no longer supported") | AWS refuses runtimes it has retired; the recorded list (31 runtimes) is the whole accepted set |
-| Container images refused by name | stored, listed, read back; an invoke says why it cannot run | decision D3 |
+| Container images refused by name | stored, listed, read back, and run in a container on a Docker-compatible engine (`aws-containers`, 2026-12-12); with no engine an invoke names the sockets tried and how to install doze-containers | decision D3, then containers-and-names step 1 |
 | Java package without the runtime interface client refused at create; .NET class-library handler refused | not checked | the launch line is built; an unusable package fails when invoked |
 | A missing interpreter is a warning at `CreateFunction` | said at the first invoke (`Runtime.LaunchError`) | not built |
 | Per-service `AWS_ENDPOINT_URL_*` variables | only `AWS_ENDPOINT_URL` | every current SDK honours it; an old one needs its own |
@@ -286,7 +286,7 @@ and the rest still to merge the ceiling is the constraint to watch, and Lambda i
   layers/URLs/tags/concurrency, refusals by name), **invoking** (a `sh` bootstrap with `curl`: answer, handled error, timeout, environment; Python
   through the embedded client; no task left after shutdown; `Command`; a layer on the Python path), **sources** (SQS delete-on-success, batch item
   failures, filters, the visibility rule, the missing queue and Kafka refusals; a Kinesis stream and a DynamoDB stream; the log shape), **behaviour**
-  (run as the role under `enforce`; a role Lambda cannot assume; async retries and destinations; reserved concurrency 0; a container image;
+  (run as the role under `enforce`; a role Lambda cannot assume; async retries and destinations; reserved concurrency 0; a container image with no engine; container images on a fake Docker API in `tests/containers.rs`;
   response streaming; a function URL; code in place; a service invoking through the function's policy; the execution-role check of a mapping).
   A test that needs a runtime the host lacks (`curl`, `python3`) prints `skipped` and passes.
 - Not tested: Java, .NET, Node and Ruby functions (the host has no usable Node here and Ruby 2.6 only; the shims are Go's, which tested them),
@@ -306,3 +306,21 @@ and the rest still to merge the ceiling is the constraint to watch, and Lambda i
    `doze-rec-*`.
 6. **One poller task per mapping, one invocation at a time.** Enough for a laptop; `ParallelizationFactor` and SQS `MaximumConcurrency` would need a
    semaphore per mapping.
+
+## Container-image functions (2026-12-12, branch `aws-containers`)
+
+An `Image` function runs in a container through the new `aws-containers` crate: the Docker Engine API over a Unix socket (hyper's
+client on the HTTP stack already in the build; no new package). Nothing is contacted until an image function is first invoked.
+
+- **Engine.** `--containers-socket` (doze: `aws { containers { socket } }`), else `DOCKER_HOST` (unix only), else doze-containers'
+  socket, Docker Desktop, OrbStack (path not confirmed in its docs), Colima, Podman. The engine is named in the log and the Code tab.
+- **Image.** An exact `ImageUri` in the engine is used with no pull and its architecture checked; a private ECR URI not there says to
+  `docker build -t <uri> .`; anything else is pulled (progress errors reported in the registry's words).
+- **Run.** ImageConfig EntryPoint/Command/WorkingDirectory, Architectures (only when given), environment, MemorySize (as the
+  container's memory and swap limit), timeout, concurrency and warm reuse are the zip path's. The Runtime API stays on 127.0.0.1; the
+  container reaches it, and `AWS_ENDPOINT_URL`, at `host.docker.internal` (VM engines, Docker Desktop), `host.containers.internal`
+  (Podman), or through host networking for a native Linux engine, where 127.0.0.1 is the same inside and out. Nothing listens on a
+  LAN or bridge address. Rootless Docker (not Podman) is refused with the reason; Windows says it is not built.
+- **Ownership.** Every container carries `dev.doze.owner=aws/<instance>`, a scope label of the data directory and a run label. A
+  marker in the data directory records that containers were used; the next start removes only containers with both labels from an
+  earlier run. Nothing else in the engine is touched; images are never removed.

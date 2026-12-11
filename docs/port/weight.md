@@ -965,3 +965,19 @@ module's schema):
 | after use, once idle | 11,760 KB | 11,904 KB (noise) |
 
 No new dependency; the reader is the console's (in the embedded bundle). Nothing is built at start. No limit moved.
+
+## Container-image Lambda functions (2026-12-12, branch `aws-containers`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws`, before (main 884c9716) and after (the `aws-containers` crate: the Docker Engine API over a Unix
+socket, image functions run in containers, the module's `containers` block, the Code tab's engine line):
+
+| | before | after |
+|---|---|---|
+| file | 12,510,528 B | 12,610,768 B (+100,240 B, +0.80%) |
+| packages | 232 | 235 (+3: `aws-containers`, and `want` and `try-lock`, which hyper's `client` feature brings) |
+| idle resident, median of 3 | 8,160 KB | 8,112 KB (noise) |
+| after use, once idle | 11,952 KB | 11,920 KB (noise) |
+
+The engine client is hyper's own HTTP/1 client on a `UnixStream`, driven inside each call: no new HTTP stack, no task or
+thread at start. Nothing about containers is touched until an image function is invoked (the engine is looked for then, and
+kept); a start reads one marker file only if an earlier run used containers. No limit moved.

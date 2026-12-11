@@ -149,6 +149,10 @@ pub fn routes() -> Router<Shared> {
             get(code::code),
         )
         .route(
+            "/api/v1/resources/{service}/{kind}/{name}/container",
+            get(code::container),
+        )
+        .route(
             "/api/v1/resources/{service}/{kind}/{name}/tail",
             get(deep::tail),
         )

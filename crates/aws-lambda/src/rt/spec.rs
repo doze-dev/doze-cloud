@@ -50,6 +50,21 @@ pub(crate) struct Spec {
     pub(crate) creds: Creds,
     pub(crate) interpreters: Interpreters,
     pub(crate) json_logs: bool,
+    /// A container-image function: what to run, and where (`rt/worker/boxed.rs`).
+    pub(crate) image: Option<ImageRun>,
+    /// `http://127.0.0.1:4566`: the address the gateway listens on, which a container reaches by the engine's host name.
+    pub(crate) bound: String,
+}
+
+/// What a container-image function runs: its image and `ImageConfig`, and the platform its `Architectures` name.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ImageRun {
+    pub(crate) uri: String,
+    pub(crate) entry_point: Option<Vec<String>>,
+    pub(crate) command: Option<Vec<String>>,
+    pub(crate) working_directory: Option<String>,
+    /// `linux/arm64` or `linux/amd64`, when the function names its architecture.
+    pub(crate) platform: Option<String>,
 }
 
 /// The program and arguments to run, or why they cannot be had.
@@ -255,6 +270,8 @@ mod tests {
             },
             interpreters: Interpreters::default(),
             json_logs: false,
+            image: None,
+            bound: "http://127.0.0.1:4566".into(),
         }
     }
 

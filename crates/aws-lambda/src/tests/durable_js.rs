@@ -70,6 +70,7 @@ async fn the_javascript_sdk_runs_unchanged() {
             },
             ..RuntimeConfig::default()
         },
+        ..Config::default()
     });
     w.serve().await;
     let flaky = w.dir().join("flaky").to_string_lossy().into_owned();

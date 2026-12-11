@@ -19,6 +19,7 @@
 mod check;
 mod check_more;
 mod converge;
+mod engine;
 mod godata;
 mod ses;
 #[cfg(test)]
@@ -339,6 +340,7 @@ impl Module for Aws {
     async fn plan(&self, cx: &Cx<AwsSpec>, _tc: &Toolchain) -> Result<Plan> {
         let mut args = server_args(&cx.instance, cx.spec.region())?;
         args.extend(ses::args(&cx.spec, &cx.instance.dir));
+        args.extend(engine::args(&cx.spec, &cx.instance));
         let addr = backend(&cx.instance)?;
         let program = std::env::current_exe()
             .map_err(|e| Error::new(ErrorKind::Internal, format!("finding this binary: {e}")))?;

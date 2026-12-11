@@ -1,0 +1,37 @@
+[package]
+name = "aws-containers"
+version = "0.0.0"
+description = "A container engine for the services that run containers (Lambda's image functions now, ECS later): finding the engine, and the Docker Engine API over its Unix socket"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# A fake Docker Engine API on a Unix socket, which runs a "container" as a host process: for the tests of this crate and of the
+# services that use it (aws-lambda). Never in a release build.
+fake = ["hyper/server", "tokio/process"]
+
+[dependencies]
+# The HTTP stack already in the binary (the gateway, the Runtime API, the console serve with hyper): its client half, over a
+# Unix socket. No new crate; the `client` feature only.
+hyper = { version = "1", default-features = false, features = ["http1", "client"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
+http = "1"
+http-body-util = "0.1"
+bytes = "1"
+# URI and base64 encoding (query strings, X-Registry-Auth).
+aws-core = { path = "../aws-core" }
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["rt", "sync", "time", "net", "io-util", "macros", "fs"] }
+tracing = "0.1"
+
+[dev-dependencies]
+# Its own fake engine in its tests.
+aws-containers = { path = ".", features = ["fake"] }
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "time", "net", "io-util", "process"] }
+tempfile = "3"

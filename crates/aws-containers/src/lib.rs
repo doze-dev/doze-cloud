@@ -1,0 +1,40 @@
+//! A container engine for the services that run containers: Lambda's container-image functions now, ECS's tasks later.
+//!
+//! - [`Engine`] is the small interface they use: what the engine is and how its containers reach this machine; pull (with
+//!   credentials); create, start, stop, remove; follow the logs; wait; inspect; list by label; networks with aliases.
+//! - Its one implementation is the Docker Engine API over a Unix socket (`docker.rs`), which doze-containers, Docker Desktop,
+//!   Colima, OrbStack and Podman all serve. It uses hyper's client, already in the binary through the gateway.
+//! - [`Containers`] finds the engine the first time it is needed (`find.rs` says in what order), so a server that runs no
+//!   container never touches a socket. Every container carries [`OWNER_LABEL`] (`aws/<instance>`) and [`SCOPE_LABEL`]; a sweep
+//!   removes only containers carrying both, never anyone else's.
+//! - Windows (Docker Desktop's named pipe) is not built yet: finding an engine there says so.
+//!
+//! The `fake` feature serves a fake engine on a Unix socket for tests, whose containers are host processes.
+
+mod api;
+#[cfg(unix)]
+mod docker;
+mod find;
+#[cfg(unix)]
+mod frames;
+#[cfg(unix)]
+mod http;
+mod lazy;
+pub mod reference;
+
+#[cfg(all(unix, feature = "fake"))]
+pub mod fake;
+
+pub use api::{
+    About, Auth, Create, Engine, Error, Fut, HostRoute, ImageInfo, Inspect, Kind, LogStream, Next,
+    Output, Source,
+};
+#[cfg(unix)]
+pub use docker::Docker;
+pub use find::{Candidate, INSTALL, Lookup, NoEngine, Origin, Tried, candidates};
+pub use lazy::{
+    Containers, OWNER_LABEL, RUN_LABEL, SCOPE_LABEL, Settings, connect_at, find_engine,
+};
+
+#[cfg(all(test, unix, feature = "fake"))]
+mod tests;

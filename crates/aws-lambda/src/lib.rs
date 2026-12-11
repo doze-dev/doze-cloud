@@ -1,4 +1,4 @@
-//! Lambda: functions run as supervised host processes that speak the Lambda Runtime API (no containers, no images), with versions,
+//! Lambda: functions run as supervised host processes that speak the Lambda Runtime API (an image function in a container), with versions,
 //! aliases, layers, function URLs, resource policies, reserved concurrency, event source mappings for SQS, Kinesis and DynamoDB
 //! streams, asynchronous invocation with destinations, response streaming, and logs written to CloudWatch Logs in the shape AWS
 //! writes them. A function runs as its execution role: its process holds an STS session that IAM resolves.
@@ -11,7 +11,7 @@
 //! **Stored and flagged, not acted on:** provisioned concurrency, code signing, runtime management, recursion detection, SnapStart,
 //! VPC, file systems, tracing, KMS keys (a durable execution's `KMSKeyArn` too). **Refused by name:** capacity providers, function scaling,
 //! `InvokeAsync`.
-//! A container-image function is stored and listed; invoking it says why it cannot run.
+//! A container-image function runs in a container on a Docker-compatible engine (`aws-containers`), found at its first invoke.
 
 mod aliases;
 mod answer;
@@ -48,10 +48,13 @@ mod updates;
 mod url_event;
 mod urls;
 mod usage;
+mod util;
 mod web;
 mod zipread;
 
-use std::path::{Path, PathBuf};
+pub(crate) use util::{int, region_of, set};
+
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use aws_model_lambda::Operation;
@@ -65,7 +68,6 @@ use aws_wire::handler::reply_json;
 use aws_wire::rest::{RestReply, RestService, Upload};
 use aws_wire::service::{BoxFuture, Call, Reply, Service, Web};
 use doze_runtime::{Clock, Ctx, Keyed, Tasks};
-use serde_json::Value;
 
 use crate::core::{Answer, Ask, Core};
 use crate::req::Req;
@@ -87,6 +89,8 @@ pub struct Config {
     /// What every durable execution wait and step retry delay is multiplied by (`None` is 1, AWS; `0.01` makes an hour 36 seconds).
     /// Not AWS behaviour: for local runs that should not wait in real time.
     pub durable_wait_scale: Option<f64>,
+    /// Where container-image functions find their engine, and the labels their containers carry.
+    pub containers: aws_containers::Settings,
 }
 
 /// The streams and queues that tell a poller they have something, which Lambda is handed because the bus does not carry them.
@@ -125,6 +129,9 @@ pub(crate) struct Inner {
     pub(crate) sources: OnceLock<Sources>,
     /// The address the gateway listens on, as functions reach it.
     endpoint: Mutex<String>,
+    /// The address the gateway is bound to (the client's `Host` does not change it): what a container reaches, by the engine's
+    /// name for this machine.
+    bound: Mutex<String>,
     account: Mutex<String>,
     /// What code run in place looked like when last looked at, and when: it is looked at again after a second.
     pub(crate) pollers: poll::Pollers,
@@ -165,6 +172,7 @@ impl Lambda {
                 Arc::clone(&ctx.clock),
                 config.runtime.clone(),
                 ctx.dir.clone(),
+                config.containers.clone(),
             ),
             logger: rt::logger::Logger::default(),
             queued: async_invoke::Queue::default(),
@@ -172,6 +180,7 @@ impl Lambda {
             config,
             sources: OnceLock::new(),
             endpoint: Mutex::new("http://127.0.0.1:4566".to_owned()),
+            bound: Mutex::new("http://127.0.0.1:4566".to_owned()),
             account: Mutex::new("000000000000".to_owned()),
             pollers: poll::Pollers::default(),
             patterns: Patterns::new(&TABLES),
@@ -188,36 +197,18 @@ impl Lambda {
 
     /// Tells functions where the other services are (`http://127.0.0.1:4566`), for `AWS_ENDPOINT_URL`.
     pub fn set_endpoint(&self, endpoint: &str) {
-        endpoint.clone_into(
-            &mut self
-                .inner
-                .endpoint
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner),
-        );
+        for held in [&self.inner.endpoint, &self.inner.bound] {
+            endpoint.clone_into(&mut held.lock().unwrap_or_else(PoisonError::into_inner));
+        }
     }
 
     /// Starts the pollers of the mappings that were enabled when the process last stopped.
     pub async fn resume(&self) {
+        // Containers a server that did not stop cleanly left: removed, if there were any (a file says so; no engine is contacted
+        // otherwise).
+        self.inner.rt.sweep_leftovers(&self.inner.tasks);
         poll::resume(&self.inner).await;
         self.inner.resume_durable().await;
-    }
-}
-
-/// The region a service directory is for: `regions/<region>` below the service's own, or the home region.
-pub(crate) fn region_of(dir: &Path) -> String {
-    let name = dir
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or(HOME_REGION);
-    let in_regions = dir
-        .parent()
-        .and_then(Path::file_name)
-        .is_some_and(|p| p == "regions");
-    if in_regions {
-        name.to_owned()
-    } else {
-        HOME_REGION.to_owned()
     }
 }
 
@@ -236,6 +227,14 @@ impl Inner {
 
     pub(crate) fn endpoint_for(&self, _caller: &aws_wire::service::Caller) -> String {
         self.endpoint
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The address the gateway is bound to.
+    pub(crate) fn bound(&self) -> String {
+        self.bound
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
@@ -430,18 +429,6 @@ impl Web for Lambda {
         request: aws_wire::service::WebRequest,
     ) -> BoxFuture<'_, aws_wire::service::WebReply> {
         Box::pin(web::serve(Arc::clone(&self.inner), request))
-    }
-}
-
-/// The JSON `Value` of a number as the integer it is, for the sake of callers that compare.
-pub(crate) fn int(v: &Value) -> Option<i64> {
-    v.as_i64().or_else(|| v.as_f64().map(|f| f as i64))
-}
-
-/// Sets a member of a JSON object (a value that is not one is left as it is).
-pub(crate) fn set(v: &mut Value, key: &str, value: Value) {
-    if let Some(o) = v.as_object_mut() {
-        o.insert(key.to_owned(), value);
     }
 }
 

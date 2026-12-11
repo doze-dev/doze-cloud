@@ -360,12 +360,38 @@ fn lambda_config(cfg: &Config) -> aws_lambda::Config {
             },
         },
         quiet: cfg.switch("lambda-quiet"),
+        containers: containers_settings(cfg),
         // Not AWS behaviour: every durable execution wait and step retry delay multiplied by it (as `DOZE_SFN_WAIT_SCALE` is for
         // Step Functions).
         durable_wait_scale: env("DOZE_LAMBDA_DURABLE_WAIT_SCALE")
             .and_then(|s| s.parse::<f64>().ok())
             .filter(|s| s.is_finite())
             .map(|s| s.max(0.0)),
+    }
+}
+
+/// Where container-image functions find their engine (nothing is contacted until one runs), and their containers' labels: the
+/// instance doze names (`standalone` otherwise), and a scope made from the data directory, so two servers never remove each
+/// other's containers.
+fn containers_settings(cfg: &Config) -> aws_containers::Settings {
+    let instance = cfg.text("containers-instance");
+    let data = cfg.data_dir();
+    let data = std::fs::canonicalize(&data).unwrap_or(data);
+    // FNV-1a: a stable name for the directory, not a secret.
+    let scope = data
+        .to_string_lossy()
+        .bytes()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+            (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+        });
+    aws_containers::Settings {
+        socket: cfg.text("containers-socket"),
+        instance: if instance.trim().is_empty() {
+            "standalone".to_owned()
+        } else {
+            instance.trim().to_owned()
+        },
+        scope: format!("{scope:016x}"),
     }
 }
 

@@ -22,8 +22,8 @@ use crate::model::{
     SettingsView, Signal, SignalKind, WireEdge, WireNode, Wiring,
 };
 use crate::model::{
-    Badge, BlockerGroup, BlockerItem, Blockers, Needs, ParamKind, ParamOption, ParamSpec, Preview,
-    PreviewRequest, Tag, TagsChange, TagsView, Tone, VerbSpec, Wired,
+    Badge, BlockerGroup, BlockerItem, Blockers, ContainerEngine, Needs, ParamKind, ParamOption,
+    ParamSpec, Preview, PreviewRequest, Tag, TagsChange, TagsView, Tone, VerbSpec, Wired,
 };
 use crate::model::{
     ColumnSpec, CreateSpec, Created, DeepTab, DeleteSpec, Deleted, FieldValue, FormInput,
@@ -72,6 +72,7 @@ fn all() -> BTreeMap<String, String> {
     one::<FlowRow>(&cfg, &mut out);
     one::<FlowsResponse>(&cfg, &mut out);
     one::<CopyCommands>(&cfg, &mut out);
+    one::<ContainerEngine>(&cfg, &mut out);
     one::<ResourcesIndex>(&cfg, &mut out);
     one::<RegionsView>(&cfg, &mut out);
     one::<RegionRow>(&cfg, &mut out);

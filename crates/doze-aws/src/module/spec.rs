@@ -70,6 +70,11 @@ pub(crate) struct AwsSpec {
         doc = "How SES runs: the sandbox switch and the opt-in relay (a real copy through an SMTP server, to allowlisted recipients only)."
     )]
     pub(crate) ses: Vec<super::ses::Ses>,
+    #[spec(
+        block,
+        doc = "Which container engine container-image functions run on (its socket); doze-aws finds one itself when left out."
+    )]
+    pub(crate) containers: Vec<super::engine::Containers>,
 }
 
 impl AwsSpec {
