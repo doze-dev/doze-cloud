@@ -99,7 +99,7 @@ function RelayCard({ s }: { s: Settings }) {
     </Button>
   );
   return (
-    <section className="grid gap-5 rounded-[var(--radius-card)] border bg-card p-6 lg:p-7" aria-label="Relay" data-testid="relay-card">
+    <section className="grid content-start gap-5 rounded-[var(--radius-card)] border bg-card p-6 lg:p-7" aria-label="Relay" data-testid="relay-card">
       <div className="grid gap-1.5">
         <div className="flex items-center justify-between gap-4">
           <h2 className="text-[17px] leading-6 font-semibold tracking-[-0.01em] text-bright">Relay</h2>

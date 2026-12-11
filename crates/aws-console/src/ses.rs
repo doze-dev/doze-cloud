@@ -129,7 +129,7 @@ fn encode(s: &str) -> String {
 /// refusal of the policy, which still stands behind it (a CSS `url()` is refused by it).
 /// How an image held back shows: a dashed box with its alt text, at its own size or a line high. (Browsers move a `<style>`
 /// before `<html>` into the head.)
-const BLOCKED: &str = "<style>img[data-src]{border:1px dashed #b8b8b8;border-radius:6px;color:#8a8a8a;font:12px/1.6 sans-serif;padding:3px 10px;height:auto!important;min-height:26px;box-sizing:border-box}</style>";
+const BLOCKED: &str = "<style>img[data-src]{border:1px dashed #b8b8b8;border-radius:6px;color:#8a8a8a;font:12px/1.6 sans-serif;padding:3px 10px;width:auto!important;height:auto!important;box-sizing:border-box}</style>";
 
 fn unloaded(html: &str) -> String {
     let lower = html.to_ascii_lowercase();

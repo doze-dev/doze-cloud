@@ -25,7 +25,7 @@
 }
 
 /* SES's reader: a message that just arrived slides 6 px down into the top of the list and fades in (180 ms), and its row is
-   tinted in the brand tint (not the selection's colour), which fades out over 2 s (pages/resources/ses/list.tsx). With reduced
+   tinted green (the selection is blue), which fades out over 2 s (pages/resources/ses/list.tsx). With reduced
    motion nothing moves: the tint stays while the row is new (2 s) and goes. */
 @keyframes ses-arrive {
   from {
@@ -39,7 +39,7 @@
 }
 @keyframes ses-tint {
   from {
-    background-color: var(--tint-brand);
+    background-color: var(--tint-good);
   }
 }
 .ses-arrived {
@@ -54,6 +54,6 @@
   }
   .ses-arrived > button:not([aria-current]) {
     animation: none !important;
-    background-color: var(--tint-brand);
+    background-color: var(--tint-good);
   }
 }

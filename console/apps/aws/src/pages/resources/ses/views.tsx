@@ -94,9 +94,9 @@ export function Events({ m, flat = false }: { m: Message; flat?: boolean }) {
   const relay = relayWords(m.relay);
   const act = (what: "bounce" | "complaint", bounceType?: string) => simulate.mutate({ what, recipient: who, bounceType });
   const actions = people.length > 0 && (
-    <span className="flex flex-wrap items-center gap-2">
+    <span className="flex flex-wrap items-center justify-end gap-2">
       <Select value={who} onValueChange={setWho}>
-        <SelectTrigger size="sm" className="max-w-64 bg-card font-mono text-[13px]" aria-label="Recipient" data-testid="simulate-who"><SelectValue /></SelectTrigger>
+        <SelectTrigger size="sm" className="max-w-48 min-w-0 bg-card font-mono text-[12.5px] [&>[data-slot=select-value]]:truncate" aria-label="Recipient" data-testid="simulate-who"><SelectValue /></SelectTrigger>
         <SelectContent>{people.map((p) => <SelectItem key={p} value={p} className="font-mono text-[13px]">{p}</SelectItem>)}</SelectContent>
       </Select>
       <Button size="sm" variant="outline" className="bg-card" disabled={simulate.isPending} onClick={() => act("bounce", "Permanent")} data-testid="simulate-bounce">Bounce</Button>
@@ -131,8 +131,8 @@ export function Events({ m, flat = false }: { m: Message; flat?: boolean }) {
   }
   return (
     <section aria-label="What became of it" className="grid gap-3 border-t px-6 py-5" data-testid="events">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-[14.5px] font-semibold text-bright">What became of it</h3>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h3 className="shrink-0 text-[14.5px] font-semibold text-bright">What became of it</h3>
         {actions}
       </div>
       {body}
