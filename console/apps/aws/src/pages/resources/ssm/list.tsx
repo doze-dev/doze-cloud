@@ -127,7 +127,7 @@ function Parameters({ q, created }: { q: string; created: { name: string; versio
       )}
       <PlainConfirm open={confirm} onOpenChange={(o) => { if (!o) { setConfirm(false); setError(null); } }} title="Delete parameters" description="Deleting a parameter removes all versions of it. Once deleted, the parameter and its versions can't be restored." verb="Delete parameters" call="DeleteParameters" pending={pending} error={error ? new Error(`${(error as { code: string }).code}: ${(error as { message: string }).message}`) : undefined} onConfirm={() => void del()} testId="delete-parameters">
         <ul className="max-h-60 overflow-auto rounded-xl border bg-well" aria-label="Parameters to delete" data-testid="delete-names">
-          <li className="border-b px-4 py-2 text-[12px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Name</li>
+          <li className="border-b px-4 py-2 text-[12px] font-medium text-muted-foreground">Name</li>
           {picked.map((p) => <li key={p.name} className="border-b px-4 py-2 font-mono text-[13px] last:border-b-0">{p.name}</li>)}
         </ul>
         <p className="text-[13px] leading-5 text-muted-foreground">After deleting a parameter, AWS asks you to wait at least 30 seconds before creating a parameter with the same name. One call deletes up to 10 names (DeleteParameters); names it can&apos;t delete come back as invalid parameters instead of failing the call.</p>

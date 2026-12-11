@@ -87,7 +87,7 @@ export function Explain({ call }: { call: CallRecord }) {
           </ul>
           {p?.kind === "user" && p.name && (
             <div className="mt-4" data-testid="explain-policies">
-              <div className="mb-1.5 text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase">Policies evaluated for {w.label}</div>
+              <div className="mb-1.5 text-[11.5px] font-medium text-muted-foreground">Policies evaluated for {w.label}</div>
               {held.isLoading ? (
                 <p className="text-[13px] text-muted-foreground">Reading what {w.label} holds…</p>
               ) : policies.length === 0 ? (
@@ -118,7 +118,7 @@ export function Explain({ call }: { call: CallRecord }) {
             </div>
           )}
           <div className="mt-4 rounded-lg bg-muted/60 p-3" data-testid="explain-adds">
-            <div className="mb-1.5 text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase">What Add to policy would add</div>
+            <div className="mb-1.5 text-[11.5px] font-medium text-muted-foreground">What Add to policy would add</div>
             {adds.length === 0 ? <p className="text-[12.5px]">Nothing: what IAM refused is covered, or refused by an explicit deny.</p> : adds.map((l) => <div key={l} className="font-mono text-[12.5px] break-all">+ {l}</div>)}
             {target ? (
               <div className="mt-1.5 text-[12px] text-muted-foreground" data-testid="explain-target">

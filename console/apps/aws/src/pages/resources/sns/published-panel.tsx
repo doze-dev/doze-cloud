@@ -6,7 +6,7 @@ import type { Published } from "./publish-result";
 export function PublishedCall({ published }: { published: Published }) {
   return (
     <section className="rounded-[var(--radius-card)] border bg-card p-5" aria-label="The call this made" data-testid="published-panel">
-      <h2 className="flex items-center gap-2 text-[12px] font-medium tracking-[0.08em] text-muted-foreground uppercase"><BracesIcon aria-hidden className="size-3.5" /> The call this made</h2>
+      <h2 className="flex items-center gap-2 text-[12px] font-medium text-muted-foreground"><BracesIcon aria-hidden className="size-3.5" /> The call this made</h2>
       <div className="mt-3 rounded-[var(--radius-field)] bg-well p-4">
         <p className="font-mono text-[13px] font-semibold text-bright">Publish <span className="font-normal text-muted-foreground">→</span> <span className="text-good">200</span></p>
         <dl className="mt-3 grid gap-3 text-[13px]">

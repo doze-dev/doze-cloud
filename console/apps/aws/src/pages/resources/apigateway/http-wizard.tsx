@@ -83,7 +83,7 @@ export function HttpWizard() {
       </dl>
     </div>
   );
-  const tableHead = (cols: string[], template: string) => <div className={`grid gap-4 rounded-lg bg-muted/60 px-4 py-3 text-[12px] tracking-[0.08em] text-muted-foreground uppercase ${template}`}>{cols.map((c) => <span key={c}>{c}</span>)}</div>;
+  const tableHead = (cols: string[], template: string) => <div className={`grid gap-4 rounded-lg bg-muted/60 px-4 py-3 text-[12px] text-muted-foreground ${template}`}>{cols.map((c) => <span key={c}>{c}</span>)}</div>;
   return (
     <FormPage
       shown={sdkShown}

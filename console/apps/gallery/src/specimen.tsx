@@ -21,7 +21,7 @@ export function Section({ title, source, children, note, id }: { title: string; 
 export function Specimen({ label, children, className, stack = false }: { label: string; children: React.ReactNode; className?: string; /** The specimen under its label (a wide one: a table, a strip). */ stack?: boolean }) {
   return (
     <div className={cn("grid items-start gap-x-6 gap-y-2", stack ? "grid-cols-1" : "grid-cols-1 md:grid-cols-[9.5rem_minmax(0,1fr)]")}>
-      <div className={cn("text-[12px] font-medium tracking-[0.06em] text-muted-foreground uppercase", !stack && "md:pt-2")}>{label}</div>
+      <div className={cn("text-[12px] font-medium text-muted-foreground", !stack && "md:pt-2")}>{label}</div>
       <div className={cn("flex min-w-0 flex-wrap items-center gap-3", className)}>{children}</div>
     </div>
   );

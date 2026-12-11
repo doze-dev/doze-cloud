@@ -54,7 +54,7 @@ export function MonitorTab({ name, indexes }: { name: string; indexes: string[] 
         ) : (
           <table className="w-full border-separate border-spacing-0 text-[13.5px]" aria-label="Contributor Insights" data-testid="insights-table">
             <thead>
-              <tr className="text-left text-[12px] font-medium tracking-[0.04em] text-muted-foreground uppercase">
+              <tr className="text-left text-[12px] font-medium text-muted-foreground">
                 <th className="h-10 rounded-l-lg bg-well px-4">Resource</th>
                 <th className="h-10 rounded-r-lg bg-well px-4 font-mono tracking-normal normal-case">ContributorInsightsStatus</th>
               </tr>

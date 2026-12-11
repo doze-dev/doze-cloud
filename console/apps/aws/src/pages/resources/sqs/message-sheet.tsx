@@ -9,7 +9,7 @@ import { type Message, sizeOf } from "./messages-model";
 /** The ReceiveMessage answer for one message, as the service gave it. */
 export const answerOf = (m: Message): string => JSON.stringify({ MessageId: m.MessageId, ReceiptHandle: m.ReceiptHandle, ...(m.MD5OfBody ? { MD5OfBody: m.MD5OfBody } : {}), Attributes: m.Attributes ?? {} }, null, 2);
 
-const label = "text-[12px] font-medium tracking-[0.06em] text-muted-foreground uppercase";
+const label = "text-[12px] font-medium text-muted-foreground";
 
 export function MessageSheet({ m, onClose }: { m: Message | null; onClose: () => void }) {
   return (

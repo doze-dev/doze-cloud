@@ -68,7 +68,7 @@ export function CauseChain({ call, held, titles, onOpen }: { call: CallRecord; h
   if (call.via === null && children.length === 0) return null;
   return (
     <section className="mt-5" aria-label="Cause" data-testid="cause-chain">
-      <h3 className="mb-2 text-[12px] font-medium tracking-[0.06em] text-muted-foreground uppercase">Cause</h3>
+      <h3 className="mb-2 text-[12px] font-medium text-muted-foreground">Cause</h3>
       {call.via !== null && (
         <>
           {parent ? (

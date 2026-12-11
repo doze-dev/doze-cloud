@@ -71,7 +71,7 @@ function MetricWidget({ w, range, height }: { w: Widget; range: Range; height: n
   if (view === "table")
     return (
       <table className="w-full border-collapse text-left text-[13px]" data-testid="widget-table">
-        <thead><tr className="border-b text-[11.5px] tracking-[0.07em] text-muted-foreground uppercase"><th className="py-2 pr-3 font-medium">Metric</th><th className="py-2 text-right font-medium">Latest value</th></tr></thead>
+        <thead><tr className="border-b text-[11.5px] text-muted-foreground"><th className="py-2 pr-3 font-medium">Metric</th><th className="py-2 text-right font-medium">Latest value</th></tr></thead>
         <tbody>{values.map((x, i) => <tr key={x.label + i} className="border-b last:border-b-0"><td className="py-2 pr-3"><span className="flex items-center gap-2"><span aria-hidden className={cn("size-2 rounded-full", SWATCH[i % SWATCH.length])} />{x.label}</span></td><td className="py-2 text-right font-medium text-bright tabular-nums">{x.v === null ? "–" : withUnit(x.v)}</td></tr>)}</tbody>
       </table>
     );

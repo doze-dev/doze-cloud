@@ -6,7 +6,7 @@ import { Button } from "@doze/ui/components/ui/button";
 import type { Statement } from "./model";
 import { conditionOf, principalOf } from "./model";
 
-const HEAD = "h-10 border-b px-3 text-left text-[12px] font-medium tracking-[0.04em] whitespace-nowrap text-muted-foreground uppercase";
+const HEAD = "h-10 border-b px-3 text-left text-[12px] font-medium whitespace-nowrap text-muted-foreground";
 const CELL = "border-b px-3 py-3.5 align-top font-mono text-[13px] break-words group-last:border-b-0";
 
 export function PolicyTable({ statements, onDelete }: { statements: readonly Statement[]; /** Draws a delete button on each row, called with the statement's SID. */ onDelete?: (sid: string) => void }) {

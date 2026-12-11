@@ -34,7 +34,7 @@ export function NeedsLook({ items, callerName, pressed, onPress, stored }: { ite
   if (items.length === 0 && !stored?.length) return null;
   return (
     <section className="mb-4 flex flex-wrap items-stretch gap-3" aria-label="Needs a look" data-testid="needs-look">
-      <span className="flex items-center text-[11.5px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Needs a look</span>
+      <span className="flex items-center text-[11.5px] font-semibold text-muted-foreground">Needs a look</span>
       {items.map((l) => {
         const Icon = ICON[l.tone];
         return (

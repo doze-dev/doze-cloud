@@ -1,1 +1,0 @@
-export{t as SharingCreate}from"./detail-C47_cyI8.js";

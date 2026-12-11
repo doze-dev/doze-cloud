@@ -129,12 +129,12 @@ function RecordDialog({ r, onClose }: { r: KRecord | null; onClose: () => void }
             </DialogHeader>
             <div className="grid gap-6">
               <section className="grid gap-3">
-                <div className="flex items-center justify-between gap-3"><h3 className="text-[12px] font-medium tracking-[0.06em] text-muted-foreground uppercase">Payload</h3><div className="flex items-center gap-2"><Segmented label="Payload view" testId="record-view" value={view} onChange={setView} options={[{ value: "raw", label: "Raw data" }, { value: "json", label: "JSON" }]} />{text !== null && <CopyButton text={text} what="Data copied" className="bg-card" />}</div></div>
+                <div className="flex items-center justify-between gap-3"><h3 className="text-[12px] font-medium text-muted-foreground">Payload</h3><div className="flex items-center gap-2"><Segmented label="Payload view" testId="record-view" value={view} onChange={setView} options={[{ value: "raw", label: "Raw data" }, { value: "json", label: "JSON" }]} />{text !== null && <CopyButton text={text} what="Data copied" className="bg-card" />}</div></div>
                 {text === null ? <p className="text-[13.5px] text-muted-foreground" data-testid="record-binary">The data is not text, so it cannot be shown. It is {r.Data?.length ?? 0} characters of base64.</p> : view === "json" && json === null ? <p className="text-[13.5px] text-muted-foreground" data-testid="record-not-json">The data is not JSON, so it is shown as it is.</p> : null}
                 {text !== null && <CodeBlock text={view === "json" && json !== null ? json : text} wrap max="max-h-80" testId="record-data" />}
               </section>
               <section className="grid gap-1" data-testid="record-details">
-                <h3 className="mb-1 text-[12px] font-medium tracking-[0.06em] text-muted-foreground uppercase">Details</h3>
+                <h3 className="mb-1 text-[12px] font-medium text-muted-foreground">Details</h3>
                 <dl className="grid grid-cols-[minmax(9rem,12rem)_minmax(0,1fr)] text-[13.5px] [&>div:last-child>*]:border-b-0">
                   {([["Sequence number", <span key="s" className="font-mono break-all">{r.SequenceNumber}</span>], ["Partition key", <span key="p" className="font-mono">{r.PartitionKey}</span>], ["Approximate arrival timestamp", ms === null ? "–" : stamp(ms)], ["Encryption type", r.EncryptionType ?? "NONE"]] as [string, React.ReactNode][]).map(([l, v]) => (
                     <div key={l} className="contents"><dt className="border-b py-2.5 pr-4 text-muted-foreground">{l}</dt><dd className="border-b py-2.5 text-bright">{v}</dd></div>

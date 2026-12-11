@@ -154,7 +154,7 @@ export function FoundationsPage() {
           <p className="max-w-[40rem]">A console says what the service did, in plain words, at the size the theme sets for body text. Numbers stand in tabular figures so a changing value moves nothing beside it.</p>
         </Specimen>
         <Specimen label="Caption">
-          <span className="text-[12px] font-medium tracking-[0.06em] text-muted-foreground uppercase">Waiting · in flight · delayed</span>
+          <span className="text-[12px] font-medium text-muted-foreground">Waiting · in flight · delayed</span>
         </Specimen>
         <Specimen label="Mono">
           <code className="text-[13px] text-bright">arn:aws:sqs:us-east-1:000000000000:orders</code>

@@ -87,7 +87,7 @@ export function NodePanel({ node, model, calls, now, onPick, onClose }: { node: 
       </p>}
       {node.calls > 0 && (
         <div className="mt-4">
-          <div className="mb-1.5 text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase">Calls to it, per minute</div>
+          <div className="mb-1.5 text-[11.5px] font-medium text-muted-foreground">Calls to it, per minute</div>
           <Spark counts={counts} />
           <div className="mt-0.5 flex justify-between text-[11px] text-muted-foreground">
             <span>30 min ago</span>

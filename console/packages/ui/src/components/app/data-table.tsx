@@ -20,8 +20,8 @@ export function boxHeight(rows: number, rowHeight: number): number {
   return HEADER_H + Math.max(1, Math.floor(rows)) * rowHeight + 2;
 }
 
-/** The width a header needs on one line (CON-808: a header never truncates): its uppercase words at about 9 px a letter (12 px,
- * medium, tracked), the cell padding, and the sort arrow's slot. A column the page sized narrower is widened to it, so a page
+/** The width a header needs on one line (CON-808: a header never truncates): its words at about 9 px a letter (12 px,
+ * medium; generous for sentence case), the cell padding, and the sort arrow's slot. A column the page sized narrower is widened to it, so a page
  * can never cut its own header; a header that is not text (an sr-only label) needs nothing. */
 export function headerWidth(header: unknown, sortable: boolean): number {
   if (typeof header !== "string" || header.length === 0) return 0;
@@ -147,9 +147,9 @@ export function DataTable<T>({ data, columns, rowId, empty, maxHeight = 560, max
                 const meta = (h.column.columnDef as DataColumn<T>).meta;
                 const dir = h.column.getIsSorted();
                 return (
-                  <th key={h.id} scope="col" aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined} className={cn("h-10 border-b px-3 text-left text-[12px] font-medium tracking-[0.04em] whitespace-nowrap text-muted-foreground uppercase", meta?.numeric && "text-right")}>
+                  <th key={h.id} scope="col" aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : undefined} className={cn("h-10 border-b px-3 text-left text-[12px] font-medium whitespace-nowrap text-muted-foreground", meta?.numeric && "text-right")}>
                     {h.column.getCanSort() ? (
-                      <button type="button" onClick={h.column.getToggleSortingHandler()} className={cn("inline-flex max-w-full items-center gap-1 rounded-sm uppercase hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none", meta?.numeric && "flex-row-reverse")}>
+                      <button type="button" onClick={h.column.getToggleSortingHandler()} className={cn("inline-flex max-w-full items-center gap-1 rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none", meta?.numeric && "flex-row-reverse")}>
                         <span className="whitespace-nowrap">{flexRender(h.column.columnDef.header, h.getContext())}</span>
                         {dir === "asc" ? <ArrowUpIcon className="size-3" /> : dir === "desc" ? <ArrowDownIcon className="size-3" /> : <span className="size-3" />}
                       </button>

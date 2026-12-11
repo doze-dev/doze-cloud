@@ -28,8 +28,8 @@ export function KeyValueEditor({ rows, onChange, rules, addLabel = "Add new tag"
             </>
           ) : (
             <>
-              <span className="text-[12px] font-medium tracking-[0.04em] text-muted-foreground uppercase">{keyLabel}</span>
-              <span className="text-[12px] font-medium tracking-[0.04em] text-muted-foreground uppercase">{valueLabel}</span>
+              <span className="text-[12px] font-medium text-muted-foreground">{keyLabel}</span>
+              <span className="text-[12px] font-medium text-muted-foreground">{valueLabel}</span>
             </>
           )}
           <span />

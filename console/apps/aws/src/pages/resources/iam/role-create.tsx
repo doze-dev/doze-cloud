@@ -79,7 +79,7 @@ export function RoleCreate() {
   };
   const trustPanel = (
     <aside className="min-w-0 rounded-[var(--radius-card)] border bg-card p-5" aria-label="The trust policy this builds" data-testid="trust-panel">
-      <h2 className="flex items-center gap-2 text-[12px] font-medium tracking-[0.08em] text-muted-foreground uppercase"><BracesIcon aria-hidden className="size-3.5" /> The trust policy this builds</h2>
+      <h2 className="flex items-center gap-2 text-[12px] font-medium text-muted-foreground"><BracesIcon aria-hidden className="size-3.5" /> The trust policy this builds</h2>
       <CodeBlock text={doc} className="mt-3 max-h-[34rem]" testId="trust-json" json />
       <p className="mt-3 text-[13px] leading-5 text-muted-foreground">It becomes the AssumeRolePolicyDocument of CreateRole on the last step.</p>
       <TrustNote className="mt-3" federated={t.type === "web" || t.type === "saml"} />
@@ -178,7 +178,7 @@ export function RoleCreate() {
           <ReviewBlock title="Step 2: Add permissions" onEdit={() => go(1)} testId="review-policies">
             {f.policies.size === 0 ? <p className="text-[13.5px] text-muted-foreground">No policies: the role starts with no permissions.</p> : (
               <ul className="divide-y rounded-lg border">
-                <li className="grid grid-cols-2 bg-muted/50 px-4 py-2 text-[12px] font-medium tracking-[0.04em] text-muted-foreground uppercase"><span>Policy name</span><span>Type</span></li>
+                <li className="grid grid-cols-2 bg-muted/50 px-4 py-2 text-[12px] font-medium text-muted-foreground"><span>Policy name</span><span>Type</span></li>
                 {[...f.policies].map((a, i) => <li key={a} className="grid grid-cols-2 px-4 py-2.5 text-[13.5px]"><span className="font-mono text-bright">{names(f.policies)[i]}</span><span>{a.startsWith(awsArn("")) ? "AWS managed" : "Customer managed"}</span></li>)}
               </ul>
             )}

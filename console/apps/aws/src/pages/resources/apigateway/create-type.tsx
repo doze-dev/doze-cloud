@@ -53,7 +53,7 @@ export function CreateType() {
         <div className="overflow-x-auto rounded-[var(--radius-card)] border bg-card" data-testid="expect-table">
           <table className="w-full min-w-[40rem] text-left text-[14px]">
             <thead>
-              <tr className="bg-muted/60 text-[12px] tracking-[0.08em] text-muted-foreground uppercase">
+              <tr className="bg-muted/60 text-[12px] text-muted-foreground">
                 <th className="px-5 py-3.5 font-medium">Feature</th><th className="px-5 py-3.5 font-medium">REST API</th><th className="px-5 py-3.5 font-medium">HTTP API</th>
               </tr>
             </thead>

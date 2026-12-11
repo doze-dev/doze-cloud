@@ -19,7 +19,7 @@ const H = 56;
 function Tile({ label, value, note, path, dots, testId }: { label: string; value: string; note: React.ReactNode; path: string; dots: { x: number; y: number }[]; testId: string }) {
   return (
     <div className="rounded-[var(--radius-card)] border bg-card p-6" data-testid={testId}>
-      <p className="text-[12px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</p>
+      <p className="text-[12px] font-medium text-muted-foreground">{label}</p>
       <p className="mt-2 text-[22px] leading-8 font-semibold text-bright tabular-nums" data-testid={`${testId}-value`}>{value}</p>
       <p className="mt-1 text-[13.5px] text-muted-foreground">{note}</p>
       <svg role="img" aria-label={`${label} over the last 3 hours`} viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="mt-4 block max-w-full text-primary">
