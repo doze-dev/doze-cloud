@@ -51,7 +51,7 @@ export function RuleSheet({ id, onClose }: { id: number | null; onClose: () => v
             <>
               <Details r={rule} />
               <div>
-                <h3 className="text-[12px] font-medium text-muted-foreground">Calls it touched</h3>
+                <h3 className="text-[15px] font-semibold text-bright">Calls it touched</h3>
                 {view.data && view.data.calls.length > 0 ? (
                   <ul className="mt-2 divide-y rounded-lg border" data-testid="rule-calls">
                     {view.data.calls.slice(0, 20).map((c) => (

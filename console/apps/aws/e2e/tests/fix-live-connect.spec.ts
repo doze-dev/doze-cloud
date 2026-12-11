@@ -56,10 +56,10 @@ test("the wire has the board's columns and a title, and its results and resource
   const whole = (td: import("@playwright/test").Locator) => td.evaluate((e) => Math.max(0, e.scrollWidth - e.clientWidth));
   // The words of a result and the name of a resource are not cut.
   const refused = row("GetObject");
-  await expect(refused.locator("td").nth(4)).toContainText(/REFUSED\s*404\s*NoSuchBucket/);
+  await expect(refused.locator("td").nth(4)).toContainText(/Refused\s*404\s*NoSuchBucket/);
   expect(await whole(refused.locator("td").nth(4))).toBe(0);
   const notBuilt = row("DescribeInstanceInformation");
-  await expect(notBuilt.locator("td").nth(4)).toContainText(/NOT BUILT\s*501\s*NotImplemented/);
+  await expect(notBuilt.locator("td").nth(4)).toContainText(/Not built\s*501\s*NotImplemented/);
   expect(await whole(notBuilt.locator("td").nth(4))).toBe(0);
   const put = row("PutObject");
   await expect(put.locator("td").nth(3)).toContainText("product-images/a.jpg");

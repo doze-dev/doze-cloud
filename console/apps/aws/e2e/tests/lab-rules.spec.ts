@@ -109,7 +109,7 @@ test("a slow rule delays the call and it is served; removing it ends it; a drop 
     const closed = cli(["sqs", "list-queues"]);
     expect(closed.code).not.toBe(0);
     await page.goto(`${server.console}/live?lab=any`);
-    const none = page.locator('[data-slot="result"]', { hasText: "NO ANSWER" });
+    const none = page.locator('[data-slot="result"]', { hasText: "No answer" });
     await expect(none.first()).toBeVisible();
     await expect(none.first().locator('[data-slot="lab-tag"]')).toHaveAttribute("data-effect", "dropped");
   });

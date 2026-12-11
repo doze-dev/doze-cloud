@@ -83,7 +83,7 @@ function Body({ initial, onDone }: { initial: RuleForm; onDone: () => void }) {
           <div className="mt-3"><RuleLesson teach={teach} /></div>
         </details>
       )}
-      <section className="grid gap-3"><h3 className="text-[12px] font-medium text-muted-foreground">Which calls</h3>
+      <section className="grid gap-3"><h3 className="mt-2 text-[15px] font-semibold text-bright">Which calls</h3>
         <MatchFields form={form} set={set} problems={problems} targets={lab.data?.targets ?? []} regions={regions} />
       </section>
       {form.tab === "custom" && (
@@ -92,9 +92,9 @@ function Body({ initial, onDone }: { initial: RuleForm; onDone: () => void }) {
           <p className="mt-3 text-[13px] leading-5 text-muted-foreground"><b className="font-semibold text-foreground">In production: </b>{CUSTOM_WORDS.production}</p>
         </details>
       )}
-      {form.tab === "slow" && <section className="grid gap-3"><h3 className="text-[12px] font-medium text-muted-foreground">What happens</h3><SlowFields form={form} set={set} problems={problems} max={60_000} /></section>}
-      {form.tab === "custom" && <section className="grid gap-3"><h3 className="text-[12px] font-medium text-muted-foreground">What happens</h3><ErrorFields form={form} set={set} problems={problems} /></section>}
-      <section className="grid gap-3"><h3 className="text-[12px] font-medium text-muted-foreground">How often and how long</h3>
+      {form.tab === "slow" && <section className="grid gap-3"><h3 className="mt-2 text-[15px] font-semibold text-bright">What happens</h3><SlowFields form={form} set={set} problems={problems} max={60_000} /></section>}
+      {form.tab === "custom" && <section className="grid gap-3"><h3 className="mt-2 text-[15px] font-semibold text-bright">What happens</h3><ErrorFields form={form} set={set} problems={problems} /></section>}
+      <section className="grid gap-3"><h3 className="mt-2 text-[15px] font-semibold text-bright">How often and how long</h3>
         <ShareFields form={form} set={set} problems={problems} />
         <LifetimeFields form={form} set={set} problems={problems} />
       </section>

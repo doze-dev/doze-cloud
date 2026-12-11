@@ -94,7 +94,7 @@ Test: `aws-gateway/tests/fault_*::a_slow_request_waits_and_is_then_served_and_th
 ### AWS-LAB-13. A drop closes the connection with no answer
 The connection is closed after the call was read and judged, with not a byte of answer; the service never saw the call, so nothing was
 written; the next connection is served once the rule is gone. A dropped call has no HTTP status: its Live row says status 0, outcome error,
-and `NO ANSWER`.
+and `No answer`.
 Test: `aws-gateway/tests/fault_*::a_drop_closes_the_connection_with_no_answer_and_the_service_never_sees_it`, `the_next_connection_is_served_when_the_rule_is_gone`, `tests/lab_wire_*::a_json_drop_closes_the_connection_with_no_answer_and_writes_nothing`, `tests/lab_api_*::live_tags_the_calls_a_rule_touched_and_filters_by_the_rule`, `api::types::a_dropped_call_is_an_error_and_a_denial_in_snss_words_is_a_denial`
 
 ### AWS-LAB-14. The wire marks what a rule touched

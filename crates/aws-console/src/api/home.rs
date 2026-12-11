@@ -95,7 +95,7 @@ fn signals(app: &[&Call], s: &Shared) -> Vec<Signal> {
         out.push(Signal {
             kind: SignalKind::NotBuilt,
             count: unbuilt,
-            title: "NOT BUILT".to_owned(),
+            title: "Not built".to_owned(),
             detail: if named.is_empty() {
                 format!("{} refused", plural(unbuilt, "call", "calls"))
             } else {

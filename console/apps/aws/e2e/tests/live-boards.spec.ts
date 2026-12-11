@@ -87,17 +87,17 @@ test("LiveBLoad: what needs a look, a function that failed, Focus, and why a cal
   const strip = page.getByTestId("needs-look");
   // One chip a kind: a function that failed, soft IAM, a refusal, an operation not built; and two kinds of what is stored.
   await expect(strip.getByTestId("look")).toHaveCount(6);
-  await expect(strip.locator('[data-word="FUNCTION ERROR"]')).toContainText("Invoke");
-  await expect(strip.locator('[data-word="FUNCTION ERROR"]')).toContainText("Unhandled");
-  await expect(strip.locator('[data-word="WOULD BE DENIED (soft)"]')).toContainText("report-job");
+  await expect(strip.locator('[data-word="Function error"]')).toContainText("Invoke");
+  await expect(strip.locator('[data-word="Function error"]')).toContainText("Unhandled");
+  await expect(strip.locator('[data-word="Would be denied (soft)"]')).toContainText("report-job");
   // The refused call says what it named (the model refused the name before a service saw it).
-  await expect(strip.locator('[data-word="REFUSED"]')).toContainText("CreateQueue pick lists!");
-  await expect(strip.locator('[data-word="NOT BUILT"]')).toContainText("SelectObjectContent");
-  await expect(strip.locator('[data-word="NOT ACTIVE LOCALLY"]').filter({ hasText: "1 subscription stored" })).toHaveCount(1);
-  await expect(strip.locator('[data-word="NOT ACTIVE LOCALLY"]').filter({ hasText: "1 domain name stored" })).toHaveCount(1);
+  await expect(strip.locator('[data-word="Refused"]')).toContainText("CreateQueue pick lists!");
+  await expect(strip.locator('[data-word="Not built"]')).toContainText("SelectObjectContent");
+  await expect(strip.locator('[data-word="Not active locally"]').filter({ hasText: "1 subscription stored" })).toHaveCount(1);
+  await expect(strip.locator('[data-word="Not active locally"]').filter({ hasText: "1 domain name stored" })).toHaveCount(1);
   // The wire says it too: the invocation answered 200, the function did not work; and the node of the function carries the mark.
   const failed = page.getByRole("table", { name: "Calls, newest first" }).locator("tr[data-row]", { hasText: "Invoke" }).filter({ has: page.getByTestId("function-error") });
-  await expect(failed.first()).toContainText("FUNCTION ERROR");
+  await expect(failed.first()).toContainText("Function error");
   await expect(failed.first()).toContainText("Unhandled");
   await expect(page.locator('[data-node="lambda/functions/resize-product-image"] [aria-label="1 function error"]')).toHaveCount(1);
   // Focus: active in the last five minutes, or every flow (both are the whole world just after the apps called).
@@ -109,15 +109,15 @@ test("LiveBLoad: what needs a look, a function that failed, Focus, and why a cal
   // A chip is a pressed toggle that filters the wire to its kind; pressed again it lets the whole wire back.
   const wire = page.getByRole("table", { name: "Calls, newest first" });
   const all = await wire.locator("tr[data-row]").count();
-  await strip.locator('[data-word="WOULD BE DENIED (soft)"]').click();
-  await expect(strip.locator('[data-word="WOULD BE DENIED (soft)"]')).toHaveAttribute("aria-pressed", "true");
+  await strip.locator('[data-word="Would be denied (soft)"]').click();
+  await expect(strip.locator('[data-word="Would be denied (soft)"]')).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveURL(/look=would-be-denied/);
   await expect(wire.locator("tr[data-row]")).toHaveCount(1);
   await expect(wire.locator("tr[data-row]").first()).toContainText("GetObject");
-  await expect(strip.locator('[data-word="REFUSED"]')).toHaveAttribute("aria-pressed", "false");
-  await strip.locator('[data-word="WOULD BE DENIED (soft)"]').click();
+  await expect(strip.locator('[data-word="Refused"]')).toHaveAttribute("aria-pressed", "false");
+  await strip.locator('[data-word="Would be denied (soft)"]').click();
   await expect(wire.locator("tr[data-row]")).toHaveCount(all);
-  await openLook(page, "WOULD BE DENIED (soft)");
+  await openLook(page, "Would be denied (soft)");
   const explain = page.getByTestId("explain");
   await expect(explain).toContainText("Why this would be denied");
   await expect(explain.getByTestId("explain-count")).toContainText("0 statements match this resource");
@@ -145,7 +145,7 @@ test("LiveBLoad: what needs a look, a function that failed, Focus, and why a cal
 
 test("a refused call says which rule fired, with the service's own words, and what would pass", async ({ page }) => {
   await go(page, "/live", "Live");
-  await openLook(page, "REFUSED");
+  await openLook(page, "Refused");
   const refused = page.getByTestId("refused");
   await expect(refused).toContainText("Why it was refused");
   await expect(refused.getByTestId("refused-message")).not.toBeEmpty();
@@ -196,16 +196,16 @@ test("?app= is the caller by its name", async ({ page }) => {
   for (const r of rows) expect(r).toContain("payments");
 });
 
-test("LiveC: the same map in columns by domain, and what REFUSED and WOULD BE DENIED are", async ({ page }) => {
+test("LiveC: the same map in columns by domain, and what Refused and Would be denied are", async ({ page }) => {
   await go(page, "/live?layout=domain", "Live");
   const heads = page.getByTestId("domain-head");
   await expect(heads).toHaveText(["Apps", "Messaging and events", "Storage and compute"]);
   const col = async (id: string) => (await node(page, id).boundingBox())!.x;
   expect(await col("sqs/queues/pick-lists")).toBeGreaterThan(await col("app|" + world.apps.payments));
   expect(await col("s3/buckets/product-images")).toBeGreaterThan(await col("sqs/queues/pick-lists"));
-  // The wire's words: REFUSED is the service refusing the request, WOULD BE DENIED is soft IAM.
+  // The wire's words: Refused is the service refusing the request, Would be denied is soft IAM.
   const wire = page.getByRole("table", { name: "Calls, newest first" });
-  await expect(wire.locator("tr[data-row]", { hasText: "CreateQueue" }).first()).toContainText("REFUSED");
+  await expect(wire.locator("tr[data-row]", { hasText: "CreateQueue" }).first()).toContainText("Refused");
   await expect(wire.locator("tr[data-row]", { hasText: "GetObject" }).first()).toContainText(/would be denied/i);
   await shot(page, "LiveC");
 });
@@ -259,7 +259,7 @@ test("a busy world: the busiest flows are drawn, the rest are counted as quieter
 
 test("Add to policy edits the policy the caller has: the same name, its statements kept, the new one after them", async ({ page }) => {
   await go(page, "/live", "Live");
-  await openLook(page, "WOULD BE DENIED (soft)");
+  await openLook(page, "Would be denied (soft)");
   await page.getByTestId("explain-add").click();
   await expect(page.getByTestId("pass-dialog")).toBeVisible();
   await page.getByTestId("attach-submit").click();

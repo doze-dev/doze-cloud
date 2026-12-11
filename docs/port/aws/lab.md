@@ -187,7 +187,7 @@ precedence, seeded shares), `record.rs`, `words.rs` (the sentences), `teach.rs` 
   AWS answers a refusal sent with `Expect: 100-continue`). A call the model refuses is not judged (AWS-LAB-5).
 - *The judge costs.* The trait has `armed()`, one relaxed load, so a table with no rule switched on does not even have the call described to it;
   `Seen` is made when an observer **or** a table wants it, so the rules judge a call with no console observer too.
-- *Drop's status.* A dropped call is told to the observer with status 0, and `Outcome::of(0, _)` is `error`. Live draws `NO ANSWER` and does not
+- *Drop's status.* A dropped call is told to the observer with status 0, and `Outcome::of(0, _)` is `error`. Live draws `No answer` and does not
   count it as a refusal (`isRefused`, `lookOf` and the map's counts now need a status above 0). `AuthorizationError` (SNS's own denial) is `denied`.
 - *The rule's name on a Live row.* The ring keeps the rule's number and what was done (8 bytes a row: its worst-case total is still under a
   mebibyte, the bound its test holds). The name is read from the table when the row is sent, `Lab rule N` when the table has forgotten the rule
@@ -207,7 +207,7 @@ precedence, seeded shares), `record.rs`, `words.rs` (the sentences), `teach.rs` 
 - *`--lab`.* A text setting `lab` (`on` by default; bare `--lab` is on; `--lab=false` off; `DOZE_AWS_LAB`; `lab = "off"`), decided by
   `doze-aws/src/lab.rs` against where the console listens. Module mode (doze runs doze-aws) has the Lab on: the console is on loopback there too.
 - *The Live tag.* A compact flask and the rule's number (hover or focus says what the rule did), the Lab-only chip that appears once a Lab call is
-  held (`?lab=any`, or `?lab=3` from an address), the latency cell `403 ms +400`, `NO ANSWER`, and the call's drawer says it in a sentence. Rows
+  held (`?lab=any`, or `?lab=3` from an address), the latency cell `403 ms +400`, `No answer`, and the call's drawer says it in a sentence. Rows
   a rule touched are never folded into a repeat (the retries are the point). The Result column grew (214 to 320, latency 84 to 120).
 
 **Measured** (2026-11-26, darwin/arm64). `cargo run --release -p aws-console --example lab_bench`: a request through the gateway to SQS costs
@@ -260,7 +260,7 @@ Decisions where the brief was silent: the forced-event form reads the services (
 an ARN-named thing (SNS topic, state machine), by `*:name`; both checked against the real engine.
 
 Not built (page, part 2): ~~a Custom error rule~~ and ~~a picker for callers~~ were built in the gaps round (section 7). **The rule's sheet** shows at most 20 of the calls it touched
-(Live has all). **Live's Lab tag, the Lab-only chip, `?lab=`, `+ms` and NO ANSWER** are the engine's and were checked (and are covered by `lab-rules.spec.ts` and `live-lab.spec.ts`),
+(Live has all). **Live's Lab tag, the Lab-only chip, `?lab=`, `+ms` and No answer** are the engine's and were checked (and are covered by `lab-rules.spec.ts` and `live-lab.spec.ts`),
 not redone; `live-lab.spec.ts` fails when run for the three browsers in one run (it counts rows another browser's run left on the shared Live record) and passes alone in Chromium.
 
 

@@ -32,12 +32,12 @@ export function authWords(mode: string): string {
 
 export type OutcomeTone = "good" | "bad" | "denied" | "muted";
 
-/** How a call ended, in the contract's four words. `label` is the word shown in capitals beside the status. */
+/** How a call ended, in the contract's four words. `label` is the word shown beside the status. */
 export const OUTCOMES: Record<Outcome, { label: string; tone: OutcomeTone }> = {
   ok: { label: "OK", tone: "good" },
-  error: { label: "ERROR", tone: "bad" },
-  denied: { label: "DENIED", tone: "denied" },
-  "not-built": { label: "NOT BUILT", tone: "muted" },
+  error: { label: "Error", tone: "bad" },
+  denied: { label: "Denied", tone: "denied" },
+  "not-built": { label: "Not built", tone: "muted" },
 };
 
 /** One sentence on why a call ended as it did. */
@@ -84,7 +84,7 @@ export const NOT_RUN = {
 
 export const WOULD_BE_DENIED = {
   short: "Would be denied",
-  sentence: "IAM is soft: the caller's policies refuse this call, and it was let through. Under --iam enforce it would be DENIED.",
+  sentence: "IAM is soft: the caller's policies refuse this call, and it was let through. Under --iam enforce it would be denied.",
 };
 
 /** A service's name for a person: its title when the build has the service, else the name the call carried. */

@@ -5,7 +5,7 @@ import { cn } from "@doze/ui/lib/utils";
 import { resourceShown } from "./resource";
 import { type LookKind, lookOf } from "./search";
 
-const WORDS: Record<LookKind, string> = { "function-error": "FUNCTION ERROR", dropped: "DROPPED", "would-be-denied": "WOULD BE DENIED (soft)", "not-built": "NOT BUILT", denied: "DENIED", refused: "REFUSED", failed: "FAILED" };
+const WORDS: Record<LookKind, string> = { "function-error": "Function error", dropped: "Dropped", "would-be-denied": "Would be denied (soft)", "not-built": "Not built", denied: "Denied", refused: "Refused", failed: "Failed" };
 
 export type Look = { call: CallRecord; kind: LookKind; word: string; tone: "warn" | "refused" | "bad" | "idle"; count: number };
 
@@ -20,7 +20,7 @@ export function looks(calls: readonly CallRecord[], most = 5): Look[] {
     const key = word;
     const was = seen.get(key);
     if (was) was.count += 1;
-    else seen.set(key, { call: c, kind, word, tone: word.startsWith("WOULD") ? "warn" : word === "REFUSED" || word === "DENIED" ? "refused" : word === "FAILED" || word === "FUNCTION ERROR" || word === "DROPPED" ? "bad" : "idle", count: 1 });
+    else seen.set(key, { call: c, kind, word, tone: kind === "would-be-denied" ? "warn" : kind === "refused" || kind === "denied" ? "refused" : kind === "failed" || kind === "function-error" || kind === "dropped" ? "bad" : "idle", count: 1 });
   }
   return [...seen.values()].slice(0, most);
 }
@@ -41,7 +41,7 @@ export function NeedsLook({ items, callerName, pressed, onPress, stored }: { ite
           <button key={l.kind} type="button" aria-pressed={pressed === l.kind} onClick={() => onPress(pressed === l.kind ? undefined : l.kind)} className={cn("flex min-w-0 max-w-[28rem] items-start gap-2.5 rounded-xl border bg-card px-3.5 py-2 text-left outline-none transition-colors hover:border-input focus-visible:ring-2 focus-visible:ring-ring", pressed === l.kind && "border-primary bg-pick ring-2 ring-primary/25")} data-testid="look" data-word={l.word}>
             <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", INK[l.tone])} />
             <span className="min-w-0 text-[12.5px]">
-              <span className={cn("font-bold tracking-[0.04em]", INK[l.tone])}>{l.word}</span>
+              <span className={cn("font-bold", INK[l.tone])}>{l.word}</span>
               <span className="text-muted-foreground"> · {callerName(l.call)}</span>
               {l.count > 1 && <span className="text-muted-foreground"> ×{l.count}</span>}
               <span className="mt-0.5 block truncate font-mono text-[12px] text-foreground">
@@ -60,18 +60,18 @@ export function NeedsLook({ items, callerName, pressed, onPress, stored }: { ite
           <>
             <CircleDashedIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             <span>
-              <span className="font-bold tracking-[0.04em] text-muted-foreground">NOT ACTIVE LOCALLY</span>
+              <span className="font-bold text-muted-foreground">Not active locally</span>
               <span className="text-muted-foreground"> · {s.detail}</span>
             </span>
           </>
         );
         const cls = "flex min-w-0 items-center gap-2.5 rounded-xl border bg-card px-3.5 py-2 text-[12.5px] outline-none transition-colors hover:border-input focus-visible:ring-2 focus-visible:ring-ring";
         return second ? (
-          <Link key={s.detail} to="/resources/$service/$second" params={{ service, second }} search={{}} className={cls} data-testid="look" data-word="NOT ACTIVE LOCALLY">
+          <Link key={s.detail} to="/resources/$service/$second" params={{ service, second }} search={{}} className={cls} data-testid="look" data-word="Not active locally">
             {body}
           </Link>
         ) : (
-          <Link key={s.detail} to="/resources/$service" params={{ service }} className={cls} data-testid="look" data-word="NOT ACTIVE LOCALLY">
+          <Link key={s.detail} to="/resources/$service" params={{ service }} className={cls} data-testid="look" data-word="Not active locally">
             {body}
           </Link>
         );

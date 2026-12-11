@@ -158,7 +158,7 @@ warning in doze-aws's log and a count in the function's `AsyncEventsDropped` (`A
 `Resource`, and with no dimensions; read it by `Sum`), the metric AWS counts its own drops in (the name and meaning are from AWS's
 documentation, "Types of metrics for Lambda", read 2026-11-28, not from a recording; AWS also counts events too old, retries spent and no
 concurrency there, which are not built as drops here). AWS keeps events for up to six hours; a restart here loses what waits. The `Invoke`
-is marked in the console's Live: its record says DROPPED beside the 202 and is a "Needs a look" chip (the reply's JSON carries
+is marked in the console's Live: its record says Dropped beside the 202 and is a "Needs a look" chip (the reply's JSON carries
 `x-doze-dropped`, which no model has and the wire never writes; `aws_peers::summary::DROPPED`).
 
 **Event source mappings** (`poll/`). SQS, Kinesis and DynamoDB streams. A poller is one tracked task per enabled mapping; with none enabled there is
