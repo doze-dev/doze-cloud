@@ -18,6 +18,7 @@ use crate::{SesV1, SesV2};
 
 mod events;
 mod local;
+mod reader;
 mod sending;
 mod setup;
 

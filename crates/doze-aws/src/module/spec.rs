@@ -65,6 +65,11 @@ pub(crate) struct AwsSpec {
         doc = "One Step Functions state machine, run locally against the stack's functions, queues and topics."
     )]
     pub(crate) state_machine: Vec<StateMachine>,
+    #[spec(
+        block,
+        doc = "How SES runs: the sandbox switch and the opt-in relay (a real copy through an SMTP server, to allowlisted recipients only)."
+    )]
+    pub(crate) ses: Vec<super::ses::Ses>,
 }
 
 impl AwsSpec {

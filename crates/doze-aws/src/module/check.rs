@@ -21,7 +21,7 @@ pub(super) fn idx(i: usize) -> PathSeg {
 
 /// What a check found, each at its path.
 #[derive(Debug, Default)]
-pub(super) struct Found(Vec<Diagnostic>);
+pub(super) struct Found(pub(super) Vec<Diagnostic>);
 
 impl Found {
     pub(super) fn at(&mut self, path: Vec<PathSeg>, message: String, hint: Option<&str>) {
@@ -119,6 +119,7 @@ pub(crate) fn check(s: &AwsSpec, dir: &str) -> Vec<Diagnostic> {
     super::check_more::region(s, &mut f);
     super::check_more::rules(s, &names, &mut f);
     super::check_more::rest(s, &mut f);
+    super::ses::check(s, dir, &mut f);
     f.0
 }
 

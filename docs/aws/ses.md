@@ -56,13 +56,15 @@ in the `X-Doze-Key` header.
 |---|---|
 | `GET /_doze/ses/messages` | the kept messages, newest first |
 | `GET /_doze/ses/messages?to=ann@example.net&from=&subject=verify&since=2026-12-10T09:00:00Z&region=&limit=10` | the same, filtered (every filter given must hold; `to` and `from` take `*` globs; `subject` is "contains", any case; `since` also takes milliseconds) |
+| `GET /_doze/ses/messages?q=LD-2041` | the console's search: the messages whose subject, sender or any recipient (To, Cc, Bcc) contains the text, any case; a message's body is not searched. It joins the other filters |
+| `GET /_doze/ses/recipients` (the same filters) | every address the kept messages went to, each once a message: `{"recipients": [{"address", "count", "latest"}], "messages": n, "more": false}`, the newest first; `limit` bounds the addresses (1,000 at most) |
 | `GET /_doze/ses/messages/<id>` | one message: its headers, text, HTML, attachments, events, relay outcome, and the raw message |
 | `GET /_doze/ses/messages/<id>/raw` | the message as sent (`message/rfc822`) |
 | `GET /_doze/ses/messages/<id>/attachments/<n>` | one attachment's bytes |
-| `DELETE /_doze/ses/messages` | removes them all (or those the same filters name); answers `{"deleted": n}` |
+| `DELETE /_doze/ses/messages` | removes them all (or those the same filters name, `q` too); answers `{"deleted": n}` |
 | `POST /_doze/ses/messages/<id>/bounce` `{"recipient": "ann@example.net", "bounceType": "Permanent"}` | that recipient bounces (`Transient` too) |
 | `POST /_doze/ses/messages/<id>/complaint` `{"recipient": "ann@example.net"}` | that recipient complains |
-| `GET /_doze/ses/settings` | the sandbox, the bounds and the relay (never its password) |
+| `GET /_doze/ses/settings` | the sandbox, the bounds, the relay (never its password: only whether one is set), what the relay last did (`lastRelay`: the newest kept message it acted on), and `setIn`: the doze.hcl the settings are written in when doze runs doze-aws |
 
 A bounce or complaint made this way is published to the message's event destinations and the identity's topics, counted in
 the account's statistics, and puts the address on the suppression list when the account (or the configuration set) suppresses
@@ -103,6 +105,26 @@ def teardown_function():
     urllib.request.urlopen(urllib.request.Request(f"{ENDPOINT}/_doze/ses/messages", method="DELETE"))
 ```
 
+## In the console
+
+SES's page reads the kept mail as a mail reader. The recipients come first: Everyone, then each address the mail went to (To, Cc
+and Bcc), with how many messages and when the newest came; under 1,280 pixels they are a picker above the list. The chosen list
+is newest first, by day, and the message chosen shows beside it as on its own page (HTML in a sandboxed frame with images from
+the network blocked until you ask, the text, the headers, the raw message, the attachments, and what became of it, where a bounce
+or a complaint can be made to happen). Links in a message open in a new tab, with no referrer. **Open latest** opens the newest
+message of the list. New mail shows within 3 seconds; `j` and `k` move through the list and `/` goes to the search.
+
+The search box looks for its text in subjects, senders and recipients; a message's body is not searched. **Delete these** deletes
+what the search and the recipient show.
+
+"New" is this browser's own count, kept in its local storage: a message newer than your last look at a list, that you have not
+opened, is new there. doze-cloud keeps no read state, so a test that reads `/_doze/ses` changes nothing, and two browsers count
+for themselves.
+
+The Account tab shows the relay as it is set, read only, and **Send test email**: a real `SendEmail` from one of your identities,
+kept and relayed as any send is, that says what became of the copy (relayed, not on the allowlist, relay off, or refused by the
+server).
+
 ## How much is kept
 
 The newest 1,000 messages or 50 MB, whichever is reached first; the oldest go. `--ses-max-messages` and `--ses-max-mb` change
@@ -126,6 +148,31 @@ The password is read from `DOZE_AWS_SES_RELAY_PASSWORD` or from a file (`ses-rel
 never written to a log or shown. A recipient the allowlist does not name is left out of the copy; when none is named, nothing
 is sent. The mailbox simulator's addresses are never relayed. What the relay did (sent, failed and why, skipped) is shown on the
 message.
+
+### When doze runs doze-aws
+
+Under doze, doze-aws is the `aws` module: doze starts it with flags made from the aws block, not from your `doze-aws.toml`. The
+relay (and the sandbox) are set in that block of `doze.hcl`, and doze passes them on when it starts doze-aws.
+
+```hcl
+aws "local" {
+  ses {
+    sandbox = false                         # true: act as an account in the SES sandbox
+    relay {
+      host          = "smtp.gmail.com"
+      port          = 587                   # the default
+      tls           = "starttls"            # starttls (the default), tls or none
+      username      = "me@gmail.com"
+      password_file = "secrets/smtp-password"  # its first line; relative to doze.hcl
+      allow         = ["me+*@gmail.com", "*@my-team.example"]
+    }
+  }
+}
+```
+
+The password is never written in doze.hcl: only the file that holds it is named. doze refuses the block before it starts anything
+when the file is missing, a username has no `password_file`, the host is empty or `tls` is not one of the three. The console's
+relay card says where its settings are: `doze-aws.toml` when doze-aws runs on its own, doze.hcl when doze runs it.
 
 ## What is not built
 

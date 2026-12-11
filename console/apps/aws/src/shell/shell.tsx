@@ -17,6 +17,7 @@ import { useCatalogue, useResourcesIndex } from "../api/resources";
 import { subscriptionLabel } from "../pages/resources/sns/sub-model";
 import { iconOf } from "../pages/resources/model";
 import { useGroupShape } from "../kit/crumbs";
+import { useKeyHints } from "../kit/key-hints";
 import { isActive, RECENTS_KEY, SPACES, type SpacePath } from "../nav";
 import { iamWords } from "../words";
 import { Logo, Wordmark } from "./brand";
@@ -77,6 +78,7 @@ function Rail() {
         <RailPlaces />
       </SidebarContent>
       <SidebarFooter className="shrink-0 border-t border-sidebar-border bg-sidebar px-4 pt-3 pb-4 group-data-[collapsible=icon]:hidden" data-testid="rail-footer">
+        <PageKeys />
         <p className="flex items-center gap-2 px-1 text-[12px] text-muted-foreground">
           <kbd className="rounded border bg-card px-1.5 py-px font-mono text-[11px]">⌘K</kbd> jump or do
         </p>
@@ -84,6 +86,16 @@ function Rail() {
       <SidebarRail />
     </Sidebar>
   );
+}
+
+/** The keys the open page answers to (`j k` move in SES's reader), above the shell's own. */
+function PageKeys() {
+  const hints = useKeyHints();
+  return hints.map((h) => (
+    <p key={h.keys.join(" ")} className="mb-1.5 flex items-center gap-2 px-1 text-[12px] text-muted-foreground" data-testid="rail-keys">
+      <span className="flex gap-1">{h.keys.map((k) => <kbd key={k} className="rounded border bg-card px-1.5 py-px font-mono text-[11px]">{k}</kbd>)}</span> {h.words}
+    </p>
+  ));
 }
 
 /** The top bar's right side: where SDKs connect (a click copies it), the default region, what IAM does. Each is what

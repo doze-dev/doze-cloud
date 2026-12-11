@@ -838,6 +838,7 @@ dependencies = [
  "aws-model-dynamodb",
  "aws-model-eventbridge",
  "aws-model-s3",
+ "aws-model-sesv2",
  "aws-model-sfn",
  "aws-model-sqs",
  "aws-schema",

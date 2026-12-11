@@ -50,6 +50,15 @@ pub const MEMBERS: &[&str] = &[
     "AlarmName",
     // CloudWatch dashboards (`PutDashboard`, `GetDashboard`) are named by their name, so a dashboard page lists the calls that touched it.
     "DashboardName",
+    // SES: an identity (v2's label, v1's `Identity`), a template, a send by its sender, a configuration set, a v1 verification and
+    // a suppressed address. A send names its set too: it is the sender's (an identity's page lists what it sent); a template
+    // names the sender its verification mail comes from, and is still the template's.
+    "EmailIdentity",
+    "TemplateName",
+    "FromEmailAddress",
+    "ConfigurationSetName",
+    "Identity",
+    "EmailAddress",
     "Bucket",
     "Name",
     "EventBusName",
@@ -231,6 +240,44 @@ mod tests {
         let mut arena = Arena::new();
         let root = decode(tables, &Patterns::new(tables), shape, body, &mut arena).unwrap();
         resource_of(tables, &arena, body, root).map(|(m, v)| (m, v.into_owned()))
+    }
+
+    #[test]
+    fn an_ses_call_is_its_identity_s_template_s_or_sender_s() {
+        let tables = &aws_model_sesv2::tables::TABLES;
+        let named = |op: &str, body: &str| {
+            let shape = tables
+                .op(tables.find_op(op).unwrap())
+                .unwrap()
+                .input
+                .unwrap();
+            let mut arena = Arena::new();
+            let root = decode(tables, &Patterns::new(tables), shape, body, &mut arena).unwrap();
+            resource_of(tables, &arena, body, root).map(|(m, v)| (m, v.into_owned()))
+        };
+        assert_eq!(
+            named(
+                "CreateEmailIdentity",
+                r#"{"EmailIdentity":"market.example","ConfigurationSetName":"tx"}"#
+            ),
+            Some(("EmailIdentity", "market.example".to_owned()))
+        );
+        // A send is its sender's, not its configuration set's.
+        assert_eq!(
+            named(
+                "SendEmail",
+                r#"{"FromEmailAddress":"orders@market.example","ConfigurationSetName":"tx","Content":{}}"#
+            ),
+            Some(("FromEmailAddress", "orders@market.example".to_owned()))
+        );
+        assert_eq!(
+            named("SendEmail", r#"{"ConfigurationSetName":"tx","Content":{}}"#),
+            Some(("ConfigurationSetName", "tx".to_owned()))
+        );
+        assert_eq!(
+            named("GetEmailTemplate", r#"{"TemplateName":"verify-email"}"#),
+            Some(("TemplateName", "verify-email".to_owned()))
+        );
     }
 
     #[test]

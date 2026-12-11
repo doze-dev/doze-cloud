@@ -950,3 +950,18 @@ the first time SES is called. `mail-parser` (without `full_encoding`: no `encodi
 nothing at start (one lazy actor, opened by the first SES call or `/_doze/ses/` request). Before trim pass 2, SES measured
 20,378,672 B on CI's Linux job, over the line; trim pass 2 measured SES on its branch at about 19.3 MB on Linux. Every line stays
 under `xtask/weight-limits.txt` (20 MB, 310 packages, 16 MB idle); no limit moved.
+
+## SES mail reader and relay under doze (2026-12-11, branch `ses-reader`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws`, before (main ebf8c601) and after (the same tree with the search and recipients endpoints, links
+opening in a new tab, the relay's last outcome in the settings, SES naming members for Recent calls, and the `ses` block of the
+module's schema):
+
+| | before | after |
+|---|---|---|
+| file | 12,460,304 B | 12,477,008 B (+16,704 B, +0.13%) |
+| packages | 233 | 233 |
+| idle resident, median of 3 | 8,048 KB | 8,000 KB (noise) |
+| after use, once idle | 11,760 KB | 11,904 KB (noise) |
+
+No new dependency; the reader is the console's (in the embedded bundle). Nothing is built at start. No limit moved.

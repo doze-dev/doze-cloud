@@ -210,6 +210,11 @@ impl Core {
         for (g, v) in &s.options {
             out.insert(g.clone(), v.clone());
         }
+        // Always said, with its value: a set that was never paused sends.
+        out.insert(
+            "SendingOptions".into(),
+            json!({"SendingEnabled": s.sending()}),
+        );
         out.insert("Tags".into(), tag_list(&s.tags));
         Ok(Value::Object(out))
     }

@@ -420,6 +420,7 @@ pub fn calls(
                     || super::path::tail(r) == name
                     // An S3 path names its bucket first.
                     || (c.member.is_empty() && r.split('/').next() == Some(name))
+                    || (service == "ses" && super::ses::sent_by(r, name))
                 };
             acted || keys.iter().any(|k| **k == *c.caller)
         })

@@ -101,6 +101,14 @@ pub(crate) const KEYS: &[Key] = &[
         SERVER,
     ),
     key(
+        "doze-hcl",
+        Kind::Text,
+        "",
+        "FILE",
+        "Set by doze when it runs doze-aws as its aws module: the doze.hcl whose aws block holds these settings (the console says to change them there)",
+        SERVER,
+    ),
+    key(
         "lab",
         Kind::Text,
         "on",

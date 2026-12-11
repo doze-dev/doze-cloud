@@ -57,13 +57,15 @@ pub(crate) struct ConfigSet {
 }
 
 impl ConfigSet {
-    /// Whether sending through it is on (`SendingOptions.SendingEnabled`, true unless set false).
+    /// Whether sending through it is on. A set made without `SendingOptions` sends (v1's model: "The default value is
+    /// true"); given `SendingOptions`, a missing `SendingEnabled` is the member's model default, false: an SDK that writes
+    /// a false boolean by leaving it out (Go's v2) sends `{}` to pause a set.
     pub(crate) fn sending(&self) -> bool {
-        self.options
-            .get("SendingOptions")
-            .and_then(|o| o.get("SendingEnabled"))
-            .and_then(Value::as_bool)
-            .unwrap_or(true)
+        self.options.get("SendingOptions").is_none_or(|o| {
+            o.get("SendingEnabled")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+        })
     }
 
     /// The reasons its own suppression options name, when it has them (they then replace the account's).
