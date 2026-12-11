@@ -25,11 +25,13 @@ const VERIFICATION: &[(&str, &str)] = &[
 const ON_OFF: &[(&str, &str)] = &[("true", "On"), ("false", "Off")];
 const REASONS: &[(&str, &str)] = &[("BOUNCE", "Bounce"), ("COMPLAINT", "Complaint")];
 
-/// What the service's page reads and does without a resource: the account, its sending switch and what it suppresses.
+/// What the service's page reads and does without a resource: the account, its sending switch and what it suppresses, and the
+/// Account tab's Send test email (a real `SendEmail`, kept, relayed and in Live as any send is).
 const ACCOUNT_OPS: &[Op] = &[
     free("GetAccount"),
     free("PutAccountSendingAttributes"),
     free("PutAccountSuppressionAttributes"),
+    free("SendEmail"),
 ];
 
 const fn list(op: &'static str, body: &'static str, items: &'static str, id: &'static str) -> List {
@@ -316,3 +318,34 @@ pub(super) static SES: Descriptor = Descriptor {
     target: "sesv2",
     kinds: &[IDENTITIES, TEMPLATES, SETS, SUPPRESSED],
 };
+
+/// Whether a send's sender (`Shop <orders@market.example>`) is SES identity `name`: that address, or the domain it is at.
+pub(super) fn sent_by(sender: &str, name: &str) -> bool {
+    let bare = match (sender.rfind('<'), sender.rfind('>')) {
+        (Some(open), Some(close)) if open < close => sender.get(open + 1..close).unwrap_or(sender),
+        _ => sender,
+    }
+    .trim();
+    bare.eq_ignore_ascii_case(name)
+        || bare
+            .rsplit_once('@')
+            .is_some_and(|(_, domain)| domain.eq_ignore_ascii_case(name))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_send_is_its_sender_s_address_or_domain_identity() {
+        assert!(super::sent_by("orders@market.example", "market.example"));
+        assert!(super::sent_by(
+            "Market <Orders@Market.example>",
+            "orders@market.example"
+        ));
+        assert!(super::sent_by(
+            "hello@market.example",
+            "HELLO@market.example"
+        ));
+        assert!(!super::sent_by("hello@shop.example", "market.example"));
+        assert!(!super::sent_by("market.example", "example"));
+    }
+}

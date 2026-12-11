@@ -17,6 +17,9 @@ pub struct Settings {
     pub relay: Option<Relay>,
     /// The console's address (`http://127.0.0.1:4567`), for the link in each send's log line.
     pub console: Option<String>,
+    /// Where these settings are written when doze runs doze-aws as its aws module: the stack's doze.hcl (the console says to
+    /// change them there). `None` when doze-aws runs on its own (its settings are its flags, variables and `doze-aws.toml`).
+    pub set_in: Option<String>,
 }
 
 impl Default for Settings {
@@ -27,6 +30,7 @@ impl Default for Settings {
             max_bytes: 50 * 1024 * 1024,
             relay: None,
             console: None,
+            set_in: None,
         }
     }
 }

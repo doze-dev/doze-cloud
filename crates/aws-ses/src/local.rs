@@ -14,6 +14,8 @@ use crate::model::{Mail, MailEvent};
 #[derive(Debug)]
 pub(crate) enum LocalCall {
     List(Filter),
+    /// The recipients of the messages the filter lets through; its `limit` bounds the addresses answered.
+    Recipients(Filter),
     Get(String),
     Raw(String),
     Attachment(String, usize),
@@ -81,6 +83,7 @@ impl Core {
             LocalCall::List(f) => {
                 json!({"messages": self.sent(&f).into_iter().map(summary).collect::<Vec<_>>()})
             }
+            LocalCall::Recipients(f) => self.recipients_view(&f),
             LocalCall::Get(id) => self.read_one(&id),
             LocalCall::Raw(id) => match self.sent_raw(&id) {
                 Some(raw) => {
@@ -236,14 +239,35 @@ impl Core {
         }
     }
 
+    /// `{"recipients": [{address, count, latest}], "messages": n, "more": bool}`: at most the filter's `limit` addresses
+    /// (1,000 without one), the newest first. It reads only the kept summaries, which the store bounds.
+    fn recipients_view(&self, f: &Filter) -> Value {
+        let (all, messages) = self.sent_recipients(f);
+        let most = f.limit.unwrap_or(1000);
+        let more = all.len() > most;
+        let shown: Vec<Value> = all
+            .into_iter()
+            .take(most)
+            .map(|r| json!({"address": r.address, "count": r.count, "latest": iso(r.latest_ms)}))
+            .collect();
+        json!({"recipients": shown, "messages": messages, "more": more})
+    }
+
     fn settings_view(&self) -> Value {
         let s = &self.settings;
         let relay = s.relay.as_ref().map(|r| {
             json!({"host": r.host, "port": r.port, "security": format!("{:?}", r.security).to_lowercase(),
                 "username": r.username, "password": r.password.is_some(), "allow": r.allow})
         });
+        // What the relay last did: the newest kept message it acted on (gone when that message is).
+        let last = self.sent(&Filter::default()).into_iter().find_map(|m| {
+            m.relay.as_ref().map(|r| {
+                json!({"id": m.id, "subject": m.subject, "state": r.state, "to": r.to, "skipped": r.skipped,
+                    "error": r.error, "timestamp": iso(r.at_ms)})
+            })
+        });
         json!({"sandbox": s.sandbox, "maxMessages": s.max_messages, "maxBytes": s.max_bytes, "relay": relay,
-            "kept": self.mail.len(), "keptBytes": self.mail_bytes})
+            "kept": self.mail.len(), "keptBytes": self.mail_bytes, "lastRelay": last, "setIn": s.set_in})
     }
 }
 

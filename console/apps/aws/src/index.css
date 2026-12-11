@@ -23,3 +23,37 @@
 .live-pulse {
   animation: live-pulse 700ms var(--ease) 1;
 }
+
+/* SES's reader: a message that just arrived slides 6 px down into the top of the list and fades in (180 ms), and its row is
+   tinted green (the selection is blue), which fades out over 2 s (pages/resources/ses/list.tsx). With reduced
+   motion nothing moves: the tint stays while the row is new (2 s) and goes. */
+@keyframes ses-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ses-tint {
+  from {
+    background-color: var(--tint-good);
+  }
+}
+.ses-arrived {
+  animation: ses-arrive 180ms var(--ease) both;
+}
+.ses-arrived > button:not([aria-current]) {
+  animation: ses-tint 2s ease-in both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ses-arrived {
+    animation: none !important;
+  }
+  .ses-arrived > button:not([aria-current]) {
+    animation: none !important;
+    background-color: var(--tint-good);
+  }
+}

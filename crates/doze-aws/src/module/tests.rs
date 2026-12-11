@@ -351,7 +351,7 @@ fn a_bucket_name_s3_would_refuse_is_refused_at_its_block_before_boot() {
     );
 }
 
-fn decoded(hcl: &str) -> AwsSpec {
+pub(super) fn decoded(hcl: &str) -> AwsSpec {
     let h = doze_module_test::hcl::parse_block(hcl, &schema()).unwrap();
     decode(&doze_module::proto::msg::instance::Instance {
         spec: h.spec,

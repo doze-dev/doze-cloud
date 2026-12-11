@@ -44,6 +44,7 @@ pub(crate) fn settings(cfg: &Config) -> aws_ses::Settings {
         max_bytes: mb.saturating_mul(1024 * 1024),
         relay: relay(cfg),
         console: console_url(cfg),
+        set_in: Some(cfg.text("doze-hcl").trim().to_owned()).filter(|f| !f.is_empty()),
     }
 }
 

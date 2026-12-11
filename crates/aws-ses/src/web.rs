@@ -3,8 +3,9 @@
 //!
 //! | Request | What |
 //! |---|---|
-//! | `GET /_doze/ses/messages?to=&from=&subject=&since=&region=&limit=` | sent messages, newest first |
+//! | `GET /_doze/ses/messages?to=&from=&subject=&q=&since=&region=&limit=` | sent messages, newest first |
 //! | `DELETE /_doze/ses/messages` (same filters) | removes them; answers how many |
+//! | `GET /_doze/ses/recipients` (same filters; `limit` = most addresses) | each recipient: count, newest; newest first |
 //! | `GET /_doze/ses/messages/<id>` | one, parsed: headers, text, HTML, attachments, events, relay, raw |
 //! | `GET /_doze/ses/messages/<id>/raw` | its bytes (`message/rfc822`) |
 //! | `GET /_doze/ses/messages/<id>/attachments/<n>` | one attachment's bytes |
@@ -88,6 +89,7 @@ fn filter(query: &str) -> Result<Filter, Value> {
         to: text("to"),
         from: text("from"),
         subject: text("subject"),
+        q: text("q").filter(|q| !q.trim().is_empty()),
         since_ms,
         region: text("region"),
         limit,
@@ -114,6 +116,7 @@ pub(crate) fn route(request: &WebRequest) -> Result<LocalCall, Value> {
     let field = |k: &str| body.get(k).and_then(Value::as_str).map(str::to_owned);
     match (request.method.as_str(), parts.as_slice()) {
         ("GET", ["messages"]) => Ok(LocalCall::List(filter(&request.query)?)),
+        ("GET", ["recipients"]) => Ok(LocalCall::Recipients(filter(&request.query)?)),
         ("DELETE", ["messages"]) => Ok(LocalCall::Delete(filter(&request.query)?)),
         ("GET", ["messages", id]) => Ok(LocalCall::Get((*id).to_owned())),
         ("GET", ["messages", id, "raw"]) => Ok(LocalCall::Raw((*id).to_owned())),

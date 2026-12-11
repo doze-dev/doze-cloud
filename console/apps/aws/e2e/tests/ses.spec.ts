@@ -1,5 +1,5 @@
-// The SES pages against a real doze-aws per browser, seeded as the "shop" world with the real AWS CLI: the sent mail and its
-// filters, one message (its HTML in a sandboxed frame with remote images blocked until asked for, its attachment, a bounce made
+// The SES pages against a real doze-aws per browser, seeded as the "shop" world with the real AWS CLI: the reader (who the mail
+// went to, Cc and Bcc included), one message (its HTML in a sandboxed frame with remote images blocked until asked for, its attachment, a bounce made
 // to happen), the account, a template's preview, and the generic pages of identities, configuration sets and the suppression list.
 import { expect, test } from "./fixtures";
 import { start, type Running } from "../server";
@@ -21,21 +21,30 @@ test.afterAll(async () => {
   await server.stop();
 });
 
-const sentRows = (page: import("@playwright/test").Page) => page.getByRole("table", { name: "Sent mail" }).locator("tbody tr[data-row]");
+const rows = (page: import("@playwright/test").Page) => page.getByTestId("message-row");
+const row = (page: import("@playwright/test").Page, subject: string) => rows(page).filter({ hasText: subject });
 
-test("the sent mail lists what the app sent, newest first, and filters it", async ({ page }) => {
+test("the reader lists who the mail went to, and each one's messages newest first", async ({ page }) => {
   await page.goto(`${server.console}/resources/ses`);
   await expect(page.locator("h1").first()).toHaveText("SES");
-  await expect(sentRows(page)).toHaveCount(5);
-  await expect(sentRows(page).first()).toContainText("Spring offers");
-  await expect(sentRows(page).first()).toContainText("Complaint");
-  await expect(page.getByRole("table", { name: "Sent mail" })).toContainText("Bounced");
-  await page.getByTestId("filter-subject").fill("verify");
-  await expect(sentRows(page)).toHaveCount(1);
-  await expect(sentRows(page).first()).toContainText("ann@example.com");
-  await page.getByTestId("filter-subject").fill("");
-  await page.getByTestId("filter-to").fill("*@simulator.amazonses.com");
-  await expect(sentRows(page)).toHaveCount(2);
+  await expect(rows(page)).toHaveCount(6);
+  await expect(rows(page).first()).toContainText("Spring offers");
+  await expect(rows(page).first()).toContainText("Complaint");
+  await expect(page.getByTestId("message-list")).toContainText("Bounced");
+  await expect(page.getByTestId("recipient-everyone")).toContainText("6");
+  // Cc and Bcc count as the recipient's own: carol has the order and a copy, bob his note and a blind copy.
+  await expect(page.getByTestId("recipient-carol@example.com")).toContainText("2");
+  await expect(page.getByTestId("recipient-bob@example.com")).toContainText("2");
+  await expect(page.getByTestId("recipient-bounce@simulator.amazonses.com")).toContainText("mailbox simulator");
+  await page.getByTestId("recipient-ann@example.com").click();
+  await expect(page).toHaveURL(/to=ann%40example.com/);
+  await expect(page.getByTestId("list-heading")).toContainText("ann@example.com");
+  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page).first()).toContainText("Welcome to Shop");
+  // The newest of the list opens by itself, with the sender (one recipient's list says who sent each).
+  await expect(page.getByTestId("pane-subject")).toHaveText("Welcome to Shop");
+  await expect(rows(page).first()).toContainText("orders@shop.example");
+  await expect(page.getByTestId("links-note")).toContainText("Finish setting up");
 });
 
 /** A one-pixel PNG: the shop's logo, served in place of the network. */
@@ -48,8 +57,8 @@ test("a message shows its HTML in a sandboxed frame, remote images blocked until
     return r.fulfill({ body: PIXEL, contentType: "image/png" });
   });
   await page.goto(`${server.console}/resources/ses`);
-  await page.getByRole("link", { name: "Order #1042 confirmed" }).click();
-  await expect(page.locator("h1").first()).toHaveText("Order #1042 confirmed");
+  await row(page, "Order #1042 confirmed").click();
+  await expect(page.getByTestId("pane-subject")).toHaveText("Order #1042 confirmed");
   const frame = page.getByTestId("mail-frame");
   await expect(frame).toHaveAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
   await expect(page.frameLocator('[data-testid="mail-frame"]').locator("h1")).toHaveText("Thank you, Carol");
@@ -69,7 +78,9 @@ test("a message shows its HTML in a sandboxed frame, remote images blocked until
 
 test("a frame's own answer runs no script and asks nothing of the network", async ({ page, request }) => {
   await page.goto(`${server.console}/resources/ses`);
-  await page.getByRole("link", { name: "Order #1042 confirmed" }).click();
+  await row(page, "Order #1042 confirmed").click();
+  await page.getByTestId("open-own-page").click();
+  await expect(page.locator("h1").first()).toHaveText("Order #1042 confirmed");
   const src = await page.getByTestId("mail-frame").getAttribute("src");
   const res = await request.get(`${server.console}${src}`);
   const csp = res.headers()["content-security-policy"] ?? "";
@@ -82,8 +93,8 @@ test("a frame's own answer runs no script and asks nothing of the network", asyn
 
 test("a bounce made to happen joins the events and the suppression list", async ({ page }) => {
   await page.goto(`${server.console}/resources/ses`);
-  await page.getByRole("link", { name: "Verify your address" }).click();
-  await expect(page.getByTestId("event-list")).toContainText("Delivery");
+  await row(page, "Verify your address").click();
+  await expect(page.getByTestId("event-list")).toContainText("Delivered");
   await page.getByTestId("simulate-bounce").click();
   await expect(page.getByTestId("event-list")).toContainText("Bounce");
   await expect(page.getByTestId("event-list")).toContainText("5.1.1");
@@ -117,4 +128,25 @@ test("identities and configuration sets have their pages", async ({ page }) => {
   await expect(page.getByRole("table")).toContainText("Verified");
   await page.goto(`${server.console}/resources/ses/configuration-sets/transactional`);
   await expect(page.locator("main")).toContainText(`arn:aws:sns:us-east-1:${server.account}:ses-events`);
+});
+
+test("with the relay off the card says how to set it, and a test is kept here only", async ({ page }) => {
+  await page.goto(`${server.console}/resources/ses?tab=account`);
+  await expect(page.getByTestId("relay-state")).toHaveText("Off");
+  await expect(page.getByTestId("relay-how")).toContainText("doze-aws.toml");
+  await page.getByTestId("send-test").click();
+  await expect(page.getByTestId("test-from")).toContainText("hello@shop.example");
+  await page.getByTestId("test-to").fill("ann@example.com");
+  await expect(page.getByTestId("test-to-hint")).toContainText("The relay is off");
+  await page.getByTestId("test-send").click();
+  await expect(page.getByTestId("test-outcome")).toHaveAttribute("data-state", "kept");
+  await expect(page.getByTestId("test-outcome")).toContainText("Kept here only.");
+  await page.getByTestId("test-done").click();
+  await expect(page.getByTestId("send-test-dialog")).toBeHidden();
+});
+
+test("an identity's page shows the calls made with it", async ({ page }) => {
+  await page.goto(`${server.console}/resources/ses/identities/shop.example`);
+  await expect(page.getByTestId("recent-calls")).toContainText("SendEmail");
+  await expect(page.getByTestId("recent-calls")).toContainText("CreateEmailIdentity");
 });

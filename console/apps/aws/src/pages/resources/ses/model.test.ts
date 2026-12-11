@@ -27,8 +27,10 @@ describe("the sent mail", () => {
   });
 
   test("sizes, relay outcomes and event details read as sentences", () => {
-    expect(sizeWords(512)).toBe("512 B");
-    expect(sizeWords(2048)).toBe("2.0 KB");
+    expect(sizeWords(512)).toBe("512\u00a0B");
+    expect(sizeWords(2048)).toBe("2\u00a0KB");
+    expect(sizeWords(52428800)).toBe("50\u00a0MB");
+    expect(sizeWords(19046)).toBe("18.6\u00a0KB");
     expect(relayWords(null)).toBeNull();
     expect(relayWords({ state: "sent", to: ["me@x"], skipped: ["you@y"], error: null, timestamp: "" })).toBe("A copy went through the relay to me@x. 1 left out (not on the allowlist).");
     expect(relayWords({ state: "failed", to: ["me@x"], skipped: [], error: "535 bad login", timestamp: "" })).toBe("The relay refused the copy: 535 bad login.");

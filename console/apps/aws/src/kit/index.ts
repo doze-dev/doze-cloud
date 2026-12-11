@@ -11,6 +11,7 @@ export * from "./flow-strip";
 export { forgetDeleted, scopeOf, useForgetDeleted } from "../api/forget";
 export * from "./form-page";
 export * from "./form-parts";
+export * from "./key-hints";
 export * from "./local-status";
 export * from "./metrics";
 export * from "./ops";

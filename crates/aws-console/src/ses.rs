@@ -9,7 +9,9 @@
 use aws_wire::service::{WebReply, WebRequest, WebSignature};
 use axum::body::Bytes;
 use axum::extract::{Path, RawQuery, State};
-use axum::http::header::{CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, X_FRAME_OPTIONS};
+use axum::http::header::{
+    CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, REFERRER_POLICY, X_FRAME_OPTIONS,
+};
 use axum::http::{HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::Value;
@@ -88,8 +90,8 @@ pub async fn frame(
     let v: Value = serde_json::from_slice(&reply.body).unwrap_or(Value::Null);
     let parsed = at(&v, "message");
     let html = match (at(parsed, "html").as_str(), at(parsed, "text").as_str()) {
-        (Some(h), _) if images => h.to_owned(),
-        (Some(h), _) => unloaded(h),
+        (Some(h), _) if images => links_out(h),
+        (Some(h), _) => format!("{BLOCKED}{}", links_out(&unloaded(h))),
         (None, Some(t)) => format!(
             "<pre style=\"white-space:pre-wrap;font:13px/1.5 ui-monospace,monospace;margin:16px\">{}</pre>",
             escape(t)
@@ -105,6 +107,7 @@ pub async fn frame(
     let csp = if images { FRAME_CSP_IMAGES } else { FRAME_CSP };
     h.insert(CONTENT_SECURITY_POLICY, HeaderValue::from_static(csp));
     h.insert(X_FRAME_OPTIONS, HeaderValue::from_static("SAMEORIGIN"));
+    h.insert(REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
     h.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
     res
 }
@@ -124,6 +127,10 @@ fn encode(s: &str) -> String {
 /// The HTML with its images from the network left unloaded: each `src` or `background` attribute whose value is an `http:`,
 /// `https:` or `//` address is renamed `data-src` (`data-background`), so the frame asks for none of them and the browser logs no
 /// refusal of the policy, which still stands behind it (a CSS `url()` is refused by it).
+/// How an image held back shows: a dashed box with its alt text, at its own size or a line high. (Browsers move a `<style>`
+/// before `<html>` into the head.)
+const BLOCKED: &str = "<style>img[data-src]{border:1px dashed #b8b8b8;border-radius:6px;color:#8a8a8a;font:12px/1.6 sans-serif;padding:3px 10px;width:auto!important;height:auto!important;box-sizing:border-box}</style>";
+
 fn unloaded(html: &str) -> String {
     let lower = html.to_ascii_lowercase();
     let mut out = String::with_capacity(html.len() + 64);
@@ -149,6 +156,34 @@ fn unloaded(html: &str) -> String {
         out.push_str(html.get(from..start).unwrap_or_default());
         out.push_str("data-");
         from = start;
+    }
+    out.push_str(html.get(from..).unwrap_or_default());
+    out
+}
+
+/// The HTML with each link (`<a ` and `<area `) opening in a new tab with no referrer and no opener: a click leaves the message
+/// open in the console. The attributes go first in the tag, so they win over any `target` or `rel` the message gave (an HTML
+/// parser keeps the first of a repeated attribute).
+fn links_out(html: &str) -> String {
+    const ADD: &str = r#" target="_blank" rel="noopener noreferrer""#;
+    let lower = html.to_ascii_lowercase();
+    let mut out = String::with_capacity(html.len() + 64);
+    let mut from = 0;
+    for (at, _) in lower.match_indices('<') {
+        let rest = lower.get(at + 1..).unwrap_or_default();
+        let Some(tag) = ["a", "area"].into_iter().find(|t| {
+            rest.starts_with(t)
+                && rest
+                    .as_bytes()
+                    .get(t.len())
+                    .is_some_and(u8::is_ascii_whitespace)
+        }) else {
+            continue;
+        };
+        let end = at + 1 + tag.len();
+        out.push_str(html.get(from..end).unwrap_or_default());
+        out.push_str(ADD);
+        from = end;
     }
     out.push_str(html.get(from..).unwrap_or_default());
     out
@@ -193,5 +228,24 @@ mod tests {
             r#"<img data-SRC="https://t.example/p.gif"><img data-src = '//cdn/x.png'><img src="cid:logo"><img src=data:image/png;base64,AA><td data-background=http://x/y.png><a href="https://shop.example">"#
         );
         assert_eq!(unloaded("no images"), "no images");
+    }
+
+    #[test]
+    fn links_open_in_a_new_tab_with_no_referrer_and_win_over_the_message_s_own() {
+        let html = r#"<p><a href="https://web.market.doze/verify?t=7f3a">Verify email</a> <A
+HREF='https://x' target="_self" rel="opener">X</A><abbr title="a">a</abbr><area href="/m"><a>no link</a></p>"#;
+        assert_eq!(
+            links_out(html),
+            r#"<p><a target="_blank" rel="noopener noreferrer" href="https://web.market.doze/verify?t=7f3a">Verify email</a> <A target="_blank" rel="noopener noreferrer"
+HREF='https://x' target="_self" rel="opener">X</A><abbr title="a">a</abbr><area target="_blank" rel="noopener noreferrer" href="/m"><a>no link</a></p>"#
+        );
+        assert_eq!(links_out("plain <b>text</b>"), "plain <b>text</b>");
+        // After the images are left unloaded, the links are still rewritten (both passes, one answer).
+        assert_eq!(
+            links_out(&unloaded(
+                r#"<a href="https://s"><img src="https://t/p.gif"></a>"#
+            )),
+            r#"<a target="_blank" rel="noopener noreferrer" href="https://s"><img data-src="https://t/p.gif"></a>"#
+        );
     }
 }
