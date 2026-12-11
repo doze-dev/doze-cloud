@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { escapePointer, editProblem, fromIntegration, integrationPatches, shapes } from "./integration-model";
+import { awsCall, escapePointer, editProblem, fromIntegration, integrationPatches, shapes, unfilled } from "./integration-model";
 import type { Integration } from "./types";
 
 const lambda: Integration = { type: "AWS", httpMethod: "POST", uri: "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:1:function:f/invocations", requestTemplates: { "application/json": '{"id": "$input.params(\'id\')"}' }, requestParameters: { "integration.request.querystring.page": "method.request.querystring.p" }, passthroughBehavior: "WHEN_NO_MATCH" };
@@ -48,6 +48,23 @@ describe("an integration request, edited", () => {
     expect(editProblem({ ...e, params: [{ id: 1, where: "path", name: "a", from: "x" }, { id: 2, where: "path", name: "a", from: "y" }] }, false)).toBe("A parameter is mapped once.");
     // A proxy's templates and parameters are not the form's.
     expect(editProblem({ ...e, templates: [{ id: 1, type: "", text: "" }] }, true)).toBeNull();
+  });
+  test("an S3 path integration has what it calls edited: a new path and verb are two patches, an unmapped {name} is said", () => {
+    const s3: Integration = { type: "AWS", httpMethod: "GET", uri: "arn:aws:apigateway:us-east-1:s3:path/market-uploads/{key}", requestParameters: { "integration.request.path.key": "method.request.path.key" } };
+    const e = fromIntegration(s3);
+    expect(e.aws).toMatchObject({ region: "us-east-1", service: "s3", awsBy: "path", path: "market-uploads/{key}", awsMethod: "GET" });
+    expect(integrationPatches(s3, e)).toEqual([]);
+    expect(unfilled(e)).toEqual([]);
+    const edited = { ...e, aws: { ...e.aws!, path: "{bucket}/{key}", awsMethod: "PUT" } };
+    expect(unfilled(edited)).toEqual(["bucket"]);
+    expect(integrationPatches(s3, edited)).toEqual([
+      { op: "replace", path: "/uri", value: "arn:aws:apigateway:us-east-1:s3:path/{bucket}/{key}" },
+      { op: "replace", path: "/httpMethod", value: "PUT" },
+    ]);
+    expect(editProblem({ ...e, aws: { ...e.aws!, path: " " } }, false)).toBe("Enter the path override, such as market-uploads/{key}.");
+    // An action is called with POST; a Lambda function is not an AWS service here.
+    expect(awsCall({ ...e.aws!, awsBy: "action", action: "SendMessage", service: "sqs" })).toEqual({ uri: "arn:aws:apigateway:us-east-1:sqs:action/SendMessage", httpMethod: "POST" });
+    expect(fromIntegration(lambda).aws).toBeNull();
   });
   test("a pointer's slash is written ~1", () => {
     expect(escapePointer("application/json")).toBe("application~1json");

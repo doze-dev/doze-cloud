@@ -1,7 +1,10 @@
 //! Running a template tree. Loops and output are bounded, so a template cannot run away.
 
+use std::collections::HashMap;
+
 use serde_json::{Map, Value};
 
+use super::macros::Flow;
 use super::parse::Error;
 use super::{Access, Env, Expr, Node, Op, Ref};
 
@@ -20,24 +23,48 @@ fn fail<T>(why: impl Into<String>) -> R<T> {
 pub(super) struct Run<'e> {
     pub(super) env: &'e mut Env,
     steps: usize,
+    /// The template's macros: their parameters and bodies.
+    pub(super) macros: HashMap<String, (Vec<String>, Vec<Node>)>,
+    /// The blocks `#define` kept.
+    pub(super) defines: HashMap<String, Vec<Node>>,
+    /// How deep macro calls and defined blocks are.
+    pub(super) calls: usize,
 }
 
 impl<'e> Run<'e> {
     pub(super) fn new(env: &'e mut Env) -> Self {
-        Self { env, steps: 0 }
+        Self {
+            env,
+            steps: 0,
+            macros: HashMap::new(),
+            defines: HashMap::new(),
+            calls: 0,
+        }
     }
 
-    pub(super) fn nodes(&mut self, nodes: &[Node], out: &mut String) -> R<()> {
-        for n in nodes {
-            self.node(n, out)?;
-            if out.len() > MAX_OUT {
-                return fail("the mapping template wrote more than 10 MB");
-            }
+    /// One more loop or call; refused past the bound.
+    pub(super) fn step(&mut self) -> R<()> {
+        self.steps += 1;
+        if self.steps > MAX_STEPS {
+            return fail("the mapping template looped more than 100000 times");
         }
         Ok(())
     }
 
-    fn node(&mut self, n: &Node, out: &mut String) -> R<()> {
+    pub(super) fn nodes(&mut self, nodes: &[Node], out: &mut String) -> R<Flow> {
+        for n in nodes {
+            let flow = self.node(n, out)?;
+            if out.len() > MAX_OUT {
+                return fail("the mapping template wrote more than 10 MB");
+            }
+            if flow != Flow::Go {
+                return Ok(flow);
+            }
+        }
+        Ok(Flow::Go)
+    }
+
+    fn node(&mut self, n: &Node, out: &mut String) -> R<Flow> {
         match n {
             Node::Text(t) => out.push_str(t),
             Node::Ref(r, quiet) => match self.reference(r)? {
@@ -57,15 +84,23 @@ impl<'e> Run<'e> {
                     }
                 }
                 if let Some(body) = otherwise {
-                    self.nodes(body, out)?;
+                    return self.nodes(body, out);
                 }
             }
-            Node::Foreach(var, over, body) => self.foreach(var, over, body, out)?,
+            Node::Foreach(var, over, body) => return self.foreach(var, over, body, out),
+            Node::Break => return Ok(Flow::Break),
+            Node::Stop => return Ok(Flow::Stop),
+            Node::Define(name, body) => {
+                self.env.vars.remove(name);
+                self.defines.insert(name.clone(), body.clone());
+            }
+            Node::Macro(..) => {}
+            Node::Call(name, args, text) => return self.call(name, args, text, out),
         }
-        Ok(())
+        Ok(Flow::Go)
     }
 
-    fn foreach(&mut self, var: &str, over: &Expr, body: &[Node], out: &mut String) -> R<()> {
+    fn foreach(&mut self, var: &str, over: &Expr, body: &[Node], out: &mut String) -> R<Flow> {
         let items = match self.expr(over)? {
             Value::Array(a) => a,
             Value::Object(o) => o.into_values().collect(),
@@ -74,23 +109,28 @@ impl<'e> Run<'e> {
         };
         let n = items.len();
         let saved = self.env.vars.remove("foreach");
+        let mut flow = Flow::Go;
         for (i, item) in items.into_iter().enumerate() {
-            self.steps += 1;
-            if self.steps > MAX_STEPS {
-                return fail("the mapping template looped more than 100000 times");
-            }
+            self.step()?;
             self.env.vars.insert(var.to_owned(), item);
             let state = serde_json::json!({"index": i, "count": i + 1, "hasNext": i + 1 < n, "first": i == 0, "last": i + 1 == n});
             self.env.vars.insert("foreach".into(), state);
             self.env
                 .vars
                 .insert("velocityCount".into(), Value::from(i + 1));
-            self.nodes(body, out)?;
+            match self.nodes(body, out)? {
+                Flow::Go => {}
+                Flow::Break => break,
+                Flow::Stop => {
+                    flow = Flow::Stop;
+                    break;
+                }
+            }
         }
         if let Some(s) = saved {
             self.env.vars.insert("foreach".into(), s);
         }
-        Ok(())
+        Ok(flow)
     }
 
     pub(super) fn expr(&mut self, e: &Expr) -> R<Value> {
@@ -179,14 +219,17 @@ impl<'e> Run<'e> {
             }
             root => match self.env.vars.get(root) {
                 Some(v) => v.clone(),
-                None => return Ok(None),
+                None => match self.defined(root)? {
+                    Some(text) => Value::String(text),
+                    None => return Ok(None),
+                },
             },
         };
         // A mutating call on a variable (`$list.add(x)`, `$map.put(k, v)`) changes the variable.
         if let Some((Access::Call(name, args), parents)) = r.path.split_last()
             && matches!(
                 name.as_str(),
-                "add" | "put" | "remove" | "addAll" | "putAll"
+                "add" | "put" | "remove" | "addAll" | "putAll" | "set" | "clear" | "putIfAbsent"
             )
         {
             let args = args.iter().map(|a| self.expr(a)).collect::<R<Vec<_>>>()?;
@@ -233,6 +276,9 @@ impl<'e> Run<'e> {
     fn set(&mut self, target: &Ref, v: Value) -> R<()> {
         if matches!(target.root.as_str(), "input" | "util") {
             return fail(format!("${} cannot be set", target.root));
+        }
+        if target.path.is_empty() {
+            self.defines.remove(&target.root);
         }
         let mut keys = Vec::with_capacity(target.path.len());
         for a in &target.path {

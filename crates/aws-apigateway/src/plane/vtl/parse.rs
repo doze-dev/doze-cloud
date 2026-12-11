@@ -1,7 +1,8 @@
 //! The template language API Gateway's mapping templates are written in (Velocity), read into a tree. The subset: text, references
 //! (`$x`, `$!x`, `${x}`, properties, indexes and method calls), `#set`, `#if`/`#elseif`/`#else`, `#foreach`, `##` and `#* *#`
-//! comments, and expressions with literals, lists, maps, ranges and the usual operators. `#macro`, `#parse`, `#include`, `#define`,
-//! `#evaluate`, `#break` and `#stop` are refused by name: a template that uses them is not run at all, rather than run wrongly.
+//! comments, `#break`, `#stop`, `#define`, `#macro` and macro calls (`macros`), and expressions with literals, lists, maps, ranges
+//! and the usual operators. `#parse`, `#include` and `#evaluate` are refused by name: a template that uses them is not run at all,
+//! rather than run wrongly.
 //!
 //! Nesting is capped ([`MAX_DEPTH`]) and so is the template's size, so a hostile template cannot overflow the stack.
 
@@ -173,12 +174,16 @@ impl P<'_> {
                 let cond = self.paren_expr()?;
                 return Ok(Some(End::ElseIf(cond)));
             }
-            "macro" | "parse" | "include" | "define" | "evaluate" | "break" | "stop" => {
+            "parse" | "include" | "evaluate" => {
                 return err(format!("the #{name} directive is not built in doze-cloud"));
             }
             _ => {
-                self.i = start + 1;
-                text.push('#');
+                if let Some(n) = self.extra(&name, start)? {
+                    done(n, nodes, text);
+                } else {
+                    self.i = start + 1;
+                    text.push('#');
+                }
             }
         }
         Ok(None)
@@ -349,7 +354,8 @@ mod tests {
 
     #[test]
     fn what_is_not_built_or_broken_is_refused() {
-        assert!(parse("#macro(x)#end").unwrap_err().0.contains("#macro"));
+        assert!(parse("#parse('x.vm')").unwrap_err().0.contains("#parse"));
+        assert!(parse("#evaluate('x')").unwrap_err().0.contains("#evaluate"));
         assert!(parse("#if($x)").is_err());
         assert!(parse("#end").is_err());
         assert!(parse(&"#if(true)".repeat(100)).is_err());

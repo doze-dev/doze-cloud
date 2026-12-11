@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { HttpApi, RestApi, RestResource } from "./types";
+import { awsTarget, placeholders } from "./words";
 import { anyApis, flattenTree, httpStagesSentence, httpTarget, integrationKind, invokeUrls, lambdaName, methodsOf, pathPartProblem, quotaWords, restSentence, routesSentence, stageNameProblem, throttleWords, variableProblem } from "./words";
 
 const rest: RestApi = { id: "k3x", name: "market-public", createdDate: 1_000, endpointConfiguration: { types: ["REGIONAL"] } };
@@ -39,6 +40,23 @@ describe("what an integration is", () => {
     expect(integrationKind({ type: "MOCK" })).toBe("Mock");
     expect(integrationKind(undefined)).toBe("None");
     expect(httpTarget("AWS_PROXY", "arn:aws:lambda:us-east-1:1:function:export-report")).toBe("export-report Lambda");
+  });
+});
+
+describe("an AWS service integration", () => {
+  test("its URI is read as the service, an action or a path, and the path's placeholders", () => {
+    expect(awsTarget("arn:aws:apigateway:us-east-1:s3:path/market-uploads/{key}")).toEqual({ region: "us-east-1", service: "s3", by: "path", target: "market-uploads/{key}" });
+    expect(awsTarget("arn:aws:apigateway:eu-west-1:sqs:action/SendMessage")).toEqual({ region: "eu-west-1", service: "sqs", by: "action", target: "SendMessage" });
+    expect(awsTarget("arn:aws:apigateway:us-east-1:market-uploads.s3:path/{key}")?.service).toBe("s3");
+    expect(awsTarget("arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:1:function:f/invocations")).toBeNull();
+    expect(awsTarget("https://x")).toBeNull();
+    expect(placeholders("{bucket}/{key}/{key}/{proxy+}")).toEqual(["bucket", "key", "proxy"]);
+  });
+  test("the method's sentence and the strip name S3 and the path it is called at", () => {
+    const m = { httpMethod: "GET", methodIntegration: { type: "AWS", httpMethod: "GET", uri: "arn:aws:apigateway:us-east-1:s3:path/market-uploads/{key}" } };
+    expect(backendName(m.methodIntegration)).toBe("S3 /market-uploads/{key}");
+    expect(methodSentence(m, "/files/{key}", undefined)).toBe("A GET to /files/{key} needs no authorization and no API key. It accepts no query string, and S3 answers a GET to /market-uploads/{key}.");
+    expect(integrationKind(m.methodIntegration)).toBe("AWS service");
   });
 });
 
@@ -126,7 +144,7 @@ describe("a method in words", () => {
   test("the backend by host, function, mock or action", () => {
     expect(backendName(get.methodIntegration)).toBe("catalog.market.example.com");
     expect(backendName({ type: "MOCK" })).toBe("Mock");
-    expect(backendName({ type: "AWS", uri: "arn:aws:apigateway:us-east-1:sqs:action/SendMessage" })).toBe("sqs SendMessage");
+    expect(backendName({ type: "AWS", uri: "arn:aws:apigateway:us-east-1:sqs:action/SendMessage" })).toBe("SQS SendMessage");
   });
   test("the sentence over a method", () => {
     expect(methodSentence(get, "/products", undefined)).toBe("A GET to /products needs no authorization and no API key. It accepts two query strings, category and page, and the catalog.market.example.com backend answers.");

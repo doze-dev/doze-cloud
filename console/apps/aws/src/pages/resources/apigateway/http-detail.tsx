@@ -23,9 +23,10 @@ import { when } from "./words";
 
 const RouteCreate = lazy(() => import("./route-create").then((m) => ({ default: m.RouteCreate })));
 const IntegrationCreate = lazy(() => import("./integration-create").then((m) => ({ default: m.IntegrationCreate })));
+const WsIntegrationCreate = lazy(() => import("./ws-integration-create").then((m) => ({ default: m.WsIntegrationCreate })));
 const HttpAuthorizerCreate = lazy(() => import("./http-authorizer-create").then((m) => ({ default: m.HttpAuthorizerCreate })));
 
-type Search = { tab?: string; do?: string; key?: string; sel?: string; mode?: string; done?: string; name?: string };
+type Search = { tab?: string; do?: string; key?: string; sel?: string; mode?: string; done?: string; name?: string; int?: string };
 const SUBS: Record<string, string> = {
   integrations: "Choose a route, then attach an integration to it. An integration connects a route to a backend; one integration can serve several routes.",
   authorization: "Have API Gateway ask a Lambda function, or check a token, before a request may pass. Attach an authorizer to a route.",
@@ -56,7 +57,8 @@ function HttpView({ id, api, calls, updatedAt, fetching, refresh }: { id: string
   const form = s.do ? (
     <Suspense fallback={<Skeleton className="h-96 rounded-[var(--radius-card)]" />}>
       {s.do === "create-route" && <RouteCreate api={id} apiName={api.name} websocket={websocket} crumbs={back} onClose={(k) => go(k ? { done: "route", name: k } : {})} />}
-      {s.do === "create-integration" && <IntegrationCreate api={id} apiName={api.name} route={s.key} crumbs={back} onClose={(done, attached) => go({ tab: "integrations", ...(done ? { done: "integration", name: done, ...(attached ? { sel: attached } : {}) } : {}) })} />}
+      {s.do === "create-integration" && websocket && <WsIntegrationCreate api={id} apiName={api.name} route={s.key} crumbs={back} onClose={(done, attached) => go({ tab: "integrations", ...(done ? { done: "integration", name: done, int: done, ...(attached ? { sel: attached } : {}) } : {}) })} />}
+      {s.do === "create-integration" && !websocket && <IntegrationCreate api={id} apiName={api.name} route={s.key} crumbs={back} onClose={(done, attached) => go({ tab: "integrations", ...(done ? { done: "integration", name: done, ...(attached ? { sel: attached } : {}) } : {}) })} />}
       {s.do === "create-authorizer" && <HttpAuthorizerCreate api={id} apiName={api.name} crumbs={back} onClose={(n) => go({ tab: "authorization", mode: "manage", ...(n ? { done: "authorizer", name: n } : {}) })} />}
     </Suspense>
   ) : null;
@@ -79,7 +81,7 @@ function HttpView({ id, api, calls, updatedAt, fetching, refresh }: { id: string
       />
       {banner && <div className="mb-8">{banner}</div>}
       {section === "routes" && <HttpRoutes id={id} api={api} calls={calls} selected={s.key} />}
-      {section === "integrations" && <HttpIntegrations id={id} api={api} selected={s.key} />}
+      {section === "integrations" && <HttpIntegrations id={id} api={api} selected={s.key} integration={s.int} />}
       {section === "authorization" && <HttpAuthorization id={id} api={api} mode={s.mode} />}
       {section === "cors" && <HttpCors id={id} api={api} />}
       {section === "stages" && <HttpStages id={id} api={api} calls={calls} selected={s.name} />}

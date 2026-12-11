@@ -171,6 +171,8 @@ differences = [
   "`TestInvokeMethod` and `TestInvokeAuthorizer` run the API as it is now through the same code a deployed stage runs; the execution log's lines between the first and the last are worded from memory of AWS's logs.",
   "Usage plans meter and enforce: the quota per key and the throttle as a token bucket per key (429 `Limit Exceeded` and `Too Many Requests`). `GetUsage` is current at once (AWS reports after a delay). Per-method throttles in a plan's stages, and the account-level throttle, are not enforced.",
   "`GetUsage` with no quota on the plan reports 0 remaining.",
+  "Mapping templates run Velocity's `#set`, `#if`, `#foreach`, `#break`, `#stop`, `#define` and `#macro`, with the Java 8 methods of String, List and Map. `#parse`, `#include` and `#evaluate` are refused: a template that uses them fails with a configuration error (500), the reason in doze-cloud's log.",
+  "An `AWS` integration by path (`arn:aws:apigateway:<region>:s3:path/<bucket>/<key>`, and the same form for the other REST services doze-cloud runs) is read by the service's own router, as a request to its endpoint would be. The answer reaches the integration response as text, so an object that is not UTF-8 has its invalid bytes replaced.",
 ]
 not_planned = [
   { why = "Private custom domains need VPC endpoints.", families = ["DomainNameAccessAssociation"] },
@@ -180,6 +182,7 @@ not_planned = [
 [api."ApiGatewayV2"]
 differences = [
   "VPC links are kept (`PENDING` when made, `AVAILABLE` when next read). An integration over a VPC link whose URI is a load balancer listener or Cloud Map ARN cannot be reached locally and answers 500 with the reason in doze-cloud's log; give it an http(s) URI instead.",
+  "WebSocket routes run `AWS_PROXY` (Lambda), `HTTP_PROXY`, `HTTP`, `AWS` and `MOCK` integrations. `requestParameters` map headers and querystrings from the route request's headers, querystring and body, `context`, `stageVariables` and literals.",
 ]
 not_planned = [
   { why = "Routing rules act on custom domains, which are kept but not served locally.", families = ["RoutingRule"] },

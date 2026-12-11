@@ -65,9 +65,27 @@ export type Authorizers = { item?: Authorizer[] };
 
 export type HttpApi = { apiId: string; name: string; description?: string; protocolType: string; apiEndpoint?: string; createdDate?: string; ipAddressType?: string; routeSelectionExpression?: string; corsConfiguration?: Cors };
 export type HttpApis = { items?: HttpApi[]; nextToken?: string };
-export type Route = { routeId: string; routeKey: string; target?: string; authorizationType?: string; authorizerId?: string; authorizationScopes?: string[]; apiKeyRequired?: boolean };
+export type Route = { routeId: string; routeKey: string; target?: string; authorizationType?: string; authorizerId?: string; authorizationScopes?: string[]; apiKeyRequired?: boolean; /** WebSocket: set when the integration's answer is sent back to the client. */ routeResponseSelectionExpression?: string };
 export type Routes = { items?: Route[] };
-export type HttpIntegration = { integrationId: string; integrationType: string; integrationUri?: string; integrationMethod?: string; payloadFormatVersion?: string; timeoutInMillis?: number };
+export type HttpIntegration = {
+  integrationId: string;
+  integrationType: string;
+  integrationUri?: string;
+  integrationMethod?: string;
+  payloadFormatVersion?: string;
+  timeoutInMillis?: number;
+  description?: string;
+  credentialsArn?: string;
+  /** WebSocket: the request templates by key, the expression that picks one, and what is done when none is picked. */
+  requestTemplates?: Record<string, string>;
+  templateSelectionExpression?: string;
+  passthroughBehavior?: string;
+  requestParameters?: Record<string, string>;
+  integrationResponseSelectionExpression?: string;
+};
+/** A WebSocket integration's response: picked by its key (`$default`, a status, `/4\d\d/`), its body mapped by the template its expression picks. */
+export type WsIntegrationResponse = { integrationResponseId: string; integrationResponseKey: string; responseTemplates?: Record<string, string>; templateSelectionExpression?: string; responseParameters?: Record<string, string> };
+export type WsIntegrationResponses = { items?: WsIntegrationResponse[] };
 export type HttpIntegrations = { items?: HttpIntegration[] };
 export type HttpAuthorizer = { authorizerId: string; name: string; authorizerType: string; authorizerUri?: string; authorizerPayloadFormatVersion?: string; enableSimpleResponses?: boolean; identitySource?: string[]; authorizerResultTtlInSeconds?: number; jwtConfiguration?: { issuer?: string; audience?: string[] } };
 export type HttpAuthorizers = { items?: HttpAuthorizer[] };

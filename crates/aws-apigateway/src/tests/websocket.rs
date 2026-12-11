@@ -156,3 +156,100 @@ async fn a_websocket_api_connects_routes_answers_and_is_managed() {
     running.shutdown().await;
     w.tasks.shutdown().await;
 }
+
+/// `f`, or a failed test after ten seconds rather than a hung one.
+async fn soon<T>(f: impl std::future::Future<Output = T>) -> T {
+    tokio::time::timeout(std::time::Duration::from_secs(10), f)
+        .await
+        .expect("no answer within ten seconds")
+}
+
+/// A WebSocket API's integration, route and stage, the route answering through a route response.
+async fn ws_route(w: &World, id: &str, key: &str, integration: serde_json::Value) -> String {
+    let mut i = integration;
+    i["ApiId"] = json!(id);
+    let iid = w.http("CreateIntegration", i).await.unwrap()["integrationId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let route = w
+        .http("CreateRoute", json!({"ApiId": id, "routeKey": key, "target": format!("integrations/{iid}"), "routeResponseSelectionExpression": "$default"}))
+        .await
+        .unwrap();
+    w.http(
+        "CreateRouteResponse",
+        json!({"ApiId": id, "RouteId": route["routeId"], "routeResponseKey": "$default"}),
+    )
+    .await
+    .unwrap();
+    iid
+}
+
+/// A connection to the stage `prod` of `id`, the handshake read.
+async fn open(addr: std::net::SocketAddr, id: &str) -> TcpStream {
+    let mut ws = TcpStream::connect(addr).await.unwrap();
+    let hello = format!(
+        "GET /_aws/execute-api/{id}/prod HTTP/1.1\r\nHost: {addr}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"
+    );
+    ws.write_all(hello.as_bytes()).await.unwrap();
+    let mut head = Vec::new();
+    while !head.ends_with(b"\r\n\r\n") {
+        let mut b = [0u8; 1];
+        ws.read_exact(&mut b).await.unwrap();
+        head.push(b[0]);
+    }
+    assert!(head.starts_with(b"HTTP/1.1 101"));
+    ws
+}
+
+#[tokio::test]
+async fn websocket_routes_call_http_backends_with_and_without_templates() {
+    let w = World::new();
+    let url = super::plane_backend(200).await;
+    let api = w
+        .http("CreateApi", json!({"name": "ws", "protocolType": "WEBSOCKET", "routeSelectionExpression": "$request.body.action"}))
+        .await
+        .unwrap();
+    let id = api["apiId"].as_str().unwrap().to_owned();
+    ws_route(&w, &id, "p", json!({"integrationType": "HTTP_PROXY", "integrationMethod": "POST", "integrationUri": format!("{url}/p")})).await;
+    let iid = ws_route(&w, &id, "m", json!({"integrationType": "HTTP", "integrationMethod": "PUT", "integrationUri": format!("{url}/m"),
+        "templateSelectionExpression": "\\$default", "requestTemplates": {"$default": "#set($n = $input.path('$.n'))#if($n > 1)big#{else}small#end"}}))
+    .await;
+    w.http(
+        "CreateIntegrationResponse",
+        json!({"ApiId": id, "IntegrationId": iid, "integrationResponseKey": "/2\\d\\d/",
+        "responseTemplates": {"$default": "$input.path('$.line').split(' ')[0]:$input.path('$.body')"}}),
+    )
+    .await
+    .unwrap();
+    w.http(
+        "CreateStage",
+        json!({"ApiId": id, "stageName": "prod", "autoDeploy": true}),
+    )
+    .await
+    .unwrap();
+    let gateway =
+        aws_gateway::Gateway::new(aws_gateway::Config::new("127.0.0.1:0".parse().unwrap()))
+            .with(Arc::new(w.v1.clone()))
+            .with(Arc::new(w.v2.clone()))
+            .with(Arc::new(w.v1.management()));
+    let running = gateway.bind().await.unwrap();
+    let mut ws = open(running.local_addr(), &id).await;
+
+    ws.write_all(&text_frame(r#"{"action":"p"}"#))
+        .await
+        .unwrap();
+    let (_, proxied) = read_frame(&mut ws).await;
+    let proxied: serde_json::Value = serde_json::from_str(&proxied).unwrap();
+    assert_eq!(proxied["line"], "POST /p HTTP/1.1");
+    assert_eq!(proxied["body"], r#"{"action":"p"}"#);
+
+    ws.write_all(&text_frame(r#"{"action":"m","n":2}"#))
+        .await
+        .unwrap();
+    assert_eq!(soon(read_frame(&mut ws)).await.1, "PUT:big");
+    // The session ends when the client goes, and only then does the gateway shut down.
+    drop(ws);
+    soon(running.shutdown()).await;
+    w.tasks.shutdown().await;
+}

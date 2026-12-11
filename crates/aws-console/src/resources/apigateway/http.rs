@@ -124,8 +124,8 @@ pub(super) const HTTP: Kind = Kind {
     }),
     reveal: None,
     deep: &[],
-    // What the pages make: the wizard's four creates, a route's attachments, CORS (an update of the API), the authorizers, the
-    // stages and their deployments.
+    // What the pages make: the wizard's four creates, a route's attachments, a WebSocket integration's responses, CORS (an update
+    // of the API), the authorizers, the stages and their deployments.
     ops: &[
         ops::free("GetApis").of("apigatewayv2"),
         ops::free("GetApi").of("apigatewayv2"),
@@ -139,6 +139,10 @@ pub(super) const HTTP: Kind = Kind {
         ops::free("CreateIntegration").of("apigatewayv2"),
         ops::free("UpdateIntegration").of("apigatewayv2"),
         ops::free("DeleteIntegration").of("apigatewayv2"),
+        ops::free("GetIntegrationResponses").of("apigatewayv2"),
+        ops::free("CreateIntegrationResponse").of("apigatewayv2"),
+        ops::free("UpdateIntegrationResponse").of("apigatewayv2"),
+        ops::free("DeleteIntegrationResponse").of("apigatewayv2"),
         ops::free("GetAuthorizers").of("apigatewayv2"),
         ops::free("CreateAuthorizer").of("apigatewayv2"),
         ops::free("DeleteAuthorizer").of("apigatewayv2"),

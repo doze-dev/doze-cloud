@@ -5,7 +5,7 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useResourceDetail } from "../../../api/resources";
 import { type Kind, callKindOp, forgetDeleted, scopeOf, useKindOp, useKindOpRead } from "../../../kit";
-import type { Authorizers, Deployments, HttpApi, HttpApis, HttpAuthorizers, HttpDeployments, HttpIntegrations, HttpStages, Resources, RestApi, RestApis, Routes, Stages, UsagePlans, ApiKeys, PlanKeys } from "./types";
+import type { Authorizers, Deployments, HttpApi, HttpApis, HttpAuthorizers, HttpDeployments, HttpIntegrations, HttpStages, Resources, RestApi, RestApis, Routes, Stages, UsagePlans, ApiKeys, PlanKeys, WsIntegrationResponses } from "./types";
 
 export const REST: Kind = { service: "apigateway", kind: "restapis" };
 export const HTTP: Kind = { service: "apigateway", kind: "apis" };
@@ -88,3 +88,6 @@ export async function runCalls(k: Kind, calls: readonly { operation: string; inp
 export function useFunctionSentence(name: string | null): string | null {
   return useResourceDetail("lambda", "functions", name ?? "", Boolean(name)).data?.sentence ?? null;
 }
+
+/** A WebSocket integration's responses. */
+export const useIntegrationResponses = (api: string, integration: string, enabled = true) => useKindOpRead<WsIntegrationResponses>(HTTP, "GetIntegrationResponses", { ApiId: api, IntegrationId: integration }, enabled);

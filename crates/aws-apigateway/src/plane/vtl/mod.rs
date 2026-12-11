@@ -1,13 +1,17 @@
 //! Mapping templates: the Velocity subset API Gateway runs on a request before an integration (`requestTemplates`) and on an answer
 //! after it (`responseTemplates`, gateway responses). [`parse`] reads a template into a tree; [`render`] runs it against an [`Env`]:
 //! `$input` (the body, `json()`, `path()`, `params()`), `$util` (`escapeJavaScript`, `parseJson`, `urlEncode`, `urlDecode`,
-//! `base64Encode`, `base64Decode`), `$context` (writable, for `requestOverride` and `responseOverride`) and `$stageVariables`.
+//! `base64Encode`, `base64Decode`), `$context` (writable, for `requestOverride` and `responseOverride`) and `$stageVariables`, with
+//! `#set`, `#if`, `#foreach`, `#break`, `#stop`, `#define` and `#macro`. `#parse`, `#include` and `#evaluate` are refused: a template
+//! in API Gateway has no other file to read, and running text as a template is left out on purpose.
 //!
 //! Values are JSON values; a map or list written into the text prints as Java prints it (`{a=1, b=2}`), as Velocity does. What the
 //! subset does not have is refused with a message naming it, never guessed.
 
 mod eval;
 mod expr;
+mod java;
+mod macros;
 mod methods;
 mod parse;
 
@@ -25,6 +29,16 @@ pub(crate) enum Node {
     Set(Ref, Expr),
     If(Vec<(Expr, Vec<Node>)>, Option<Vec<Node>>),
     Foreach(String, Expr, Vec<Node>),
+    /// `#break`: leaves the innermost `#foreach` (or a macro, or the template).
+    Break,
+    /// `#stop`: ends the template; what it wrote stays.
+    Stop,
+    /// `#define($name) ... #end`: a block, run where `$name` is written.
+    Define(String, Vec<Node>),
+    /// `#macro(name $a $b) ... #end`: its name, its parameters, its body.
+    Macro(String, Vec<String>, Vec<Node>),
+    /// `#name(args)`: a macro's call, and the text as written, which is what a name no macro has writes.
+    Call(String, Vec<Expr>, String),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -95,7 +109,9 @@ pub(crate) struct Env {
 pub(crate) fn render(text: &str, env: &mut Env) -> Result<String, Error> {
     let nodes = parse::parse(text)?;
     let mut out = String::new();
-    eval::Run::new(env).nodes(&nodes, &mut out)?;
+    let mut run = eval::Run::new(env);
+    run.register(&nodes);
+    run.nodes(&nodes, &mut out)?;
     Ok(out)
 }
 
@@ -138,6 +154,62 @@ mod tests {
         let t = "#set($sum = 0)#foreach($i in $input.path('$.items'))#set($sum = $sum + $i.v)$i.v#if($foreach.hasNext),#end#end=$sum|$util.escapeJavaScript('a\"b')|$util.base64Encode('hi')|#set($context.responseOverride.status = 418)";
         assert_eq!(render(t, &mut e).unwrap(), "1,2=3|a\\\"b|aGk=|");
         assert_eq!(e.vars["context"]["responseOverride"]["status"], 418);
+    }
+
+    #[test]
+    fn break_stop_define_and_macros_run_as_velocity_runs_them() {
+        let mut e = env("{}");
+        let run = |t: &str, e: &mut Env| render(t, e).unwrap();
+        assert_eq!(
+            run("#foreach($i in [1..5])#if($i == 3)#break#end$i#end", &mut e),
+            "12"
+        );
+        assert_eq!(
+            run(
+                "#foreach($i in [1..2])#foreach($j in [1..3])#if($j == 2)#break($foreach)#end$i$j #end#end",
+                &mut e
+            ),
+            "11 21 "
+        );
+        assert_eq!(run("a#stop b", &mut e), "a");
+        assert_eq!(
+            run(
+                "#foreach($i in [1..3])$i#if($i == 2)#stop#end#end after",
+                &mut e
+            ),
+            "12"
+        );
+        assert_eq!(
+            run(
+                "#define($greet)hi $who#end#set($who = 'pat')$greet, #set($who = 'sam')$greet",
+                &mut e
+            ),
+            "hi pat, hi sam"
+        );
+        assert_eq!(
+            run(
+                "#item('a' 1)#macro(item $k $v)\"$k\": $v#end, #item('b', 2)",
+                &mut e
+            ),
+            "\"a\": 1, \"b\": 2"
+        );
+        assert_eq!(
+            run("#nomacro(1) #ff0000 #(", &mut e),
+            "#nomacro(1) #ff0000 #("
+        );
+        assert!(
+            render("#macro(r)#r()#end#r()", &mut e)
+                .unwrap_err()
+                .0
+                .contains("deep")
+        );
+        assert_eq!(
+            run(
+                "#set($l = [3, 1])#set($m = {})#set($s = 'a b')$l.subList(0, 1) $l.lastIndexOf(1) $s.split(' ').size() $m.getOrDefault('x', 9)",
+                &mut e
+            ),
+            "[3] 1 2 9"
+        );
     }
 
     #[test]

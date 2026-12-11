@@ -650,3 +650,78 @@ def test_test_invoke_method_and_authorizer(client, names, cleanup, snapshot, ser
     denied = api.test_invoke_authorizer(restApiId=rid, authorizerId=auth, headers={"Authorization": "deny"})
     assert denied["clientStatus"] == 401, denied
     snapshot.match("denied", denied, drop=("log", "latency", "ResponseMetadata"))
+
+
+S3_FULL = "arn:aws:iam::aws:policy/AmazonS3FullAccess"
+
+
+def test_rest_api_reads_and_writes_s3_by_path(client, names, cleanup, snapshot, service_role, target, eventually):
+    # Written 2026-12-09, not yet recorded (the recorder's credentials had expired). An `AWS` integration by path, as AWS's
+    # tutorial "Create a REST API as an Amazon S3 proxy" builds it: GET and PUT on /files/{key} map to the bucket's object.
+    s3 = client("s3")
+    bucket = names("files").lower()
+    s3.create_bucket(Bucket=bucket)
+    cleanup(s3.delete_bucket, Bucket=bucket)
+    s3.put_object(Bucket=bucket, Key="hello.txt", Body=b"hello from s3", ContentType="text/plain")
+    cleanup(s3.delete_object, Bucket=bucket, Key="hello.txt")
+    cleanup(s3.delete_object, Bucket=bucket, Key="new.txt")
+    role = service_role("apigateway", S3_FULL)
+
+    api = client("apigateway")
+    rid = api.create_rest_api(name=names("api"))["id"]
+    cleanup(api.delete_rest_api, restApiId=rid)
+    root = api.get_resources(restApiId=rid)["items"][0]["id"]
+    files = api.create_resource(restApiId=rid, parentId=root, pathPart="files")["id"]
+    one = api.create_resource(restApiId=rid, parentId=files, pathPart="{key}")["id"]
+    for verb in ("GET", "PUT"):
+        at = dict(restApiId=rid, resourceId=one, httpMethod=verb)
+        api.put_method(**at, authorizationType="NONE", requestParameters={"method.request.path.key": True})
+        api.put_integration(**at, type="AWS", integrationHttpMethod=verb, credentials=role,
+                            uri=f"arn:aws:apigateway:{target.region}:s3:path/{bucket}/{{key}}",
+                            requestParameters={"integration.request.path.key": "method.request.path.key"})
+        api.put_method_response(**at, statusCode="200")
+        api.put_integration_response(**at, statusCode="200", selectionPattern="")
+    api.create_deployment(restApiId=rid, stageName="dev")
+
+    def answered():
+        r = call(target.execute_api_url(rid, "dev", "files/hello.txt"))
+        assert r["status"] == 200, r
+        return r
+
+    snapshot.match("get-an-object", eventually(answered, timeout=90))
+    put = call(target.execute_api_url(rid, "dev", "files/new.txt"), method="PUT", body=b"written through the API",
+               headers={"content-type": "text/plain"})
+    snapshot.match("put-an-object", put["status"])
+    snapshot.match("the-object-written", s3.get_object(Bucket=bucket, Key="new.txt")["Body"].read().decode())
+
+
+VTL = "".join([
+    '#macro(pair $k $v)"$k": $v#end#define($who)"$context.stage"#end',
+    '{#foreach($i in [1..9])#if($i > 3)#break#end#pair("n$i", $i), #end',
+    '"stage": $who, #set($csv = "b,a,,c,,")#set($words = $csv.split(","))"split": $words.size(), ',
+    '#set($list = ["x", "y", "x"])"last": $list.lastIndexOf("x"), "sub": "$list.subList(1, 3)", ',
+    '#set($m = {"k": 1})"default": $m.getOrDefault("z", 7), "hasOne": $m.containsValue(1), ',
+    '#set($fruit = "banana")"cmp": $fruit.compareTo("apple"), ',
+    '"keys": "#foreach($e in $m.entrySet())$e.getKey()#end"}#stop this is never written',
+])
+
+
+def test_mapping_templates_with_macros_break_stop_and_java_methods(client, names, cleanup, snapshot, target, eventually):
+    # Written 2026-12-09, not yet recorded (the recorder's credentials had expired).
+    api = client("apigateway")
+    rid = api.create_rest_api(name=names("api"))["id"]
+    cleanup(api.delete_rest_api, restApiId=rid)
+    root = api.get_resources(restApiId=rid)["items"][0]["id"]
+    at = dict(restApiId=rid, resourceId=root, httpMethod="GET")
+    api.put_method(**at, authorizationType="NONE")
+    api.put_integration(**at, type="MOCK", requestTemplates={"application/json": '{"statusCode": 200}'})
+    api.put_method_response(**at, statusCode="200")
+    api.put_integration_response(**at, statusCode="200", responseTemplates={"application/json": VTL})
+    api.create_deployment(restApiId=rid, stageName="dev")
+
+    def answered():
+        r = call(target.execute_api_url(rid, "dev", ""))
+        assert r["status"] == 200, r
+        return r
+
+    snapshot.match("rendered", eventually(answered, timeout=60))

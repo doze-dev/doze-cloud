@@ -81,7 +81,13 @@ pub(crate) fn skips_verification(integration: &Value) -> bool {
 
 /// The integration URI with `{name}` filled from the request's path variables and `integration.request.path` mappings, then the
 /// mapped querystring added.
-fn url_of(found: &Found, route: &Route, req: &Incoming, ctx: &Value, keep_query: bool) -> String {
+pub(crate) fn url_of(
+    found: &Found,
+    route: &Route,
+    req: &Incoming,
+    ctx: &Value,
+    keep_query: bool,
+) -> String {
     let vars = found
         .variables()
         .map_or(Value::Null, |m| Value::Object(m.clone()));
@@ -120,7 +126,7 @@ fn url_of(found: &Found, route: &Route, req: &Incoming, ctx: &Value, keep_query:
     url
 }
 
-fn mapped_headers(
+pub(crate) fn mapped_headers(
     route: &Route,
     req: &Incoming,
     ctx: &Value,

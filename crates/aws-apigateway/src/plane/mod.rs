@@ -11,6 +11,7 @@
 mod access;
 mod auth;
 mod aws;
+mod aws_path;
 mod client;
 mod cors;
 mod custom;

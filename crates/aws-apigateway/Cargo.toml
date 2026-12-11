@@ -29,6 +29,8 @@ serde = { version = "1", features = ["derive"] }
 # doze-aws binary already links it (jlens-core, through aws-asl); naming it here keeps the crate's own build the same.
 serde_json = { version = "1", features = ["preserve_order"] }
 bytes = "1"
+# The headers of a request handed to a REST service's router (`aws_path`); already linked by aws-wire.
+http = "1"
 # Selection patterns, `replaceAll` in templates and `pattern` in models; already linked by aws-schema.
 regex-lite = "0.1"
 # Ids are random; getrandom is already linked (request ids, KMS).

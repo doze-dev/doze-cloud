@@ -17,7 +17,7 @@ import { Field, RecentCalls, RuleHelp } from "../../../kit";
 import { HINT } from "../index-page";
 import { HTTP, useHttpDeployments, useHttpStages, useWrite } from "./api";
 import { HttpDeploymentDelete, HttpStageDelete } from "./part-deletes";
-import { ApiChips, Caption, Card, Mono, Rows, Said, useWhere } from "./parts";
+import { ApiChips, Caption, Card, Mono, Rows, Said, useWhere, Url } from "./parts";
 import { httpSections } from "./sections";
 import type { HttpApi, HttpDeployment, HttpStage } from "./types";
 import { httpStagesSentence, invokeUrls, stageNameProblem, when } from "./words";
@@ -110,7 +110,7 @@ export function HttpStages({ id, api, calls, selected }: { id: string; api: Http
       <Caption title="Stage details" />
       <Card title={chosen.stageName} action={<div className="flex flex-wrap gap-2">{!chosen.autoDeploy && <Button variant="outline" size="sm" className="bg-card" disabled={deploy.isPending} onClick={() => deploy.mutate({ ApiId: id, stageName: chosen.stageName } as never)} data-testid="deploy-stage"><UploadIcon /> Deploy</Button>}<Button variant="outline" size="sm" className="bg-card" onClick={() => setForm({ stage: chosen })} data-testid="edit-stage"><PencilIcon /> Edit</Button><Button variant="outline" size="sm" className="bg-card text-bad hover:text-bad" onClick={() => setDropStage(true)} data-testid="delete-stage"><Trash2Icon /> Delete</Button></div>} testId="stage-details">
         <Rows rows={[
-          { label: "Invoke URL", value: <Mono>{urls.aws}</Mono>, note: <>Also at <span className="font-mono break-all">{urls.local}</span></> },
+          { label: "Invoke URL", value: <Mono>{urls.aws}</Mono>, note: <>Also at <Url text={urls.local} /></> },
           { label: "Automatic deployment", value: chosen.autoDeploy ? "On" : "Off" },
           { label: "Deployment", value: chosen.deploymentId ? <><span className="font-mono">{chosen.deploymentId}</span>{dep?.createdDate ? <> {when(dep.createdDate)}{dep.autoDeployed ? ", automatic" : ""}</> : null}</> : "None yet" },
           { label: "Description", value: chosen.description || <span className="text-muted-foreground">–</span> },
@@ -118,7 +118,7 @@ export function HttpStages({ id, api, calls, selected }: { id: string; api: Http
         {failed && <div className="mt-4"><Alert tone="bad" title={`CreateDeployment was refused${failed.code ? `: ${failed.code}` : ""}`} testId="deploy-error">{failed.message}</Alert></div>}
         <div className="mt-6 grid gap-3">
           {websocket ? (
-            <RuleHelp>A client connects to the stage&apos;s address, with the stage name in the path (<span className="font-mono break-all">{urls.aws}</span>), and keeps the connection open. Each message it sends goes to the route its expression selects; <span className="font-mono">$connect</span> runs when it connects and <span className="font-mono">$disconnect</span> when it leaves. A backend answers through the <span className="font-mono">@connections</span> address of the stage.</RuleHelp>
+            <RuleHelp>A client connects to the stage&apos;s address, with the stage name in the path (<Url text={urls.aws} />), and keeps the connection open. Each message it sends goes to the route its expression selects; <span className="font-mono">$connect</span> runs when it connects and <span className="font-mono">$disconnect</span> when it leaves. A backend answers through the <span className="font-mono">@connections</span> address of the stage.</RuleHelp>
           ) : (
             <RuleHelp>The <span className="font-mono">$default</span> stage is served from the base of the URL, with no stage name in the path{all.some((s) => s.stageName !== "$default") ? <>; <span className="font-mono">{all.find((s) => s.stageName !== "$default")!.stageName}</span> answers under <span className="font-mono">/{all.find((s) => s.stageName !== "$default")!.stageName}</span></> : null}.</RuleHelp>
           )}

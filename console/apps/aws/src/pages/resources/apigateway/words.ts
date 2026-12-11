@@ -206,6 +206,19 @@ export function stageSentence(stage: Stage, deployments: readonly Deployment[]):
   return [`Stage ${stage.stageName} points at deployment ${now.id}, created ${when(now.createdDate)}${now.description ? ` with the description “${now.description}”` : ""}.`, before ? `The one before it, ${before.id} from ${when(before.createdDate)}, is kept in the deployment history.` : ""].filter(Boolean).join(" ");
 }
 
+/** An AWS service integration's URI, read: `arn:aws:apigateway:<region>:<service>:action/<Operation>` or `…:path/<path>` (S3's
+ * `path/<bucket>/<key>`). A subdomain before the service (`bucket.s3`) is kept out of the service. `null` for any other URI. */
+export type AwsTarget = { region: string; service: string; by: "action" | "path"; target: string };
+export function awsTarget(uri: string | undefined): AwsTarget | null {
+  const m = /^arn:aws[^:]*:apigateway:([^:]*):([^:]+):(action|path)\/(.*)$/.exec(uri ?? "");
+  if (!m || lambdaName(uri)) return null;
+  return { region: m[1]!, service: m[2]!.split(".").pop()!, by: m[3] as "action" | "path", target: m[4]! };
+}
+/** The `{name}`s of a path or URL, in order, each once (`{key+}` is `key`). */
+export const placeholders = (path: string): string[] => [...new Set([...path.matchAll(/\{([^}]+?)\+?\}/g)].map((x) => x[1]!))];
+/** `S3`, `SQS`, `DynamoDB`: a service prefix as people write it. */
+export const serviceWords = (s: string): string => ({ s3: "S3", sqs: "SQS", sns: "SNS", dynamodb: "DynamoDB", kinesis: "Kinesis", states: "Step Functions", events: "EventBridge", lambda: "Lambda" })[s] ?? s;
+
 /** The backend a method's integration calls, as the request path names it: a host, a function, `Mock`, an action. */
 export function backendName(i: Integration | undefined): string {
   if (!i) return "No integration";
@@ -213,8 +226,8 @@ export function backendName(i: Integration | undefined): string {
   const fn = lambdaName(i.uri);
   if (fn) return fn;
   if (i.type === "AWS" || i.type === "AWS_PROXY") {
-    const m = /^arn:aws:apigateway:[^:]*:([^:]+):(?:action|path)\/(.+)$/.exec(i.uri ?? "");
-    return m ? `${m[1]} ${m[2]}` : (i.uri ?? "AWS service");
+    const t = awsTarget(i.uri);
+    return t ? (t.by === "path" ? `${serviceWords(t.service)} /${t.target}` : `${serviceWords(t.service)} ${t.target}`) : (i.uri ?? "AWS service");
   }
   try { return new URL((i.uri ?? "").replace(/\{[^}]+\}/g, "x")).host; } catch { return i.uri ?? "HTTP endpoint"; }
 }
@@ -226,7 +239,8 @@ export function methodSentence(m: RestMethod, path: string, authorizer: string |
   const numbers = ["no", "one", "two", "three", "four", "five"];
   const q = queries.length === 0 ? "It accepts no query string" : `It accepts ${numbers[queries.length] ?? queries.length} query ${queries.length === 1 ? "string" : "strings"}, ${list(queries)}`;
   const i = m.methodIntegration;
-  const answers = !i ? "no backend is attached yet" : i.type === "MOCK" ? "API Gateway answers it itself" : lambdaName(i.uri) ? `the function ${backendName(i)} answers` : `the ${backendName(i)} backend answers`;
+  const aws = i && (i.type === "AWS" || i.type === "AWS_PROXY") ? awsTarget(i.uri) : null;
+  const answers = !i ? "no backend is attached yet" : i.type === "MOCK" ? "API Gateway answers it itself" : lambdaName(i.uri) ? `the function ${backendName(i)} answers` : aws ? `${serviceWords(aws.service)} answers ${aws.by === "path" ? `a ${i.httpMethod ?? "POST"} to /${aws.target}` : `with its ${aws.target} action`}` : `the ${backendName(i)} backend answers`;
   return `A ${m.httpMethod} to ${path} ${auth}${m.apiKeyRequired ? " and an API key" : " and no API key"}. ${q}, and ${answers}.`;
 }
 
