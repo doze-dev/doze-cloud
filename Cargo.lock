@@ -1430,7 +1430,6 @@ dependencies = [
  "anyhow",
  "heck",
  "indexmap",
- "proc-macro2",
  "regex-lite",
  "serde",
  "serde_json",
@@ -1651,7 +1650,6 @@ dependencies = [
 name = "doze-aws"
 version = "0.0.0"
 dependencies = [
- "anyhow",
  "aws-apigateway",
  "aws-auth",
  "aws-cloudformation",

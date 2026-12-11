@@ -56,7 +56,6 @@ rlimit = "0.11"
 doze-module = { workspace = true, optional = true }
 # Reading the bbolt files a Go doze-aws module left, to carry them over (module/godata).
 doze-bolt = { workspace = true, optional = true }
-anyhow = "1"
 clap = { version = "4", features = ["derive", "env", "string"] }
 # Already in the tree (clap uses it): the nearest name to a typo in --services or doze-aws.toml.
 strsim = "0.11"

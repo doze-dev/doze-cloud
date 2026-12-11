@@ -102,12 +102,12 @@ fn tables(a: Algo) -> &'static Tables {
     cell.get_or_init(|| {
         let (poly, _) = spec(a);
         let mut t = Box::new([[0u64; 256]; 8]);
-        for i in 0..256 {
+        for (i, slot) in t[0].iter_mut().enumerate() {
             let mut c = i as u64;
             for _ in 0..8 {
                 c = if c & 1 == 1 { (c >> 1) ^ poly } else { c >> 1 };
             }
-            t[0][i] = c;
+            *slot = c;
         }
         for k in 1..8 {
             for i in 0..256 {
