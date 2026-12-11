@@ -15,13 +15,13 @@ test("one chip a kind, the newest of it, with how many there are; a call that we
     call({ action: "ListQueues" }),
   ];
   const l = looks(calls);
-  expect(l.map((x) => x.word)).toEqual(["FUNCTION ERROR", "WOULD BE DENIED (soft)", "REFUSED", "NOT BUILT"]);
+  expect(l.map((x) => x.word)).toEqual(["Function error", "Would be denied (soft)", "Refused", "Not built"]);
   expect(l[2]?.count).toBe(2);
   expect(l[0]?.tone).toBe("bad");
 });
 
 test("a server error is a failure, not a refusal", () => {
-  expect(looks([call({ status: 500, outcome: "error" })])[0]?.word).toBe("FAILED");
+  expect(looks([call({ status: 500, outcome: "error" })])[0]?.word).toBe("Failed");
 });
 
 test("each chip carries the kind the wire is filtered by when it is pressed", () => {
@@ -31,5 +31,5 @@ test("each chip carries the kind the wire is filtered by when it is pressed", ()
 
 test("an asynchronous invocation dropped by a full queue needs a look, in the failure's hue", () => {
   const l = looks([call({ action: "Invoke", status: 202, summary: "accepted and dropped: the queue was full", dropped: true }), call({ action: "Invoke", status: 202 })]);
-  expect(l.map((x) => [x.word, x.kind, x.tone, x.count])).toEqual([["DROPPED", "dropped", "bad", 1]]);
+  expect(l.map((x) => [x.word, x.kind, x.tone, x.count])).toEqual([["Dropped", "dropped", "bad", 1]]);
 });

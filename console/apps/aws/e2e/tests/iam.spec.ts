@@ -1,5 +1,5 @@
 // What IAM did to a call, on Live, against real doze-aws processes: a call `--iam soft` let through that the caller's policies
-// refuse is OK with a "would be denied" marker; the same call under `--iam enforce` is DENIED. The caller is an IAM user made
+// refuse is OK with a "would be denied" marker; the same call under `--iam enforce` is Denied. The caller is an IAM user made
 // with the real AWS CLI and given no policy, so IAM refuses everything it asks.
 import { LISTEN_PORT } from "../global-setup";
 import { aws, start } from "../server";
@@ -28,7 +28,7 @@ test("a call soft IAM let through is OK, marked would be denied, and the drawer 
   const row = page.locator(`tr[data-row="${record.seq}"]`);
   await expect(row.locator('[data-slot="result"]')).toHaveAttribute("data-outcome", "ok");
   const marker = row.locator('[data-slot="would-be-denied"]');
-  await expect(marker).toContainText("would be denied");
+  await expect(marker).toContainText("Would be denied");
   await marker.hover();
   await expect(page.getByRole("tooltip")).toContainText("IAM is soft");
   await expect(page.getByRole("tooltip")).toContainText("--iam enforce");
@@ -42,7 +42,7 @@ test("a call soft IAM let through is OK, marked would be denied, and the drawer 
   await expect(page.getByTestId("call-sheet")).toHaveCount(0);
 });
 
-test("a call enforced IAM refused is DENIED, told apart from an error", async ({ page, browserName }) => {
+test("a call enforced IAM refused is Denied, told apart from an error", async ({ page, browserName }) => {
   // A doze-aws of this test's own, enforcing, on ports of its own per browser.
   const at = { firefox: 0, webkit: 2, chromium: 4 }[browserName] ?? 6;
   const server = await start(LISTEN_PORT + 20 + at, LISTEN_PORT + 21 + at, { args: ["--iam", "enforce"] });
@@ -59,11 +59,11 @@ test("a call enforced IAM refused is DENIED, told apart from an error", async ({
     const denied = rows(page).nth(1);
     await expect(denied.locator("td").nth(2)).toHaveText("ListQueues");
     await expect(denied.locator('[data-slot="result"]')).toHaveAttribute("data-outcome", "denied");
-    await expect(denied.locator('[data-slot="result"]')).toContainText("DENIED");
+    await expect(denied.locator('[data-slot="result"]')).toContainText("Denied");
     await expect(denied.locator('[data-slot="would-be-denied"]')).toHaveCount(0);
     const error = rows(page).first();
     await expect(error.locator('[data-slot="result"]')).toHaveAttribute("data-outcome", "error");
-    // Both are --bad; DENIED alone is outlined and carries a shield.
+    // Both are --bad; Denied alone is outlined and carries a shield.
     const look = (row: typeof error) => row.locator('[data-slot="result"] > span').first().evaluate((el) => getComputedStyle(el).borderTopWidth);
     expect(await look(denied)).toBe("1px");
     expect(await look(error)).toBe("0px");

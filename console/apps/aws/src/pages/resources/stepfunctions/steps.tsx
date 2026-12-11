@@ -101,7 +101,7 @@ export function StepDetails({ step, name, state, events, first }: { step?: Step;
         state?.Retry && state.Retry.length > 0 ? (
           <div className="overflow-auto rounded-[var(--radius-panel)] border" data-testid="step-retry">
             <table className="w-full border-collapse text-left text-[13px]">
-              <thead className="bg-well"><tr className="border-b text-[11.5px] font-medium tracking-[0.07em] text-muted-foreground uppercase"><th className="px-4 py-2.5 font-medium">Errors</th><th className="px-4 py-2.5 font-medium">Interval</th><th className="px-4 py-2.5 font-medium">Max attempts</th><th className="px-4 py-2.5 font-medium">Backoff rate</th></tr></thead>
+              <thead className="bg-well"><tr className="border-b text-[11.5px] font-medium text-muted-foreground"><th className="px-4 py-2.5 font-medium">Errors</th><th className="px-4 py-2.5 font-medium">Interval</th><th className="px-4 py-2.5 font-medium">Max attempts</th><th className="px-4 py-2.5 font-medium">Backoff rate</th></tr></thead>
               <tbody>{state.Retry.map((r, i) => <tr key={i} className="border-b last:border-b-0"><td className="px-4 py-2.5 font-mono">{(r.ErrorEquals ?? []).join(", ")}</td><td className="px-4 py-2.5">{r.IntervalSeconds ?? 1} s</td><td className="px-4 py-2.5">{r.MaxAttempts ?? 3}</td><td className="px-4 py-2.5">{r.BackoffRate ?? 2}</td></tr>)}</tbody>
             </table>
           </div>
@@ -175,12 +175,12 @@ export function EventsView({ events, startMs }: { events: HistoryEvent[]; startM
       <div className="overflow-auto rounded-[var(--radius-panel)] border" data-testid="history">
         <table className="w-full border-collapse text-left">
           <thead className="bg-well">
-            <tr className="border-b text-[11.5px] font-medium tracking-[0.07em] text-muted-foreground uppercase">
+            <tr className="border-b text-[11.5px] font-medium text-muted-foreground">
               <th className="w-10 py-2.5 pl-3" aria-label="Open" />
               <th className="w-16 py-2.5 pr-4 font-medium">ID</th>
               <th className="py-2.5 pr-4 font-medium">Type</th>
               <th className="py-2.5 pr-4 font-medium">
-                <button type="button" onClick={() => { setNewest(!newest); setPage(0); }} className="inline-flex items-center gap-1 rounded-sm font-medium uppercase hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none" aria-label={`Timestamp, sorted ${newest ? "newest" : "oldest"} first`} data-testid="history-sort">
+                <button type="button" onClick={() => { setNewest(!newest); setPage(0); }} className="inline-flex items-center gap-1 rounded-sm font-medium hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none" aria-label={`Timestamp, sorted ${newest ? "newest" : "oldest"} first`} data-testid="history-sort">
                   Timestamp {newest ? <ArrowDownIcon className="size-3.5" /> : <ArrowUpIcon className="size-3.5" />}
                 </button>
               </th>

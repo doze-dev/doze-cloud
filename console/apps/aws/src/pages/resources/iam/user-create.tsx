@@ -169,7 +169,7 @@ export function UserCreate() {
             <p className="mt-1 text-[13.5px] text-muted-foreground">{perms.groups.length > 0 ? "The user will be added to these user groups." : perms.policies.length > 0 ? "These policies will be attached to the user." : "The user has no permissions until you give it some."}</p>
             {(perms.groups.length > 0 || perms.policies.length > 0) && (
               <ul className="mt-3 divide-y rounded-lg border" data-testid="review-list">
-                <li className="bg-muted/50 px-4 py-2 text-[12px] font-medium tracking-[0.04em] text-muted-foreground uppercase">{perms.groups.length > 0 ? "User group" : "Policy"}</li>
+                <li className="bg-muted/50 px-4 py-2 text-[12px] font-medium text-muted-foreground">{perms.groups.length > 0 ? "User group" : "Policy"}</li>
                 {(perms.groups.length > 0 ? perms.groups : perms.policies.map((a) => a.split("/").pop() ?? a)).map((n) => <li key={n} className="px-4 py-2.5 font-mono text-[13px] text-bright">{n}</li>)}
               </ul>
             )}

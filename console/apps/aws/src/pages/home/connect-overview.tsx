@@ -49,7 +49,7 @@ function Shapes({ a }: { a: About }) {
       <div className="overflow-hidden rounded-[var(--radius-card)] border bg-card">
         <table className="w-full text-[13.5px]">
           <thead>
-            <tr className="bg-muted text-left text-[11.5px] tracking-wide text-muted-foreground uppercase">
+            <tr className="bg-muted text-left text-[11.5px] text-muted-foreground">
               <th className="w-72 px-4 py-3 font-medium">What</th>
               <th className="px-4 py-3 font-medium">URL</th>
             </tr>

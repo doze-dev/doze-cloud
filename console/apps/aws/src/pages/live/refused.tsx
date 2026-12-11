@@ -12,7 +12,7 @@ export function Refused({ call }: { call: CallRecord }) {
       <h3 className="flex items-center gap-2 text-[15px] font-semibold text-bright">
         <BanIcon aria-hidden className="size-4 text-refused" /> Why it was refused
       </h3>
-      <div className="mt-3 text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase">The rule that fired</div>
+      <div className="mt-3 text-[11.5px] font-medium text-muted-foreground">The rule that fired</div>
       {call.message ? (
         <p className="mt-1 border-l-2 border-refused pl-3 text-[13.5px]" data-testid="refused-message">
           {call.message}
@@ -26,7 +26,7 @@ export function Refused({ call }: { call: CallRecord }) {
         <span className="rounded-md border bg-muted px-2 py-0.5">HTTP {call.status}</span>
         {call.error_code && <span className="rounded-md border bg-muted px-2 py-0.5">{call.error_code}</span>}
       </div>
-      <div className="mt-4 text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase">What would pass</div>
+      <div className="mt-4 text-[11.5px] font-medium text-muted-foreground">What would pass</div>
       <p className="mt-1 text-[13.5px]" data-testid="refused-pass">
         {whatWouldPass(call)}
       </p>

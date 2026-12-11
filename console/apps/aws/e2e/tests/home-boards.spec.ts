@@ -28,7 +28,7 @@ test("home: what is awake by group, who is connected, what needs a look, and the
   // Needs a look: soft IAM, a call not built, a dead-letter queue, a subscription stored.
   const signals = page.getByTestId("needs-a-look");
   await expect(signals).toContainText("would be denied");
-  await expect(signals).toContainText("NOT BUILT");
+  await expect(signals).toContainText("Not built");
   await expect(signals).toContainText("SelectObjectContent");
   await expect(signals).toContainText("1 message in a dead-letter queue");
   await expect(signals).toContainText("Not active locally");

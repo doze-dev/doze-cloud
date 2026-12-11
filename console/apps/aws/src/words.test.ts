@@ -17,8 +17,8 @@ test("each auth mode says whether signatures are checked", () => {
 test("the four outcomes of the contract each have a word and a tone, and no two share a tone", () => {
   expect(Object.keys(OUTCOMES).sort()).toEqual(["denied", "error", "not-built", "ok"]);
   expect(new Set(Object.values(OUTCOMES).map((o) => o.tone)).size).toBe(4);
-  expect(OUTCOMES["not-built"].label).toBe("NOT BUILT");
-  expect(OUTCOMES.denied.label).toBe("DENIED");
+  expect(OUTCOMES["not-built"].label).toBe("Not built");
+  expect(OUTCOMES.denied.label).toBe("Denied");
 });
 
 test("why a call ended as it did, by what the contract says of each outcome", () => {

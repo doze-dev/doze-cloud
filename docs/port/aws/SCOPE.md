@@ -352,7 +352,7 @@ exports and deliveries. If weight forces a cut, make storage memory-only with pe
 | E14 | A15 | REST Update* operations, OpenAPI import subset, gateway responses, lite JWT authorizers, stage settings round trip | cmp |
 | E15 | A16 | Resource-type policy and switch, custom resources, dynamic references, IAM mapping, LanguageExtensions, `DefinitionUri`, Kinesis stream creation, SAM `S3`/`DynamoDB`/`Kinesis`/`CloudWatchLogs` events; do not port the doc/code mismatches | obs, cfg, sto, idn |
 | E16 | A17 | Regenerate `not-built.md` for the Rust edition from the four classes; reclassify OpenAPI import as deployment, not publishing; correct the SNS filter-scope statement | cmp, msg |
-| E17 | Open decisions | Console Scope board implements the four classes (disabled option with reason, Not active locally badge, NOT BUILT result) | all |
+| E17 | Open decisions | Console Scope board implements the four classes (disabled option with reason, Not active locally badge, Not built result) | all |
 
 Items needing an AWS recording before they are fixed (recorder keys pending): exact AWS-managed policy documents, IAM policy-size
 quotas, `AllowedPattern` regex dialect and error code, AccessDenied message texts, `PassRole` error text, whether KCL defaults to enhanced

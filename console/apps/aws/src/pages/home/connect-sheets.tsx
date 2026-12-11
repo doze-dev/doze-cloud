@@ -34,7 +34,7 @@ function Frame({ title, lede, testId, children, ...p }: Props & { title: string;
 function Pair({ label, children, copy }: { label: string; children: React.ReactNode; copy?: string }) {
   return (
     <div className="rounded-xl border bg-card px-4 py-3">
-      <div className="mb-1 flex items-center justify-between text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase">
+      <div className="mb-1 flex items-center justify-between text-[11.5px] font-medium text-muted-foreground">
         {label}
         {copy && <CopyButton text={copy} iconOnly variant="ghost" label={`Copy ${label}`} what="URL copied" />}
       </div>

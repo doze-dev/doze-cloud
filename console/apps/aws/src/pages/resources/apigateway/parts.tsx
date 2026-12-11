@@ -38,7 +38,7 @@ export function Heading({ title, children, id, className }: { title: string; chi
 export function Caption({ title, action, className }: { title: string; action?: React.ReactNode; className?: string }) {
   return (
     <div className={cn("mb-3 flex min-h-9 flex-wrap items-center justify-between gap-3", className)}>
-      <h2 className="text-[12px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{title}</h2>
+      <h2 className="text-[12px] font-medium text-muted-foreground">{title}</h2>
       {action}
     </div>
   );
@@ -50,7 +50,7 @@ export type Chip = { icon?: React.ReactNode; label: string; to: { kind: string; 
 export function ChipNav({ label, chips, current, testId = "section-chips" }: { label: string; chips: readonly Chip[]; current: string; testId?: string }) {
   return (
     <nav aria-label={`${label} sections`} className="mb-6 flex flex-wrap items-center gap-2.5" data-testid={testId}>
-      <span className="mr-1 text-[12px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{label}</span>
+      <span className="mr-1 text-[12px] font-medium text-muted-foreground">{label}</span>
       {chips.map((c) => {
         const on = c.id === current;
         const cls = cn("inline-flex h-9 items-center gap-2 rounded-full border px-4 text-[14px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", on ? "border-primary/30 bg-pick font-medium text-bright" : "bg-card text-foreground hover:bg-accent");

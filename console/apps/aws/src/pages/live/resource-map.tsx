@@ -190,7 +190,7 @@ export function ResourceMap({ heads, model, calls, selected, route, onPick }: Pr
         <div key={`${h}-panel`} aria-hidden className="absolute inset-y-0 rounded-xl border bg-muted/30" style={{ left: x(i) - 10, width: card + 20 }} data-testid="domain-panel" />
       ))}
       {heads?.map((h, i) => (
-        <span key={h} className="absolute top-2.5 text-[11.5px] font-semibold tracking-[0.08em] text-muted-foreground uppercase" style={{ left: x(i) }} data-testid="domain-head">
+        <span key={h} className="absolute top-2.5 text-[11.5px] font-semibold text-muted-foreground" style={{ left: x(i) }} data-testid="domain-head">
           {h}
         </span>
       ))}

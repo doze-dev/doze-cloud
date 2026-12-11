@@ -92,7 +92,7 @@ export function ProtocolTable({ open }: { open: (p: Protocol) => void }) {
     { names: "Email, Email-JSON", about: PROTOCOLS.find((x) => x.id === "email")!.about },
     ...PROTOCOLS.filter((x) => !x.active && !["email", "email-json"].includes(x.id)).map((x) => ({ names: x.label, about: x.about })),
   ];
-  const th = "px-4 py-3 text-left text-[12px] font-medium tracking-[0.06em] text-muted-foreground uppercase";
+  const th = "px-4 py-3 text-left text-[12px] font-medium text-muted-foreground";
   const td = "px-4 py-3.5 align-top text-[13.5px] leading-5";
   return (
     <section className="mt-12 grid gap-3" aria-label="What each protocol changes" data-testid="protocol-table">

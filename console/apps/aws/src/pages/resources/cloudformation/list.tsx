@@ -32,7 +32,7 @@ const COLUMNS: DataColumn<StackRow>[] = [
     accessorFn: (r) => r.name.toLowerCase(),
     cell: (c) => (
       <span className="grid justify-items-start gap-1 py-1">
-        {c.row.original.nested && <Badge variant="secondary" className="font-normal tracking-wide text-muted-foreground" data-testid="nested-marker">NESTED</Badge>}
+        {c.row.original.nested && <Badge variant="secondary" className="font-normal text-muted-foreground" data-testid="nested-marker">Nested</Badge>}
         <StackTo name={c.row.original.name} />
       </span>
     ),

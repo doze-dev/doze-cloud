@@ -22,7 +22,7 @@ export function NotBuilt({ call }: { call: CallRecord }) {
   const href = resourceHref(call);
   return (
     <section className="mt-5 rounded-xl border bg-card p-4" aria-label="What happened" data-testid="not-built">
-      <h3 className="text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase">What happened</h3>
+      <h3 className="text-[11.5px] font-medium text-muted-foreground">What happened</h3>
       <p className="mt-1.5 text-[13.5px]">
         {call.not_run ? (
           <>
@@ -49,7 +49,7 @@ export function NotBuilt({ call }: { call: CallRecord }) {
       </div>
       {instead && (
         <div className="mt-4" data-testid="not-built-instead">
-          <h3 className="text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase">What works instead</h3>
+          <h3 className="text-[11.5px] font-medium text-muted-foreground">What works instead</h3>
           <p className="mt-1.5 text-[13.5px]">{instead}</p>
           <div className="mt-3 flex flex-wrap gap-2" data-testid="not-built-actions">
             {href && (

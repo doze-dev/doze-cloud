@@ -16,7 +16,7 @@ const details = (r: GM) => (r.ns ? `${r.ns}${(r.d ?? []).map((x) => ` · ${x.Nam
 
 export function GraphedTable({ rows, onChange, onAlarm, math = true }: { rows: GM[]; onChange: (rows: GM[]) => void; onAlarm?: (r: GM) => void; math?: boolean }) {
   const patch = (id: string, p: Partial<GM>) => onChange(rows.map((r) => (r.id === id ? { ...r, ...p } : r)));
-  const head = "px-4 py-3 text-left text-[12px] font-medium tracking-[0.08em] text-muted-foreground uppercase";
+  const head = "px-4 py-3 text-left text-[12px] font-medium text-muted-foreground";
   return (
     <div className="grid gap-4" data-testid="graphed-metrics">
       <div className="flex flex-wrap items-center gap-3">

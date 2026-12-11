@@ -30,7 +30,7 @@ export function StatTile({ stat, className, style, dense = false }: { stat: Stat
   );
   return (
     <div className={cn("row-span-3 grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-subgrid gap-0 rounded-xl border bg-card px-5 py-4", dense && "px-4 py-3", className)} style={style} data-slot="stat">
-      <dt className="self-end text-[12px] font-medium tracking-[0.06em] text-muted-foreground uppercase">{stat.label}</dt>
+      <dt className="self-end text-[12px] font-medium text-muted-foreground">{stat.label}</dt>
       {stat.tip ? (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -99,7 +99,7 @@ export function Figures({ figures, className, "aria-label": label }: { figures: 
     <dl className={cn("flex flex-wrap gap-x-7 gap-y-3", className)} aria-label={label} data-slot="figures">
       {figures.map((f) => (
         <div key={f.label} className="min-w-0" data-testid={f.testId} title={f.tip}>
-          <dt className="text-[11.5px] font-medium tracking-[0.06em] whitespace-nowrap text-muted-foreground uppercase">{f.label}</dt>
+          <dt className="text-[11.5px] font-medium whitespace-nowrap text-muted-foreground">{f.label}</dt>
           <dd className="mt-0.5 text-[17px] leading-6 font-medium text-bright tabular-nums" style={{ minWidth: `${f.ch ?? 4}ch` }} data-slot="figure-value">
             {f.value}
           </dd>

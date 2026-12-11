@@ -85,7 +85,7 @@ export function EventList({ events, group, wrap, withStream = false, empty, zone
           <col />
         </colgroup>
         <thead className="sticky top-0 z-[1] bg-well">
-          <tr className="border-b text-[11.5px] font-medium tracking-[0.07em] text-muted-foreground uppercase">
+          <tr className="border-b text-[11.5px] font-medium text-muted-foreground">
             <th className="py-2.5 pl-3" aria-label="Open" />
             <th className="py-2.5 pr-4 font-medium">Timestamp</th>
             {withStream && <th className="py-2.5 pr-4 font-medium">Log stream</th>}

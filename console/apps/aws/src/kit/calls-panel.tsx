@@ -26,7 +26,7 @@ export function CallsPanel({ requests, note, refusal, title = "The call this wil
   return (
     <aside className="min-w-0 rounded-[var(--radius-card)] border bg-card p-5" aria-label={title} data-slot="call-panel" data-refused={refusal ? "" : undefined} data-testid={testId}>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-[12px] font-medium tracking-[0.08em] text-muted-foreground uppercase"><BracesIcon aria-hidden className="size-3.5" /> {title}</h2>
+        <h2 className="flex items-center gap-2 text-[12px] font-medium text-muted-foreground"><BracesIcon aria-hidden className="size-3.5" /> {title}</h2>
         {settling && done && <span className="text-[11.5px] text-muted-foreground" data-testid={`${testId}-settling`}>Updating…</span>}
       </div>
       <div className="mt-3 grid gap-3" aria-live="polite">
@@ -41,7 +41,7 @@ export function CallsPanel({ requests, note, refusal, title = "The call this wil
       {missing.length > 0 && <p className="mt-2 text-[12.5px] text-warn" data-testid={`${testId}-missing`}>{missingWords([...new Set(missing)])}</p>}
       {refusal && (
         <div className="mt-3 rounded-[var(--radius-field)] border border-bad/30 bg-bad/5 px-4 py-3 text-[13px]" data-testid={`${testId}-came-back`}>
-          <p className="text-[12px] font-medium tracking-[0.06em] text-muted-foreground uppercase">What came back</p>
+          <p className="text-[12px] font-medium text-muted-foreground">What came back</p>
           <p className="mt-1 font-mono text-[12.5px] font-medium text-bad">{refusal.code}</p>
           <p className="mt-0.5 text-foreground">{refusal.message}</p>
         </div>

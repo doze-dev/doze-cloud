@@ -135,7 +135,7 @@ export function CallPanel({ request, refusal, note, title, className, showServic
   return (
     <aside className={cn("min-w-0 rounded-[var(--radius-card)] border bg-card p-5", className)} aria-label={heading} data-slot="call-panel" data-refused={refusal ? "" : undefined} data-testid={testId}>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-[12px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
+        <h2 className="flex items-center gap-2 text-[12px] font-medium text-muted-foreground">
           <BracesIcon aria-hidden className="size-3.5" /> {heading}
         </h2>
         {preview.settling && p && <span className="text-[11.5px] text-muted-foreground" data-testid={`${testId}-settling`}>Updating…</span>}
@@ -164,7 +164,7 @@ export function CallPanel({ request, refusal, note, title, className, showServic
       )}
       {refusal && (
         <div className="mt-3 rounded-[var(--radius-field)] border border-bad/30 bg-bad/5 px-4 py-3 text-[13px]" data-testid={`${testId}-came-back`}>
-          <p className="text-[12px] font-medium tracking-[0.06em] text-muted-foreground uppercase">What came back</p>
+          <p className="text-[12px] font-medium text-muted-foreground">What came back</p>
           <p className="mt-1 font-mono text-[12.5px] font-medium text-bad">{refusal.code}</p>
           <p className="mt-0.5 text-foreground">{refusal.message}</p>
         </div>

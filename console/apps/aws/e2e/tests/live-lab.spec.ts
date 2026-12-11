@@ -94,7 +94,7 @@ test("a slow rule serves the call after its wait and the row says its time inclu
     await expect(waited).toBeVisible();
     await expect(waited).toContainText("+400");
     await expect(waited).toHaveAttribute("title", /includes \+400 ms/);
-    const none = page.locator('[data-slot="result"]', { hasText: "NO ANSWER" });
+    const none = page.locator('[data-slot="result"]', { hasText: "No answer" });
     await expect(none.first()).toBeVisible();
     await expect(none.first().locator('[data-slot="lab-tag"]')).toHaveAttribute("data-effect", "dropped");
     await page.locator("table").last().screenshot({ path: process.env.DOZE_AWS_LAB_SHOTS ? `${process.env.DOZE_AWS_LAB_SHOTS}/live-lab-slow-drop.png` : undefined });

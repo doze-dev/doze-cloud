@@ -7,7 +7,7 @@ import type { ServiceRow } from "../../api/types/ServiceRow";
 function Snippet({ label, code, what, testId }: { label: string; code: string; what: string; testId: string }) {
   return (
     <div>
-      <div className="mb-1.5 text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase">{label}</div>
+      <div className="mb-1.5 text-[11.5px] font-medium text-muted-foreground">{label}</div>
       <div className="flex items-center gap-3 rounded-xl border bg-well px-4 py-3">
         <code className="min-w-0 flex-1 font-mono text-[13px] break-all text-foreground" data-testid={testId}>
           {code}

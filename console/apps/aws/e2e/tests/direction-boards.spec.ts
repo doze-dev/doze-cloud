@@ -104,7 +104,7 @@ test("Scope: what doze-cloud cannot do is said in a form, on the resource, on th
   // 3. On the wire: a call to what is not built, with its words.
   await go(page, "/live?outcome=not-built", "Live");
   const row = page.locator("tr[data-row]", { hasText: "SelectObjectContent" }).first();
-  await expect(row).toContainText("NOT BUILT");
+  await expect(row).toContainText("Not built");
   await row.getByTestId("open-call").click();
   await expect(page.getByTestId("call-summary")).toContainText("doze-cloud does not do this yet: the operation is not built.");
   await expect(page.getByTestId("not-built")).toContainText("SelectObjectContent is not built in doze-cloud");
@@ -114,11 +114,11 @@ test("Scope: what doze-cloud cannot do is said in a form, on the resource, on th
   await expect(page.getByTestId("not-built-copy")).toBeVisible();
   await page.keyboard.press("Escape");
   await go(page, "/live", "Live");
-  await expect(page.locator('[data-testid="look"][data-word="NOT ACTIVE LOCALLY"]').filter({ hasText: "1 subscription stored" })).toHaveCount(1);
-  await expect(page.locator('[data-testid="look"][data-word="NOT BUILT"]')).toContainText("SelectObjectContent");
+  await expect(page.locator('[data-testid="look"][data-word="Not active locally"]').filter({ hasText: "1 subscription stored" })).toHaveCount(1);
+  await expect(page.locator('[data-testid="look"][data-word="Not built"]')).toContainText("SelectObjectContent");
   // 4. Where it surfaces on its own: the count in Needs a look on Home.
   await go(page, "/", "Home");
-  await expect(page.getByTestId("needs-a-look")).toContainText("NOT BUILT");
+  await expect(page.getByTestId("needs-a-look")).toContainText("Not built");
   await expect(page.getByTestId("needs-a-look")).toContainText("Not active locally");
   await expect(page.getByTestId("needs-a-look")).toContainText("1 subscription stored");
 });

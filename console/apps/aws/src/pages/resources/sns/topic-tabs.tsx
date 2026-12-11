@@ -87,7 +87,7 @@ export function LoggingTab({ t, edit }: TabProps) {
       <Block title="Delivery status logging" lede="Delivery results written to CloudWatch Logs, per protocol. Read from the topic's SuccessFeedbackRoleArn, SuccessFeedbackSampleRate and FailureFeedbackRoleArn attributes." actions={<EditButton onClick={edit} />}>
         <div className="overflow-x-auto rounded-[var(--radius-card)] border bg-card">
           <table className="w-full min-w-[40rem] border-collapse" aria-label="Delivery status logging">
-            <thead className="bg-muted/50"><tr>{["Protocol", "Success sample rate", "IAM roles"].map((h) => <th key={h} className="px-4 py-3 text-left text-[12px] font-medium tracking-[0.06em] text-muted-foreground uppercase">{h}</th>)}</tr></thead>
+            <thead className="bg-muted/50"><tr>{["Protocol", "Success sample rate", "IAM roles"].map((h) => <th key={h} className="px-4 py-3 text-left text-[12px] font-medium text-muted-foreground">{h}</th>)}</tr></thead>
             <tbody className="divide-y">
               {rows.map((r) => (
                 <tr key={r.protocol} data-row>
@@ -148,7 +148,7 @@ export function ArchiveTab({ t, edit }: TabProps) {
           <dt className="text-muted-foreground">Status</dt><dd className={a.active ? "text-link" : "text-muted-foreground"} data-testid="field-Status"><span className="inline-flex items-center gap-2"><span aria-hidden className="size-2 rounded-full bg-current" />{a.active ? "active" : "inactive"}</span></dd>
           {a.days !== null && (<><dt className="text-muted-foreground">Message retention period</dt><dd className="text-bright" data-testid="field-retention">{daysWords(a.days)}</dd></>)}
         </dl>
-        {t.archive && (<div className="grid gap-1.5"><span className="text-[12px] font-medium tracking-[0.08em] text-muted-foreground uppercase">JSON preview</span><CodeBlock text={oneLine(t.archive)} max="max-h-40" testId="archive-json" /></div>)}
+        {t.archive && (<div className="grid gap-1.5"><span className="text-[12px] font-medium text-muted-foreground">JSON preview</span><CodeBlock text={oneLine(t.archive)} max="max-h-40" testId="archive-json" /></div>)}
       </Block>
       <LocalStatus state="stored" reason="The status shows inactive when the archive policy is an empty JSON object. Nothing is archived and nothing can be replayed locally." />
     </div>

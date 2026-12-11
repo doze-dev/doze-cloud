@@ -51,7 +51,7 @@ export function PassDialog({ open, onOpenChange, rows, what, edit }: { open: boo
           </DialogHeader>
           {merged && (
             <div className="rounded-lg bg-muted/60 p-3" data-testid="pass-adds">
-              <div className="mb-1.5 text-[11.5px] font-medium tracking-wide text-muted-foreground uppercase">What it adds to {edit?.name}</div>
+              <div className="mb-1.5 text-[11.5px] font-medium text-muted-foreground">What it adds to {edit?.name}</div>
               {merged.added.length === 0 ? <p className="text-[13px]">Nothing: the policy already covers it, or IAM refused it with an explicit deny.</p> : merged.added.map((l) => <div key={l} className="font-mono text-[12.5px] break-all">+ {l}</div>)}
             </div>
           )}

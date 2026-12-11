@@ -125,7 +125,7 @@ export function OverlaysPage() {
                     <dd className="text-bright tabular-nums">{shown.calls.toLocaleString("en-US")}</dd>
                   </dl>
                   <div className="grid gap-1.5">
-                    <span className="text-[12px] font-medium tracking-[0.06em] text-muted-foreground uppercase">ARN</span>
+                    <span className="text-[12px] font-medium text-muted-foreground">ARN</span>
                     <CodeValue value={LONG} label="ARN" />
                   </div>
                 </div>

@@ -78,12 +78,12 @@ export function CodeTab({ d, f, go }: { d: ResourceDetail; f: Fn; go: (to: Go) =
           <>
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
               <div className="min-w-0">
-                <p className="mb-2 text-[12px] font-medium tracking-[0.08em] text-muted-foreground uppercase" data-testid="code-file">{current}</p>
+                <p className="mb-2 text-[12px] font-medium text-muted-foreground" data-testid="code-file">{current}</p>
                 <CodeEditor value={text(current)} onChange={(v) => setEdits({ ...edits, [current]: v })} family={family} label={`Source of ${current}`} />
               </div>
               <div className="grid content-start gap-6">
                 <div>
-                  <h3 className="mb-2 text-[12px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Explorer</h3>
+                  <h3 className="mb-2 text-[12px] font-medium text-muted-foreground">Explorer</h3>
                   <ul className="grid gap-0.5 text-[13.5px]" data-testid="code-explorer">
                     <li className="flex items-center gap-2 py-1 text-bright"><FolderIcon aria-hidden className="size-4 text-muted-foreground" />{d.name}</li>
                     {files.map((x) => {
@@ -102,7 +102,7 @@ export function CodeTab({ d, f, go }: { d: ResourceDetail; f: Fn; go: (to: Go) =
                 </div>
                 {envs.length > 0 && (
                 <div>
-                  <h3 className="mb-2 text-[12px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Environment variables</h3>
+                  <h3 className="mb-2 text-[12px] font-medium text-muted-foreground">Environment variables</h3>
                   <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] [&>div:last-child>*]:border-b-0" data-testid="code-env">
                       {envs.map(([k, v]) => (
                         <div key={k} className="contents">

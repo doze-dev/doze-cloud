@@ -20,7 +20,7 @@ export function Modes({ mode }: { mode: string }) {
           <div key={m.mode} role="listitem" className={cn("rounded-xl border px-5 py-4", m.mode === mode ? "border-primary bg-accent/40 ring-2 ring-primary/15" : "bg-card")} data-testid={`mode-${m.mode}`} aria-current={m.mode === mode ? "true" : undefined}>
             <div className="flex items-center justify-between">
               <span className="font-semibold text-bright">{m.title}</span>
-              {m.mode === mode && <span className="rounded-md bg-primary px-1.5 text-[11px] font-semibold tracking-[0.05em] text-primary-foreground uppercase">This run</span>}
+              {m.mode === mode && <span className="rounded-md bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">This run</span>}
             </div>
             <p className="mt-1.5 text-[13px] leading-5 text-foreground">{m.words}</p>
           </div>

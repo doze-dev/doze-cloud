@@ -23,7 +23,7 @@ export function PolicyEditor({ value, onChange, kind = "identity", label = "Poli
       )}
       {check.statements.length > 0 && (
         <section aria-label="Statements" data-testid={`${testId}-statements`}>
-          <h3 className="mb-2 text-[13px] font-medium tracking-[0.04em] text-muted-foreground uppercase">What it says</h3>
+          <h3 className="mb-2 text-[13px] font-medium text-muted-foreground">What it says</h3>
           <ol className="grid gap-2">
             {check.statements.map((s) => (
               <li key={s.index} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg border bg-well px-3.5 py-2.5 text-[13.5px]" data-testid={`${testId}-statement`}>

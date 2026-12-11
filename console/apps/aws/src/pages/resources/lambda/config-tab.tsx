@@ -192,7 +192,7 @@ function Env({ d, f, go }: { d: ResourceDetail; f: Fn; go: (to: Go) => void }) {
       ) : (
         <>
           <table className="w-full text-[13.5px]" data-testid="env-table">
-            <thead><tr className="text-left text-[12px] tracking-[0.06em] text-muted-foreground uppercase"><th className="rounded-l-lg bg-well px-4 py-2.5 font-medium">Key</th><th className="rounded-r-lg bg-well px-4 py-2.5 font-medium">Value</th></tr></thead>
+            <thead><tr className="text-left text-[12px] text-muted-foreground"><th className="rounded-l-lg bg-well px-4 py-2.5 font-medium">Key</th><th className="rounded-r-lg bg-well px-4 py-2.5 font-medium">Value</th></tr></thead>
             <tbody>{entries.map(([k, v]) => <tr key={k} className="border-b last:border-b-0"><td className="px-4 py-3 font-mono text-[13px] font-medium text-bright" data-testid="env-key">{k}</td><td className="px-4 py-3 font-mono text-[13px] break-all" data-testid="env-value">{v}</td></tr>)}</tbody>
           </table>
         </>

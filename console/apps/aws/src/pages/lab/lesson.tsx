@@ -6,7 +6,7 @@ function Settings({ settings, side }: { settings: { name: string; default: strin
   if (settings.length === 0) return null;
   return (
     <div>
-      <h4 className="text-[12px] font-medium tracking-[0.06em] text-muted-foreground uppercase">{side}</h4>
+      <h4 className="text-[12px] font-medium text-muted-foreground">{side}</h4>
       <dl className="mt-1.5 grid gap-2">
         {settings.map((s) => (
           <div key={`${s.whose}-${s.name}`} className="grid gap-0.5">

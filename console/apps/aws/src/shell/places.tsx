@@ -17,7 +17,7 @@ function Group({ label, places, testId }: { label: string; places: Place[]; test
   if (places.length === 0) return null;
   return (
     <SidebarGroup className="pt-2 group-data-[collapsible=icon]:hidden" data-testid={testId}>
-      <SidebarGroupLabel className="text-[11px] tracking-[0.1em] uppercase">{label}</SidebarGroupLabel>
+      <SidebarGroupLabel className="text-[11px]">{label}</SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu className="gap-0.5">
           {places.map((p) => (

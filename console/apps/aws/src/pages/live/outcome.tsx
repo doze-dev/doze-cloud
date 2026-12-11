@@ -15,14 +15,14 @@ const TONE: Record<OutcomeTone, { ink: string; icon: LucideIcon; word?: string }
   muted: { ink: "text-muted-foreground", icon: CircleDashedIcon },
 };
 
-/** A request the service refuses (an answer under 500 that is not IAM's): AWS itself would refuse it, so it is REFUSED, in the
+/** A request the service refuses (an answer under 500 that is not IAM's): AWS itself would refuse it, so it is Refused, in the
  * refused hue; the same answer from a service that failed (5xx) stays ERROR. */
 export const isRefused = (c: Pick<CallRecord, "outcome" | "status">) => c.outcome === "error" && c.status > 0 && c.status < 500;
 
 type ResultCall = Pick<CallRecord, "outcome" | "status" | "error_code" | "would_be_denied"> & Partial<Pick<CallRecord, "action" | "answer_bytes" | "function_error" | "summary" | "dropped" | "lab" | "allowed_by" | "held" | "not_run">>;
 
 /** How a call ended, on one line: an icon and the status for a success; for anything else the contract's word in capitals
- * (ERROR, DENIED, NOT BUILT), the status and the error code. The word and the icon carry the meaning; the colour repeats it.
+ * (Error, Denied, Not built), the status and the error code. The word and the icon carry the meaning; the colour repeats it.
  * A call `--iam soft` let through that it would refuse carries a small marker, explained on hover and focus. */
 export function Result({ call, className }: { call: ResultCall; className?: string }) {
   const o = OUTCOMES[call.outcome];
@@ -30,7 +30,7 @@ export function Result({ call, className }: { call: ResultCall; className?: stri
   // Soft IAM let it through: the word is what real AWS would have said, the status is what happened.
   const soft = call.would_be_denied && call.outcome === "ok";
   const t: { ink: string; icon: LucideIcon; word?: string } = refused ? { ink: "text-refused", icon: CircleXIcon } : TONE[o.tone];
-  const word = refused ? "REFUSED" : o.label;
+  const word = refused ? "Refused" : o.label;
   // The invocation answered 200 and the function failed: the call worked, the function did not.
   const failed = call.outcome === "ok" && !soft && call.function_error ? call.function_error : null;
   // An asynchronous invocation answered 202, as AWS answers it, and its event was dropped: the function's queue was full.
@@ -43,8 +43,8 @@ export function Result({ call, className }: { call: ResultCall; className?: stri
         <WouldBeDenied status={call.status} />
       ) : failed ? (
         <>
-          <span className="shrink-0 text-[11.5px] font-bold tracking-[0.05em] text-bad" data-testid="function-error">
-            FUNCTION ERROR
+          <span className="shrink-0 text-[11.5px] font-bold text-bad" data-testid="function-error">
+            Function error
           </span>
           <span className="min-w-0 truncate font-mono text-[12px]" title={`${failed}: the invocation answered ${call.status}`}>
             {failed}
@@ -52,8 +52,8 @@ export function Result({ call, className }: { call: ResultCall; className?: stri
         </>
       ) : dropped ? (
         <>
-          <span className="shrink-0 text-[11.5px] font-bold tracking-[0.05em] text-bad" data-testid="dropped" title={`Accepted (${call.status}) and dropped: the function's queue of waiting events was full. It is counted in the function's AsyncEventsDropped (AWS/Lambda).`}>
-            DROPPED
+          <span className="shrink-0 text-[11.5px] font-bold text-bad" data-testid="dropped" title={`Accepted (${call.status}) and dropped: the function's queue of waiting events was full. It is counted in the function's AsyncEventsDropped (AWS/Lambda).`}>
+            Dropped
           </span>
           <span className="shrink-0 font-mono text-[12px] tabular-nums">{call.status}</span>
         </>
@@ -64,7 +64,7 @@ export function Result({ call, className }: { call: ResultCall; className?: stri
         </span>
       ) : (
         <>
-          <span className={cn("shrink-0 text-[11.5px] font-bold tracking-[0.05em]", t.ink, t.word)}>{call.status === 0 ? "NO ANSWER" : word}</span>
+          <span className={cn("shrink-0 text-[11.5px] font-bold", t.ink, t.word)}>{call.status === 0 ? "No answer" : word}</span>
           {call.status !== 0 && <span className="shrink-0 font-mono text-[12px] tabular-nums">{call.status}</span>}
           {call.not_run === true ? (
             <Marker words={NOT_RUN} testId="not-run-badge" className="text-muted-foreground" />
@@ -115,9 +115,9 @@ function WouldBeDenied({ status }: { status: number }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span tabIndex={0} className="inline-flex shrink-0 items-center gap-1.5 rounded-sm text-[11.5px] font-bold tracking-[0.05em] text-warn uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring" data-slot="would-be-denied" data-status={status} aria-label={`${WOULD_BE_DENIED.short}. ${WOULD_BE_DENIED.sentence}`}>
-          would be denied
-          <span className="font-sans font-normal tracking-normal text-muted-foreground normal-case">soft</span>
+        <span tabIndex={0} className="inline-flex shrink-0 items-center gap-1.5 rounded-sm text-[11.5px] font-bold text-warn outline-none focus-visible:ring-2 focus-visible:ring-ring" data-slot="would-be-denied" data-status={status} aria-label={`${WOULD_BE_DENIED.short}. ${WOULD_BE_DENIED.sentence}`}>
+          Would be denied
+          <span className="font-sans font-normal text-muted-foreground">soft</span>
         </span>
       </TooltipTrigger>
       <TooltipContent className="max-w-[280px]">{WOULD_BE_DENIED.sentence}</TooltipContent>
