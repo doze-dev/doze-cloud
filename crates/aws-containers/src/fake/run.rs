@@ -30,15 +30,18 @@ struct Life {
 pub(super) struct Boxed {
     pub(super) create: Value,
     image: Option<FakeImage>,
+    /// Its number, for an address on its network.
+    n: u64,
     life: Mutex<Life>,
     changed: Notify,
 }
 
 impl Boxed {
-    pub(super) fn new(create: Value, image: FakeImage) -> Self {
+    pub(super) fn new(create: Value, image: FakeImage, n: u64) -> Self {
         Self {
             create,
             image: Some(image),
+            n,
             life: Mutex::new(Life::default()),
             changed: Notify::new(),
         }
@@ -53,6 +56,7 @@ impl Boxed {
         Self {
             create,
             image: None,
+            n: 0,
             life: Mutex::new(life),
             changed: Notify::new(),
         }
@@ -275,11 +279,21 @@ pub(super) async fn container(
             Response::new(Fed(rx).boxed())
         }
         (Method::GET, ["json"]) => {
-            let life = c.life();
-            let state = json!({"Running": life.running, "ExitCode": life.exit.unwrap_or(0)});
+            let (running, exit) = {
+                let life = c.life();
+                (life.running, life.exit)
+            };
+            let mut state = json!({"Running": running, "ExitCode": exit.unwrap_or(0)});
+            if running
+                && let Some(h) = super::more::health(&c.create).await
+                && let Some(o) = state.as_object_mut()
+            {
+                o.insert("Health".into(), json!({"Status": h}));
+            }
+            let net = super::more::network_settings(&c.create, c.n);
             reply(
                 StatusCode::OK,
-                json!({"Id": id, "State": state, "Config": {"Labels": c.create.get("Labels")}}),
+                json!({"Id": id, "State": state, "Config": {"Labels": c.create.get("Labels")}, "NetworkSettings": net}),
             )
         }
         _ => missing("route"),

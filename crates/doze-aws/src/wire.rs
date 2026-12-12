@@ -70,17 +70,7 @@ pub(crate) fn gateway(
     recorder: Option<Arc<aws_console::Recorder>>,
 ) -> (Gateway, Resumable, Arc<crate::data::Data>, Apis) {
     let on = On::new(on);
-    let ext: Arc<dyn std::any::Any + Send + Sync> = peers.clone();
-    let data = cfg.data_dir();
-    let ctx = |name: &str| {
-        Arc::new(Ctx {
-            dir: data.join(name),
-            idle: Duration::from_secs(cfg.count("idle-secs")),
-            tasks: tasks.clone(),
-            clock: Arc::new(SystemClock),
-            ext: Some(Arc::clone(&ext)),
-        })
-    };
+    let ctx = contexts(cfg, tasks, peers);
     // Every service's lazy actors are made on `tasks`: the console's Lab reads which run, and tells one to rest, through the bus.
     peers.set_rests(tasks.rests());
     let hook = data_hook(cfg, &mut gw);
@@ -121,7 +111,8 @@ pub(crate) fn gateway(
         ("stepfunctions", states.clone()),
         ("cloudformation", Arc::new(cloudformation)),
     ];
-    services.extend(containerised(&ctx));
+    let (containers, ecs) = containerised(&ctx, cfg);
+    services.extend(containers);
     // The data engine sees every service, served or not: what one keeps on disk is the person's whatever `--services` says today.
     let mut kept = catalogued(&services);
     let mut gateway = Gateway::new(gw);
@@ -133,7 +124,7 @@ pub(crate) fn gateway(
     }
     let (gateway, shared) = paired(gateway, (&on, cfg), peers, &dynamodb, &ctx);
     kept.extend(catalogued(&shared));
-    let data = Arc::new(crate::data::Data::new(data.clone(), kept));
+    let data = Arc::new(crate::data::Data::new(cfg.data_dir(), kept));
     hook.set(Arc::clone(&data));
     let resumable = Resumable {
         cloudwatch: on.keep("cloudwatch", &cloudwatch),
@@ -144,8 +135,28 @@ pub(crate) fn gateway(
         lambda: on.keep("lambda", &lambda),
         states: on.keep("stepfunctions", &states),
         logs: on.keep("logs", &logs),
+        ecs: on.keep("ecs", &ecs),
     };
     (gateway, resumable, data, on.apis.into_inner())
+}
+
+/// Each service's context: its directory under the data directory, the idle time, the task set, the clock and the bus.
+fn contexts(cfg: &Config, tasks: &Tasks, peers: &Arc<Peers>) -> impl Fn(&str) -> Arc<Ctx> {
+    let ext: Arc<dyn std::any::Any + Send + Sync> = peers.clone();
+    let (data, idle, tasks) = (
+        cfg.data_dir(),
+        Duration::from_secs(cfg.count("idle-secs")),
+        tasks.clone(),
+    );
+    move |name: &str| {
+        Arc::new(Ctx {
+            dir: data.join(name),
+            idle,
+            tasks: tasks.clone(),
+            clock: Arc::new(SystemClock),
+            ext: Some(Arc::clone(&ext)),
+        })
+    }
 }
 
 /// The services that share a signing name with another, which the bus cannot key by it.

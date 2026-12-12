@@ -8,14 +8,22 @@ use doze_runtime::Ctx;
 
 use crate::config::Config;
 
-/// The services that run containers or keep their images: ECR and ECS.
+/// Services by the name the gateway knows them by.
+type Containerised = [(&'static str, Arc<dyn Service>); 2];
+
+/// The services that run containers or keep their images: ECR and ECS (ECS hands its engine the images pushed to ECR), and ECS
+/// again, to be woken after a start.
 pub(super) fn containerised(
     ctx: &impl Fn(&str) -> Arc<Ctx>,
-) -> [(&'static str, Arc<dyn Service>); 2] {
-    [
-        ("ecr", Arc::new(aws_ecr::Ecr::new(ctx("ecr")))),
-        ("ecs", Arc::new(aws_ecs::Ecs::new(ctx("ecs")))),
-    ]
+    cfg: &Config,
+) -> (Containerised, Arc<aws_ecs::Ecs>) {
+    let ecr = Arc::new(aws_ecr::Ecr::new(ctx("ecr")));
+    let ecs = Arc::new(aws_ecs::Ecs::new(ctx("ecs"), containers_settings(cfg)));
+    ecs.set_images(ecr.clone());
+    (
+        [("ecr", ecr), ("ecs", ecs.clone() as Arc<dyn Service>)],
+        ecs,
+    )
 }
 
 /// Where container-image functions find their engine (nothing is contacted until one runs), and their containers' labels: the

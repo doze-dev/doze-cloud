@@ -1,0 +1,83 @@
+//! What the runner reports, applied to the task's record; the events a change makes; the stop of every task at a restart; and
+//! `ExecuteCommand`, which is refused with what to do instead.
+
+use aws_wire::ApiError;
+use serde_json::Value;
+
+use crate::core::{Core, Effect};
+use crate::req::{Req, invalid};
+use crate::taskmodel::{Change, task_arn};
+
+impl Core {
+    /// Applies a change the runner reported (a task forgotten already is left alone).
+    pub(crate) fn update(&mut self, region: &str, key: &str, change: Change) {
+        let now = self.now_ms();
+        let Some(t) = self.tasks.get_mut(key) else {
+            return;
+        };
+        if t.is_stopped() {
+            return;
+        }
+        if t.apply(change, now) {
+            let detail = Self::task_view(region, t, false);
+            let resource = task_arn(region, &t.account, &t.cluster, &t.id);
+            self.effects.push(Effect::Event {
+                region: region.to_owned(),
+                account: t.account.clone(),
+                key_id: t.access_key.clone(),
+                resource,
+                detail,
+            });
+        }
+        self.forget_stopped();
+    }
+
+    /// At a start of doze-cloud: every task that was not stopped is, as its containers went with the server that ran them.
+    pub(crate) fn stop_all_at_start(&mut self) -> usize {
+        let now = self.now_ms();
+        let keys: Vec<String> = self
+            .tasks
+            .iter()
+            .filter(|(_, t)| !t.is_stopped())
+            .map(|(k, _)| k.to_owned())
+            .collect();
+        for k in &keys {
+            if let Some(t) = self.tasks.get_mut(k) {
+                t.apply(
+                    Change::Stopped {
+                        code: "TerminationNotice".into(),
+                        reason: "doze-cloud stopped, and its task containers with it".into(),
+                    },
+                    now,
+                );
+            }
+        }
+        self.forget_stopped();
+        keys.len()
+    }
+
+    /// `ExecuteCommand`: there is no Session Manager agent in a task here, so it is refused, saying how to get a shell instead.
+    pub(crate) fn execute_command(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+        self.cluster(r)?;
+        let task = r.s("task");
+        let id = task.rsplit('/').next().unwrap_or(task);
+        let cluster = Self::cluster_name(r);
+        let runtime = self
+            .tasks
+            .get(&crate::taskmodel::task_key(r.account(), &cluster, id))
+            .and_then(|t| {
+                let want = r.opt("container");
+                t.containers
+                    .iter()
+                    .find(|c| want.is_none_or(|w| c.name == w))
+                    .and_then(|c| c.runtime_id.clone())
+            });
+        let how = runtime.map_or_else(
+            || "docker exec -it <the container's runtimeId, from DescribeTasks> sh".to_owned(),
+            |id| format!("docker exec -it {id} sh"),
+        );
+        Err(invalid(format!(
+            "ExecuteCommand needs the Session Manager agent, which doze-cloud's tasks do not run. The task's containers are on your container engine: {how}"
+        )))
+    }
+}

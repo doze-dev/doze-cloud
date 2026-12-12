@@ -144,6 +144,8 @@ impl Core {
         let c = self.cluster_mut(r, "cluster")?;
         c.status = "INACTIVE".into();
         let c = c.clone();
+        self.effects
+            .push(crate::core::Effect::ClusterGone(c.name.clone()));
         Ok(json!({"cluster": self.cluster_view(r.region(), &c, r)}))
     }
 
@@ -187,16 +189,43 @@ impl Core {
         Ok(json!({"cluster": self.cluster_view(r.region(), &c, r)}))
     }
 
-    /// Running tasks, pending tasks and active services of a cluster.
-    #[allow(clippy::unused_self)] // WHY: tasks and services are counted here once they are built.
-    pub(crate) fn counts(&self, _c: &Cluster) -> (usize, usize, usize) {
-        (0, 0, 0)
+    /// Running tasks, pending tasks and active services of a cluster (services are counted once they are built).
+    pub(crate) fn counts(&self, c: &Cluster) -> (usize, usize, usize) {
+        let prefix = format!("{}/{}/", c.account, c.name);
+        let (mut running, mut pending) = (0, 0);
+        for (_, t) in self.tasks.with_prefix(&prefix) {
+            match t.last_status.as_str() {
+                "RUNNING" => running += 1,
+                "STOPPED" => {}
+                _ => pending += 1,
+            }
+        }
+        (running, pending, 0)
+    }
+
+    /// The cluster a request names in `cluster` (`default` when it names none).
+    pub(crate) fn cluster_name(r: &Req<'_>) -> String {
+        r.opt("cluster")
+            .map_or_else(|| "default".to_owned(), name_of)
+    }
+
+    /// The active cluster a request names.
+    pub(crate) fn cluster(&self, r: &Req<'_>) -> Result<&Cluster, ApiError> {
+        self.clusters
+            .get(&cluster_key(r.account(), &Self::cluster_name(r)))
+            .filter(|c| c.status == "ACTIVE")
+            .ok_or_else(no_cluster)
     }
 }
 
 /// `CreateCluster`'s operation index, whose answer carries the tags it was given.
 fn create_op() -> u32 {
     aws_model_ecs::Operation::CreateCluster as u32
+}
+
+/// A service's name from a name or its ARN (`.../service/<cluster>/<name>`).
+pub(crate) fn name_of_service(text: &str) -> String {
+    text.rsplit('/').next().unwrap_or(text).to_owned()
 }
 
 /// A cluster's name from a name or its ARN.

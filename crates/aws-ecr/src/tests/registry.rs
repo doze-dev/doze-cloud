@@ -1,8 +1,8 @@
 //! The registry as a client drives it: login, push, pull, tags, immutable tags, refusals, and the records ECR keeps of each.
 
-use serde_json::json;
+use serde_json::{Value, json};
 
-use super::{ACCOUNT, World};
+use super::{ACCOUNT, HOST, World};
 
 #[tokio::test]
 async fn no_login_is_challenged_and_a_bad_or_old_token_refused() {
@@ -389,4 +389,58 @@ async fn a_deleted_image_is_gone_from_the_registry() {
         )
         .await;
     assert_eq!(blob.status, 405);
+}
+
+#[tokio::test]
+async fn an_image_is_written_as_an_archive_an_engine_loads() {
+    use aws_containers::Images;
+    let w = World::new();
+    w.create("team/app").await;
+    let auth = w.login().await;
+    let (got, digest) = w.push(&auth, "team/app", "v1", "one").await;
+    assert_eq!(got.status, 201);
+    let out = w.dir.path().join("app.tar");
+    let name = format!("{HOST}/{ACCOUNT}/us-east-1/team/app:v1");
+    assert!(w.ecr.owns(&name));
+    assert!(!w.ecr.owns("alpine:3"));
+    let loaded = w.ecr.archive(&name, "linux/arm64", &out).await.unwrap();
+    assert_eq!(loaded.as_deref(), Some(name.as_str()));
+    let files = crate::export::untar(&std::fs::read(&out).unwrap());
+    let get = |n: &str| {
+        files
+            .iter()
+            .find(|(f, _)| f == n)
+            .map(|(_, b)| b.clone())
+            .unwrap_or_else(|| panic!("{n}"))
+    };
+    let docker: Value = serde_json::from_slice(&get("manifest.json")).unwrap();
+    assert_eq!(docker[0]["RepoTags"], json!([name]));
+    let index: Value = serde_json::from_slice(&get("index.json")).unwrap();
+    assert_eq!(index["manifests"][0]["digest"], digest.as_str());
+    assert_eq!(
+        index["manifests"][0]["annotations"]["io.containerd.image.name"],
+        name.as_str()
+    );
+    let config_path = docker[0]["Config"].as_str().unwrap();
+    let config: Value = serde_json::from_slice(&get(config_path)).unwrap();
+    assert_eq!(config["seed"], "one");
+    assert_eq!(
+        get(docker[0]["Layers"][0].as_str().unwrap()),
+        b"layer of one"
+    );
+    get("oci-layout");
+    get(&format!(
+        "blobs/sha256/{}",
+        digest.trim_start_matches("sha256:")
+    ));
+    let missing = w
+        .ecr
+        .archive(
+            &format!("{HOST}/{ACCOUNT}/us-east-1/team/app:v9"),
+            "linux/arm64",
+            &out,
+        )
+        .await
+        .unwrap();
+    assert_eq!(missing, None);
 }
