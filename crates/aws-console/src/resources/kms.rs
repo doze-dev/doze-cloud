@@ -183,6 +183,7 @@ const ALIASES: Kind = Kind {
             link: &[LinkTo {
                 service: "kms",
                 kind: "keys",
+                after: "",
                 when: None,
             }],
             ..field("Key", "KeyMetadata.KeyId", Mono)

@@ -37,6 +37,7 @@ pub(super) const ARCHIVES: Kind = Kind {
             link: &[LinkTo {
                 service: "eventbridge",
                 kind: "buses",
+                after: "",
                 when: None,
             }],
             ..field("Source bus", "EventSourceArn", Tail)

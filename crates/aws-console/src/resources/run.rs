@@ -123,13 +123,12 @@ pub async fn page(
     if let Value::Object(m) = &mut body {
         m.extend(applied.iter().map(|(k, v)| (k.clone(), v.clone())));
     }
-    let answer = bus
-        .call(
-            kind.list.step.service.unwrap_or(d.target),
-            kind.list.step.op,
-            &body,
-        )
-        .await?;
+    let (target, op) = (
+        kind.list.step.service.unwrap_or(d.target),
+        kind.list.step.op,
+    );
+    let answer =
+        (bus.call(target, op, &body).await).or_else(|e| super::ops::calm(kind, op, &e).ok_or(e))?;
     let items = items_of(&answer, kind.list.items, kind.list.item_as);
     let next = (!kind.list.token_out.is_empty())
         .then(|| path::text(&answer, kind.list.token_out))
@@ -369,7 +368,10 @@ fn link(to: &[LinkTo], out: &Value, value: &str) -> Option<ResourceLink> {
     Some(ResourceLink {
         service: to.service.to_owned(),
         kind: to.kind.to_owned(),
-        name: path::tail(value),
+        name: match value.split_once(to.after) {
+            Some((_, rest)) if !to.after.is_empty() => rest.to_owned(),
+            _ => path::tail(value),
+        },
     })
 }
 

@@ -107,6 +107,7 @@ pub(super) static SQS: Descriptor = Descriptor {
                 link: &[LinkTo {
                     service: "sqs",
                     kind: "queues",
+                    after: "",
                     when: None,
                 }],
                 ..field(
@@ -155,6 +156,7 @@ pub(super) static SQS: Descriptor = Descriptor {
                 link: &[LinkTo {
                     service: "kms",
                     kind: "keys",
+                    after: "",
                     when: None,
                 }],
                 ..field("KMS key", "Attributes.KmsMasterKeyId", Mono)

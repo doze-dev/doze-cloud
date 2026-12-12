@@ -111,6 +111,22 @@ aws ecs describe-services --cluster orders --services api
 - Load balancers, service registries, Service Connect settings, the deployment circuit breaker, blue/green and external
   deployment controllers, placement and capacity provider strategies are kept as given and answered back; nothing acts on them.
 
+## In the console
+
+Resources, Compute and flow, ECS has four lists:
+
+- **Clusters**, each with its counts and the services and tasks in it. A cluster can be made and deleted here.
+- **Services**, a cluster at a time (the `default` cluster until another is picked; one no one made lists none). A service's
+  page has its deployments, its tasks and its events, and links to its cluster and task definition. Services are made with the
+  AWS CLI or a deploy tool; the console deletes one (with `force`).
+- **Tasks**, a cluster at a time, running or stopped. A task's page has its containers (status, image, health, exit code, reason,
+  address) and a **Logs** tab: each container's events from CloudWatch Logs, where its `awslogs` options send them, read again
+  every 3 seconds while the task runs. A container with another log driver, or no stream prefix, says why there is nothing to
+  read. The console stops a task.
+- **Task definitions**, active or deregistered, each with its containers as registered. The console deregisters one.
+
+Clusters, services, tasks and task definitions are tagged on their pages.
+
 ## Stored only
 
 Accepted with 200, kept and not acted on (the answer carries `X-Doze-Held`): account settings, capacity providers, attributes,

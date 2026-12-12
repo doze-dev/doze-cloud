@@ -137,7 +137,7 @@ impl Step {
     }
 }
 
-/// How a value is shown. The server writes `Flag` and `Tail` out; the page formats the rest.
+/// How a value is shown. The server writes `Flag`, `Tail` and `After` out; the page formats the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
     Text,
@@ -152,6 +152,9 @@ pub enum Format {
     Json,
     /// The name in a URL or ARN.
     Tail,
+    /// What follows the marker in the value (`:task-definition/` of a task definition's ARN is `web:3`, which the tail would
+    /// cut to `3`); the value as it is without the marker.
+    After(&'static str),
     /// A list of pairs (`[{"Name":"QueueName","Value":"orders"}]`, `[{"Key":..,"Value":..}]`) or an object of texts, written
     /// `QueueName=orders, env=dev`; a list of texts (`["v1","latest"]`) as `v1, latest`.
     Pairs,
@@ -192,11 +195,14 @@ pub struct Field {
     pub retires: bool,
 }
 
-/// A link from a value to a resource of the console: the name is the value's tail.
+/// A link from a value to a resource of the console: the name is the value's tail, or what follows `after`.
 #[derive(Debug)]
 pub struct LinkTo {
     pub service: &'static str,
     pub kind: &'static str,
+    /// When set, the name is what follows this in the value (`:task-definition/` gives `web:3`, `:service/` gives
+    /// `orders/web`, both of which the tail would cut); empty for the tail.
+    pub after: &'static str,
     /// Only when the value at the path equals the text (an SNS endpoint is a queue when the protocol is `sqs`).
     pub when: Option<(&'static str, &'static str)>,
 }

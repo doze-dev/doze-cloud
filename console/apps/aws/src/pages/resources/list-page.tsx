@@ -16,6 +16,7 @@ import { useCatalogue, useResourceList } from "../../api/resources";
 import type { ResourceList } from "../../api/types/ResourceList";
 import type { ResourceRow } from "../../api/types/ResourceRow";
 import { CreateDialog } from "./create-dialog";
+import { ListParams } from "./list-params";
 import { HINT } from "./index-page";
 import { columnLeast, columnSizes, iconOf, sortKey } from "./model";
 import { ResourceTo, Value } from "./value";
@@ -87,8 +88,8 @@ function SetAsideSwitch({ what, count, all, set }: { what: string; count: number
 
 /** A kind of resource, listed by the service's own list operation (one page at a time; the next on request), with a search over
  * what is shown, sortable columns, and Create when the descriptor has a form. */
-export function ResourceListPage({ service, kind, all = false }: { service: string; kind: string; all?: boolean }) {
-  const list = useResourceList(service, kind, all);
+export function ResourceListPage({ service, kind, all = false, params = {} }: { service: string; kind: string; all?: boolean; params?: Record<string, string> }) {
+  const list = useResourceList(service, kind, all, params);
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
@@ -129,6 +130,7 @@ export function ResourceListPage({ service, kind, all = false }: { service: stri
         }
       />
       <KindTabs service={service} kind={kind} />
+      {first && <ListParams specs={first.params} pick={(key, value) => void navigate({ to: "/resources/$service/$second", params: { service, second: kind }, search: { ...(all ? { all: "yes" as const } : {}), ...Object.fromEntries(Object.entries({ ...params, [key]: value }).map(([k, v]) => [`p.${k}`, v])) }, replace: true })} />}
       {list.isError && !first ? (
         <ErrorBlock what={`The ${title.toLowerCase()} could not be listed`} error={list.error} hint={HINT} onRetry={refresh} retrying={list.isFetching} testId="list-error" />
       ) : !first ? (

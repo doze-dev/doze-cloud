@@ -65,7 +65,7 @@ pub async fn call(
 }
 
 /// The answer a refusal stands for, when the kind says that refusal is only "there is nothing" ([`Kind::calm`]).
-fn calm(kind: &Kind, operation: &str, e: &ApiError) -> Option<Value> {
+pub(super) fn calm(kind: &Kind, operation: &str, e: &ApiError) -> Option<Value> {
     let c = kind
         .calm
         .iter()

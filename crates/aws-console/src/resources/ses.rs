@@ -89,6 +89,7 @@ const IDENTITIES: Kind = Kind {
             link: &[LinkTo {
                 service: "ses",
                 kind: "configuration-sets",
+                after: "",
                 when: None,
             }],
             ..field("Default configuration set", "ConfigurationSetName", Mono)

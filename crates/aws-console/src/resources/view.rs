@@ -19,13 +19,13 @@ use crate::ring::Recorder;
 /// The most calls of the Live record a detail page shows.
 pub const MOST_CALLS: usize = 20;
 
-/// How the page shows a format (the server has already written out `Flag` and `Tail`).
+/// How the page shows a format (the server has already written out `Flag`, `Tail` and `After`).
 #[must_use]
 pub const fn format(f: Format) -> crate::model::ValueFormat {
     use crate::model::ValueFormat as V;
     match f {
         Format::Text | Format::Flag(..) | Format::Named(_) => V::Text,
-        Format::Mono | Format::Tail | Format::Pairs => V::Mono,
+        Format::Mono | Format::Tail | Format::After(_) | Format::Pairs => V::Mono,
         Format::Number => V::Number,
         Format::Bytes => V::Bytes,
         Format::Time => V::Time,
@@ -180,12 +180,10 @@ async fn count(bus: &Bus, d: &Descriptor, kind: &Kind, k: &mut KindCount) {
     k.more = token.is_some();
     k.names.truncate(MOST_COUNTED);
     k.count = u32::try_from(k.names.len()).ok();
-    if d.service == "eventbridge" && kind.id == "rules" {
-        // The list is a bus at a time (the default bus without a choice): the count is every bus's, or the card says "0 rules"
-        // beside a rule on another bus.
-        let more = rules_on_other_buses(bus, d, kind).await;
-        k.count = k.count.map(|n| n.saturating_add(more));
-    }
+    // A list that is one choice at a time (an EventBridge bus, an ECS cluster; the `default` one without a choice): the count
+    // is every choice's, or the card says "0 rules" beside a rule on another bus.
+    let more = on_other_choices(bus, d, kind).await;
+    k.count = k.count.map(|n| n.saturating_add(more));
     if kind.fields.is_empty() {
         // Nothing to open (a metric): the palette is not given them.
         k.names.clear();
@@ -193,29 +191,39 @@ async fn count(bus: &Bus, d: &Descriptor, kind: &Kind, k: &mut KindCount) {
     k.others = set_aside(kind, others);
 }
 
-/// How many rules the buses other than the default one hold (each bus's pages read as a list of its own).
-async fn rules_on_other_buses(bus: &Bus, d: &Descriptor, kind: &Kind) -> u32 {
-    let Ok(buses) = bus
-        .call(
-            d.target,
-            "ListEventBuses",
-            &serde_json::json!({"Limit": 100}),
-        )
-        .await
+/// How many rows the choices other than `default` hold, for a kind listed one choice of a listed selector at a time (each
+/// choice's pages read as a list of its own); 0 for any other kind.
+async fn on_other_choices(bus: &Bus, d: &Descriptor, kind: &Kind) -> u32 {
+    let Some((step, items, item_as, value, member)) =
+        kind.params
+            .iter()
+            .find_map(|p| match (&p.options, &p.apply) {
+                (
+                    params::Options::Listed {
+                        step,
+                        items,
+                        item_as,
+                        value,
+                    },
+                    params::Apply::Member(member),
+                ) => Some((step, *items, *item_as, *value, *member)),
+                _ => None,
+            })
     else {
         return 0;
     };
+    let (out, form) = (serde_json::Value::Null, Map::new());
+    let Ok(answer) = run::call(d, step, &run::Fill::bare(bus, &out, &form)).await else {
+        return 0;
+    };
     let mut total = 0;
-    for name in buses
-        .get("EventBuses")
-        .and_then(serde_json::Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|b| b.get("Name").and_then(serde_json::Value::as_str))
-        .filter(|n| *n != "default")
+    for name in run::items_of(&answer, items, item_as)
+        .iter()
+        .filter_map(|i| value.read(i))
+        .filter(|n| n != "default")
     {
         let mut applied = Map::new();
-        applied.insert("EventBusName".to_owned(), name.into());
+        applied.insert(member.to_owned(), name.into());
         let mut token: Option<String> = None;
         for _ in 0..PAGES_COUNTED {
             let Ok((items, next)) = run::page(bus, d, kind, token.as_deref(), &applied).await

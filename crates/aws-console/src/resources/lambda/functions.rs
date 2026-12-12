@@ -75,6 +75,7 @@ pub(super) const FUNCTIONS: Kind = Kind {
             link: &[LinkTo {
                 service: "iam",
                 kind: "roles",
+                after: "",
                 when: None,
             }],
             ..field("Execution role", "Configuration.Role", Mono)

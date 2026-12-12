@@ -51,6 +51,7 @@ mod cloudwatch;
 mod dynamodb;
 mod dynamodb_ops;
 mod ecr;
+mod ecs;
 mod eventbridge;
 mod eventbridge_blockers;
 mod iam;
@@ -140,7 +141,9 @@ pub struct Kind {
 /// A refusal that is an answer: the service says, with `code` and a message holding `says`, that there is nothing (CloudFormation
 /// refuses `ListImports` of an export nobody imports, and `DescribeStacks` of a stack that is gone). A page that asks only to
 /// know reads `answer` (the empty list it would otherwise build from the refusal) as a 200, and the browser logs no failed load.
-/// Only the kind's own operations ([`Kind::ops`]) can be calm, and only for this refusal: any other is passed on as it is.
+/// Only the kind's own operations ([`Kind::ops`]) and its list call can be calm (ECS lists the services of a cluster that is not
+/// there as `ClusterNotFoundException`: the `default` cluster, before anything made it), and only for this refusal: any other is
+/// passed on as it is.
 #[derive(Debug, Clone, Copy)]
 pub struct Calm {
     pub op: &'static str,

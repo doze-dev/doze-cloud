@@ -1066,3 +1066,17 @@ desired count). Before is the `aws-ecs-run` entry above.
 | after use, once idle | 12,352 KB | 12,160 KB |
 
 Nothing runs at start: services are reconciled after a start only when a marker says a task once ran here.
+
+## ECS console pages (2026-12-12, branch `aws-ecs-ui`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws`, after (on `aws-ecs-svc`: ECS's descriptor, the console's list selectors and the task Logs tab; the
+bundle is embedded compressed). Before is the `aws-ecs-svc` entry above.
+
+| | before | after |
+|---|---|---|
+| file | 13,193,888 B | 13,211,200 B (+17,312 B, +0.1%) |
+| packages | 243 | 243 |
+| idle resident, median of 3 | 8,608 KB | 8,608 KB (samples 8,672, 8,592, 8,608) |
+| after use, once idle | 12,160 KB | 12,672 KB |
+
+The descriptor is static data; nothing is built at start.

@@ -14,6 +14,7 @@ import { HeldSection } from "./held-section";
 import { HINT } from "./index-page";
 import { ResourceListPage } from "./list-page";
 import { resolve } from "./model";
+import { paramValues } from "./search";
 import { type OwnProps, ownOf, serviceOf } from "./deep/registry";
 import "./deep/pages";
 
@@ -108,7 +109,7 @@ export function SecondPage() {
   if (r.name === null)
     return (
       <>
-        <ResourceListPage key={`${service}/${r.kind}`} service={service} kind={r.kind} all={all === "yes"} />
+        <ResourceListPage key={`${service}/${r.kind}`} service={service} kind={r.kind} all={all === "yes"} params={paramValues(more)} />
         {held}
       </>
     );

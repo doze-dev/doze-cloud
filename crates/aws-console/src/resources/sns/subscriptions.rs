@@ -12,11 +12,13 @@ const ENDPOINT: &[LinkTo] = &[
     LinkTo {
         service: "sqs",
         kind: "queues",
+        after: "",
         when: Some(("Attributes.Protocol", "sqs")),
     },
     LinkTo {
         service: "lambda",
         kind: "functions",
+        after: "",
         when: Some(("Attributes.Protocol", "lambda")),
     },
 ];
@@ -71,6 +73,7 @@ pub(super) const SUBSCRIPTIONS: Kind = Kind {
             link: &[LinkTo {
                 service: "sns",
                 kind: "topics",
+                after: "",
                 when: None,
             }],
             ..field("Topic", "Attributes.TopicArn", Tail)
