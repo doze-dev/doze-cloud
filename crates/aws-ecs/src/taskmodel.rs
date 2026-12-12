@@ -216,8 +216,14 @@ pub(crate) fn ctr_view(region: &str, t: &Task, task_arn: &str, c: &Ctr) -> Value
         .map(|(cp, hp, proto)| json!({"bindIP": "127.0.0.1", "containerPort": cp, "hostPort": hp, "protocol": proto}))
         .collect();
     out.insert("networkBindings".into(), Value::Array(bindings));
-    let nics: Vec<Value> = c
+    // A running container with no address of its own shares another's namespace (`awsvpc`): ECS gives each container of
+    // the task the task's address. Under `bridge` every running container has its own.
+    let shared = t.containers.iter().find_map(|o| o.address.as_ref());
+    let address = c
         .address
+        .as_ref()
+        .or_else(|| (c.last_status == "RUNNING").then_some(shared).flatten());
+    let nics: Vec<Value> = address
         .iter()
         .map(|a| json!({"privateIpv4Address": a}))
         .collect();
