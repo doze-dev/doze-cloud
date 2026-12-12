@@ -26,6 +26,7 @@ fn settings(socket: &std::path::Path) -> Settings {
         socket: socket.display().to_string(),
         instance: "local".into(),
         scope: "abc123".into(),
+        ..Settings::default()
     }
 }
 
@@ -61,6 +62,7 @@ async fn a_socket_that_is_not_there_is_said_with_how_to_get_an_engine() {
     let env = |_: &str| None;
     let e = find_engine(&Lookup {
         configured: &gone.display().to_string(),
+        handed: "",
         env: &env,
     })
     .await
@@ -203,4 +205,127 @@ async fn a_network_takes_containers_under_their_aliases() {
     e.network_remove(&net).await.unwrap();
     assert!(fake.network(&net).is_none());
     e.remove(&id).await.unwrap();
+}
+
+fn handed(socket: &std::path::Path) -> crate::Handed {
+    crate::Handed {
+        socket: socket.display().to_string(),
+        owner: "aws/aws.shop".into(),
+        host_name: "aws.shop.doze".into(),
+    }
+}
+
+#[tokio::test]
+async fn inside_doze_the_handed_engine_is_used_and_its_owner_labels_the_containers() {
+    let dir = tempfile::tempdir().unwrap();
+    let fake = FakeEngine::start(dir.path()).unwrap();
+    let c = Containers::new(Settings {
+        instance: "aws".into(),
+        scope: "abc123".into(),
+        handed: Some(handed(fake.socket())),
+        ..Settings::default()
+    });
+    assert!(c.uses_handed());
+    let status = c.status();
+    assert_eq!(status["handed"], true);
+    assert_eq!(status["socket"], fake.socket().display().to_string());
+    let e = c.engine().await.unwrap();
+    assert_eq!(e.about().socket, fake.socket());
+    assert_eq!(
+        c.owner(),
+        "aws/aws.shop",
+        "doze's owner, not aws/<instance>"
+    );
+    assert_eq!(c.labels()[OWNER_LABEL], "aws/aws.shop");
+    assert_eq!(c.labels()[SCOPE_LABEL], "abc123");
+    // A sweep finds an earlier run's container by doze's owner, and leaves one labelled the standalone way.
+    let mut earlier = c.owner_labels();
+    earlier.insert(crate::RUN_LABEL.to_owned(), "1-1".to_owned());
+    let left_by_crash = fake.add_stopped(&earlier);
+    let old_style = fake.add_stopped(&BTreeMap::from([
+        (OWNER_LABEL.to_owned(), "aws/aws".to_owned()),
+        (SCOPE_LABEL.to_owned(), "abc123".to_owned()),
+    ]));
+    assert_eq!(c.sweep(e.as_ref()).await.unwrap(), 1);
+    assert!(!fake.containers().contains_key(&left_by_crash));
+    assert!(fake.containers().contains_key(&old_style));
+    // The name does not resolve here, so containers reach the gateway by the engine's name for this machine.
+    assert_eq!(c.gateway_by_name(e.about()).await, None);
+}
+
+#[tokio::test]
+async fn a_socket_the_user_named_wins_over_the_handed_engine() {
+    let dir = tempfile::tempdir().unwrap();
+    let (u, d) = (dir.path().join("users"), dir.path().join("dozes"));
+    std::fs::create_dir_all(&u).unwrap();
+    std::fs::create_dir_all(&d).unwrap();
+    let users = FakeEngine::start(&u).unwrap();
+    let dozes = FakeEngine::start(&d).unwrap();
+    let c = Containers::new(Settings {
+        socket: users.socket().display().to_string(),
+        instance: "aws".into(),
+        handed: Some(handed(dozes.socket())),
+        advertised: "http://aws.shop.doze:4566".into(),
+        ..Settings::default()
+    });
+    assert!(!c.uses_handed());
+    assert_eq!(c.status()["handed"], false);
+    let e = c.engine().await.unwrap();
+    assert_eq!(e.about().socket, users.socket());
+    assert!(
+        dozes.requests().is_empty(),
+        "doze's engine is not contacted"
+    );
+    assert_eq!(
+        c.owner(),
+        "aws/aws.shop",
+        "the owner is the same on any engine"
+    );
+    assert_eq!(
+        c.gateway_by_name(e.about()).await,
+        None,
+        "another engine does not carry .doze names"
+    );
+}
+
+#[tokio::test]
+async fn with_nothing_handed_the_engine_is_found_as_standalone() {
+    let dir = tempfile::tempdir().unwrap();
+    let fake = FakeEngine::start(dir.path()).unwrap();
+    let c = Containers::new(Settings {
+        handed: None,
+        ..settings(fake.socket())
+    });
+    assert!(!c.uses_handed());
+    assert_eq!(c.owner(), "aws/local");
+    assert_eq!(c.status()["handed"], false);
+    assert!(c.engine().await.is_ok());
+    // An owner with no socket (doze handed a TCP address): the engine is found as standalone, the owner is doze's.
+    let c = Containers::new(Settings {
+        handed: Some(crate::Handed {
+            socket: String::new(),
+            ..handed(fake.socket())
+        }),
+        ..settings(fake.socket())
+    });
+    assert!(!c.uses_handed());
+    assert_eq!(c.owner(), "aws/aws.shop");
+}
+
+#[tokio::test]
+async fn a_handed_engine_that_does_not_answer_is_said_and_nothing_else_is_tried() {
+    let c = Containers::new(Settings {
+        handed: Some(handed(std::path::Path::new(
+            "/nonexistent/doze-test/run/docker.sock",
+        ))),
+        ..Settings::default()
+    });
+    let e = c.engine().await.unwrap_err();
+    let NoEngine::Tried(tried) = &e else {
+        panic!("{e:?}")
+    };
+    assert_eq!(tried.len(), 1);
+    let text = e.to_string();
+    assert!(text.contains("doze's built-in engine"), "{text}");
+    assert!(text.contains("doze containers status"), "{text}");
 }

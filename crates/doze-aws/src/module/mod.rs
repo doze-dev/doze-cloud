@@ -110,6 +110,8 @@ pub(crate) fn run() -> std::process::ExitCode {
         .converge()
         .objects()
         .attributes()
+        // Inside doze, container-image functions run on doze's built-in engine, and doze stops their containers with the instance.
+        .containers()
         .run()
 }
 

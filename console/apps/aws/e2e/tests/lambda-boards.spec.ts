@@ -660,6 +660,32 @@ test("lambda__function-code-image: a container-image function's Code tab says it
   cli(["lambda", "delete-function", "--function-name", "image-fn"]);
 });
 
+test("lambda__function-code-image, inside doze: the Code tab names doze's built-in engine, and says when it does not answer", async ({ page }) => {
+  // A server started as doze starts it when doze hands the instance its engine (here a socket that is not there, so nothing runs).
+  const sock = "/nonexistent/doze-e2e/containers/run/docker.sock";
+  const indoze = await start(at(browserKind) + 5, at(browserKind) + 6, {
+    args: ["--containers-engine", sock, "--containers-owner", "aws/aws.e2e", "--containers-host-name", "aws.e2e.doze"],
+  });
+  try {
+    const run = (args: string[]) => expect(aws(indoze.endpoint, args).code).toBe(0);
+    run(["iam", "create-role", "--role-name", "lambda-exec", "--assume-role-policy-document", '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}']);
+    run(["lambda", "create-function", "--function-name", "image-fn", "--package-type", "Image", "--code", "ImageUri=public.ecr.aws/lambda/python:3.12", "--role", `arn:aws:iam::${indoze.account}:role/lambda-exec`]);
+    const lead = "image-fn is deployed as a container image, so there is no code to show here.";
+    await page.goto(`${indoze.console}${fn("image-fn")}`);
+    await expect(page.locator("h1").first()).toHaveText("image-fn");
+    await expect(page.getByTestId("code-engine")).toHaveText(`${lead} It runs in a container on doze's built-in engine, from its first invocation.`);
+    await shot(page, "lambda__function-code-image-in-doze");
+    // Invoked: the handed engine is the only one tried, and the page says so.
+    expect(aws(indoze.endpoint, ["lambda", "invoke", "--function-name", "image-fn", "/dev/null"]).code).not.toBe(0);
+    await page.reload();
+    await expect(page.getByTestId("code-engine")).toContainText(`${lead} It cannot run yet: No container engine was found. Tried: ${sock} (doze's built-in engine): not there.`);
+    await expect(page.getByTestId("code-engine")).toContainText("doze containers status");
+    await shot(page, "lambda__function-code-image-in-doze-unanswered");
+  } finally {
+    await indoze.stop();
+  }
+});
+
 test("lambda__function-code: an edit is deployed with the files it did not touch", async ({ page }) => {
   await go(page, fn("send-email"), "send-email");
   const editor = page.getByTestId("code-editor");

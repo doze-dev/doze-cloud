@@ -1756,12 +1756,12 @@ dependencies = [
 [[package]]
 name = "doze-bolt"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 
 [[package]]
 name = "doze-engine"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 dependencies = [
  "doze-journal",
  "doze-logstore",
@@ -1781,7 +1781,7 @@ dependencies = [
 [[package]]
 name = "doze-fs"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 dependencies = [
  "rustix",
 ]
@@ -1789,12 +1789,12 @@ dependencies = [
 [[package]]
 name = "doze-hostguard"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 
 [[package]]
 name = "doze-journal"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 dependencies = [
  "serde",
  "serde_json",
@@ -1805,7 +1805,7 @@ dependencies = [
 [[package]]
 name = "doze-logstore"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 dependencies = [
  "tokio",
 ]
@@ -1813,7 +1813,7 @@ dependencies = [
 [[package]]
 name = "doze-module"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 dependencies = [
  "doze-module-derive",
  "doze-module-proto",
@@ -1827,7 +1827,7 @@ dependencies = [
 [[package]]
 name = "doze-module-derive"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1837,7 +1837,7 @@ dependencies = [
 [[package]]
 name = "doze-module-host"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 dependencies = [
  "doze-module-proto",
  "doze-os",
@@ -1848,7 +1848,7 @@ dependencies = [
 [[package]]
 name = "doze-module-proto"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 dependencies = [
  "doze-os",
  "minicbor",
@@ -1860,7 +1860,7 @@ dependencies = [
 [[package]]
 name = "doze-module-test"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 dependencies = [
  "doze-engine",
  "doze-module-host",
@@ -1874,7 +1874,7 @@ dependencies = [
 [[package]]
 name = "doze-names"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 dependencies = [
  "bytes",
  "doze-os",
@@ -1897,7 +1897,7 @@ dependencies = [
 [[package]]
 name = "doze-oci"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 dependencies = [
  "doze-fs",
  "flate2",
@@ -1911,7 +1911,7 @@ dependencies = [
 [[package]]
 name = "doze-oci-registry"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 dependencies = [
  "doze-fs",
  "doze-oci",
@@ -1923,7 +1923,7 @@ dependencies = [
 [[package]]
 name = "doze-os"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 dependencies = [
  "libc",
  "rustix",
@@ -1934,7 +1934,7 @@ dependencies = [
 [[package]]
 name = "doze-runtime"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 dependencies = [
  "thiserror",
  "tokio",
@@ -1944,7 +1944,7 @@ dependencies = [
 [[package]]
 name = "doze-store"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 dependencies = [
  "doze-fs",
  "doze-runtime",
@@ -2240,7 +2240,7 @@ dependencies = [
 [[package]]
 name = "hcl-edit"
 version = "0.10.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.13.0#f80fdcdbfdbec54de23fdf8189e6bd5205de1033"
 dependencies = [
  "fnv",
  "hcl-primitives",

@@ -7,6 +7,8 @@
 //! - [`Containers`] finds the engine the first time it is needed (`find.rs` says in what order), so a server that runs no
 //!   container never touches a socket. Every container carries [`OWNER_LABEL`] (`aws/<instance>`) and [`SCOPE_LABEL`]; a sweep
 //!   removes only containers carrying both, never anyone else's.
+//! - Inside doze, the engine doze hands the instance is used (after a socket the user named), and its owner is the label's value
+//!   (`handed.rs`).
 //! - Windows (Docker Desktop's named pipe) is not built yet: finding an engine there says so.
 //!
 //! The `fake` feature serves a fake engine on a Unix socket for tests, whose containers are host processes.
@@ -17,6 +19,7 @@ mod docker;
 mod find;
 #[cfg(unix)]
 mod frames;
+mod handed;
 #[cfg(unix)]
 mod http;
 mod lazy;
@@ -31,7 +34,8 @@ pub use api::{
 };
 #[cfg(unix)]
 pub use docker::Docker;
-pub use find::{Candidate, INSTALL, Lookup, NoEngine, Origin, Tried, candidates};
+pub use find::{Candidate, HANDED, INSTALL, Lookup, NoEngine, Origin, Tried, candidates};
+pub use handed::Handed;
 pub use lazy::{
     Containers, OWNER_LABEL, RUN_LABEL, SCOPE_LABEL, Settings, connect_at, find_engine,
 };
