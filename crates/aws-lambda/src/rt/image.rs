@@ -5,8 +5,9 @@
 //!   does not have cannot be pulled: ECR is not built in doze-cloud yet, so the answer says to build the image under that name.
 //! - **The container.** `ImageConfig` (entry point, command, working directory) and `Architectures` (the platform) as given;
 //!   the function's memory as the container's limit; Lambda's environment, with the Runtime API and `AWS_ENDPOINT_URL` at the
-//!   address the container reaches this machine by. On the engine doze handed, `AWS_ENDPOINT_URL` is the instance's own `.doze`
-//!   address when the name has one (aws-containers' `handed.rs` says why). Labels say whose it is (`aws-containers`).
+//!   address the container reaches this machine by. On doze's engine `AWS_ENDPOINT_URL` is the instance's own `.doze` address
+//!   when the name has one; on any engine it is at the advertised port when that is on loopback (aws-containers' `handed.rs`
+//!   says why). Labels say whose it is (`aws-containers`).
 //! - **Leftovers.** The first container a data directory's server starts writes [`MARKER`] (the engine's socket); a later start
 //!   finds it and removes that server's containers of earlier runs. No marker, no engine contacted.
 
@@ -34,7 +35,8 @@ pub(crate) struct Prepared {
     pub(crate) host_network: bool,
     /// The engine, as a person knows it (`Colima`).
     pub(crate) name: String,
-    /// The gateway's address by name, on the engine doze handed (`http://aws.shop.doze:4566`); `None`: by `host`.
+    /// The gateway's address when it is not `host` at the bound port: by name on doze's engine (`http://aws.shop.doze:4566`), or
+    /// `host` at the advertised port when that is on loopback (`http://host.docker.internal:4566`).
     pub(crate) gateway: Option<String>,
 }
 
@@ -105,7 +107,7 @@ pub(crate) async fn prepare(
         return Err(Refused::Unrunnable(e.0));
     }
     mark(dir, &about.socket);
-    let gateway = containers.gateway_by_name(about).await;
+    let gateway = containers.gateway_for(about).await;
     Ok(Prepared {
         engine,
         host,
