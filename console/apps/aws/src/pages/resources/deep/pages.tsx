@@ -11,6 +11,7 @@ import { GONE, LEADS, pageOf } from "./registry";
 import "../cloudformation";
 import "../cloudwatch";
 import "../dynamodb";
+import "../ecr";
 import "../iam";
 import "../apigateway";
 import "../eventbridge";

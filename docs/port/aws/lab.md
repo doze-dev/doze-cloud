@@ -158,7 +158,7 @@ gallery-free e2e in `console/apps/aws/e2e/tests/lab*.spec.ts` against a real doz
 fail with the SDK's retry behaviour visible in Live; Stop all makes it work; the tag shows in Live.
 
 ## Safety and weight
-The console is the only way to make a rule. Faults live in memory. The binary stays under 20 MB and 16 MB idle (`cargo xtask weight doze-aws`); the
+The console is the only way to make a rule. Faults live in memory. The binary stays under 30 MB (20 MB until 2026-12-12) and 16 MB idle (`cargo xtask weight doze-aws`); the
 Lab chunk is lazy (it already is). Fuzz: a new parser needs a `// fuzz:parser` marker and a target (the glob matcher and the rule body are such).
 
 ## Not built (page, part 1)

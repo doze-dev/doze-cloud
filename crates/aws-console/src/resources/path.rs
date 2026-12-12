@@ -222,7 +222,8 @@ pub fn shown(value: &Value, path: &str, format: Format) -> Option<String> {
     }
 }
 
-/// `[{"Name":"a","Value":"1"}]` (or `Key`/`Value`, or `{"a":"1"}`) as `a=1`, pairs joined by `, `; `None` when there are none.
+/// `[{"Name":"a","Value":"1"}]` (or `Key`/`Value`, or `{"a":"1"}`) as `a=1`, pairs joined by `, `; a list of texts (an image's tags)
+/// as the texts joined the same way; `None` when there are none.
 fn pairs(value: &Value) -> Option<String> {
     let one = |k: &Value, v: &Value| {
         let v = match v {
@@ -235,6 +236,9 @@ fn pairs(value: &Value) -> Option<String> {
         Value::Array(items) => items
             .iter()
             .filter_map(|i| {
+                if let Value::String(s) = i {
+                    return Some(s.clone());
+                }
                 let k = i.get("Name").or_else(|| i.get("Key"))?;
                 Some(one(k, i.get("Value").unwrap_or(&Value::Null)))
             })

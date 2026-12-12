@@ -36,6 +36,7 @@ pub(crate) const ALL: &[Svc] = &[
     svc("ses", "SES", &["email", "sesv2"]),
     svc("dynamodb", "DynamoDB", &["dynamodbstreams", "streams"]),
     svc("lambda", "Lambda", &[]),
+    svc("ecr", "ECR", &[]),
     svc(
         "apigateway",
         "API Gateway",

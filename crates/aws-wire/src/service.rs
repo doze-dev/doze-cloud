@@ -144,6 +144,27 @@ pub struct WebReply {
     pub body: bytes::Bytes,
 }
 
+/// The answer to a request whose body a service read as a stream ([`Web::serve_stream`]): its body streams too (a registry's
+/// blob download), or is `None`.
+pub struct WebStream {
+    /// The status.
+    pub status: u16,
+    /// The headers. A `Content-Length` among them is sent as it is, also for a `HEAD`, whose body is never sent.
+    pub headers: Vec<(String, String)>,
+    /// The body.
+    pub body: Option<crate::rest::Download>,
+}
+
+impl std::fmt::Debug for WebStream {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WebStream")
+            .field("status", &self.status)
+            .field("headers", &self.headers)
+            .field("body", &self.body.is_some())
+            .finish()
+    }
+}
+
 /// A connection a service has taken over after an HTTP upgrade (a WebSocket): bytes in and out.
 pub trait Socket: Send {
     /// Reads into `buf`; 0 at the end of the connection.
@@ -204,6 +225,28 @@ pub trait Web: Send + Sync {
 
     /// Answers the request.
     fn serve(&self, request: WebRequest) -> BoxFuture<'_, WebReply>;
+
+    /// Whether a request to this host and path is answered by [`Web::serve_stream`]: its body is handed over as it arrives, never
+    /// held whole and not bounded by the gateway's body limit (a registry's blob upload of gigabytes). Asked after `owns`.
+    fn streams_body(&self, _host: &str, _path: &str) -> bool {
+        false
+    }
+
+    /// Answers a request [`Web::streams_body`] said yes to: `request.body` is empty and the body is `body`. The default, never reached
+    /// by a service that says no to `streams_body`, refuses.
+    fn serve_stream(
+        &self,
+        _request: WebRequest,
+        _body: Box<dyn crate::rest::Upload>,
+    ) -> BoxFuture<'_, WebStream> {
+        Box::pin(async {
+            WebStream {
+                status: 500,
+                headers: Vec::new(),
+                body: None,
+            }
+        })
+    }
 
     /// Answers a request to upgrade the connection (`Upgrade: websocket`) to an address the service owns. The default refuses: a
     /// service that takes connections over (API Gateway's WebSocket APIs) says so.

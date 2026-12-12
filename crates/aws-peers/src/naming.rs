@@ -59,6 +59,8 @@ pub const MEMBERS: &[&str] = &[
     "ConfigurationSetName",
     "Identity",
     "EmailAddress",
+    // ECR: a repository (`DescribeImages`, `PutLifecyclePolicy`), so a repository's page lists the calls that touched it.
+    "RepositoryName",
     "Bucket",
     "Name",
     "EventBusName",

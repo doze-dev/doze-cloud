@@ -22,6 +22,8 @@ doze-hostguard = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0"
 doze-module = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }
 doze-module-proto = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }
 doze-module-test = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }
+doze-oci = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }
+doze-oci-registry = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }
 doze-names = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }
 doze-runtime = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }
 doze-store = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }

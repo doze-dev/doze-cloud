@@ -1,0 +1,39 @@
+[package]
+name = "aws-ecr"
+version = "0.0.0"
+description = "ECR: repositories, images, lifecycle policies and login tokens, with the SDK's OCI registry served behind ECR's auth"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aws-model-ecr = { path = "../aws-model-ecr" }
+aws-schema = { path = "../aws-schema" }
+aws-wire = { path = "../aws-wire" }
+aws-core = { path = "../aws-core" }
+aws-peers = { path = "../aws-peers" }
+doze-runtime = { workspace = true }
+doze-store = { workspace = true }
+# The registry's data plane: the OCI Distribution API as request handling over a content store (the SDK's crate, used as its
+# NOTES.md intends: a transport in front, ECR's auth and repository rules on top).
+doze-oci-registry = { workspace = true }
+doze-oci = { workspace = true }
+doze-fs = { workspace = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+bytes = "1"
+tracing = "0.1"
+# Login tokens are an HMAC over the account and expiry under a key kept in the data directory (both already linked by aws-auth).
+hmac = "0.13"
+sha2 = "0.11"
+getrandom = "0.4"
+tokio = { version = "1", default-features = false, features = ["rt", "sync", "macros"] }
+
+[dev-dependencies]
+aws-testkit = { path = "../aws-testkit" }
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "time", "test-util", "sync"] }

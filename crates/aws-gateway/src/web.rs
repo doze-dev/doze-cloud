@@ -47,6 +47,9 @@ pub(crate) async fn serve(
     else {
         return Err(body);
     };
+    if web.streams_body(host, path) {
+        return Ok(streamed(shared, id, parts, body, web).await);
+    }
     let bytes = match read_body(body, shared.max_body_bytes()).await {
         Ok(bytes) => bytes,
         Err(e) => return Ok(failure(id, &e)),
@@ -61,6 +64,48 @@ pub(crate) async fn serve(
         return Ok(reply(id, refused));
     }
     Ok(reply(id, web.serve(request).await))
+}
+
+/// A request whose body the service reads as it arrives, never held whole (a registry's blob upload), and whose answer may stream.
+async fn streamed(
+    shared: &Shared,
+    id: &RequestId,
+    parts: &Parts,
+    body: Incoming,
+    web: &dyn Web,
+) -> Response<RespBody> {
+    let host = parts
+        .headers
+        .get(header::HOST)
+        .and_then(|h| h.to_str().ok())
+        .unwrap_or_default();
+    let request = request_of(parts, host, bytes::Bytes::new());
+    if let Some(refused) = guarded(shared, web, &request) {
+        return reply(id, refused);
+    }
+    let length = parts
+        .headers
+        .get(header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.trim().parse().ok());
+    let upload = crate::upload::upload(body, crate::upload::Framing::Plain, length, None);
+    let answer = web.serve_stream(request, upload).await;
+    let mut builder = Response::builder().status(answer.status);
+    for (k, v) in &answer.headers {
+        if let (Ok(name), Ok(value)) = (
+            header::HeaderName::from_bytes(k.as_bytes()),
+            HeaderValue::from_str(v),
+        ) {
+            builder = builder.header(name, value);
+        }
+    }
+    let body = answer
+        .body
+        .map_or_else(|| RespBody::whole(Vec::new()), RespBody::Stream);
+    builder
+        .header("x-amzn-RequestId", id.as_str())
+        .body(body)
+        .unwrap_or_else(|_| Response::new(RespBody::whole(Vec::new())))
 }
 
 /// The refusal of a request to one of doze's local addresses that does not pass the guard.
