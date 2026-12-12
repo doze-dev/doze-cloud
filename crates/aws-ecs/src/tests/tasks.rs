@@ -257,3 +257,36 @@ async fn run_task_says_what_aws_says_of_a_bad_request() {
     assert_eq!(code, "InvalidParameterException");
     assert!(message.contains("docker exec"), "{message}");
 }
+
+/// The `AWS_ENDPOINT_URL` a running task's container was created with.
+async fn endpoint_given(w: &World) -> String {
+    w.fake().add_image("svc:1", sh("sleep 5"));
+    w.ok("CreateCluster", json!({})).await;
+    w.register("svc", "svc:1").await;
+    let arn = run(w, "svc").await;
+    until(w, &arn, "RUNNING").await;
+    let env = w.fake().containers().into_values().next().unwrap()["Env"].clone();
+    let url = env
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .find_map(|e| e.strip_prefix("AWS_ENDPOINT_URL="))
+        .unwrap()
+        .to_owned();
+    w.ok("StopTask", json!({"task": arn})).await;
+    until(w, &arn, "STOPPED").await;
+    url
+}
+
+#[tokio::test]
+async fn a_task_reaches_an_advertised_loopback_address_at_its_port_not_the_private_one() {
+    // Names off: doze's front at the advertised port, not the port the gateway listens on, which changes at every start. The
+    // fake engine shares the host's network (as Docker Engine on Linux), and a task is on its cluster's bridge, where 127.0.0.1
+    // would be the task: it is reached by the engine's gateway, named in the container's hosts.
+    let w = World::advertising("http://127.0.0.1:4599").await;
+    assert_eq!(endpoint_given(&w).await, "http://host.docker.internal:4599");
+    // Nothing advertised (standalone): the port the gateway listens on.
+    let w = World::with_engine().await;
+    assert_eq!(endpoint_given(&w).await, "http://host.docker.internal:4566");
+}

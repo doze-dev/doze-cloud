@@ -21,13 +21,13 @@ pub(crate) struct Resumable {
 impl Resumable {
     /// Wakes what was pending, in the services that are served, on a task beside the server: each opens its databases (on blocking
     /// threads), the services at once, so neither the ready line nor the first calls wait for them. Lambda is told where the gateway
-    /// is first, before anything can invoke a function.
-    pub(crate) fn resume(self, endpoint: &str, tasks: &Tasks) {
+    /// is first (where it listens, and the address clients are told), before anything can invoke a function.
+    pub(crate) fn resume(self, (bound, advertised): (&str, &str), tasks: &Tasks) {
         if let Some(s) = &self.lambda {
-            s.set_endpoint(endpoint);
+            s.set_endpoint(bound, advertised);
         }
         if let Some(s) = &self.ecs {
-            s.set_endpoint(endpoint);
+            s.set_endpoint(bound);
         }
         tasks.spawn(async move {
             let Self {

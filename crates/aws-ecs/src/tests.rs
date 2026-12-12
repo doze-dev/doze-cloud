@@ -85,12 +85,21 @@ impl World {
     #[cfg(unix)]
     /// ECS whose tasks run on a fake engine (each container a host process), on the real clock: a task's life takes real time.
     pub(crate) async fn with_engine() -> Self {
+        Self::advertising("").await
+    }
+
+    #[cfg(unix)]
+    /// The same, with the gateway advertised to clients at `advertised` (`--advertise`; empty: nothing is).
+    pub(crate) async fn advertising(advertised: &str) -> Self {
         let dir = TempDir::new("ecs");
         let fake = FakeEngine::start(dir.path()).unwrap();
         let clock = Arc::new(ManualClock::at(START));
         let ecs = Ecs::new(
             ctx(&dir.path().join("ecs"), clock.clone()),
-            engine_settings(&fake),
+            Settings {
+                advertised: advertised.to_owned(),
+                ..engine_settings(&fake)
+            },
         );
         ecs.set_endpoint("http://127.0.0.1:4566");
         let h = Harness::new(Ecs::new(
