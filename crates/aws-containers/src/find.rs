@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 pub enum Origin {
     /// `--containers-socket`, or doze.hcl's `aws { containers { socket } }`.
     Configured,
+    /// The engine doze handed the instance (module protocol 2.4): doze's built-in engine.
+    Handed,
     /// `DOCKER_HOST`.
     DockerHost,
     /// One of the usual places.
@@ -31,6 +33,8 @@ pub struct Candidate {
 pub struct Lookup<'a> {
     /// `--containers-socket` (or doze.hcl), empty when not set.
     pub configured: &'a str,
+    /// The socket of the engine doze handed the instance (`--containers-engine`), empty when it handed none.
+    pub handed: &'a str,
     /// Reads an environment variable (`std::env::var`, or a test's table).
     pub env: &'a (dyn Fn(&str) -> Option<String> + Sync),
 }
@@ -39,12 +43,17 @@ impl fmt::Debug for Lookup<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Lookup")
             .field("configured", &self.configured)
+            .field("handed", &self.handed)
             .finish_non_exhaustive()
     }
 }
 
 /// The sockets to try, in order. A socket the user named (the flag, doze.hcl, `DOCKER_HOST`) is the only one tried: the user's
 /// choice wins, and an engine they did not pick is never used behind their back.
+///
+/// Inside doze, the engine doze handed the instance comes after the socket the user named in the block and before everything
+/// else, and is also the only one tried: doze stops and removes the instance's containers on that engine alone, so a container
+/// started on another one behind doze's back would outlive its stack.
 ///
 /// # Errors
 /// The named address is not a Unix socket (`tcp://`, `npipe://`, `ssh://`).
@@ -57,6 +66,14 @@ pub fn candidates(l: &Lookup<'_>) -> Result<Vec<Candidate>, String> {
             origin: Origin::Configured,
         }]);
     }
+    if !l.handed.trim().is_empty() {
+        let path = unix_path(l.handed.trim(), "doze's built-in engine")?;
+        return Ok(vec![Candidate {
+            path,
+            whose: HANDED,
+            origin: Origin::Handed,
+        }]);
+    }
     if let Some(host) = (l.env)("DOCKER_HOST").filter(|h| !h.trim().is_empty()) {
         let path = unix_path(host.trim(), "DOCKER_HOST")?;
         return Ok(vec![Candidate {
@@ -67,6 +84,9 @@ pub fn candidates(l: &Lookup<'_>) -> Result<Vec<Candidate>, String> {
     }
     Ok(defaults(l.env))
 }
+
+/// How the engine doze hands an instance is named to a person.
+pub const HANDED: &str = "doze's built-in engine";
 
 /// `unix:///a/b` or `/a/b` as a path.
 fn unix_path(given: &str, what: &str) -> Result<PathBuf, String> {
@@ -189,6 +209,11 @@ impl fmt::Display for NoEngine {
                     })
                     .collect();
                 f.write_str(&list.join("; "))?;
+                if tried.iter().any(|t| t.candidate.origin == Origin::Handed) {
+                    return f.write_str(
+                        ". doze handed this instance its built-in engine, which did not answer: see doze containers status, or name another engine's socket with aws { containers { socket = \"...\" } } in doze.hcl.",
+                    );
+                }
                 write!(
                     f,
                     ". Start an engine, name its socket with --containers-socket (under doze: aws {{ containers {{ socket = \"...\" }} }} in doze.hcl) or DOCKER_HOST, or install doze-containers: {INSTALL}."
@@ -214,6 +239,7 @@ mod tests {
         let env = move |k: &str| table.get(k).cloned();
         candidates(&Lookup {
             configured,
+            handed: "",
             env: &env,
         })
     }
@@ -230,6 +256,46 @@ mod tests {
         assert_eq!(got[0].origin, Origin::Configured);
         let plain = look("/x/plain.sock", &[]).unwrap();
         assert_eq!(plain[0].path, PathBuf::from("/x/plain.sock"));
+    }
+
+    #[test]
+    fn the_engine_doze_handed_comes_after_the_users_socket_and_alone() {
+        let env = |k: &str| (k == "DOCKER_HOST").then(|| "unix:///y.sock".to_owned());
+        let look = |configured: &str| {
+            candidates(&Lookup {
+                configured,
+                handed: "unix:///h/containers/run/docker.sock",
+                env: &env,
+            })
+            .unwrap()
+        };
+        let handed = look("");
+        assert_eq!(
+            handed.len(),
+            1,
+            "DOCKER_HOST and the usual sockets are not tried"
+        );
+        assert_eq!(
+            (handed[0].path.as_path(), handed[0].origin, handed[0].whose),
+            (
+                Path::new("/h/containers/run/docker.sock"),
+                Origin::Handed,
+                HANDED
+            )
+        );
+        let user = look("/x/colima.sock");
+        assert_eq!(
+            (user.len(), user[0].origin),
+            (1, Origin::Configured),
+            "the user's socket wins"
+        );
+        let text = NoEngine::Tried(vec![Tried {
+            candidate: handed[0].clone(),
+            why: "connection refused".into(),
+        }])
+        .to_string();
+        assert!(text.contains("doze containers status"), "{text}");
+        assert!(!text.contains("install"), "{text}");
     }
 
     #[test]

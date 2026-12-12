@@ -5,7 +5,8 @@
 //!   does not have cannot be pulled: ECR is not built in doze-cloud yet, so the answer says to build the image under that name.
 //! - **The container.** `ImageConfig` (entry point, command, working directory) and `Architectures` (the platform) as given;
 //!   the function's memory as the container's limit; Lambda's environment, with the Runtime API and `AWS_ENDPOINT_URL` at the
-//!   address the container reaches this machine by. Labels say whose it is (`aws-containers`).
+//!   address the container reaches this machine by. On the engine doze handed, `AWS_ENDPOINT_URL` is the instance's own `.doze`
+//!   address when the name has one (aws-containers' `handed.rs` says why). Labels say whose it is (`aws-containers`).
 //! - **Leftovers.** The first container a data directory's server starts writes [`MARKER`] (the engine's socket); a later start
 //!   finds it and removes that server's containers of earlier runs. No marker, no engine contacted.
 
@@ -33,6 +34,8 @@ pub(crate) struct Prepared {
     pub(crate) host_network: bool,
     /// The engine, as a person knows it (`Colima`).
     pub(crate) name: String,
+    /// The gateway's address by name, on the engine doze handed (`http://aws.shop.doze:4566`); `None`: by `host`.
+    pub(crate) gateway: Option<String>,
 }
 
 /// What a function's stored configuration says to run.
@@ -102,11 +105,13 @@ pub(crate) async fn prepare(
         return Err(Refused::Unrunnable(e.0));
     }
     mark(dir, &about.socket);
+    let gateway = containers.gateway_by_name(about).await;
     Ok(Prepared {
         engine,
         host,
         host_network,
         name,
+        gateway,
     })
 }
 
@@ -202,7 +207,9 @@ pub(crate) fn create(spec: &Spec, p: &Prepared, port: u16, containers: &Containe
         env: environment(
             spec,
             &format!("{}:{port}", p.host),
-            &endpoint(&spec.bound, &p.host),
+            &p.gateway
+                .clone()
+                .unwrap_or_else(|| endpoint(&spec.bound, &p.host)),
         ),
         labels,
         entrypoint: run.entry_point,

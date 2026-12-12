@@ -981,3 +981,18 @@ socket, image functions run in containers, the module's `containers` block, the 
 The engine client is hyper's own HTTP/1 client on a `UnixStream`, driven inside each call: no new HTTP stack, no task or
 thread at start. Nothing about containers is touched until an image function is invoked (the engine is looked for then, and
 kept); a start reads one marker file only if an earlier run used containers. No limit moved.
+
+## The engine doze hands, adopted (2026-12-12, branch `aws-adopt-containers`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws` after the change (SDK `sdk-v0.13.0`, the `CONTAINERS` capability, the handed engine, owner and
+gateway address). Before is main 066de42d as the `aws-containers` entry above measured it (same tree), not measured again:
+
+| | before | after |
+|---|---|---|
+| file | 12,610,768 B | 12,610,880 B (+112 B) |
+| packages | 235 | 235 |
+| idle resident, median of 3 | 8,112 KB | 8,064 KB (noise) |
+| after use, once idle | 11,920 KB | 11,696 KB (noise) |
+
+No new dependency (the name lookup is tokio's `lookup_host`, already linked). Nothing is contacted or resolved at start: the
+gateway's name is looked up once, at the first image invocation on the engine doze handed. No limit moved.

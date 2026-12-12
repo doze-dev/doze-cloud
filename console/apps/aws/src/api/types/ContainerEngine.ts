@@ -22,6 +22,10 @@ socket: string,
  */
 configured: boolean, 
 /**
+ * The engine is the one doze handed the instance (its built-in engine), not one configured or found.
+ */
+handed: boolean, 
+/**
  * Why the last look for an engine found none.
  */
 failure: string | null, };
