@@ -324,3 +324,21 @@ client on the HTTP stack already in the build; no new package). Nothing is conta
 - **Ownership.** Every container carries `dev.doze.owner=aws/<instance>`, a scope label of the data directory and a run label. A
   marker in the data directory records that containers were used; the next start removes only containers with both labels from an
   earlier run. Nothing else in the engine is touched; images are never removed.
+
+## Inside doze: the engine doze hands (2026-12-12, branch `aws-adopt-containers`)
+
+Step 3 of core's `docs/port/modules/containers-and-names.md`, on `sdk-v0.13.0` (module protocol 2.4). The module asks for an engine
+(`serve(Aws).containers()`, capability `CONTAINERS`), and doze hands each instance its built-in engine (`Instance.containers`). The
+module passes it to doze-aws as `--containers-engine`, `--containers-owner` and `--containers-host-name`.
+
+| | Standalone (or an older doze, or none handed) | Inside doze, engine handed |
+|---|---|---|
+| Engine | `--containers-socket`, else `DOCKER_HOST`, doze-containers, Docker Desktop, OrbStack, Colima, Podman | `aws { containers { socket } }` if given; else the handed socket, the only one tried (doze stops and removes the instance's containers on that engine alone, so none is started elsewhere behind its back) |
+| `dev.doze.owner` | `aws/<instance>` | the handed `owner`, `aws/<instance>.<stack>` (`aws/aws.shop`), on whichever engine is used |
+| Stopping and removing | the leftover sweep at the next start | also doze: it stops them when the instance sleeps or stops, and removes them on `doze reset` or a remove with data (built-in engine only) |
+| Runtime API | `host.docker.internal:<port>` (`host.containers.internal`, host networking on Linux) | the same: it is on 127.0.0.1 at a port of its own per function, which no `.doze` name forwards; doze's engine carries `host.docker.internal` to the Mac's loopback (its decision 0022) |
+| `AWS_ENDPOINT_URL` | the gateway at `host.docker.internal:<listen port>` | the instance's own address (`http://aws.shop.doze:4566`) when the name resolves on this Mac to an address of its own: doze's engine carries a container's `.doze` connection to the Mac (its decision 0024). URLs services hand back (queue URLs, presigned S3 URLs, API endpoints) then work from the Mac too and survive a restart on a new private port. Otherwise (names off; names on but the machine not set up, where the name is 127.0.0.1, the container itself), as standalone |
+| Console | "on Colima 29.5.2, at …" | "on doze's built-in engine (doze-containers …), at …" |
+
+A user's socket inside doze is the user's engine: doze never touches containers there, and the start-up sweep is the only cleanup, as
+standalone.

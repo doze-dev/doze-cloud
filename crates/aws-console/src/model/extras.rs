@@ -203,6 +203,8 @@ pub struct ContainerEngine {
     pub socket: String,
     /// A socket was configured.
     pub configured: bool,
+    /// The engine is the one doze handed the instance (its built-in engine), not one configured or found.
+    pub handed: bool,
     /// Why the last look for an engine found none.
     pub failure: Option<String>,
 }

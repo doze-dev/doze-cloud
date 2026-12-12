@@ -392,7 +392,20 @@ fn containers_settings(cfg: &Config) -> aws_containers::Settings {
             instance.trim().to_owned()
         },
         scope: format!("{scope:016x}"),
+        handed: handed_of(cfg),
+        advertised: cfg.text("advertise"),
     }
+}
+
+/// The engine doze handed the instance (`--containers-engine`, `--containers-owner`, `--containers-host-name`); `None` standalone and
+/// from an older doze.
+fn handed_of(cfg: &Config) -> Option<aws_containers::Handed> {
+    let handed = aws_containers::Handed {
+        socket: cfg.text("containers-engine").trim().to_owned(),
+        owner: cfg.text("containers-owner").trim().to_owned(),
+        host_name: cfg.text("containers-host-name").trim().to_owned(),
+    };
+    (handed != aws_containers::Handed::default()).then_some(handed)
 }
 
 /// Step Functions' local-testing settings, from the environment: `DOZE_SFN_WAIT_SCALE` (every Wait and retry interval multiplied by

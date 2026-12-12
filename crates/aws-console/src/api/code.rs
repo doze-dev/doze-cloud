@@ -119,6 +119,10 @@ pub async fn container(
                 .get("configured")
                 .and_then(serde_json::Value::as_bool)
                 .unwrap_or(false),
+            handed: v
+                .get("handed")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false),
             failure: text("failure"),
         },
     )

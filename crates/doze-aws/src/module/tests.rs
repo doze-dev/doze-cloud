@@ -138,6 +138,7 @@ pub(crate) fn instance_for_tests() -> doze_module::proto::msg::instance::Instanc
         deps: vec![],
         toolchain: None,
         dir: String::new(),
+        containers: None,
     }
 }
 

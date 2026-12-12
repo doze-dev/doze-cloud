@@ -7,10 +7,12 @@ use std::sync::Arc;
 
 use tokio::sync::Mutex;
 
+use crate::api::{About, HostRoute};
 use crate::api::{Engine, Error};
 use crate::find::{Lookup, NoEngine, Tried, candidates};
+use crate::handed::{Handed, authority, by_name, reachable};
 
-/// The label every container doze-cloud starts carries: `aws/<instance>`.
+/// The label every container doze-cloud starts carries: the owner doze handed (`aws/aws.shop`), else `aws/<instance>`.
 pub const OWNER_LABEL: &str = "dev.doze.owner";
 /// A second label: which data directory's server started it, so two servers with the same instance name never remove each
 /// other's containers.
@@ -27,6 +29,10 @@ pub struct Settings {
     pub instance: String,
     /// The scope label's value (from the data directory).
     pub scope: String,
+    /// The engine doze handed the instance; `None` standalone, from an older doze, or when doze has no engine to give.
+    pub handed: Option<Handed>,
+    /// The gateway's address as clients are told it (`--advertise`; under doze, `http://aws.shop.doze:4566`); empty standalone.
+    pub advertised: String,
 }
 
 /// The engine, once found.
@@ -35,6 +41,8 @@ pub struct Containers {
     settings: Settings,
     run: String,
     found: Mutex<Option<Arc<dyn Engine>>>,
+    /// The gateway's address by name for containers on the handed engine, once looked up (`None`: not by name).
+    named: tokio::sync::OnceCell<Option<String>>,
     /// Why the last look for an engine found none.
     failed: std::sync::Mutex<Option<String>>,
 }
@@ -50,6 +58,7 @@ impl Containers {
             settings,
             run: format!("{}-{nanos}", std::process::id()),
             found: Mutex::new(None),
+            named: tokio::sync::OnceCell::new(),
             failed: std::sync::Mutex::new(None),
         }
     }
@@ -66,18 +75,41 @@ impl Containers {
     #[must_use]
     pub fn owner_labels(&self) -> BTreeMap<String, String> {
         BTreeMap::from([
-            (
-                OWNER_LABEL.to_owned(),
-                format!("aws/{}", self.settings.instance),
-            ),
+            (OWNER_LABEL.to_owned(), self.owner()),
             (SCOPE_LABEL.to_owned(), self.settings.scope.clone()),
         ])
     }
 
-    /// The owner label's value (`aws/<instance>`).
+    /// The owner label's value: the one doze handed (`aws/aws.shop`, unique on the machine, and what doze stops and removes by),
+    /// else `aws/<instance>`.
     #[must_use]
     pub fn owner(&self) -> String {
-        format!("aws/{}", self.settings.instance)
+        match self
+            .settings
+            .handed
+            .as_ref()
+            .filter(|h| !h.owner.trim().is_empty())
+        {
+            Some(h) => h.owner.trim().to_owned(),
+            None => format!("aws/{}", self.settings.instance),
+        }
+    }
+
+    /// The socket of the engine doze handed, when it is the one used: doze handed one and the user named none.
+    fn handed_socket(&self) -> &str {
+        if !self.settings.socket.trim().is_empty() {
+            return "";
+        }
+        self.settings
+            .handed
+            .as_ref()
+            .map_or("", |h| h.socket.trim())
+    }
+
+    /// Whether the engine used is the one doze handed (doze stops and removes its containers there).
+    #[must_use]
+    pub fn uses_handed(&self) -> bool {
+        !self.handed_socket().is_empty()
     }
 
     /// The engine found already, without looking for one.
@@ -98,6 +130,7 @@ impl Containers {
         let env = |k: &str| std::env::var(k).ok();
         let engine = find_engine(&Lookup {
             configured: &self.settings.socket,
+            handed: self.handed_socket(),
             env: &env,
         })
         .await
@@ -129,8 +162,9 @@ impl Containers {
         serde_json::json!({
             "engine": about.map(|a| a.kind.name()),
             "version": about.map(|a| a.version.clone()),
-            "socket": about.map_or_else(|| self.settings.socket.clone(), |a| a.socket.display().to_string()),
+            "socket": about.map_or_else(|| self.unfound_socket(), |a| a.socket.display().to_string()),
             "configured": !self.settings.socket.trim().is_empty(),
+            "handed": self.uses_handed(),
             "failure": failed,
         })
     }
@@ -138,6 +172,48 @@ impl Containers {
     /// Forgets the engine (it stopped answering), so the next call looks again.
     pub async fn forget(&self) {
         self.found.lock().await.take();
+    }
+
+    /// The socket that will be tried before one is found: the user's, else the one doze handed (empty when neither).
+    fn unfound_socket(&self) -> String {
+        if self.settings.socket.trim().is_empty() {
+            self.handed_socket().to_owned()
+        } else {
+            self.settings.socket.clone()
+        }
+    }
+
+    /// The gateway's address for a container on `about`'s engine when it is reached by name (`handed.rs` says why and when): the
+    /// engine doze handed, in a VM, with the instance's own `.doze` name advertised and resolving on this machine to an address
+    /// of its own. `None`: by `about`'s route to this machine, at the port the gateway listens on. Looked up once.
+    pub async fn gateway_by_name(&self, about: &About) -> Option<String> {
+        if !self.uses_handed() || !matches!(about.route, HostRoute::Name(_)) {
+            return None;
+        }
+        let host_name = self.settings.handed.as_ref()?.host_name.clone();
+        let url = by_name(&self.settings.advertised, &host_name)?.to_owned();
+        self.named
+            .get_or_init(|| async move {
+                let (host, port) = authority(&url)?;
+                let addrs: Vec<std::net::IpAddr> = match tokio::net::lookup_host((host.as_str(), port)).await {
+                    Ok(found) => found.map(|a| a.ip()).collect(),
+                    Err(e) => {
+                        tracing::debug!("containers: {host} does not resolve here ({e})");
+                        Vec::new()
+                    }
+                };
+                if reachable(&addrs) {
+                    tracing::info!("containers: functions reach the gateway at {url}");
+                    Some(url)
+                } else {
+                    tracing::info!(
+                        "containers: {host} has no address of its own on this machine; functions reach the gateway by the engine's name for it"
+                    );
+                    None
+                }
+            })
+            .await
+            .clone()
     }
 
     /// Removes every container carrying this server's owner and scope labels that an earlier run started (what a server that

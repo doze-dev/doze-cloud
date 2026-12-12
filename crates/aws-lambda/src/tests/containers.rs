@@ -69,6 +69,7 @@ fn world_on(socket: &str) -> World {
             socket: socket.to_owned(),
             instance: "local".into(),
             scope: "test".into(),
+            ..aws_containers::Settings::default()
         },
         ..Config::default()
     })
@@ -307,4 +308,37 @@ async fn containers_an_earlier_run_left_are_removed_at_start() {
     .await;
     assert!(e.fake.containers().contains_key(&not_ours));
     w.stop().await;
+}
+
+#[tokio::test]
+async fn inside_doze_the_handed_engine_runs_it_under_dozes_owner() {
+    if !have("curl") || !have("sh") {
+        return;
+    }
+    let e = Engine::start();
+    e.fake.add_image("local/fn:1", e.image());
+    let w = World::with_config(Config {
+        quiet: true,
+        containers: aws_containers::Settings {
+            instance: "aws".into(),
+            scope: "test".into(),
+            handed: Some(aws_containers::Handed {
+                socket: e.fake.socket().display().to_string(),
+                owner: "aws/aws.shop".into(),
+                host_name: "aws.shop.doze".into(),
+            }),
+            advertised: "http://aws.shop.doze:4566".into(),
+            ..aws_containers::Settings::default()
+        },
+        ..Config::default()
+    });
+    create(&w, "img", "local/fn:1", json!({})).await;
+    let ok = w.invoke("img", &json!({"n": 1})).await;
+    assert_eq!(ok["StatusCode"], 200, "{ok}");
+    // aws.shop.doze has no address here, so the gateway is reached as standalone, by the engine's name for this machine.
+    assert_eq!(ok["Payload"]["endpoint"], "http://127.0.0.1:4566");
+    let made = e.fake.containers();
+    let body = made.values().next().unwrap();
+    assert_eq!(body["Labels"]["dev.doze.owner"], "aws/aws.shop");
+    assert_eq!(body["Labels"]["dev.doze.aws.scope"], "test");
 }

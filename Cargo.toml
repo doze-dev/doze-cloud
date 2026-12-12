@@ -16,15 +16,15 @@ publish = false
 # sees two copies of a crate). Crates name them with `{ workspace = true }`. They are pinned to one sdk-vX.Y.Z tag; move
 # it here, in one place, and run `cargo update -p doze-module` (which moves every crate of that source).
 [workspace.dependencies]
-doze-bolt = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.12.0" }
-doze-fs = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.12.0" }
-doze-hostguard = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.12.0" }
-doze-module = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.12.0" }
-doze-module-proto = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.12.0" }
-doze-module-test = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.12.0" }
-doze-names = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.12.0" }
-doze-runtime = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.12.0" }
-doze-store = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.12.0" }
+doze-bolt = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }
+doze-fs = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }
+doze-hostguard = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }
+doze-module = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }
+doze-module-proto = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }
+doze-module-test = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }
+doze-names = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }
+doze-runtime = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }
+doze-store = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.13.0" }
 
 # One set of rules for every crate (`[lints] workspace = true`). The port's
 # quality rules live here and in clippy.toml, not in anyone's head.
