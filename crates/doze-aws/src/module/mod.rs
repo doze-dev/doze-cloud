@@ -283,14 +283,7 @@ impl Module for Aws {
     }
 
     fn connection(&self, cx: &Cx<AwsSpec>) -> Result<Connection> {
-        // A Region other than the default is what a client of this instance must be told; the default is what an SDK is
-        // already left to find, and an app that sets its own is not overridden.
-        let env = match cx.spec.region() {
-            DEFAULT_REGION => BTreeMap::new(),
-            region => ["AWS_REGION", "AWS_DEFAULT_REGION"]
-                .map(|k| (k.to_owned(), region.to_owned()))
-                .into(),
-        };
+        let env = cx.spec.client_env();
         let addr = cx
             .instance
             .listeners

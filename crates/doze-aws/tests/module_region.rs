@@ -90,13 +90,20 @@ async fn the_region_reaches_the_clients_variables_and_the_reference() {
 }
 
 #[tokio::test(flavor = "current_thread")]
-async fn a_block_with_no_region_is_in_us_east_1_and_adds_no_variable() {
+async fn a_block_with_no_region_is_in_us_east_1_and_adds_no_region_variable() {
     let b = harness()
         .boot("aws \"local\" {\n  queue \"jobs\" {}\n}\n")
         .await
         .unwrap();
     let conn = b.module.connection(&b.instance).await.unwrap();
-    assert!(conn.env.is_empty(), "{:?}", conn.env);
+    // Only the keys doze-cloud takes: no Region variable, since us-east-1 is what an SDK is left to find.
+    let names: Vec<&str> = conn.env.keys().map(String::as_str).collect();
+    assert_eq!(
+        names,
+        ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"],
+        "{:?}",
+        conn.env
+    );
     let attrs = b.module.attributes(&b.instance).await.unwrap();
     assert_eq!(attrs["region"], Value::String("us-east-1".into()));
     if have_cli() {
