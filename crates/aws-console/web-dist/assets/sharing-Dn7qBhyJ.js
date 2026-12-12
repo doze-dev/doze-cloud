@@ -1,0 +1,1 @@
+export{t as SharingCreate}from"./detail-ra0x23xH.js";

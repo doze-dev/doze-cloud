@@ -1021,3 +1021,62 @@ CI's x86_64 Linux weight job on the branch (run 48915060118, job 150440003456, b
 registry behind its login; nothing of it runs at start. The owner, the same day: "doze-aws lets up the limit to 30 mb. 30 mb wont
 hurt us." The byte line in `xtask/weight-limits.txt` is now 30,000,000 B; the package line (310) and the idle line (16,384 KB) are
 unchanged.
+
+## ECS clusters and task definitions (2026-12-12, branch `aws-ecs`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws`, after (main c215c3cd with `aws-ecs` and `aws-model-ecs`: ECS's model, clusters and task
+definitions). Before is the ECR entry above (main has not changed the binary since).
+
+| | before | after |
+|---|---|---|
+| file | 12,910,864 B | 13,010,544 B (+99,680 B, +0.8%) |
+| packages | 241 | 243 (+2: `aws-ecs`, `aws-model-ecs`) |
+| idle resident, median of 3 | 8,288 KB | 8,256 KB (samples 8,304, 8,256, 8,224) |
+| after use, once idle | 11,888 KB | 11,840 KB |
+
+Most of the bytes are ECS's model (88 operations, zstd frames like the rest). Nothing is built at start: ECS's actor and its
+database are made by the first ECS call.
+
+## ECS tasks on the container engine (2026-12-12, branch `aws-ecs-run`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws`, after (on `aws-ecs`: tasks run by a supervisor each, the engine's network, port, health and load
+calls in `aws-containers`, and ECR's image archive). Before is the `aws-ecs` entry above.
+
+| | before | after |
+|---|---|---|
+| file | 13,010,544 B | 13,160,544 B (+150,000 B, +1.2%) |
+| packages | 243 | 243 |
+| idle resident, median of 3 | 8,256 KB | 8,512 KB (samples 8,560, 8,512, 8,512; +256 KB) |
+| after use, once idle | 11,840 KB | 12,352 KB |
+
+No package is added (`tokio-util` and `aws-seal` were in the binary already). Nothing is started: no engine is looked for until a
+task runs, and a start reads ECS's database only when a marker says a task once ran. The idle rise is within what a larger text
+section touched at start gives; nothing new is built at start.
+
+## ECS services (2026-12-12, branch `aws-ecs-svc`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws`, after (on `aws-ecs-run`: services, their rolling deployments and the reconciling that keeps their
+desired count). Before is the `aws-ecs-run` entry above.
+
+| | before | after |
+|---|---|---|
+| file | 13,160,544 B | 13,193,888 B (+33,344 B, +0.3%) |
+| packages | 243 | 243 |
+| idle resident, median of 3 | 8,512 KB | 8,608 KB (samples 8,608, 8,624, 8,608; +96 KB) |
+| after use, once idle | 12,352 KB | 12,160 KB |
+
+Nothing runs at start: services are reconciled after a start only when a marker says a task once ran here.
+
+## ECS console pages (2026-12-12, branch `aws-ecs-ui`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws`, after (on `aws-ecs-svc`: ECS's descriptor, the console's list selectors and the task Logs tab; the
+bundle is embedded compressed). Before is the `aws-ecs-svc` entry above.
+
+| | before | after |
+|---|---|---|
+| file | 13,193,888 B | 13,211,200 B (+17,312 B, +0.1%) |
+| packages | 243 | 243 |
+| idle resident, median of 3 | 8,608 KB | 8,608 KB (samples 8,672, 8,592, 8,608) |
+| after use, once idle | 12,160 KB | 12,672 KB |
+
+The descriptor is static data; nothing is built at start.

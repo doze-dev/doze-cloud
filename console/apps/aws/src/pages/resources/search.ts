@@ -2,15 +2,29 @@
 
 /** `?m=QueueUrl`: the input member a call from Live named its resource by, which says its kind. `?all=yes`: a list shows the
  * rows its kind sets aside too (AWS managed keys). */
-export function resourceSearch(s: Record<string, unknown>): { m?: string; all?: "yes"; q?: string; create?: "yes"; gone?: string; from?: string } & OwnSearch {
-  const out: { m?: string; all?: "yes"; q?: string; create?: "yes"; gone?: string; from?: string } & OwnSearch = {};
+/** `?p.cluster=market`: a list's selectors (its descriptor's parameters), sent to the server as they are. */
+export type ListParams = { [k: `p.${string}`]: string };
+const PARAM = /^p\.[a-z][a-z0-9-]{0,30}$/;
+
+/** The selectors in an address. */
+export function listParams(s: Record<string, unknown>): ListParams {
+  const out: ListParams = {};
+  for (const [k, v] of Object.entries(s)) if (PARAM.test(k) && typeof v === "string" && v.length <= 256) out[k as `p.${string}`] = v;
+  return out;
+}
+
+/** The selectors by their keys (`cluster`), as the list call takes them. */
+export const paramValues = (s: Record<string, unknown>): Record<string, string> => Object.fromEntries(Object.entries(listParams(s)).map(([k, v]) => [k.slice(2), v]));
+
+export function resourceSearch(s: Record<string, unknown>): { m?: string; all?: "yes"; q?: string; create?: "yes"; gone?: string; from?: string } & OwnSearch & ListParams {
+  const out: { m?: string; all?: "yes"; q?: string; create?: "yes"; gone?: string; from?: string } & OwnSearch & ListParams = {};
   if (typeof s.from === "string" && s.from && s.from.length <= 256) out.from = s.from;
   if (typeof s.m === "string" && s.m) out.m = s.m;
   if (s.all === "yes") out.all = "yes";
   if (typeof s.q === "string" && s.q && s.q.length <= 256) out.q = s.q;
   if (s.create === "yes") out.create = "yes";
   if (typeof s.gone === "string" && s.gone && s.gone.length <= 256) out.gone = s.gone;
-  Object.assign(out, ownSearch(s));
+  Object.assign(out, ownSearch(s), listParams(s));
   return out;
 }
 

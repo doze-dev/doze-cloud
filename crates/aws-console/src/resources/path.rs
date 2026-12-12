@@ -193,6 +193,10 @@ pub fn shown(value: &Value, path: &str, format: Format) -> Option<String> {
             .to_owned(),
         ),
         Format::Tail => text(value, path).map(|t| tail(&t)),
+        Format::After(marker) => text(value, path).map(|t| {
+            t.split_once(marker)
+                .map_or_else(|| t.clone(), |(_, rest)| rest.to_owned())
+        }),
         Format::Pairs => pairs(&get(value, path)?),
         Format::Named(names) => text(value, path).map(|t| {
             names

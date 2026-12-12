@@ -54,6 +54,7 @@ pub(super) const MACHINES: Kind = Kind {
             link: &[LinkTo {
                 service: "iam",
                 kind: "roles",
+                after: "",
                 when: None,
             }],
             ..field("IAM role ARN", "roleArn", Mono)

@@ -34,6 +34,7 @@ aws-iam = { path = "../aws-iam" }
 aws-sns = { path = "../aws-sns" }
 aws-ses = { path = "../aws-ses" }
 aws-ecr = { path = "../aws-ecr" }
+aws-ecs = { path = "../aws-ecs" }
 aws-kinesis = { path = "../aws-kinesis" }
 aws-logs = { path = "../aws-logs" }
 aws-cloudwatch = { path = "../aws-cloudwatch" }

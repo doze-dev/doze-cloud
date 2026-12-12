@@ -62,12 +62,13 @@ fn expected_kind(shapes: &Value, target: &str) -> Option<u8> {
     })
 }
 
-/// The model's structure or union called `name` (the table may have suffixed a reserved name with `Shape`).
+/// The model's structure or union called `name` (the table may have suffixed a reserved name with `Shape`). A document is
+/// a structure with no members in the tables (its contents are not checked).
 fn find_shape<'v>(shapes: &'v Value, ns_name: &str, table_name: &str) -> Option<(&'v Value, bool)> {
     let want = table_name.strip_suffix("Shape").unwrap_or(table_name);
     shapes.as_object()?.iter().find_map(|(id, s)| {
         let kind = s.get("type")?.as_str()?;
-        (matches!(kind, "structure" | "union")
+        (matches!(kind, "structure" | "union" | "document")
             && id.starts_with(ns_name)
             && (local(id) == table_name || local(id) == want))
             .then_some((s, kind == "union"))

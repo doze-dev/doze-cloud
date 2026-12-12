@@ -45,6 +45,7 @@ pub static ALL: &[Entry] = &[
     described("dynamodb", "Storage and data", &super::dynamodb::DYNAMODB),
     described("lambda", "Compute and flow", &super::lambda::LAMBDA),
     described("ecr", "Compute and flow", &super::ecr::ECR),
+    described("ecs", "Compute and flow", &super::ecs::ECS),
     described(
         "stepfunctions",
         "Compute and flow",

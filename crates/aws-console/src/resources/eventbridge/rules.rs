@@ -46,6 +46,7 @@ pub(super) const RULES: Kind = Kind {
             link: &[LinkTo {
                 service: "eventbridge",
                 kind: "buses",
+                after: "",
                 when: None,
             }],
             ..field("Event bus", "EventBusName", Mono)

@@ -67,6 +67,11 @@ impl Store {
         self.root.join(region)
     }
 
+    /// Whether `account` has a content store in `region` (nothing is made to find out).
+    pub(crate) fn has(&self, region: &str, account: &str) -> bool {
+        self.dir(region).join(account).is_dir()
+    }
+
     /// The content store of `account` in `region`, opened (and made) if need be. Blocking.
     pub(crate) fn registry(&self, region: &str, account: &str) -> Result<Arc<Reg>, String> {
         let key = (region.to_owned(), account.to_owned());

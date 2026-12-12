@@ -17,6 +17,8 @@ aws-schema = { path = "../aws-schema" }
 aws-wire = { path = "../aws-wire" }
 aws-core = { path = "../aws-core" }
 aws-peers = { path = "../aws-peers" }
+# The images trait ECS hands images through (`Images`): an image pushed here is written as an archive the engine loads.
+aws-containers = { path = "../aws-containers" }
 doze-runtime = { workspace = true }
 doze-store = { workspace = true }
 # The registry's data plane: the OCI Distribution API as request handling over a content store (the SDK's crate, used as its

@@ -55,6 +55,7 @@ pub(super) static SECRETS: Descriptor = Descriptor {
                 link: &[LinkTo {
                     service: "kms",
                     kind: "keys",
+                    after: "",
                     when: None,
                 }],
                 ..field("Encryption key", "KmsKeyId", Mono)

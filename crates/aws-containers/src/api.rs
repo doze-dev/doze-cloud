@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::future::Future;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 
 use bytes::Bytes;
@@ -184,6 +184,55 @@ pub struct Create {
     pub memory_bytes: Option<i64>,
     /// Shares this machine's network (Linux; see [`HostRoute::HostNetwork`]).
     pub host_network: bool,
+    /// The network it joins at creation (a name or id), with [`Create::aliases`] as its names there.
+    pub network: Option<String>,
+    /// Its names on [`Create::network`].
+    pub aliases: Vec<String>,
+    /// The engine's network mode as it is (`container:<id>` shares that container's network, `host`, `none`); over
+    /// [`Create::network`].
+    pub network_mode: Option<String>,
+    /// Ports published on this machine's loopback address.
+    pub ports: Vec<PortMap>,
+    /// Its health check.
+    pub health: Option<Health>,
+    /// `name:address` lines added to its `/etc/hosts`.
+    pub extra_hosts: Vec<String>,
+    /// The user it runs as.
+    pub user: Option<String>,
+    /// Its host name.
+    pub hostname: Option<String>,
+    /// The memory it is guaranteed, in bytes.
+    pub memory_reservation: Option<i64>,
+    /// Its CPU weight (1,024 a CPU).
+    pub cpu_shares: Option<i64>,
+    /// Seconds between the stop signal and a kill.
+    pub stop_timeout: Option<u32>,
+}
+
+/// A port published on this machine's loopback address.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PortMap {
+    /// The container's port.
+    pub container: u16,
+    /// The port on this machine; `None`: the engine picks one.
+    pub host: Option<u16>,
+    /// `tcp` or `udp`.
+    pub protocol: String,
+}
+
+/// A health check, as the engine runs it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Health {
+    /// `["CMD-SHELL", "curl -f http://localhost/"]` or `["CMD", "program", ...]`.
+    pub test: Vec<String>,
+    /// Seconds between checks.
+    pub interval_secs: u32,
+    /// Seconds a check may take.
+    pub timeout_secs: u32,
+    /// Failures in a row before it is unhealthy.
+    pub retries: u32,
+    /// Seconds after the start in which failures do not count.
+    pub start_period_secs: u32,
 }
 
 /// A container as the engine describes it.
@@ -197,6 +246,12 @@ pub struct Inspect {
     pub exit_code: Option<i64>,
     /// Its labels.
     pub labels: BTreeMap<String, String>,
+    /// Its health check's state (`starting`, `healthy`, `unhealthy`); `None` without a check.
+    pub health: Option<String>,
+    /// Its published ports: container port, port on this machine, protocol.
+    pub ports: Vec<(u16, u16, String)>,
+    /// Its address on the first network that gives one.
+    pub address: Option<String>,
 }
 
 /// Which of a container's outputs a piece of its log came from.
@@ -263,4 +318,17 @@ pub trait Engine: Send + Sync + fmt::Debug {
     fn network_connect(&self, network: &str, id: &str, aliases: &[String]) -> Fut<'_, ()>;
     /// Removes a network.
     fn network_remove(&self, network: &str) -> Fut<'_, ()>;
+    /// Loads the images of an archive (`docker save`'s format), read from `archive` as it is sent.
+    fn load(&self, archive: &Path) -> Fut<'_, ()>;
+}
+/// What an [`Images::archive`] call returns: the name the archive gives the image, `None` when the registry does not hold it.
+pub type Archived<'a> = Pin<Box<dyn Future<Output = Result<Option<String>, String>> + Send + 'a>>;
+
+/// A registry on this server (ECR's) whose images an engine is handed as archives, not pulled over the network.
+pub trait Images: Send + Sync + fmt::Debug {
+    /// Whether `reference` names an image of this registry (in any of the forms it answers to).
+    fn owns(&self, reference: &str) -> bool;
+    /// Writes the image `reference` names, for `platform` (`linux/arm64`), to `out` as an archive the engine loads; the name it
+    /// is loaded under. `Ok(None)` when the reference is not this registry's or the registry does not hold it.
+    fn archive<'a>(&'a self, reference: &'a str, platform: &'a str, out: &'a Path) -> Archived<'a>;
 }

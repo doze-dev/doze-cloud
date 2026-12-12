@@ -12,6 +12,7 @@ import "../cloudformation";
 import "../cloudwatch";
 import "../dynamodb";
 import "../ecr";
+import "../ecs";
 import "../iam";
 import "../apigateway";
 import "../eventbridge";

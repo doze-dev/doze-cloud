@@ -92,6 +92,7 @@ pub(super) static KINESIS: Descriptor = Descriptor {
                 link: &[LinkTo {
                     service: "kms",
                     kind: "keys",
+                    after: "",
                     when: None,
                 }],
                 ..field("KMS key", "StreamDescriptionSummary.KeyId", Mono)

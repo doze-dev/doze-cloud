@@ -15,6 +15,10 @@ use crate::config::Config;
 use crate::resume::Resumable;
 use crate::services::{Off, Svc};
 
+mod engine;
+
+use self::engine::{containerised, containers_settings};
+
 /// Every API on the gateway by its catalogue entry: the service itself, never the stand-in of one left out of `--services`
 /// (the console counts what the build can do).
 pub(crate) type Apis = Vec<(&'static Svc, Arc<dyn Service>)>;
@@ -66,17 +70,7 @@ pub(crate) fn gateway(
     recorder: Option<Arc<aws_console::Recorder>>,
 ) -> (Gateway, Resumable, Arc<crate::data::Data>, Apis) {
     let on = On::new(on);
-    let ext: Arc<dyn std::any::Any + Send + Sync> = peers.clone();
-    let data = cfg.data_dir();
-    let ctx = |name: &str| {
-        Arc::new(Ctx {
-            dir: data.join(name),
-            idle: Duration::from_secs(cfg.count("idle-secs")),
-            tasks: tasks.clone(),
-            clock: Arc::new(SystemClock),
-            ext: Some(Arc::clone(&ext)),
-        })
-    };
+    let ctx = contexts(cfg, tasks, peers);
     // Every service's lazy actors are made on `tasks`: the console's Lab reads which run, and tells one to rest, through the bus.
     peers.set_rests(tasks.rests());
     let hook = data_hook(cfg, &mut gw);
@@ -98,7 +92,7 @@ pub(crate) fn gateway(
         ctx("cloudformation"),
         cloudformation_config(cfg),
     );
-    let services: Vec<(&str, Arc<dyn Service>)> = vec![
+    let mut services: Vec<(&str, Arc<dyn Service>)> = vec![
         ("iam", iam),
         ("sts", Arc::new(sts)),
         ("sqs", sqs),
@@ -114,10 +108,11 @@ pub(crate) fn gateway(
         ("eventbridge", eventbridge.clone()),
         ("scheduler", scheduler.clone()),
         ("lambda", lambda.clone()),
-        ("ecr", Arc::new(aws_ecr::Ecr::new(ctx("ecr")))),
         ("stepfunctions", states.clone()),
         ("cloudformation", Arc::new(cloudformation)),
     ];
+    let (containers, ecs) = containerised(&ctx, cfg);
+    services.extend(containers);
     // The data engine sees every service, served or not: what one keeps on disk is the person's whatever `--services` says today.
     let mut kept = catalogued(&services);
     let mut gateway = Gateway::new(gw);
@@ -129,7 +124,7 @@ pub(crate) fn gateway(
     }
     let (gateway, shared) = paired(gateway, (&on, cfg), peers, &dynamodb, &ctx);
     kept.extend(catalogued(&shared));
-    let data = Arc::new(crate::data::Data::new(data.clone(), kept));
+    let data = Arc::new(crate::data::Data::new(cfg.data_dir(), kept));
     hook.set(Arc::clone(&data));
     let resumable = Resumable {
         cloudwatch: on.keep("cloudwatch", &cloudwatch),
@@ -140,8 +135,28 @@ pub(crate) fn gateway(
         lambda: on.keep("lambda", &lambda),
         states: on.keep("stepfunctions", &states),
         logs: on.keep("logs", &logs),
+        ecs: on.keep("ecs", &ecs),
     };
     (gateway, resumable, data, on.apis.into_inner())
+}
+
+/// Each service's context: its directory under the data directory, the idle time, the task set, the clock and the bus.
+fn contexts(cfg: &Config, tasks: &Tasks, peers: &Arc<Peers>) -> impl Fn(&str) -> Arc<Ctx> {
+    let ext: Arc<dyn std::any::Any + Send + Sync> = peers.clone();
+    let (data, idle, tasks) = (
+        cfg.data_dir(),
+        Duration::from_secs(cfg.count("idle-secs")),
+        tasks.clone(),
+    );
+    move |name: &str| {
+        Arc::new(Ctx {
+            dir: data.join(name),
+            idle,
+            tasks: tasks.clone(),
+            clock: Arc::new(SystemClock),
+            ext: Some(Arc::clone(&ext)),
+        })
+    }
 }
 
 /// The services that share a signing name with another, which the bus cannot key by it.
@@ -368,44 +383,6 @@ fn lambda_config(cfg: &Config) -> aws_lambda::Config {
             .filter(|s| s.is_finite())
             .map(|s| s.max(0.0)),
     }
-}
-
-/// Where container-image functions find their engine (nothing is contacted until one runs), and their containers' labels: the
-/// instance doze names (`standalone` otherwise), and a scope made from the data directory, so two servers never remove each
-/// other's containers.
-fn containers_settings(cfg: &Config) -> aws_containers::Settings {
-    let instance = cfg.text("containers-instance");
-    let data = cfg.data_dir();
-    let data = std::fs::canonicalize(&data).unwrap_or(data);
-    // FNV-1a: a stable name for the directory, not a secret.
-    let scope = data
-        .to_string_lossy()
-        .bytes()
-        .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
-            (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
-        });
-    aws_containers::Settings {
-        socket: cfg.text("containers-socket"),
-        instance: if instance.trim().is_empty() {
-            "standalone".to_owned()
-        } else {
-            instance.trim().to_owned()
-        },
-        scope: format!("{scope:016x}"),
-        handed: handed_of(cfg),
-        advertised: cfg.text("advertise"),
-    }
-}
-
-/// The engine doze handed the instance (`--containers-engine`, `--containers-owner`, `--containers-host-name`); `None` standalone and
-/// from an older doze.
-fn handed_of(cfg: &Config) -> Option<aws_containers::Handed> {
-    let handed = aws_containers::Handed {
-        socket: cfg.text("containers-engine").trim().to_owned(),
-        owner: cfg.text("containers-owner").trim().to_owned(),
-        host_name: cfg.text("containers-host-name").trim().to_owned(),
-    };
-    (handed != aws_containers::Handed::default()).then_some(handed)
 }
 
 /// Step Functions' local-testing settings, from the environment: `DOZE_SFN_WAIT_SCALE` (every Wait and retry interval multiplied by

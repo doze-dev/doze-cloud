@@ -1,0 +1,293 @@
+//! The state an ECS region owns, and the dispatch from an operation to the code that does it.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use aws_model_ecs::Operation;
+use aws_peers::{Mode, Peers};
+use aws_wire::ApiError;
+use aws_wire::service::{Call, Caller};
+use doze_runtime::{Clock, Ctx};
+use doze_store::records::Records;
+use doze_store::{Ack, Db, StoreError};
+use serde_json::{Map, Value};
+
+use crate::model::{Cluster, Family, TaskDef};
+use crate::req::{Req, not_built};
+use crate::taskmodel::{Change, Task};
+
+pub(crate) const FILE: &str = "ecs.redb";
+const CLUSTERS: &str = "clusters";
+const DEFS: &str = "task_definitions";
+const FAMILIES: &str = "families";
+const TASKS: &str = "tasks";
+const SERVICES: &str = "services";
+/// The version of every record here. A change of a record's shape is a new version with a branch that reads the old one.
+const VERSION: u8 = 1;
+
+/// What the actor is asked.
+#[derive(Debug)]
+pub(crate) enum Request {
+    /// A call from the wire (or the peer bus).
+    Call(Box<Call>),
+    /// From `doze-aws data`.
+    Data(Box<crate::storage::DataCall>),
+    /// A task's supervisor reporting: region, task key, what changed.
+    Update(String, String, Box<Change>),
+    /// After a start: the tasks an earlier run left are stopped, and services start theirs again (a region).
+    Resume(String),
+    /// A service is looked at again (a region, its key): a wait before its next start has passed.
+    Reconcile(String, String),
+}
+
+/// What the actor asks to be done once what it changed is on disk.
+#[derive(Debug)]
+pub(crate) enum Effect {
+    /// Run a new task.
+    Launch(Box<Launch>),
+    /// Stop a task.
+    Stop { region: String, key: String },
+    /// Reconcile a service again at a time (ms).
+    Later {
+        region: String,
+        key: String,
+        at_ms: i64,
+    },
+    /// A cluster was deleted: its network goes.
+    ClusterGone(String),
+    /// Put an `ECS Task State Change` event on the default bus.
+    Event {
+        region: String,
+        account: String,
+        key_id: String,
+        resource: String,
+        detail: Value,
+    },
+}
+
+/// A task to run.
+#[derive(Debug)]
+pub(crate) struct Launch {
+    pub(crate) region: String,
+    pub(crate) key: String,
+    pub(crate) task: Task,
+    /// The task definition's body.
+    pub(crate) def: Map<String, Value>,
+    pub(crate) caller: Caller,
+}
+
+/// What the actor answers.
+#[derive(Debug)]
+pub(crate) struct Answer {
+    /// The operation's output as JSON (`null` for none).
+    pub(crate) reply: Result<Value, ApiError>,
+    pub(crate) durable: Option<Ack>,
+    pub(crate) effects: Vec<Effect>,
+}
+
+/// All of ECS in one region.
+#[derive(Debug)]
+pub(crate) struct Core {
+    pub(crate) clusters: Records<Cluster>,
+    pub(crate) defs: Records<TaskDef>,
+    pub(crate) families: Records<Family>,
+    pub(crate) tasks: Records<Task>,
+    pub(crate) services: Records<crate::svcmodel::Service>,
+    pub(crate) effects: Vec<Effect>,
+    pub(crate) db: Option<Db>,
+    pub(crate) clock: Arc<dyn Clock>,
+    pub(crate) peers: Option<Arc<Peers>>,
+}
+
+/// The operations this service runs. Every other is held (accepted and stored) or refused by name before its request is read.
+pub(crate) fn built(op: Operation) -> bool {
+    use Operation as O;
+    matches!(
+        op,
+        O::CreateCluster
+            | O::DescribeClusters
+            | O::ListClusters
+            | O::DeleteCluster
+            | O::UpdateCluster
+            | O::UpdateClusterSettings
+            | O::PutClusterCapacityProviders
+            | O::RegisterTaskDefinition
+            | O::DescribeTaskDefinition
+            | O::ListTaskDefinitions
+            | O::ListTaskDefinitionFamilies
+            | O::DeregisterTaskDefinition
+            | O::DeleteTaskDefinitions
+            | O::TagResource
+            | O::UntagResource
+            | O::ListTagsForResource
+            | O::RunTask
+            | O::StartTask
+            | O::StopTask
+            | O::DescribeTasks
+            | O::ListTasks
+            | O::ExecuteCommand
+            | O::CreateService
+            | O::UpdateService
+            | O::DescribeServices
+            | O::ListServices
+            | O::DeleteService
+    )
+}
+
+impl doze_runtime::Service for Core {
+    type Request = Request;
+    type Response = Answer;
+    type Error = StoreError;
+
+    async fn open(ctx: &Ctx, _name: &'static str) -> Result<Self, StoreError> {
+        Self::open_in(&ctx.dir, Arc::clone(&ctx.clock), peers_of(ctx))
+    }
+
+    async fn handle(&mut self, req: Request) -> Answer {
+        let mut reply = match req {
+            Request::Call(call) => self.serve(&call).await,
+            Request::Data(asked) => {
+                let crate::storage::DataCall { region, ask, reply } = *asked;
+                if reply.send(self.data(&region, ask).await).is_err() {
+                    // WHY: the person stopped waiting; what was asked was done all the same.
+                }
+                Ok(Value::Null)
+            }
+            Request::Update(region, key, change) => {
+                self.update(&region, &key, *change);
+                Ok(Value::Null)
+            }
+            Request::Resume(region) => {
+                let stopped = self.stop_all_at_start();
+                self.reconcile_all(&region);
+                Ok(Value::from(stopped))
+            }
+            Request::Reconcile(region, key) => {
+                self.reconcile(&region, &key);
+                Ok(Value::Null)
+            }
+        };
+        let durable = match self.flush() {
+            Ok(ack) => ack,
+            Err(e) => {
+                reply = Err(ApiError::internal(format!("could not save: {e}")));
+                None
+            }
+        };
+        let effects = std::mem::take(&mut self.effects);
+        Answer {
+            reply,
+            durable,
+            effects,
+        }
+    }
+
+    async fn close(self) {
+        if let Some(db) = self.db {
+            db.close();
+        }
+    }
+}
+
+impl Core {
+    pub(crate) fn open_in(
+        dir: &Path,
+        clock: Arc<dyn Clock>,
+        peers: Option<Arc<Peers>>,
+    ) -> Result<Self, StoreError> {
+        let db = Db::open(dir, FILE, &[CLUSTERS, DEFS, FAMILIES, TASKS, SERVICES])?;
+        let read = db.read()?;
+        let clusters = Records::load(CLUSTERS, "cluster", VERSION, &read)?;
+        let defs = Records::load(DEFS, "task definition", VERSION, &read)?;
+        let families = Records::load(FAMILIES, "family", VERSION, &read)?;
+        // Tables later parts added: a file an earlier build wrote has none, and starts them empty.
+        let tasks = Records::load_or_new(TASKS, "task", VERSION, &read)?;
+        let services = Records::load_or_new(SERVICES, "service", VERSION, &read)?;
+        drop(read);
+        Ok(Self {
+            clusters,
+            defs,
+            families,
+            tasks,
+            services,
+            effects: Vec::new(),
+            db: Some(db),
+            clock,
+            peers,
+        })
+    }
+
+    pub(crate) fn now_ms(&self) -> i64 {
+        self.clock.now_ms()
+    }
+
+    /// Asks the authorizer, then runs the call.
+    async fn serve(&mut self, call: &Call) -> Result<Value, ApiError> {
+        if let Some(peers) = self.peers.clone()
+            && peers.mode() != Mode::Off
+            && let Err(refusal) = peers.authorize(&call.caller, self.needs(call)).await
+        {
+            return Err(refusal);
+        }
+        let Some(op) = Operation::from_index(call.op).filter(|op| built(*op)) else {
+            return Err(not_built());
+        };
+        self.run(op, &Req::new(call))
+    }
+
+    /// Sends what the last call changed to the writer; the [`Ack`] resolves when it is on disk.
+    pub(crate) fn flush(&mut self) -> Result<Option<Ack>, StoreError> {
+        let changes = vec![
+            self.clusters.stage()?,
+            self.defs.stage()?,
+            self.families.stage()?,
+            self.tasks.stage()?,
+            self.services.stage()?,
+        ];
+        Ok(self.db.as_ref().and_then(|db| db.submit(changes)))
+    }
+
+    fn run(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+        use Operation as O;
+        match op {
+            O::CreateCluster => self.create_cluster(r),
+            O::DescribeClusters => Ok(self.describe_clusters(r)),
+            O::ListClusters => self.list_clusters(r),
+            O::DeleteCluster => self.delete_cluster(r),
+            O::UpdateCluster => self.update_cluster(r),
+            O::UpdateClusterSettings => self.update_cluster_settings(r),
+            O::PutClusterCapacityProviders => self.put_capacity_providers(r),
+            O::RegisterTaskDefinition => self.register(r),
+            O::DescribeTaskDefinition => self.describe_def(r),
+            O::ListTaskDefinitions => self.list_defs(r),
+            O::ListTaskDefinitionFamilies => self.list_families(r),
+            O::DeregisterTaskDefinition => self.deregister(r),
+            O::DeleteTaskDefinitions => Ok(self.delete_defs(r)),
+            O::TagResource => self.tag_resource(r),
+            O::UntagResource => self.untag_resource(r),
+            O::ListTagsForResource => self.list_tags(r),
+            O::RunTask => self.run_task(r, 1),
+            O::StartTask => {
+                let instances = r.list("containerInstances").len();
+                self.run_task(r, instances.max(1))
+            }
+            O::StopTask => self.stop_task(r),
+            O::DescribeTasks => self.describe_tasks(r),
+            O::ListTasks => self.list_tasks(r),
+            O::ExecuteCommand => self.execute_command(r),
+            O::CreateService => self.create_service(r),
+            O::UpdateService => self.update_service(r),
+            O::DescribeServices => self.describe_services(r),
+            O::ListServices => self.list_services(r),
+            O::DeleteService => self.delete_service(r),
+            _ => Err(not_built()),
+        }
+    }
+}
+
+/// The bus the host handed this service, if it did.
+pub(crate) fn peers_of(ctx: &Ctx) -> Option<Arc<Peers>> {
+    ctx.ext
+        .as_ref()
+        .and_then(|e| Arc::clone(e).downcast::<Peers>().ok())
+}

@@ -85,6 +85,7 @@ pub(super) const TOPICS: Kind = Kind {
             link: &[LinkTo {
                 service: "kms",
                 kind: "keys",
+                after: "",
                 when: None,
             }],
             ..field("KMS key", "Attributes.KmsMasterKeyId", Mono)

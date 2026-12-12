@@ -29,8 +29,8 @@ pub mod reference;
 pub mod fake;
 
 pub use api::{
-    About, Auth, Create, Engine, Error, Fut, HostRoute, ImageInfo, Inspect, Kind, LogStream, Next,
-    Output, Source,
+    About, Archived, Auth, Create, Engine, Error, Fut, Health, HostRoute, ImageInfo, Images,
+    Inspect, Kind, LogStream, Next, Output, PortMap, Source,
 };
 #[cfg(unix)]
 pub use docker::Docker;

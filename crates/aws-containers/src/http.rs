@@ -48,7 +48,9 @@ impl Client {
         body: Option<&serde_json::Value>,
     ) -> Result<Bytes, Error> {
         let work = async {
-            let mut s = self.open(method, uri, body, &[]).await?;
+            let mut s = self
+                .open(method, uri, Payload::Json(body.cloned()), &[])
+                .await?;
             let mut all = Vec::new();
             while let Some(chunk) = s.chunk().await {
                 all.extend_from_slice(&chunk?);
@@ -66,7 +68,7 @@ impl Client {
         &self,
         method: Method,
         uri: &str,
-        body: Option<&serde_json::Value>,
+        body: Payload,
         headers: &[(&'static str, String)],
     ) -> Result<Streamed, Error> {
         let stream = UnixStream::connect(&self.path).await.map_err(|e| {
@@ -111,9 +113,9 @@ impl Client {
 fn request(
     method: Method,
     uri: &str,
-    body: Option<&serde_json::Value>,
+    body: Payload,
     headers: &[(&'static str, String)],
-) -> Result<Request<Full<Bytes>>, Error> {
+) -> Result<Request<Sent>, Error> {
     let mut b = Request::builder()
         .method(method)
         .uri(uri)
@@ -122,14 +124,18 @@ fn request(
     for (k, v) in headers {
         b = b.header(*k, v.as_str());
     }
-    let bytes = match body {
-        Some(v) => {
+    let sent = match body {
+        Payload::Json(Some(v)) => {
             b = b.header("content-type", "application/json");
-            Bytes::from(v.to_string())
+            Sent::Whole(Full::new(Bytes::from(v.to_string())))
         }
-        None => Bytes::new(),
+        Payload::Json(None) => Sent::Whole(Full::new(Bytes::new())),
+        Payload::Fed(rx) => {
+            b = b.header("content-type", "application/x-tar");
+            Sent::Fed(rx)
+        }
     };
-    b.body(Full::new(bytes))
+    b.body(sent)
         .map_err(|e| Error::transport(format!("the request to {uri}: {e}")))
 }
 
@@ -169,6 +175,73 @@ impl Streamed {
             };
         }
     }
+}
+
+/// A request body: JSON held whole, or a file's bytes fed as they are read (an image archive is never held in memory).
+pub(crate) enum Payload {
+    Json(Option<serde_json::Value>),
+    Fed(tokio::sync::mpsc::Receiver<Bytes>),
+}
+
+/// The body hyper sends.
+pub(crate) enum Sent {
+    Whole(Full<Bytes>),
+    Fed(tokio::sync::mpsc::Receiver<Bytes>),
+}
+
+impl hyper::body::Body for Sent {
+    type Data = Bytes;
+    type Error = std::convert::Infallible;
+
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Result<hyper::body::Frame<Bytes>, Self::Error>>> {
+        match self.get_mut() {
+            Self::Whole(f) => Pin::new(f).poll_frame(cx),
+            Self::Fed(rx) => rx
+                .poll_recv(cx)
+                .map(|b| b.map(|b| Ok(hyper::body::Frame::data(b)))),
+        }
+    }
+
+    // WHY: a body whose length is known is sent with `Content-Length` (none at all when empty); Docker refuses a chunked body on a
+    // call that takes none (`/start`).
+    fn is_end_stream(&self) -> bool {
+        match self {
+            Self::Whole(f) => f.is_end_stream(),
+            Self::Fed(_) => false,
+        }
+    }
+
+    fn size_hint(&self) -> hyper::body::SizeHint {
+        match self {
+            Self::Whole(f) => f.size_hint(),
+            Self::Fed(_) => hyper::body::SizeHint::default(),
+        }
+    }
+}
+
+/// Feeds `path`'s bytes into a channel, 64 KiB at a time, on a task of its own; what the channel's receiver sends as a body.
+pub(crate) fn feed(path: &Path) -> std::io::Result<tokio::sync::mpsc::Receiver<Bytes>> {
+    use tokio::io::AsyncReadExt;
+    let std_file = std::fs::File::open(path)?;
+    let (tx, rx) = tokio::sync::mpsc::channel(4);
+    tokio::spawn(async move {
+        let mut file = tokio::fs::File::from_std(std_file);
+        let mut buf = vec![0_u8; 64 * 1024];
+        while let Ok(n) = file.read(&mut buf).await {
+            if n == 0
+                || tx
+                    .send(Bytes::copy_from_slice(buf.get(..n).unwrap_or_default()))
+                    .await
+                    .is_err()
+            {
+                break;
+            }
+        }
+    });
+    Ok(rx)
 }
 
 /// A query string value, percent-encoded.

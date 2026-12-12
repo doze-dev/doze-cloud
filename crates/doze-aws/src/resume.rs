@@ -15,6 +15,7 @@ pub(crate) struct Resumable {
     pub(crate) lambda: Option<Arc<aws_lambda::Lambda>>,
     pub(crate) states: Option<Arc<aws_sfn::Sfn>>,
     pub(crate) logs: Option<Arc<aws_logs::Logs>>,
+    pub(crate) ecs: Option<Arc<aws_ecs::Ecs>>,
 }
 
 impl Resumable {
@@ -24,6 +25,9 @@ impl Resumable {
     pub(crate) fn resume(self, (bound, advertised): (&str, &str), tasks: &Tasks) {
         if let Some(s) = &self.lambda {
             s.set_endpoint(bound, advertised);
+        }
+        if let Some(s) = &self.ecs {
+            s.set_endpoint(bound);
         }
         tasks.spawn(async move {
             let Self {
@@ -35,6 +39,7 @@ impl Resumable {
                 lambda,
                 states,
                 logs,
+                ecs,
             } = self;
             tokio::join!(
                 async {
@@ -76,6 +81,12 @@ impl Resumable {
                 // Scheduled Logs Insights queries: the next run is waited for.
                 async {
                     if let Some(s) = logs {
+                        s.resume().await;
+                    }
+                },
+                // Tasks an earlier run left are stopped and their containers removed.
+                async {
+                    if let Some(s) = ecs {
                         s.resume().await;
                     }
                 },
