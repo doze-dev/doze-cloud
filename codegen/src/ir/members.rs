@@ -177,7 +177,7 @@ impl Builder<'_> {
                     Box::new(self.smember("value", "value", v, ts_of(&v.traits))?),
                 )
             }
-            Shape::Structure(_) => STarget::Struct(type_name(local_name(id))),
+            Shape::Structure(_) | Shape::Document(_) => STarget::Struct(type_name(local_name(id))),
             Shape::Union(u) if u.traits.has("streaming") => STarget::EventStream,
             Shape::Union(_) => STarget::Union(type_name(local_name(id))),
             other => bail!("unsupported schema target {id}: {other:?}"),

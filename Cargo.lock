@@ -462,6 +462,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "aws-ecs"
+version = "0.0.0"
+dependencies = [
+ "aws-core",
+ "aws-model-ecs",
+ "aws-peers",
+ "aws-schema",
+ "aws-testkit",
+ "aws-wire",
+ "doze-runtime",
+ "doze-store",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "aws-eventbridge"
 version = "0.0.0"
 dependencies = [
@@ -742,6 +759,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "aws-model-ecs"
+version = "0.0.0"
+dependencies = [
+ "aws-schema",
+]
+
+[[package]]
 name = "aws-model-eventbridge"
 version = "0.0.0"
 dependencies = [
@@ -859,6 +883,7 @@ dependencies = [
  "aws-model-dynamodb",
  "aws-model-dynamodb-streams",
  "aws-model-ecr",
+ "aws-model-ecs",
  "aws-model-eventbridge",
  "aws-model-iam",
  "aws-model-kinesis",
@@ -1711,6 +1736,7 @@ dependencies = [
  "aws-dynamodb",
  "aws-dynamodb-streams",
  "aws-ecr",
+ "aws-ecs",
  "aws-eventbridge",
  "aws-gateway",
  "aws-iam",

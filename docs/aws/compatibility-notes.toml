@@ -15,7 +15,7 @@ differences = [
   "IAM refusals are logged and let through by default (`--iam soft`), so a missing permission is a warning in development rather than a failure. `--iam enforce` refuses as AWS does; `--iam off` skips evaluation.",
   "One account (`--account`, default 000000000000) and every region, each region kept apart on disk.",
   "Nothing leaves the machine unless a target says so: SMS, SNS email and mobile push are accepted and sent nowhere; SES mail is kept to read back and leaves only through an SMTP relay the person sets, to the recipients its allowlist names; HTTP(S) subscriptions, API destinations and webhooks are really called.",
-  "CloudFormation makes the resources of the services doze-cloud runs. A resource of a service it does not run (Cognito, ECS, AppSync, load balancers...) is not created: the stack carries on, the resource reports CREATE_COMPLETE with a status reason saying so, and a warning is logged.",
+  "CloudFormation makes the resources of the services doze-cloud runs. A resource of a service it does not run (Cognito, AppSync, load balancers...), and an ECS resource, is not created: the stack carries on, the resource reports CREATE_COMPLETE with a status reason saying so, and a warning is logged.",
 ]
 
 [api."CloudWatch Logs"]
@@ -215,6 +215,18 @@ not_planned = [
   { why = "The layer API pushes through ECR's own calls and hands out S3 URLs; clients push and pull through the registry API (`/v2/`) instead, which doze-cloud serves.", ops = ["BatchCheckLayerAvailability", "InitiateLayerUpload", "UploadLayerPart", "CompleteLayerUpload", "GetDownloadUrlForLayer"] },
   { why = "Image signing, referrers and archive storage are AWS features with no local use yet.", ops = ["DescribeImageSigningStatus", "ListImageReferrers", "UpdateImageStorageClass"] },
   { why = "Pull-time exclusions stop principals from updating lastRecordedPullTime; their answers name IAM principals the held store cannot make up.", ops = ["ListPullTimeUpdateExclusions", "RegisterPullTimeUpdateExclusion", "DeregisterPullTimeUpdateExclusion"] },
+]
+
+[api."ECS"]
+refuse = ["RunTask", "StartTask", "StopTask", "DescribeTasks", "ListTasks", "CreateService", "UpdateService", "DescribeServices", "ListServices", "DeleteService", "ListServicesByNamespace", "DescribeServiceDeployments", "ListServiceDeployments", "DescribeServiceRevisions", "StopServiceDeployment", "ContinueServiceDeployment", "ExecuteCommand", "GetTaskProtection", "UpdateTaskProtection", "RegisterContainerInstance", "DeregisterContainerInstance", "ListContainerInstances", "DescribeContainerInstances", "UpdateContainerInstancesState", "UpdateContainerAgent", "SubmitTaskStateChange", "SubmitContainerStateChange", "SubmitAttachmentStateChanges", "DiscoverPollEndpoint"]
+differences = [
+  "Clusters and task definitions are kept per region and account. A deleted cluster is `INACTIVE` and still described, as on AWS; a deleted task definition stays `DELETE_IN_PROGRESS` (AWS removes it later), and its revision number is never given again.",
+  "A task definition is checked as ECS checks it before anything runs (an image, a unique name and memory for each container, an essential container, `dependsOn` naming containers of the definition, Fargate's `awsvpc` and task-level cpu and memory). The refusal sentences are doze-cloud's from memory, not yet recorded.",
+  "`compatibilities` is `EC2`, and `FARGATE` too when the definition uses `awsvpc` and gives the task's cpu and memory. `requiresAttributes` is not computed. A deployment lifecycle hook's `hookDetails` (a JSON document) is accepted and answered as `{}`.",
+  "Capacity providers named on a cluster are kept as given; no capacity provider is made or scaled.",
+]
+not_planned = [
+  { why = "Container instances, the container agent and its state-change calls belong to EC2 capacity that registers with ECS. Tasks run on the container engine doze-cloud finds instead; there is no instance to register.", ops = ["RegisterContainerInstance", "DeregisterContainerInstance", "ListContainerInstances", "DescribeContainerInstances", "UpdateContainerInstancesState", "UpdateContainerAgent", "SubmitTaskStateChange", "SubmitContainerStateChange", "SubmitAttachmentStateChanges", "DiscoverPollEndpoint"] },
 ]
 
 [api."Lambda"]
