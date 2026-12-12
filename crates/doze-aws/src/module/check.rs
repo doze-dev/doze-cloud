@@ -120,6 +120,7 @@ pub(crate) fn check(s: &AwsSpec, dir: &str) -> Vec<Diagnostic> {
     super::check_more::rules(s, &names, &mut f);
     super::check_more::rest(s, &mut f);
     super::ses::check(s, dir, &mut f);
+    super::engine::check(s, &mut f);
     f.0
 }
 

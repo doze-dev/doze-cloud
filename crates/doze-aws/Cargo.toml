@@ -39,6 +39,8 @@ aws-cloudwatch = { path = "../aws-cloudwatch" }
 aws-eventbridge = { path = "../aws-eventbridge" }
 aws-scheduler = { path = "../aws-scheduler" }
 aws-lambda = { path = "../aws-lambda" }
+# The container engine of container-image functions (its settings: `--containers-socket`).
+aws-containers = { path = "../aws-containers" }
 aws-apigateway = { path = "../aws-apigateway" }
 aws-sfn = { path = "../aws-sfn" }
 aws-cloudformation = { path = "../aws-cloudformation" }

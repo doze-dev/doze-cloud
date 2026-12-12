@@ -10,11 +10,13 @@ import { cn } from "@doze/ui/lib/utils";
 import { client } from "../../../api/client";
 import { regionHeader } from "../../../api/region";
 import { RESOURCE_PATHS } from "../../../api/resources";
+import type { ContainerEngine } from "../../../api/types/ContainerEngine";
 import type { ResourceDetail } from "../../../api/types/ResourceDetail";
 import { on, useOp } from "../deep/api";
 import { Card, Refused } from "../deep/parts";
 import { RecentCalls } from "../../../kit";
 import { CodeEditor } from "./editor";
+import { engineWords } from "./engine-words";
 import { type Go, useLayers } from "./hooks";
 import { type Fn, familyOf, interpreterOf, runtimeName, tailOf } from "./model";
 import { buildZip, isText, readZip, toBase64, type ZipFile } from "./zip";
@@ -29,6 +31,19 @@ async function readPackage(name: string): Promise<ZipFile[]> {
     throw new Error(body?.message ?? `The package could not be read (${res.status}).`);
   }
   return readZip(new Uint8Array(await res.arrayBuffer()));
+}
+
+function ImageEngine({ name }: { name: string }) {
+  const engine = useQuery({
+    queryKey: ["lambda", "container", name],
+    queryFn: () => client.api<ContainerEngine>(`${RESOURCE_PATHS.one("lambda", "functions", name)}/container`),
+    retry: false,
+  });
+  return (
+    <EmptyTab title="A container image" testId="code-image">
+      <span data-testid="code-engine">{engineWords(name, engine.data)}</span>
+    </EmptyTab>
+  );
 }
 
 /** The file a handler names (`lambda_function.lambda_handler` is `lambda_function.py`), else the first one that is text. */
@@ -48,7 +63,7 @@ function Row({ k, v, mono = false }: { k: string; v: React.ReactNode; mono?: boo
 }
 
 export function CodeTab({ d, f, go }: { d: ResourceDetail; f: Fn; go: (to: Go) => void }) {
-  const pkg = useQuery({ queryKey: ["lambda", "package", d.name, f.lastModified], queryFn: () => readPackage(d.name), retry: false, staleTime: Number.POSITIVE_INFINITY });
+  const pkg = useQuery({ queryKey: ["lambda", "package", d.name, f.lastModified], queryFn: () => readPackage(d.name), enabled: f.pkg !== "Image", retry: false, staleTime: Number.POSITIVE_INFINITY });
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [picked, setPicked] = useState<string | null>(null);
   const deploy = useOp<unknown>(on.fn(d.name), "UpdateFunctionCode");
@@ -63,13 +78,14 @@ export function CodeTab({ d, f, go }: { d: ResourceDetail; f: Fn; go: (to: Go) =
     const out = files.map((x) => (edits[x.path] !== undefined && changed.includes(x.path) ? { ...x, data: new TextEncoder().encode(edits[x.path]) } : x));
     deploy.mutate({ ZipFile: toBase64(buildZip(out)) }, { onSuccess: () => go({ tab: "code", done: "deployed" }) });
   };
+  const image = f.pkg === "Image";
   const family = familyOf(f.runtime);
   const interpreter = interpreterOf(f.runtime);
   return (
     <div className="grid gap-6" data-testid="code-tab">
-      <Card title="Code source" lede="Edit the code here, then choose Deploy to update your function's code." testId="code-source">
-        {f.pkg === "Image" ? (
-          <EmptyTab title="A container image" testId="code-image">{d.name} is deployed as a container image, which doze-cloud stores and never runs: there is no code to show.</EmptyTab>
+      <Card title="Code source" lede={image ? "Where the function's image runs." : "Edit the code here, then choose Deploy to update your function's code."} testId="code-source">
+        {image ? (
+          <ImageEngine name={d.name} />
         ) : pkg.isPending ? (
           <Skeleton className="h-64 rounded-[var(--radius-panel)]" data-testid="code-loading" />
         ) : pkg.error || !current ? (
@@ -127,15 +143,15 @@ export function CodeTab({ d, f, go }: { d: ResourceDetail; f: Fn; go: (to: Go) =
       </Card>
       <Card title="Runtime settings" testId="runtime-settings">
         <dl className="grid grid-cols-[minmax(7rem,12rem)_minmax(0,1fr)] [&>div:last-child>*]:border-b-0">
-          <Row k="Runtime" v={runtimeName(f.runtime) || "–"} />
-          <Row k="Handler" v={f.handler || "–"} mono />
+          {!image && <Row k="Runtime" v={runtimeName(f.runtime) || "–"} />}
+          {!image && <Row k="Handler" v={f.handler || "–"} mono />}
           <Row k="Architecture" v={f.arch} mono />
         </dl>
         <p className="mt-4 max-w-[46rem] border-l-2 pl-3.5 text-[13px] leading-5 text-foreground">
-          {interpreter ? <>A .zip function&apos;s code runs as a local process: the runtime names the interpreter, and the <span className="font-mono">{interpreter}</span> on this machine runs it.</> : <>A .zip function&apos;s code runs as a local process: this runtime brings its own, a <span className="font-mono">bootstrap</span> file that doze-cloud starts.</>}
+          {image ? <>A container-image function runs in a container: the image brings its runtime, and its ImageConfig (entry point, command, working directory) sets how it starts.</> : interpreter ? <>A .zip function&apos;s code runs as a local process: the runtime names the interpreter, and the <span className="font-mono">{interpreter}</span> on this machine runs it.</> : <>A .zip function&apos;s code runs as a local process: this runtime brings its own, a <span className="font-mono">bootstrap</span> file that doze-cloud starts.</>}
         </p>
       </Card>
-      <Card title="Layers" lede="A function can use up to five layers; their contents are merged in the order listed." actions={<Button type="button" variant="outline" className="bg-card" onClick={() => go({ tab: "code", view: "layer-add" })} data-testid="layer-add"><PlusIcon /> Add a layer</Button>} testId="layers-card">
+      {!image && <Card title="Layers" lede="A function can use up to five layers; their contents are merged in the order listed." actions={<Button type="button" variant="outline" className="bg-card" onClick={() => go({ tab: "code", view: "layer-add" })} data-testid="layer-add"><PlusIcon /> Add a layer</Button>} testId="layers-card">
         {f.layers.length === 0 ? (
           <EmptyTab icon={LayersIcon} title="No layers" testId="layers-none">
             {d.name} does not use a layer.{newest ? <> <span className="font-mono text-foreground">{newest.name}</span> version {newest.latest} is the newest in this account.</> : layers.pending ? null : " This account has no layer yet."}
@@ -152,7 +168,7 @@ export function CodeTab({ d, f, go }: { d: ResourceDetail; f: Fn; go: (to: Go) =
             ))}
           </ol>
         )}
-      </Card>
+      </Card>}
       <RecentCalls calls={d.calls} noun="function" />
     </div>
   );

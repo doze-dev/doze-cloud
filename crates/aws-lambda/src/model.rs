@@ -16,7 +16,7 @@ pub(crate) struct Code {
     /// The base64 SHA-256 of the archive.
     pub(crate) sha256: String,
     pub(crate) size: u64,
-    /// The image URI of a container-image function: stored, never run.
+    /// The image URI of a container-image function, run in a container (`rt::image`).
     pub(crate) image: Option<String>,
 }
 

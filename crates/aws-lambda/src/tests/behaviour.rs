@@ -207,8 +207,16 @@ async fn reserved_concurrency_of_zero_throttles_and_a_dry_run_runs_nothing() {
 }
 
 #[tokio::test]
-async fn a_container_image_function_is_kept_and_its_invoke_says_why_it_cannot_run() {
-    let w = World::new();
+async fn a_container_image_function_is_kept_and_with_no_engine_its_invoke_says_why() {
+    // A socket that is not there: the test never looks for this machine's own engines.
+    let w = World::with_config(crate::Config {
+        quiet: true,
+        containers: aws_containers::Settings {
+            socket: "/nonexistent/doze-test/docker.sock".into(),
+            ..aws_containers::Settings::default()
+        },
+        ..crate::Config::default()
+    });
     let made = w
         .ok("CreateFunction", json!({"FunctionName": "img", "PackageType": "Image", "Role": format!("arn:aws:iam::{ACCOUNT}:role/r"),
             "Code": {"ImageUri": "123.dkr.ecr.us-east-1.amazonaws.com/x:1"}}))
@@ -221,8 +229,9 @@ async fn a_container_image_function_is_kept_and_its_invoke_says_why_it_cannot_ru
     );
     let e = w.err("Invoke", json!({"FunctionName": "img"})).await;
     assert!(
-        e.message
-            .starts_with("Container-image functions cannot run on doze-cloud"),
+        e.message.starts_with(
+            "This container-image function cannot run: No container engine was found."
+        ),
         "{}",
         e.message
     );

@@ -3,6 +3,7 @@
 
 pub(crate) mod api;
 pub(crate) mod check;
+pub(crate) mod image;
 pub(crate) mod logger;
 pub(crate) mod logs;
 mod pool;
@@ -62,6 +63,8 @@ pub(crate) struct Runtime {
     config: RuntimeConfig,
     dir: PathBuf,
     pool: Pool,
+    /// The container engine of image functions, found the first time one runs.
+    pub(crate) containers: Arc<aws_containers::Containers>,
     /// Invocations in flight by function, for reserved concurrency.
     inflight: Mutex<HashMap<String, usize>>,
 }
@@ -101,6 +104,9 @@ pub(crate) enum Refused {
     Full,
     /// The process could not be started.
     Launch(String),
+    /// The function cannot run here as it is (no container engine, an image that is not there): an error of the call, not of
+    /// the function.
+    Unrunnable(String),
 }
 
 /// An invocation handed to a process.
@@ -133,11 +139,13 @@ impl Runtime {
         clock: Arc<dyn Clock>,
         config: RuntimeConfig,
         dir: PathBuf,
+        containers: aws_containers::Settings,
     ) -> Self {
         Self {
             tasks,
             clock,
             pool: Pool::new(config.max_processes),
+            containers: Arc::new(aws_containers::Containers::new(containers)),
             config,
             dir,
             inflight: Mutex::new(HashMap::new()),
@@ -246,9 +254,16 @@ impl Runtime {
     }
 
     async fn spawn(&self, ask: &mut Ask, slot: &Slot) -> Result<Arc<Worker>, Refused> {
-        shims::ensure(&self.dir).map_err(|e| {
-            Refused::Launch(format!("the runtime clients could not be written: {e}"))
-        })?;
+        // An image function's engine and image first (a pull can take minutes), before a place is taken.
+        let prepared = match &ask.spec.image {
+            Some(run) => Some(image::prepare(&self.containers, run, &self.dir).await?),
+            None => {
+                shims::ensure(&self.dir).map_err(|e| {
+                    Refused::Launch(format!("the runtime clients could not be written: {e}"))
+                })?;
+                None
+            }
+        };
         ask.spec.shims = shims::dir(&self.dir);
         ask.spec.interpreters = self.config.interpreters.clone();
         ask.spec.log_stream = logs::stream_name(&ask.spec.version, self.clock.now_ms());
@@ -259,9 +274,11 @@ impl Runtime {
             idle: self.config.idle,
             place,
         };
-        let worker = Worker::start(ask.spec.clone(), start)
-            .await
-            .map_err(|e| Refused::Launch(e.0))?;
+        let started = match prepared {
+            Some(p) => Worker::start_boxed(ask.spec.clone(), start, p, &self.containers).await,
+            None => Worker::start(ask.spec.clone(), start).await,
+        };
+        let worker = started.map_err(|e| Refused::Launch(e.0))?;
         assert_claimed(&worker);
         slot.workers
             .lock()
@@ -297,6 +314,12 @@ impl Runtime {
             .map(|(_, n)| *n)
             .sum();
         (m.get(function).copied().unwrap_or(0), total)
+    }
+
+    /// Removes, beside the server, the containers a server on this data directory left when it did not stop cleanly. Only when
+    /// it ever started one (`image::MARKER`): otherwise no engine is contacted.
+    pub(crate) fn sweep_leftovers(&self, tasks: &Tasks) {
+        image::sweep_leftovers(&self.dir, &self.containers, tasks);
     }
 
     /// The invocation finished: the count of reserved concurrency goes down.

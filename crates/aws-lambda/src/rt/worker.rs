@@ -14,12 +14,20 @@ use tokio::process::Command;
 use tokio::sync::{OwnedSemaphorePermit, mpsc};
 use tokio_util::sync::CancellationToken;
 
+mod boxed;
+
 use super::api::{Shared, Work, serve};
 use super::pump::{Held, Lines, pump};
 use super::spec::{Spec, environment, launch};
 
 /// The order processes were given back in, across the pool.
 static TURNS: AtomicU64 = AtomicU64::new(0);
+
+/// Second handles on a process's pipes (none elsewhere than Unix, and none for a container).
+#[cfg(unix)]
+type Pipes = Vec<std::os::fd::OwnedFd>;
+#[cfg(not(unix))]
+type Pipes = ();
 
 /// A line the process wrote, with when we read it.
 pub(crate) type Line = (i64, String);
@@ -46,6 +54,8 @@ pub(crate) struct Worker {
     pub(crate) warm: AtomicBool,
     /// How the process ended, once it has.
     pub(crate) exit: Mutex<Option<String>>,
+    /// It runs in a container: its output comes from the engine's log stream, not from pipes.
+    boxed: bool,
 }
 
 /// Why a process could not be started.
@@ -76,25 +86,12 @@ impl Worker {
             .to_string();
         let mut child = spawn(&spec, &api)?;
         let (out, err) = (child.stdout.take(), child.stderr.take());
-        let (tx, rx) = mpsc::channel(8);
-        let shared = Arc::new(Shared::new(rx));
-        let worker = Arc::new(Self {
-            spec,
-            shared: Arc::clone(&shared),
-            work: tx,
-            busy: AtomicBool::new(false),
-            dead: AtomicBool::new(false),
-            retired: AtomicBool::new(false),
-            kill: CancellationToken::new(),
-            held: Mutex::new(Held::default()),
-            seen: AtomicU64::new(0),
-            #[cfg(unix)]
-            pipes: second_handles(out.as_ref(), err.as_ref()),
-            last_used_ms: AtomicI64::new(s.clock.now_ms()),
-            last_used_turn: AtomicU64::new(TURNS.fetch_add(1, Ordering::Relaxed)),
-            warm: AtomicBool::new(false),
-            exit: Mutex::new(None),
-        });
+        #[cfg(unix)]
+        let pipes = second_handles(out.as_ref(), err.as_ref());
+        #[cfg(not(unix))]
+        let pipes = Pipes::default();
+        let worker = Self::made(spec, s.clock, pipes, false);
+        let shared = Arc::clone(&worker.shared);
         if let (Some(out), Some(err)) = (out, err) {
             let (w, clock) = (Arc::clone(&worker), Arc::clone(s.clock));
             let ended = worker.kill.clone().cancelled_owned();
@@ -108,15 +105,34 @@ impl Worker {
             worker.kill.clone(),
             s.tasks.clone(),
         ));
-        let watch = Watch {
-            worker: Arc::clone(&worker),
-            clock: Arc::clone(s.clock),
-            idle: s.idle,
-            stop: s.tasks.stopping(),
-            place: s.place,
-        };
-        s.tasks.spawn(supervise(child, watch));
+        let tasks = s.tasks.clone();
+        tasks.spawn(supervise(child, Watch::of(&worker, s)));
         Ok(worker)
+    }
+
+    /// A worker for `spec` that has not run anything, with the channel its Runtime API takes invocations from.
+    fn made(spec: Spec, clock: &Arc<dyn Clock>, pipes: Pipes, boxed: bool) -> Arc<Self> {
+        #[cfg(not(unix))]
+        let () = pipes;
+        let (tx, rx) = mpsc::channel(8);
+        Arc::new(Self {
+            spec,
+            shared: Arc::new(Shared::new(rx)),
+            work: tx,
+            busy: AtomicBool::new(false),
+            dead: AtomicBool::new(false),
+            retired: AtomicBool::new(false),
+            kill: CancellationToken::new(),
+            held: Mutex::new(Held::default()),
+            seen: AtomicU64::new(0),
+            #[cfg(unix)]
+            pipes,
+            last_used_ms: AtomicI64::new(clock.now_ms()),
+            last_used_turn: AtomicU64::new(TURNS.fetch_add(1, Ordering::Relaxed)),
+            warm: AtomicBool::new(false),
+            exit: Mutex::new(None),
+            boxed,
+        })
     }
 
     /// Takes the worker for an invocation, if it is alive and free.
@@ -190,6 +206,9 @@ impl Worker {
     /// response is in the pipe when the response arrives). No sleep: the reader is let run until the pipes are empty, a bounded
     /// number of times, since a process that never stops printing never empties them.
     pub(crate) async fn settle(&self) {
+        if self.boxed {
+            return self.settle_boxed().await;
+        }
         #[cfg(unix)]
         for _ in 0..200 {
             let unread = self
@@ -282,42 +301,69 @@ struct Watch {
 /// that could happen, and does nothing while the process works). However it ends, its group is killed, so nothing it started stays.
 async fn supervise(mut child: tokio::process::Child, w: Watch) {
     let pid = child.id();
-    let idle_ms = i64::try_from(w.idle.as_millis()).unwrap_or(i64::MAX);
-    let worker = &w.worker;
-    let ours = loop {
-        let wait = if worker.busy.load(Ordering::Acquire) {
-            idle_ms
-        } else {
-            let since = w.clock.now_ms() - worker.last_used_ms.load(Ordering::Acquire);
-            if since >= idle_ms {
-                break true;
-            }
-            idle_ms - since
-        };
-        let sleep = Duration::from_millis(u64::try_from(wait).unwrap_or(1).max(1));
-        tokio::select! {
-            status = child.wait() => {
-                if let Ok(status) = status {
-                    tracing::debug!(function = %worker.spec.name, "function process exited: {status}");
-                    *worker.exit.lock().unwrap_or_else(PoisonError::into_inner) = Some(status.to_string());
-                }
-                break false;
-            }
-            () = worker.kill.cancelled() => break true,
-            () = w.stop.cancelled() => break true,
-            () = tokio::time::sleep(sleep) => {}
-        }
-    };
+    let exited = async { child.wait().await.ok().map(|s| s.to_string()) };
+    let ours = w.until_end(exited).await;
     kill_group(pid);
     if ours {
         drop(child.start_kill());
         drop(child.wait().await);
     }
-    worker.dead.store(true, Ordering::Release);
-    // A process that ended mid-invocation closes the channel its caller waits on.
-    worker.shared.drop_current();
-    worker.kill.cancel();
-    drop(w.place);
+    w.finish();
+}
+
+impl Watch {
+    /// What the supervisor of `worker` watches with; it takes the worker's place in the pool.
+    fn of(worker: &Arc<Worker>, s: Start<'_>) -> Self {
+        Self {
+            worker: Arc::clone(worker),
+            clock: Arc::clone(s.clock),
+            idle: s.idle,
+            stop: s.tasks.stopping(),
+            place: s.place,
+        }
+    }
+
+    /// Waits until the process ends (`exited` resolves, with how it ended) or is to be ended (asked, shutdown, idle too long):
+    /// `true` in the second case.
+    async fn until_end(&self, exited: impl std::future::Future<Output = Option<String>>) -> bool {
+        tokio::pin!(exited);
+        let idle_ms = i64::try_from(self.idle.as_millis()).unwrap_or(i64::MAX);
+        let worker = &self.worker;
+        loop {
+            let wait = if worker.busy.load(Ordering::Acquire) {
+                idle_ms
+            } else {
+                let since = self.clock.now_ms() - worker.last_used_ms.load(Ordering::Acquire);
+                if since >= idle_ms {
+                    return true;
+                }
+                idle_ms - since
+            };
+            let sleep = Duration::from_millis(u64::try_from(wait).unwrap_or(1).max(1));
+            tokio::select! {
+                status = &mut exited => {
+                    if let Some(status) = status {
+                        tracing::debug!(function = %worker.spec.name, "function process exited: {status}");
+                        *worker.exit.lock().unwrap_or_else(PoisonError::into_inner) = Some(status);
+                    }
+                    return false;
+                }
+                () = worker.kill.cancelled() => return true,
+                () = self.stop.cancelled() => return true,
+                () = tokio::time::sleep(sleep) => {}
+            }
+        }
+    }
+
+    /// The process has gone: the worker is dead, an invocation in flight sees it, and its place in the pool is given back.
+    fn finish(self) {
+        let worker = &self.worker;
+        worker.dead.store(true, Ordering::Release);
+        // A process that ended mid-invocation closes the channel its caller waits on.
+        worker.shared.drop_current();
+        worker.kill.cancel();
+        drop(self.place);
+    }
 }
 
 /// Kills the process group `pid` leads (a group outlives its leader while a member is alive, so its id is not reused before).
