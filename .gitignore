@@ -5,3 +5,6 @@ node_modules/
 
 # fuzz.sh copies the workspace lock into each fuzz workspace that has none of its own.
 crates/*/fuzz/Cargo.lock
+
+# Screenshots a console e2e run leaves in the worktree root; never committed.
+/shots-*/
