@@ -1,0 +1,28 @@
+[package]
+name = "aws-ecs"
+version = "0.0.0"
+description = "ECS: clusters, task definitions, tasks and services, run as containers on the engine aws-containers finds"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aws-model-ecs = { path = "../aws-model-ecs" }
+aws-schema = { path = "../aws-schema" }
+aws-wire = { path = "../aws-wire" }
+aws-core = { path = "../aws-core" }
+aws-peers = { path = "../aws-peers" }
+doze-runtime = { workspace = true }
+doze-store = { workspace = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["rt", "sync", "macros"] }
+
+[dev-dependencies]
+aws-testkit = { path = "../aws-testkit" }
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "time", "test-util", "sync"] }

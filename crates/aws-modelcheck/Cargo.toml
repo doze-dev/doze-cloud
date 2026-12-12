@@ -27,6 +27,7 @@ aws-model-lambda = { path = "../aws-model-lambda" }
 aws-model-s3 = { path = "../aws-model-s3" }
 aws-model-secrets-manager = { path = "../aws-model-secrets-manager" }
 aws-model-ecr = { path = "../aws-model-ecr" }
+aws-model-ecs = { path = "../aws-model-ecs" }
 aws-model-ses = { path = "../aws-model-ses" }
 aws-model-sesv2 = { path = "../aws-model-sesv2" }
 aws-model-sfn = { path = "../aws-model-sfn" }

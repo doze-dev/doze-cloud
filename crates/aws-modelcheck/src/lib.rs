@@ -39,6 +39,7 @@ pub fn services() -> Vec<Service> {
         "cloudwatch-logs" => aws_model_cloudwatch_logs,
         "dynamodb" => aws_model_dynamodb,
         "ecr" => aws_model_ecr,
+        "ecs" => aws_model_ecs,
         "eventbridge" => aws_model_eventbridge,
         "iam" => aws_model_iam,
         "kinesis" => aws_model_kinesis,

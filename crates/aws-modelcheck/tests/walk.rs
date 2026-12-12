@@ -184,9 +184,9 @@ fn the_models_hold_every_operation_aws_defines() {
             s.name
         );
     }
-    // S1 counted 1,372 operations over the 18 models; SES added 71 (v1) and 117 (v2), ECR 62. A change here is a model change and should
+    // S1 counted 1,372 operations over the 18 models; SES added 71 (v1) and 117 (v2), ECR 62, ECS 88. A change here is a model change and should
     // be read.
-    assert_eq!(all.iter().map(|s| s.operations).sum::<usize>(), 1622);
+    assert_eq!(all.iter().map(|s| s.operations).sum::<usize>(), 1710);
 }
 
 #[test]

@@ -1,6 +1,6 @@
 # The AWS service models
 
-Smithy JSON AST (`"smithy": "2.0"`) models of 24 AWS services, the input of `cargo xtask codegen`. They are AWS's published
+Smithy JSON AST (`"smithy": "2.0"`) models of 25 AWS services, the input of `cargo xtask codegen`. They are AWS's published
 API models (the `aws/api-models-aws` repository, Apache-2.0, the same models the AWS SDKs are generated from), kept verbatim:
 nothing here is edited. Constraints the models lack (the SQS model has none at all) live in `codegen/overlays/`, each with the
 evidence it comes from.
@@ -28,6 +28,10 @@ targets such as `smithy.api#String`, and the Smithy 1.0 `@enum` trait), which `c
 `ecr.json` (ECR, 2015-09-21, awsJson1_1) was fetched on 2026-12-12 from `models/ecr/service/2015-09-21/ecr-2015-09-21.json`
 at upstream commit `68103743b5414b42acddfd52fc0ea0fc250d2883` (the `main` branch that day).
 
+`ecs.json` (ECS, 2014-11-13, awsJson1_1) was fetched on 2026-12-12 from `models/ecs/service/2014-11-13/ecs-2014-11-13.json`
+at upstream commit `68103743b5414b42acddfd52fc0ea0fc250d2883` (the `main` branch that day). Its one document shape (`HookDetails`) is read
+as a structure with no members (`codegen/src/ir/shapes.rs`).
+
 `s3.reference.json` of the Go audit (a derived reference, not a model) is not carried over.
 
 `aws-services.tsv` is not a model: one line for every AWS service (456), with the names a request to it carries (signing name,
@@ -49,6 +53,7 @@ nothing else is kept. `cargo xtask codegen` turns it into aws-gateway's table of
 | dynamodb.json | 889458e11643e5f4b240af1d2f1fd0271d06ebf44d88fb571853aa5c8e1ae438 |
 | dynamodb-streams.json | a5723166fba32c1a59e8de923a0919c4e959645722e4f48f728ac3fded793332 |
 | ecr.json | f432a7216d92876ebfdca6617b16fcab55ec428970e66f3fe3d4a5bdc2cf121c |
+| ecs.json | 54e6d5b1ec1dba3e3e888175b20785a12467cf0d7f24a1348ecae3eee5c48319 |
 | eventbridge.json | 55dc4532838b71926afff18b6ce7a11892c6f4aadc81f4036b983eea24c4a449 |
 | iam.json | c0cec5eeceeffdf03f310ae41c30d072041dbc274bc5a388cad525847de1bec2 |
 | kinesis.json | b3cd88f396f3591df7f1a809957379a9c8afba1e593e3eb38ee7d99afb689636 |

@@ -122,10 +122,15 @@ impl Builder<'_> {
                 }
                 Ty::Named(name)
             }
-            Shape::Document(_)
-            | Shape::BigInteger(_)
-            | Shape::BigDecimal(_)
-            | Shape::IntEnum(_) => {
+            // A document (any JSON value) is read as a structure with no members: an object is accepted (its keys are not
+            // checked, as no member names them) and the service reads it from the raw body; an answer echoes it as `{}`. Only
+            // ECS's `HookDetails` is one.
+            Shape::Document(_) => {
+                let name = type_name(local_name(id));
+                self.structure(id, &name, &crate::model::Aggregate::default())?;
+                Ty::Named(name)
+            }
+            Shape::BigInteger(_) | Shape::BigDecimal(_) | Shape::IntEnum(_) => {
                 bail!("unsupported shape type for {id}")
             }
             Shape::Service(_) | Shape::Operation(_) | Shape::Resource(_) => {

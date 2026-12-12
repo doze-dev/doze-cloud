@@ -15,6 +15,10 @@ use crate::config::Config;
 use crate::resume::Resumable;
 use crate::services::{Off, Svc};
 
+mod engine;
+
+use self::engine::{containerised, containers_settings};
+
 /// Every API on the gateway by its catalogue entry: the service itself, never the stand-in of one left out of `--services`
 /// (the console counts what the build can do).
 pub(crate) type Apis = Vec<(&'static Svc, Arc<dyn Service>)>;
@@ -98,7 +102,7 @@ pub(crate) fn gateway(
         ctx("cloudformation"),
         cloudformation_config(cfg),
     );
-    let services: Vec<(&str, Arc<dyn Service>)> = vec![
+    let mut services: Vec<(&str, Arc<dyn Service>)> = vec![
         ("iam", iam),
         ("sts", Arc::new(sts)),
         ("sqs", sqs),
@@ -114,10 +118,10 @@ pub(crate) fn gateway(
         ("eventbridge", eventbridge.clone()),
         ("scheduler", scheduler.clone()),
         ("lambda", lambda.clone()),
-        ("ecr", Arc::new(aws_ecr::Ecr::new(ctx("ecr")))),
         ("stepfunctions", states.clone()),
         ("cloudformation", Arc::new(cloudformation)),
     ];
+    services.extend(containerised(&ctx));
     // The data engine sees every service, served or not: what one keeps on disk is the person's whatever `--services` says today.
     let mut kept = catalogued(&services);
     let mut gateway = Gateway::new(gw);
@@ -368,44 +372,6 @@ fn lambda_config(cfg: &Config) -> aws_lambda::Config {
             .filter(|s| s.is_finite())
             .map(|s| s.max(0.0)),
     }
-}
-
-/// Where container-image functions find their engine (nothing is contacted until one runs), and their containers' labels: the
-/// instance doze names (`standalone` otherwise), and a scope made from the data directory, so two servers never remove each
-/// other's containers.
-fn containers_settings(cfg: &Config) -> aws_containers::Settings {
-    let instance = cfg.text("containers-instance");
-    let data = cfg.data_dir();
-    let data = std::fs::canonicalize(&data).unwrap_or(data);
-    // FNV-1a: a stable name for the directory, not a secret.
-    let scope = data
-        .to_string_lossy()
-        .bytes()
-        .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
-            (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
-        });
-    aws_containers::Settings {
-        socket: cfg.text("containers-socket"),
-        instance: if instance.trim().is_empty() {
-            "standalone".to_owned()
-        } else {
-            instance.trim().to_owned()
-        },
-        scope: format!("{scope:016x}"),
-        handed: handed_of(cfg),
-        advertised: cfg.text("advertise"),
-    }
-}
-
-/// The engine doze handed the instance (`--containers-engine`, `--containers-owner`, `--containers-host-name`); `None` standalone and
-/// from an older doze.
-fn handed_of(cfg: &Config) -> Option<aws_containers::Handed> {
-    let handed = aws_containers::Handed {
-        socket: cfg.text("containers-engine").trim().to_owned(),
-        owner: cfg.text("containers-owner").trim().to_owned(),
-        host_name: cfg.text("containers-host-name").trim().to_owned(),
-    };
-    (handed != aws_containers::Handed::default()).then_some(handed)
 }
 
 /// Step Functions' local-testing settings, from the environment: `DOZE_SFN_WAIT_SCALE` (every Wait and retry interval multiplied by
