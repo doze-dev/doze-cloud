@@ -31,6 +31,7 @@ const NOTES: Record<string, Note> = {
   sqs: { detail: ({ account }) => `Queue URLs: /${account}/<queue>` },
   s3: { detail: () => "Path style: /<bucket>/<key>", more: { drawer: "s3", label: "S3 addressing" } },
   lambda: { detail: ({ region }) => `Function URLs: /_aws/lambda-url/${region}/<id>/`, more: { drawer: "invoke", label: "Invoke URLs" } },
+  ecr: { detail: ({ account, region }) => `Images: <address>/${account}/${region}/<repository>, after docker login` },
   stepfunctions: { detail: () => "Sync calls need disableHostPrefix", more: { drawer: "invoke", label: "Sync calls" } },
   apigateway: { detail: () => "Deployed APIs: /_aws/execute-api/<id>/<stage>/", more: { drawer: "invoke", label: "Invoke URLs" } },
 };

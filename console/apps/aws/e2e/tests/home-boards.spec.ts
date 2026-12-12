@@ -60,7 +60,7 @@ test("home__home-services: where the list of services is set, and what this run 
   await page.getByTestId("which-services").click();
   const sheet = page.getByTestId("services-sheet");
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByTestId("services-sheet-lede")).toContainText("All 19 services run by default.");
+  await expect(sheet.getByTestId("services-sheet-lede")).toContainText("All 20 services run by default.");
   await expect(sheet.getByTestId("services-toml")).toContainText('services = ["sqs", "sns", "s3"]');
   await expect(sheet.getByTestId("services-flag")).toContainText("doze-aws --services sqs,sns,s3");
   await expect(sheet).toContainText("Takes a restart.");
@@ -129,7 +129,7 @@ test("home__connect-services: where each service answers, its variable, and what
   await go(page, "/connect", "Connect your app");
   await page.getByTestId("tab-services").click();
   const table = page.getByRole("table", { name: "Where each service answers" });
-  await expect(table.locator("tbody tr[data-row]")).toHaveCount(19);
+  await expect(table.locator("tbody tr[data-row]")).toHaveCount(20);
   const row = (name: string) => table.locator(`tr[data-row="${name}"]`);
   await expect(row("sqs")).toContainText("AWS_ENDPOINT_URL_SQS");
   await expect(row("sqs")).toContainText(`Queue URLs: /${world.server.account}/<queue>`);

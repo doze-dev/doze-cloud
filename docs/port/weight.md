@@ -965,3 +965,18 @@ module's schema):
 | after use, once idle | 11,760 KB | 11,904 KB (noise) |
 
 No new dependency; the reader is the console's (in the embedded bundle). Nothing is built at start. No limit moved.
+
+## ECR and its registry in doze-aws (2026-12-12, branch `aws-ecr`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws`, before (main 884c9716) and after (the same tree with `aws-ecr`, `aws-model-ecr`, the SDK's
+`doze-oci` and `doze-oci-registry`, streamed web requests in the gateway, and the ECR console page in the bundle):
+
+| | before | after |
+|---|---|---|
+| file | 12,510,528 B | 12,810,608 B (+300,080 B, +2.4%) |
+| packages | 233 (the last entry's count; the before run printed none) | 238 |
+| idle resident, median of 3 | 8,272 KB | 8,080 KB (noise) |
+| after use, once idle | 12,208 KB | 11,808 KB (noise) |
+
+The ECR model (62 operations, zstd frames like the rest) and the registry crate are most of it. Nothing is built at start: ECR's
+actors, its content stores and its token key are made by the first ECR call or `/v2/` request. No limit moved.

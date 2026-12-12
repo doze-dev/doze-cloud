@@ -50,6 +50,7 @@ mod cloudformation;
 mod cloudwatch;
 mod dynamodb;
 mod dynamodb_ops;
+mod ecr;
 mod eventbridge;
 mod eventbridge_blockers;
 mod iam;

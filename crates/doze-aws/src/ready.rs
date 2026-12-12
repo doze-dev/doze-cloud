@@ -127,7 +127,7 @@ mod tests {
         assert!(text.contains("console    http://127.0.0.1:4567"), "{text}");
         assert!(
             text.contains(
-                "s3 and sqs in us-east-1, account 000000000000 (17 more with --services all)"
+                "s3 and sqs in us-east-1, account 000000000000 (18 more with --services all)"
             ),
             "{text}"
         );

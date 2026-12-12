@@ -153,7 +153,7 @@ pub enum Format {
     /// The name in a URL or ARN.
     Tail,
     /// A list of pairs (`[{"Name":"QueueName","Value":"orders"}]`, `[{"Key":..,"Value":..}]`) or an object of texts, written
-    /// `QueueName=orders, env=dev`.
+    /// `QueueName=orders, env=dev`; a list of texts (`["v1","latest"]`) as `v1, latest`.
     Pairs,
     /// `yes` when the value is `true`, `no` otherwise (absent included).
     Flag(&'static str, &'static str),

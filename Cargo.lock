@@ -420,6 +420,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "aws-ecr"
+version = "0.0.0"
+dependencies = [
+ "aws-core",
+ "aws-model-ecr",
+ "aws-peers",
+ "aws-schema",
+ "aws-testkit",
+ "aws-wire",
+ "bytes",
+ "doze-fs",
+ "doze-oci",
+ "doze-oci-registry",
+ "doze-runtime",
+ "doze-store",
+ "getrandom 0.4.3",
+ "hmac",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "aws-eventbridge"
 version = "0.0.0"
 dependencies = [
@@ -692,6 +717,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "aws-model-ecr"
+version = "0.0.0"
+dependencies = [
+ "aws-schema",
+]
+
+[[package]]
 name = "aws-model-eventbridge"
 version = "0.0.0"
 dependencies = [
@@ -808,6 +840,7 @@ dependencies = [
  "aws-model-cloudwatch-logs",
  "aws-model-dynamodb",
  "aws-model-dynamodb-streams",
+ "aws-model-ecr",
  "aws-model-eventbridge",
  "aws-model-iam",
  "aws-model-kinesis",
@@ -1658,6 +1691,7 @@ dependencies = [
  "aws-core",
  "aws-dynamodb",
  "aws-dynamodb-streams",
+ "aws-ecr",
  "aws-eventbridge",
  "aws-gateway",
  "aws-iam",
@@ -1691,6 +1725,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "sha2",
  "strsim",
  "tempfile",
  "tokio",
@@ -1838,6 +1873,32 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "x509-cert",
+]
+
+[[package]]
+name = "doze-oci"
+version = "0.0.0"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+dependencies = [
+ "doze-fs",
+ "flate2",
+ "ruzstd",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+]
+
+[[package]]
+name = "doze-oci-registry"
+version = "0.0.0"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.12.0#eaeb3c69bb316a331e11ac75f4f1d7db35b519c2"
+dependencies = [
+ "doze-fs",
+ "doze-oci",
+ "serde",
+ "serde_json",
+ "thiserror",
 ]
 
 [[package]]
@@ -2019,6 +2080,7 @@ checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
 dependencies = [
  "crc32fast",
  "miniz_oxide",
+ "zlib-rs",
 ]
 
 [[package]]
@@ -3028,6 +3090,9 @@ name = "ruzstd"
 version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "69e4ce4a039f42bf25920b95667e4d789e98749ab11bbb8d2c2936f788421bb5"
+dependencies = [
+ "twox-hash",
+]
 
 [[package]]
 name = "ryu"
@@ -3320,7 +3385,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
@@ -3564,6 +3629,12 @@ dependencies = [
  "syn 2.0.119",
  "termcolor",
 ]
+
+[[package]]
+name = "twox-hash"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
 
 [[package]]
 name = "typenum"
@@ -3898,6 +3969,12 @@ dependencies = [
  "quote",
  "syn 2.0.119",
 ]
+
+[[package]]
+name = "zlib-rs"
+version = "0.6.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aa76918995d776d9dd34d371030be228d021137449771493d56e29f77e4148ac"
 
 [[package]]
 name = "zmij"

@@ -128,14 +128,14 @@ fn sees_about(console: &str, endpoint: &str) {
         .map(|s| s["name"].as_str().unwrap())
         .collect();
     assert_eq!(served, ["s3", "sqs"]);
-    assert_eq!(about["services"].as_array().unwrap().len(), 19);
+    assert_eq!(about["services"].as_array().unwrap().len(), 20);
 }
 
 /// Every service of the build is counted, the ones left out of --services too (on the service, not its stand-in).
 fn sees_every_service_counted(console: &str) {
     let services = api(console, "/api/v1/services");
     let rows = services["services"].as_array().unwrap();
-    assert_eq!(rows.len(), 19);
+    assert_eq!(rows.len(), 20);
     for r in rows {
         let (built, total) = (r["built"].as_u64().unwrap(), r["total"].as_u64().unwrap());
         assert!(built > 0 && built <= total, "{r}");

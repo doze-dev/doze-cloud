@@ -33,6 +33,7 @@ aws-s3 = { path = "../aws-s3" }
 aws-iam = { path = "../aws-iam" }
 aws-sns = { path = "../aws-sns" }
 aws-ses = { path = "../aws-ses" }
+aws-ecr = { path = "../aws-ecr" }
 aws-kinesis = { path = "../aws-kinesis" }
 aws-logs = { path = "../aws-logs" }
 aws-cloudwatch = { path = "../aws-cloudwatch" }
@@ -77,3 +78,5 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-uti
 rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "ring"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["tls12"] }
 crc32fast = "1"
+# The registry test (tests/ecr_registry.rs) names blobs by digest; already in the tree.
+sha2 = "0.11"

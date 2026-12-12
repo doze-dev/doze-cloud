@@ -198,6 +198,25 @@ not_planned = [
   { why = "Global endpoints fail over between two regions' event buses with Route 53 health checks.", ops = ["CreateEndpoint", "DescribeEndpoint", "ListEndpoints", "UpdateEndpoint", "DeleteEndpoint"] },
 ]
 
+[api."ECR"]
+refuse = ["ListPullTimeUpdateExclusions", "RegisterPullTimeUpdateExclusion", "DeregisterPullTimeUpdateExclusion", "BatchCheckLayerAvailability", "InitiateLayerUpload", "UploadLayerPart", "CompleteLayerUpload", "GetDownloadUrlForLayer", "StartImageScan", "DescribeImageScanFindings", "DescribeImageReplicationStatus", "DescribeImageSigningStatus", "ListImageReferrers", "UpdateImageStorageClass", "ValidatePullThroughCacheRule", "StartReplicationBackfill", "StopReplicationBackfill", "DescribeReplicationBackfillResults", "ListReplicationBackfills"]
+differences = [
+  "The registry is doze-cloud itself, on its own port: by path at `localhost:<port>/<account>/<region>/<repository>` over plain HTTP, and by host at `<account>.dkr.ecr.<region>.<the instance's name>/<repository>` over https inside doze. `repositoryUri` gives the one that works where doze-cloud runs. A container engine that runs in a virtual machine needs a trust step before it pushes to it (docs/aws/ecr.md).",
+  "`docker login` takes `AWS` and the password `GetAuthorizationToken` gives (12 hours), as on AWS; the token is doze-cloud's own, opens the registry of the account that asked for it in every region, and is checked by the registry only. A repository policy is kept and not evaluated.",
+  "Lifecycle policies are applied when they are put, after each push, and every ten minutes while ECR answers calls (AWS: within 24 hours). `StartLifecyclePolicyPreview` finishes before it answers, so the preview is `COMPLETE` when first read.",
+  "Images are kept by digest in one content store per region and account; a layer two repositories share is stored once. The bytes of a deleted image are freed by a later collection once they are an hour old (the registry's grace for a push in progress): collections run after deletes, at most every five minutes, and on `doze-aws data compact`.",
+  "`lastRecordedPullTime` is written at most once an hour per image (AWS: at least once a day).",
+  "Scan-on-push, encryption and KMS settings are stored and shown; no image is scanned or encrypted with a key.",
+]
+not_planned = [
+  { why = "Image scanning needs a vulnerability database; scan-on-push is stored.", ops = ["StartImageScan", "DescribeImageScanFindings"] },
+  { why = "Replication copies images between regions and accounts of AWS; its configuration is stored and nothing is copied.", ops = ["DescribeImageReplicationStatus", "StartReplicationBackfill", "StopReplicationBackfill", "DescribeReplicationBackfillResults", "ListReplicationBackfills"] },
+  { why = "A pull-through cache pulls from an upstream registry on the internet; its rules are stored and nothing is pulled.", ops = ["ValidatePullThroughCacheRule"] },
+  { why = "The layer API pushes through ECR's own calls and hands out S3 URLs; clients push and pull through the registry API (`/v2/`) instead, which doze-cloud serves.", ops = ["BatchCheckLayerAvailability", "InitiateLayerUpload", "UploadLayerPart", "CompleteLayerUpload", "GetDownloadUrlForLayer"] },
+  { why = "Image signing, referrers and archive storage are AWS features with no local use yet.", ops = ["DescribeImageSigningStatus", "ListImageReferrers", "UpdateImageStorageClass"] },
+  { why = "Pull-time exclusions stop principals from updating lastRecordedPullTime; their answers name IAM principals the held store cannot make up.", ops = ["ListPullTimeUpdateExclusions", "RegisterPullTimeUpdateExclusion", "DeregisterPullTimeUpdateExclusion"] },
+]
+
 [api."Lambda"]
 differences = [
   "Functions run as processes on this machine with the runtime's own interpreter (python3, node, ruby...), not in containers. Container-image functions are stored and cannot be invoked.",

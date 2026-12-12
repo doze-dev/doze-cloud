@@ -1,6 +1,6 @@
 // What the Resources pages work out on their own: a value written as its format asks, which kind a name from Live is, and
 // each service's mark. Pure, so it is tested without a browser.
-import { BoxIcon, DatabaseIcon, FileTextIcon, FunctionSquareIcon, KeyRoundIcon, LayersIcon, LockIcon, type LucideIcon, NetworkIcon, RadioTowerIcon, RowsIcon, SlidersHorizontalIcon, TableIcon, TimerIcon, UsersIcon, WavesIcon, WorkflowIcon, ActivityIcon, IdCardIcon, UserRoundCogIcon, UserRoundIcon } from "lucide-react";
+import { BoxIcon, ContainerIcon, DatabaseIcon, FileTextIcon, FunctionSquareIcon, KeyRoundIcon, LayersIcon, LockIcon, type LucideIcon, NetworkIcon, RadioTowerIcon, RowsIcon, SlidersHorizontalIcon, TableIcon, TimerIcon, UsersIcon, WavesIcon, WorkflowIcon, ActivityIcon, IdCardIcon, UserRoundCogIcon, UserRoundIcon } from "lucide-react";
 import { bytes, dateTimeUtc, number } from "@doze/ui/lib/format";
 import type { ResourcesIndex } from "../../api/types/ResourcesIndex";
 import type { ValueFormat } from "../../api/types/ValueFormat";
@@ -15,6 +15,7 @@ export const ICONS: Record<string, LucideIcon> = {
   s3: DatabaseIcon,
   dynamodb: TableIcon,
   lambda: FunctionSquareIcon,
+  ecr: ContainerIcon,
   stepfunctions: WorkflowIcon,
   apigateway: LayersIcon,
   ssm: SlidersHorizontalIcon,

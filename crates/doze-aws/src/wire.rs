@@ -67,12 +67,11 @@ pub(crate) fn gateway(
 ) -> (Gateway, Resumable, Arc<crate::data::Data>, Apis) {
     let on = On::new(on);
     let ext: Arc<dyn std::any::Any + Send + Sync> = peers.clone();
-    let idle = Duration::from_secs(cfg.count("idle-secs"));
     let data = cfg.data_dir();
     let ctx = |name: &str| {
         Arc::new(Ctx {
             dir: data.join(name),
-            idle,
+            idle: Duration::from_secs(cfg.count("idle-secs")),
             tasks: tasks.clone(),
             clock: Arc::new(SystemClock),
             ext: Some(Arc::clone(&ext)),
@@ -115,6 +114,7 @@ pub(crate) fn gateway(
         ("eventbridge", eventbridge.clone()),
         ("scheduler", scheduler.clone()),
         ("lambda", lambda.clone()),
+        ("ecr", Arc::new(aws_ecr::Ecr::new(ctx("ecr")))),
         ("stepfunctions", states.clone()),
         ("cloudformation", Arc::new(cloudformation)),
     ];
