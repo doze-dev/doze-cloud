@@ -984,15 +984,16 @@ kept); a start reads one marker file only if an earlier run used containers. No 
 
 ## ECR and its registry in doze-aws (2026-12-12, branch `aws-ecr`), release-aws, darwin/arm64
 
-`cargo xtask weight doze-aws`, before (main 884c9716) and after (the same tree with `aws-ecr`, `aws-model-ecr`, the SDK's
-`doze-oci` and `doze-oci-registry`, streamed web requests in the gateway, and the ECR console page in the bundle):
+`cargo xtask weight doze-aws`, after (main 066de42d with `aws-ecr`, `aws-model-ecr`, the SDK's `doze-oci` and
+`doze-oci-registry`, streamed web requests in the gateway, and the ECR console page in the bundle). Before is main 066de42d as the
+container-image Lambda entry above measured it; on main 884c9716 the same change measured +300,080 B.
 
 | | before | after |
 |---|---|---|
-| file | 12,510,528 B | 12,810,608 B (+300,080 B, +2.4%) |
-| packages | 233 (the last entry's count; the before run printed none) | 238 |
-| idle resident, median of 3 | 8,272 KB | 8,080 KB (noise) |
-| after use, once idle | 12,208 KB | 11,808 KB (noise) |
+| file | 12,610,768 B | 12,910,800 B (+300,032 B, +2.4%) |
+| packages | 235 | 241 (+6: `aws-ecr`, `aws-model-ecr`, `doze-oci`, `doze-oci-registry` and what they bring) |
+| idle resident, median of 3 | 8,112 KB | 8,336 KB (+224 KB) |
+| after use, once idle | 11,920 KB | 12,208 KB (+288 KB) |
 
-The ECR model (62 operations, zstd frames like the rest) and the registry crate are most of it. Nothing is built at start: ECR's
-actors, its content stores and its token key are made by the first ECR call or `/v2/` request. No limit moved.
+The ECR model (62 operations, zstd frames like the rest) and the registry crate are most of the file. Nothing is built at start:
+ECR's actors, its content stores and its token key are made by the first ECR call or `/v2/` request. No limit moved.
