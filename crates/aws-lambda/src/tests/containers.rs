@@ -342,3 +342,31 @@ async fn inside_doze_the_handed_engine_runs_it_under_dozes_owner() {
     assert_eq!(body["Labels"]["dev.doze.owner"], "aws/aws.shop");
     assert_eq!(body["Labels"]["dev.doze.aws.scope"], "test");
 }
+
+#[tokio::test]
+async fn a_container_reaches_an_advertised_loopback_address_at_its_port_not_the_private_one() {
+    if !have("curl") || !have("sh") {
+        return;
+    }
+    let e = Engine::start();
+    e.fake.add_image("local/fn:1", e.image());
+    let w = World::with_config(Config {
+        quiet: true,
+        containers: aws_containers::Settings {
+            socket: e.fake.socket().display().to_string(),
+            instance: "local".into(),
+            scope: "test".into(),
+            advertised: "http://127.0.0.1:4599".into(),
+            ..aws_containers::Settings::default()
+        },
+        ..Config::default()
+    });
+    w.lambda
+        .set_endpoint("http://127.0.0.1:52144", "http://127.0.0.1:4599");
+    create(&w, "img", "local/fn:1", json!({})).await;
+    let ok = w.invoke("img", &json!({"n": 1})).await;
+    assert_eq!(ok["StatusCode"], 200, "{ok}");
+    // Names off: doze's front at the advertised port, by the engine's name for this machine (which the fake reads as
+    // 127.0.0.1), not the gateway's private port.
+    assert_eq!(ok["Payload"]["endpoint"], "http://127.0.0.1:4599");
+}
