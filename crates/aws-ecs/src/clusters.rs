@@ -189,7 +189,7 @@ impl Core {
         Ok(json!({"cluster": self.cluster_view(r.region(), &c, r)}))
     }
 
-    /// Running tasks, pending tasks and active services of a cluster (services are counted once they are built).
+    /// Running tasks, pending tasks and active services of a cluster.
     pub(crate) fn counts(&self, c: &Cluster) -> (usize, usize, usize) {
         let prefix = format!("{}/{}/", c.account, c.name);
         let (mut running, mut pending) = (0, 0);
@@ -200,7 +200,12 @@ impl Core {
                 _ => pending += 1,
             }
         }
-        (running, pending, 0)
+        let services = self
+            .services
+            .with_prefix(&prefix)
+            .filter(|(_, s)| s.status == "ACTIVE")
+            .count();
+        (running, pending, services)
     }
 
     /// The cluster a request names in `cluster` (`default` when it names none).

@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use crate::Ecs;
 
 mod clusters;
+mod services;
 mod taskdefs;
 mod tasks;
 

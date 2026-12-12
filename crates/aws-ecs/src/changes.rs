@@ -18,7 +18,11 @@ impl Core {
         if t.is_stopped() {
             return;
         }
-        if t.apply(change, now) {
+        let health_before = t.health.clone();
+        let moved = t.apply(change, now);
+        let health_moved = t.health != health_before;
+        let stopped = t.is_stopped().then(|| t.clone());
+        if moved {
             let detail = Self::task_view(region, t, false);
             let resource = task_arn(region, &t.account, &t.cluster, &t.id);
             self.effects.push(Effect::Event {
@@ -28,6 +32,17 @@ impl Core {
                 resource,
                 detail,
             });
+        }
+        if let Some(t) = stopped
+            && let Some((service, at_ms)) = self.task_stopped(&t)
+        {
+            self.effects
+                .push(crate::reconcile::later(region, service, at_ms));
+        }
+        if (moved || health_moved)
+            && let Some(service) = self.service_of_task(key)
+        {
+            self.reconcile(region, &service);
         }
         self.forget_stopped();
     }

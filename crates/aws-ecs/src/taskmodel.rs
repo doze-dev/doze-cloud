@@ -2,6 +2,7 @@
 //! `<account>/<cluster>/<id>`. A stopped task is kept for an hour (as AWS shows stopped tasks for about that long), then forgotten.
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
 
 /// How long a stopped task stays described.
 pub(crate) const KEEP_STOPPED_MS: i64 = 60 * 60 * 1000;
@@ -183,4 +184,43 @@ impl Task {
             have.address = c.address;
         }
     }
+}
+
+/// A container as `DescribeTasks` shows it.
+pub(crate) fn ctr_view(region: &str, t: &Task, task_arn: &str, c: &Ctr) -> Value {
+    let mut out = Map::new();
+    out.insert(
+        "containerArn".into(),
+        json!(format!(
+            "arn:aws:ecs:{region}:{}:container/{}/{}/{}",
+            t.account, t.cluster, t.id, c.uid
+        )),
+    );
+    out.insert("taskArn".into(), json!(task_arn));
+    out.insert("name".into(), json!(c.name));
+    out.insert("image".into(), json!(c.image));
+    out.insert("lastStatus".into(), json!(c.last_status));
+    out.insert("healthStatus".into(), json!(c.health));
+    if let Some(id) = &c.runtime_id {
+        out.insert("runtimeId".into(), json!(id));
+    }
+    if let Some(code) = c.exit_code {
+        out.insert("exitCode".into(), json!(code));
+    }
+    if let Some(reason) = &c.reason {
+        out.insert("reason".into(), json!(reason));
+    }
+    let bindings: Vec<Value> = c
+        .bindings
+        .iter()
+        .map(|(cp, hp, proto)| json!({"bindIP": "127.0.0.1", "containerPort": cp, "hostPort": hp, "protocol": proto}))
+        .collect();
+    out.insert("networkBindings".into(), Value::Array(bindings));
+    let nics: Vec<Value> = c
+        .address
+        .iter()
+        .map(|a| json!({"privateIpv4Address": a}))
+        .collect();
+    out.insert("networkInterfaces".into(), Value::Array(nics));
+    Value::Object(out)
 }

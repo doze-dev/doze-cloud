@@ -1,4 +1,4 @@
-//! Tags on clusters and task definitions, named by ARN.
+//! Tags on clusters, task definitions, tasks and services, named by ARN.
 
 use aws_wire::ApiError;
 use serde_json::{Value, json};
@@ -37,15 +37,26 @@ impl Core {
         }
     }
 
-    /// Tags of the kinds clusters and task definitions are not (tasks and services, once built).
-    #[allow(clippy::unused_self)] // WHY: services and tasks add their arms here.
+    /// Tags of tasks and services (`task/<cluster>/<id>`, `service/<cluster>/<name>`).
     fn more_tags_mut(
         &mut self,
-        _account: &str,
-        _kind: &str,
-        _name: &str,
+        account: &str,
+        kind: &str,
+        name: &str,
     ) -> Option<&mut Vec<(String, String)>> {
-        None
+        let (cluster, last) = name.split_once('/')?;
+        match kind {
+            "task" => self
+                .tasks
+                .get_mut(&crate::taskmodel::task_key(account, cluster, last))
+                .map(|t| &mut t.tags),
+            "service" => self
+                .services
+                .get_mut(&crate::svcmodel::service_key(account, cluster, last))
+                .filter(|s| s.status != "INACTIVE")
+                .map(|s| &mut s.tags),
+            _ => None,
+        }
     }
 
     pub(crate) fn tag_resource(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {

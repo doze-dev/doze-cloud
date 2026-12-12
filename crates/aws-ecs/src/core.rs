@@ -21,6 +21,7 @@ const CLUSTERS: &str = "clusters";
 const DEFS: &str = "task_definitions";
 const FAMILIES: &str = "families";
 const TASKS: &str = "tasks";
+const SERVICES: &str = "services";
 /// The version of every record here. A change of a record's shape is a new version with a branch that reads the old one.
 const VERSION: u8 = 1;
 
@@ -33,8 +34,10 @@ pub(crate) enum Request {
     Data(Box<crate::storage::DataCall>),
     /// A task's supervisor reporting: region, task key, what changed.
     Update(String, String, Box<Change>),
-    /// After a start: the tasks an earlier run left are stopped.
-    Resume,
+    /// After a start: the tasks an earlier run left are stopped, and services start theirs again (a region).
+    Resume(String),
+    /// A service is looked at again (a region, its key): a wait before its next start has passed.
+    Reconcile(String, String),
 }
 
 /// What the actor asks to be done once what it changed is on disk.
@@ -44,6 +47,12 @@ pub(crate) enum Effect {
     Launch(Box<Launch>),
     /// Stop a task.
     Stop { region: String, key: String },
+    /// Reconcile a service again at a time (ms).
+    Later {
+        region: String,
+        key: String,
+        at_ms: i64,
+    },
     /// A cluster was deleted: its network goes.
     ClusterGone(String),
     /// Put an `ECS Task State Change` event on the default bus.
@@ -83,6 +92,7 @@ pub(crate) struct Core {
     pub(crate) defs: Records<TaskDef>,
     pub(crate) families: Records<Family>,
     pub(crate) tasks: Records<Task>,
+    pub(crate) services: Records<crate::svcmodel::Service>,
     pub(crate) effects: Vec<Effect>,
     pub(crate) db: Option<Db>,
     pub(crate) clock: Arc<dyn Clock>,
@@ -116,6 +126,11 @@ pub(crate) fn built(op: Operation) -> bool {
             | O::DescribeTasks
             | O::ListTasks
             | O::ExecuteCommand
+            | O::CreateService
+            | O::UpdateService
+            | O::DescribeServices
+            | O::ListServices
+            | O::DeleteService
     )
 }
 
@@ -142,7 +157,15 @@ impl doze_runtime::Service for Core {
                 self.update(&region, &key, *change);
                 Ok(Value::Null)
             }
-            Request::Resume => Ok(Value::from(self.stop_all_at_start())),
+            Request::Resume(region) => {
+                let stopped = self.stop_all_at_start();
+                self.reconcile_all(&region);
+                Ok(Value::from(stopped))
+            }
+            Request::Reconcile(region, key) => {
+                self.reconcile(&region, &key);
+                Ok(Value::Null)
+            }
         };
         let durable = match self.flush() {
             Ok(ack) => ack,
@@ -172,18 +195,21 @@ impl Core {
         clock: Arc<dyn Clock>,
         peers: Option<Arc<Peers>>,
     ) -> Result<Self, StoreError> {
-        let db = Db::open(dir, FILE, &[CLUSTERS, DEFS, FAMILIES, TASKS])?;
+        let db = Db::open(dir, FILE, &[CLUSTERS, DEFS, FAMILIES, TASKS, SERVICES])?;
         let read = db.read()?;
         let clusters = Records::load(CLUSTERS, "cluster", VERSION, &read)?;
         let defs = Records::load(DEFS, "task definition", VERSION, &read)?;
         let families = Records::load(FAMILIES, "family", VERSION, &read)?;
-        let tasks = Records::load(TASKS, "task", VERSION, &read)?;
+        // Tables later parts added: a file an earlier build wrote has none, and starts them empty.
+        let tasks = Records::load_or_new(TASKS, "task", VERSION, &read)?;
+        let services = Records::load_or_new(SERVICES, "service", VERSION, &read)?;
         drop(read);
         Ok(Self {
             clusters,
             defs,
             families,
             tasks,
+            services,
             effects: Vec::new(),
             db: Some(db),
             clock,
@@ -216,6 +242,7 @@ impl Core {
             self.defs.stage()?,
             self.families.stage()?,
             self.tasks.stage()?,
+            self.services.stage()?,
         ];
         Ok(self.db.as_ref().and_then(|db| db.submit(changes)))
     }
@@ -248,6 +275,11 @@ impl Core {
             O::DescribeTasks => self.describe_tasks(r),
             O::ListTasks => self.list_tasks(r),
             O::ExecuteCommand => self.execute_command(r),
+            O::CreateService => self.create_service(r),
+            O::UpdateService => self.update_service(r),
+            O::DescribeServices => self.describe_services(r),
+            O::ListServices => self.list_services(r),
+            O::DeleteService => self.delete_service(r),
             _ => Err(not_built()),
         }
     }

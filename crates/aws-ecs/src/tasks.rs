@@ -83,7 +83,7 @@ impl Core {
         let ctrs: Vec<Value> = t
             .containers
             .iter()
-            .map(|c| ctr_view(region, t, &arn, c))
+            .map(|c| crate::taskmodel::ctr_view(region, t, &arn, c))
             .collect();
         out.insert("containers".into(), Value::Array(ctrs));
         out.insert("attachments".into(), json!([]));
@@ -137,59 +137,87 @@ impl Core {
         body: &Map<String, Value>,
         launch_type: &str,
     ) -> Task {
+        let overrides = r.v.get("overrides").cloned().unwrap_or_else(|| json!({}));
+        let mut t = self.task_from(r.account(), cluster, d, body, launch_type);
+        for k in ["cpu", "memory"] {
+            if let Some(v) = overrides.get(k).and_then(Value::as_str) {
+                let slot = if k == "cpu" {
+                    &mut t.cpu
+                } else {
+                    &mut t.memory
+                };
+                *slot = Some(v.to_owned());
+            }
+        }
+        if let Some(g) = r.opt("group") {
+            g.clone_into(&mut t.group);
+        }
+        t.started_by = r.opt("startedBy").map(str::to_owned);
+        t.overrides = overrides.to_string();
+        t.tags = r.tags();
+        t.exec =
+            r.v.get("enableExecuteCommand")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+        t.access_key.clone_from(&r.call.caller.access_key_id);
+        t
+    }
+
+    /// A new task of definition `d`, as it is before anything a request adds.
+    pub(crate) fn task_from(
+        &self,
+        account: &str,
+        cluster: &str,
+        d: &crate::model::TaskDef,
+        body: &Map<String, Value>,
+        launch_type: &str,
+    ) -> Task {
         let text = |k: &str| body.get(k).and_then(Value::as_str).map(str::to_owned);
         let containers = body
             .get("containerDefinitions")
             .and_then(Value::as_array)
             .map(|a| a.iter().map(new_ctr).collect())
             .unwrap_or_default();
-        let overrides = r.v.get("overrides").cloned().unwrap_or_else(|| json!({}));
-        let pick = |k: &str| {
-            overrides
-                .get(k)
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-                .or_else(|| text(k))
-        };
         Task {
-            account: r.account().to_owned(),
+            account: account.to_owned(),
             cluster: cluster.to_owned(),
             id: new_id(),
             family: d.family.clone(),
             revision: d.revision,
-            group: r
-                .opt("group")
-                .map_or_else(|| format!("family:{}", d.family), str::to_owned),
-            started_by: r.opt("startedBy").map(str::to_owned),
+            group: format!("family:{}", d.family),
             launch_type: launch_type.to_owned(),
             last_status: "PROVISIONING".into(),
             desired_status: "RUNNING".into(),
             health: "UNKNOWN".into(),
             created_ms: self.now_ms(),
             containers,
-            overrides: overrides.to_string(),
-            tags: r.tags(),
-            cpu: pick("cpu"),
-            memory: pick("memory"),
-            exec: r
-                .v
-                .get("enableExecuteCommand")
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
-            access_key: r.call.caller.access_key_id.clone(),
+            overrides: "{}".into(),
+            cpu: text("cpu"),
+            memory: text("memory"),
             ..Task::default()
         }
     }
 
     /// Keeps a new task and hands it to the runner.
     pub(crate) fn launch(&mut self, r: &Req<'_>, t: Task, body: &Map<String, Value>) {
+        self.launch_with(r.region(), r.call.caller.clone(), t, body);
+    }
+
+    /// Keeps a new task and hands it to the runner, run for `caller`.
+    pub(crate) fn launch_with(
+        &mut self,
+        region: &str,
+        caller: aws_wire::service::Caller,
+        t: Task,
+        body: &Map<String, Value>,
+    ) {
         let key = task_key(&t.account, &t.cluster, &t.id);
         self.effects.push(Effect::Launch(Box::new(Launch {
-            region: r.region().to_owned(),
+            region: region.to_owned(),
             key: key.clone(),
             task: t.clone(),
             def: body.clone(),
-            caller: r.call.caller.clone(),
+            caller,
         })));
         self.tasks.insert(key, t);
     }
@@ -300,44 +328,6 @@ impl Core {
     }
 }
 
-fn ctr_view(region: &str, t: &Task, task_arn: &str, c: &Ctr) -> Value {
-    let mut out = Map::new();
-    out.insert(
-        "containerArn".into(),
-        json!(format!(
-            "arn:aws:ecs:{region}:{}:container/{}/{}/{}",
-            t.account, t.cluster, t.id, c.uid
-        )),
-    );
-    out.insert("taskArn".into(), json!(task_arn));
-    out.insert("name".into(), json!(c.name));
-    out.insert("image".into(), json!(c.image));
-    out.insert("lastStatus".into(), json!(c.last_status));
-    out.insert("healthStatus".into(), json!(c.health));
-    if let Some(id) = &c.runtime_id {
-        out.insert("runtimeId".into(), json!(id));
-    }
-    if let Some(code) = c.exit_code {
-        out.insert("exitCode".into(), json!(code));
-    }
-    if let Some(reason) = &c.reason {
-        out.insert("reason".into(), json!(reason));
-    }
-    let bindings: Vec<Value> = c
-        .bindings
-        .iter()
-        .map(|(cp, hp, proto)| json!({"bindIP": "127.0.0.1", "containerPort": cp, "hostPort": hp, "protocol": proto}))
-        .collect();
-    out.insert("networkBindings".into(), Value::Array(bindings));
-    let nics: Vec<Value> = c
-        .address
-        .iter()
-        .map(|a| json!({"privateIpv4Address": a}))
-        .collect();
-    out.insert("networkInterfaces".into(), Value::Array(nics));
-    Value::Object(out)
-}
-
 fn new_ctr(c: &Value) -> Ctr {
     let text = |k: &str| {
         c.get(k)
@@ -365,7 +355,7 @@ pub(crate) fn new_id() -> String {
 
 /// The launch type a task runs as: the one asked for, which the definition must allow; else `FARGATE` when the definition requires
 /// it, else `EC2`.
-fn launch_type(r: &Req<'_>, body: &Map<String, Value>) -> Result<String, ApiError> {
+pub(crate) fn launch_type(r: &Req<'_>, body: &Map<String, Value>) -> Result<String, ApiError> {
     let requires = |what: &str| {
         body.get("requiresCompatibilities")
             .and_then(Value::as_array)

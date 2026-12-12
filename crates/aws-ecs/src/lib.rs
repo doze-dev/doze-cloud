@@ -10,9 +10,12 @@ mod clusters;
 mod core;
 mod defcheck;
 mod model;
+mod reconcile;
 mod req;
 mod run;
+mod services;
 mod storage;
+mod svcmodel;
 mod tags;
 mod taskdefs;
 mod taskmodel;
@@ -103,7 +106,11 @@ impl Ecs {
             return;
         }
         for region in self.regions() {
-            if let Err(e) = self.inner.ask(&region, Request::Resume).await {
+            if let Err(e) = self
+                .inner
+                .ask(&region, Request::Resume(region.clone()))
+                .await
+            {
                 tracing::warn!("ecs: tasks of an earlier run in {region}: {}", e.message);
             }
         }
@@ -162,6 +169,18 @@ impl Inner {
         answer.reply
     }
 
+    /// Asks for a service to be looked at again. Boxed as `Send`: the call can lead to another wait (an actor's effects run here).
+    fn reconcile_later(
+        self: Arc<Self>,
+        region: String,
+        key: String,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Value, ApiError>> + Send>> {
+        Box::pin(async move {
+            let req = Request::Reconcile(region.clone(), key);
+            self.ask(&region, req).await
+        })
+    }
+
     /// A supervisor's report.
     pub(crate) async fn update(
         self: &Arc<Self>,
@@ -187,6 +206,19 @@ impl Inner {
                     };
                     Box::pin(self.update(&region, &key, change)).await.ok();
                 }
+            }
+            Effect::Later { region, key, at_ms } => {
+                let me = Arc::downgrade(self);
+                let wait = at_ms.saturating_sub(self.runner.clock.now_ms()).max(0);
+                self.runner.tasks.spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_millis(
+                        u64::try_from(wait).unwrap_or(0),
+                    ))
+                    .await;
+                    if let Some(me) = me.upgrade() {
+                        drop(me.reconcile_later(region, key).await);
+                    }
+                });
             }
             Effect::ClusterGone(cluster) => run::drop_network(&self.runner, &cluster).await,
             Effect::Event {

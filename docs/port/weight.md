@@ -1052,3 +1052,17 @@ calls in `aws-containers`, and ECR's image archive). Before is the `aws-ecs` ent
 No package is added (`tokio-util` and `aws-seal` were in the binary already). Nothing is started: no engine is looked for until a
 task runs, and a start reads ECS's database only when a marker says a task once ran. The idle rise is within what a larger text
 section touched at start gives; nothing new is built at start.
+
+## ECS services (2026-12-12, branch `aws-ecs-svc`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws`, after (on `aws-ecs-run`: services, their rolling deployments and the reconciling that keeps their
+desired count). Before is the `aws-ecs-run` entry above.
+
+| | before | after |
+|---|---|---|
+| file | 13,160,544 B | 13,193,888 B (+33,344 B, +0.3%) |
+| packages | 243 | 243 |
+| idle resident, median of 3 | 8,512 KB | 8,608 KB (samples 8,608, 8,624, 8,608; +96 KB) |
+| after use, once idle | 12,352 KB | 12,160 KB |
+
+Nothing runs at start: services are reconciled after a start only when a marker says a task once ran here.

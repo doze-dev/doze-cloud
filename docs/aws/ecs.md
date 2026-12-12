@@ -1,7 +1,7 @@
 # ECS in doze-cloud
 
 doze-cloud runs ECS inside `doze-aws`: clusters, task definitions, and tasks that run as containers on a container engine
-(Colima, Docker Desktop, OrbStack, Podman, doze-containers). Services are being built on top of it (see "Not built yet").
+(Colima, Docker Desktop, OrbStack, Podman, doze-containers), and services that keep them running.
 
 ## What works
 
@@ -89,6 +89,28 @@ Each cluster has a network on the engine, `doze-ecs-<scope>-<cluster>`, made by 
 Not built: volumes and `mountPoints` (ignored), `environmentFiles` (the task fails to start and says so), FireLens, the task
 metadata endpoint, `attachments` (empty: there is no ENI), placement constraints and strategies (accepted, not used).
 
+## Services
+
+```sh
+aws ecs create-service --cluster orders --service-name api --task-definition api --desired-count 2
+aws ecs update-service --cluster orders --service api --task-definition api:2
+aws ecs describe-services --cluster orders --services api
+```
+
+- `CreateService`, `UpdateService` (desired count, task definition, `forceNewDeployment`), `DescribeServices` (with
+  deployments and events), `ListServices`, `DeleteService` (refused while scaled above 0 unless `force`; the service drains,
+  then is `INACTIVE`).
+- **Desired count.** A task of the service that stops is replaced. One that stops within 30 seconds of starting makes the next
+  start wait, 10 seconds and doubling up to five minutes, so a crashing image does not loop.
+- **Rolling deployments.** A new task definition (or `forceNewDeployment`) is a new `PRIMARY` deployment: its tasks start while
+  the service runs at most `maximumPercent` of its desired count (200), and the old ones stop while `minimumHealthyPercent`
+  (100) stay running and not `UNHEALTHY`. Then the deployment is `COMPLETED` and the service has reached a steady state.
+- **Discovery.** A service's tasks answer on the cluster's network by the service's name, so a task of another service in the
+  cluster reaches `http://api:8080`. This stands in for Service Connect and Cloud Map names within a cluster.
+- **After a restart** of doze-cloud each service starts its tasks again.
+- Load balancers, service registries, Service Connect settings, the deployment circuit breaker, blue/green and external
+  deployment controllers, placement and capacity provider strategies are kept as given and answered back; nothing acts on them.
+
 ## Stored only
 
 Accepted with 200, kept and not acted on (the answer carries `X-Doze-Held`): account settings, capacity providers, attributes,
@@ -96,5 +118,7 @@ task sets, daemons, gateways and Express services.
 
 ## Not built yet
 
-Refused with 501 by name until they are built: services and their deployments, and task protection. The container instance and agent calls are not planned: tasks
+Refused with 501 by name until they are built: the deployment calls (`DescribeServiceDeployments`, `ListServiceDeployments`,
+`DescribeServiceRevisions`, `StopServiceDeployment`, `ContinueServiceDeployment`), `ListServicesByNamespace` and task
+protection. The container instance and agent calls are not planned: tasks
 run on the container engine doze-cloud finds, not on EC2 instances that register.
