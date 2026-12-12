@@ -6,19 +6,21 @@ use std::sync::Arc;
 use aws_model_ecs::Operation;
 use aws_peers::{Mode, Peers};
 use aws_wire::ApiError;
-use aws_wire::service::Call;
+use aws_wire::service::{Call, Caller};
 use doze_runtime::{Clock, Ctx};
 use doze_store::records::Records;
 use doze_store::{Ack, Db, StoreError};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::model::{Cluster, Family, TaskDef};
 use crate::req::{Req, not_built};
+use crate::taskmodel::{Change, Task};
 
 pub(crate) const FILE: &str = "ecs.redb";
 const CLUSTERS: &str = "clusters";
 const DEFS: &str = "task_definitions";
 const FAMILIES: &str = "families";
+const TASKS: &str = "tasks";
 /// The version of every record here. A change of a record's shape is a new version with a branch that reads the old one.
 const VERSION: u8 = 1;
 
@@ -29,6 +31,40 @@ pub(crate) enum Request {
     Call(Box<Call>),
     /// From `doze-aws data`.
     Data(Box<crate::storage::DataCall>),
+    /// A task's supervisor reporting: region, task key, what changed.
+    Update(String, String, Box<Change>),
+    /// After a start: the tasks an earlier run left are stopped.
+    Resume,
+}
+
+/// What the actor asks to be done once what it changed is on disk.
+#[derive(Debug)]
+pub(crate) enum Effect {
+    /// Run a new task.
+    Launch(Box<Launch>),
+    /// Stop a task.
+    Stop { region: String, key: String },
+    /// A cluster was deleted: its network goes.
+    ClusterGone(String),
+    /// Put an `ECS Task State Change` event on the default bus.
+    Event {
+        region: String,
+        account: String,
+        key_id: String,
+        resource: String,
+        detail: Value,
+    },
+}
+
+/// A task to run.
+#[derive(Debug)]
+pub(crate) struct Launch {
+    pub(crate) region: String,
+    pub(crate) key: String,
+    pub(crate) task: Task,
+    /// The task definition's body.
+    pub(crate) def: Map<String, Value>,
+    pub(crate) caller: Caller,
 }
 
 /// What the actor answers.
@@ -37,6 +73,7 @@ pub(crate) struct Answer {
     /// The operation's output as JSON (`null` for none).
     pub(crate) reply: Result<Value, ApiError>,
     pub(crate) durable: Option<Ack>,
+    pub(crate) effects: Vec<Effect>,
 }
 
 /// All of ECS in one region.
@@ -45,6 +82,8 @@ pub(crate) struct Core {
     pub(crate) clusters: Records<Cluster>,
     pub(crate) defs: Records<TaskDef>,
     pub(crate) families: Records<Family>,
+    pub(crate) tasks: Records<Task>,
+    pub(crate) effects: Vec<Effect>,
     pub(crate) db: Option<Db>,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) peers: Option<Arc<Peers>>,
@@ -71,6 +110,12 @@ pub(crate) fn built(op: Operation) -> bool {
             | O::TagResource
             | O::UntagResource
             | O::ListTagsForResource
+            | O::RunTask
+            | O::StartTask
+            | O::StopTask
+            | O::DescribeTasks
+            | O::ListTasks
+            | O::ExecuteCommand
     )
 }
 
@@ -93,6 +138,11 @@ impl doze_runtime::Service for Core {
                 }
                 Ok(Value::Null)
             }
+            Request::Update(region, key, change) => {
+                self.update(&region, &key, *change);
+                Ok(Value::Null)
+            }
+            Request::Resume => Ok(Value::from(self.stop_all_at_start())),
         };
         let durable = match self.flush() {
             Ok(ack) => ack,
@@ -101,7 +151,12 @@ impl doze_runtime::Service for Core {
                 None
             }
         };
-        Answer { reply, durable }
+        let effects = std::mem::take(&mut self.effects);
+        Answer {
+            reply,
+            durable,
+            effects,
+        }
     }
 
     async fn close(self) {
@@ -117,16 +172,19 @@ impl Core {
         clock: Arc<dyn Clock>,
         peers: Option<Arc<Peers>>,
     ) -> Result<Self, StoreError> {
-        let db = Db::open(dir, FILE, &[CLUSTERS, DEFS, FAMILIES])?;
+        let db = Db::open(dir, FILE, &[CLUSTERS, DEFS, FAMILIES, TASKS])?;
         let read = db.read()?;
         let clusters = Records::load(CLUSTERS, "cluster", VERSION, &read)?;
         let defs = Records::load(DEFS, "task definition", VERSION, &read)?;
         let families = Records::load(FAMILIES, "family", VERSION, &read)?;
+        let tasks = Records::load(TASKS, "task", VERSION, &read)?;
         drop(read);
         Ok(Self {
             clusters,
             defs,
             families,
+            tasks,
+            effects: Vec::new(),
             db: Some(db),
             clock,
             peers,
@@ -157,6 +215,7 @@ impl Core {
             self.clusters.stage()?,
             self.defs.stage()?,
             self.families.stage()?,
+            self.tasks.stage()?,
         ];
         Ok(self.db.as_ref().and_then(|db| db.submit(changes)))
     }
@@ -180,13 +239,22 @@ impl Core {
             O::TagResource => self.tag_resource(r),
             O::UntagResource => self.untag_resource(r),
             O::ListTagsForResource => self.list_tags(r),
+            O::RunTask => self.run_task(r, 1),
+            O::StartTask => {
+                let instances = r.list("containerInstances").len();
+                self.run_task(r, instances.max(1))
+            }
+            O::StopTask => self.stop_task(r),
+            O::DescribeTasks => self.describe_tasks(r),
+            O::ListTasks => self.list_tasks(r),
+            O::ExecuteCommand => self.execute_command(r),
             _ => Err(not_built()),
         }
     }
 }
 
 /// The bus the host handed this service, if it did.
-fn peers_of(ctx: &Ctx) -> Option<Arc<Peers>> {
+pub(crate) fn peers_of(ctx: &Ctx) -> Option<Arc<Peers>> {
     ctx.ext
         .as_ref()
         .and_then(|e| Arc::clone(e).downcast::<Peers>().ok())

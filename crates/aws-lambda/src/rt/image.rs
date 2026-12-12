@@ -217,6 +217,7 @@ pub(crate) fn create(spec: &Spec, p: &Prepared, port: u16, containers: &Containe
         working_dir: run.working_directory,
         memory_bytes: Some(spec.memory.max(128).saturating_mul(1024 * 1024)),
         host_network: p.host_network,
+        ..Create::default()
     }
 }
 

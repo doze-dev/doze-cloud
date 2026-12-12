@@ -1036,3 +1036,19 @@ definitions). Before is the ECR entry above (main has not changed the binary sin
 
 Most of the bytes are ECS's model (88 operations, zstd frames like the rest). Nothing is built at start: ECS's actor and its
 database are made by the first ECS call.
+
+## ECS tasks on the container engine (2026-12-12, branch `aws-ecs-run`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws`, after (on `aws-ecs`: tasks run by a supervisor each, the engine's network, port, health and load
+calls in `aws-containers`, and ECR's image archive). Before is the `aws-ecs` entry above.
+
+| | before | after |
+|---|---|---|
+| file | 13,010,544 B | 13,160,544 B (+150,000 B, +1.2%) |
+| packages | 243 | 243 |
+| idle resident, median of 3 | 8,256 KB | 8,512 KB (samples 8,560, 8,512, 8,512; +256 KB) |
+| after use, once idle | 11,840 KB | 12,352 KB |
+
+No package is added (`tokio-util` and `aws-seal` were in the binary already). Nothing is started: no engine is looked for until a
+task runs, and a start reads ECS's database only when a marker says a task once ran. The idle rise is within what a larger text
+section touched at start gives; nothing new is built at start.

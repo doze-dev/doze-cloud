@@ -329,3 +329,78 @@ async fn a_handed_engine_that_does_not_answer_is_said_and_nothing_else_is_tried(
     assert!(text.contains("doze's built-in engine"), "{text}");
     assert!(text.contains("doze containers status"), "{text}");
 }
+
+#[tokio::test]
+async fn a_container_on_a_network_has_its_ports_health_and_address_and_an_archive_loads() {
+    let dir = tempfile::tempdir().unwrap();
+    let fake = FakeEngine::start(dir.path()).unwrap();
+    fake.add_image("local/svc:1", sh_image("sleep 5"));
+    let e = connect_at(fake.socket()).await.unwrap();
+    e.network_create("cluster", &BTreeMap::new()).await.unwrap();
+    let again = e
+        .network_create("cluster", &BTreeMap::new())
+        .await
+        .unwrap_err();
+    assert_eq!(again.status, 409);
+    let id = e
+        .create(&Create {
+            image: "local/svc:1".into(),
+            network: Some("cluster".into()),
+            aliases: vec!["api".into()],
+            ports: vec![crate::PortMap {
+                container: 8080,
+                host: None,
+                protocol: "tcp".into(),
+            }],
+            health: Some(crate::Health {
+                test: vec!["CMD-SHELL".into(), "true".into()],
+                interval_secs: 1,
+                timeout_secs: 1,
+                retries: 1,
+                start_period_secs: 0,
+            }),
+            ..Create::default()
+        })
+        .await
+        .unwrap();
+    let body = fake.containers()[&id].clone();
+    assert_eq!(body["HostConfig"]["NetworkMode"], "cluster");
+    assert_eq!(
+        body["HostConfig"]["PortBindings"]["8080/tcp"][0]["HostIp"],
+        "127.0.0.1"
+    );
+    assert_eq!(body["Healthcheck"]["Interval"], 1_000_000_000_i64);
+    let seen = fake.network_named("cluster").unwrap();
+    assert_eq!(
+        seen["Connected"][0]["EndpointConfig"]["Aliases"],
+        serde_json::json!(["api"])
+    );
+    e.start(&id).await.unwrap();
+    let i = e.inspect(&id).await.unwrap().unwrap();
+    assert_eq!(i.ports, vec![(8080, 8080, "tcp".to_owned())]);
+    assert_eq!(i.health.as_deref(), Some("healthy"));
+    assert!(i.address.is_some());
+    e.remove(&id).await.unwrap();
+
+    // An archive as `docker save` writes it: manifest.json names the image and its config.
+    let config = br#"{"architecture":"arm64","os":"linux","config":{"Entrypoint":["/bin/true"]}}"#;
+    let manifest = br#"[{"Config":"blobs/sha256/c","RepoTags":["loaded/app:v1"],"Layers":[]}]"#;
+    let mut tar = Vec::new();
+    for (name, bytes) in [
+        ("blobs/sha256/c", &config[..]),
+        ("manifest.json", &manifest[..]),
+    ] {
+        let mut h = [0_u8; 512];
+        h[..name.len()].copy_from_slice(name.as_bytes());
+        let size = format!("{:011o}\0", bytes.len());
+        h[124..136].copy_from_slice(size.as_bytes());
+        tar.extend_from_slice(&h);
+        tar.extend_from_slice(bytes);
+        tar.resize(tar.len().div_ceil(512) * 512, 0);
+    }
+    tar.extend_from_slice(&[0; 1024]);
+    let file = dir.path().join("image.tar");
+    std::fs::write(&file, &tar).unwrap();
+    e.load(&file).await.unwrap();
+    assert!(fake.has_image("loaded/app:v1"));
+}

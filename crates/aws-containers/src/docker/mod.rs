@@ -17,7 +17,7 @@ use crate::api::{
     About, Auth, Create, Engine, Error, Fut, ImageInfo, Inspect, LogStream, Output, Source,
 };
 use crate::frames::Decoder;
-use crate::http::{Client, Streamed, q};
+use crate::http::{Client, Payload, Streamed, feed, q};
 
 mod body;
 mod who;
@@ -71,7 +71,10 @@ impl Docker {
         let headers: Vec<(&'static str, String)> = auth
             .map(|a| vec![("x-registry-auth", registry_auth(a))])
             .unwrap_or_default();
-        let mut s = self.client.open(Method::POST, &uri, None, &headers).await?;
+        let mut s = self
+            .client
+            .open(Method::POST, &uri, Payload::Json(None), &headers)
+            .await?;
         // The answer is a line of JSON per step; a failure is a line with `error`, under a 200.
         let mut rest = Vec::new();
         while let Some(chunk) = s.chunk().await {
@@ -150,7 +153,27 @@ impl Engine for Docker {
 
     fn stop(&self, id: &str, grace_secs: u32) -> Fut<'_, ()> {
         let uri = format!("/containers/{id}/stop?t={grace_secs}");
-        Box::pin(async move { found(self.client.call(Method::POST, &uri, None).await).map(drop) })
+        // The engine answers once the container has ended: the grace, then the kill, may take longer than an ordinary call.
+        let limit = Duration::from_secs(u64::from(grace_secs) + 30);
+        Box::pin(async move {
+            let stopped = async {
+                let mut s = self
+                    .client
+                    .open(Method::POST, &uri, Payload::Json(None), &[])
+                    .await?;
+                while let Some(c) = s.chunk().await {
+                    c?;
+                }
+                Ok(())
+            };
+            match tokio::time::timeout(limit, stopped).await {
+                Ok(r) => found(r).map(drop),
+                Err(_) => Err(Error::transport(format!(
+                    "{uri}: the engine did not answer in {} s",
+                    limit.as_secs()
+                ))),
+            }
+        })
     }
 
     fn remove(&self, id: &str) -> Fut<'_, ()> {
@@ -161,7 +184,10 @@ impl Engine for Docker {
     fn logs(&self, id: &str) -> Fut<'_, LogStream> {
         let uri = format!("/containers/{id}/logs?follow=true&stdout=true&stderr=true");
         Box::pin(async move {
-            let s = self.client.open(Method::GET, &uri, None, &[]).await?;
+            let s = self
+                .client
+                .open(Method::GET, &uri, Payload::Json(None), &[])
+                .await?;
             Ok(LogStream(Box::new(Logs {
                 body: s,
                 decoder: Decoder::default(),
@@ -173,7 +199,10 @@ impl Engine for Docker {
     fn wait(&self, id: &str) -> Fut<'_, i64> {
         let uri = format!("/containers/{id}/wait");
         Box::pin(async move {
-            let mut s = self.client.open(Method::POST, &uri, None, &[]).await?;
+            let mut s = self
+                .client
+                .open(Method::POST, &uri, Payload::Json(None), &[])
+                .await?;
             let mut all = Vec::new();
             while let Some(c) = s.chunk().await {
                 all.extend_from_slice(&c?);
@@ -232,6 +261,28 @@ impl Engine for Docker {
     fn network_remove(&self, network: &str) -> Fut<'_, ()> {
         let uri = format!("/networks/{network}");
         Box::pin(async move { found(self.client.call(Method::DELETE, &uri, None).await).map(drop) })
+    }
+
+    fn load(&self, archive: &Path) -> Fut<'_, ()> {
+        let archive = archive.to_path_buf();
+        Box::pin(async move {
+            let rx = feed(&archive)
+                .map_err(|e| Error::transport(format!("{}: {e}", archive.display())))?;
+            let mut s = self
+                .client
+                .open(Method::POST, "/images/load?quiet=1", Payload::Fed(rx), &[])
+                .await?;
+            // As a pull: a line of JSON per step, a failure a line with `error` under a 200.
+            let mut rest = Vec::new();
+            while let Some(chunk) = s.chunk().await {
+                rest.extend_from_slice(&chunk?);
+                while let Some(at) = rest.iter().position(|b| *b == b'\n') {
+                    let line: Vec<u8> = rest.drain(..=at).collect();
+                    pull_line(&line)?;
+                }
+            }
+            pull_line(&rest)
+        })
     }
 }
 

@@ -3,6 +3,7 @@
 //! `127.0.0.1`, as the engine's VM would carry them to this machine). Its output is served as framed logs. Every request is
 //! recorded, so a test can say what was asked of the engine.
 
+mod more;
 mod run;
 
 use std::collections::{BTreeMap, HashMap};
@@ -199,13 +200,13 @@ async fn route(state: &Arc<Mutex<State>>, req: Request<Incoming>) -> Response<Bo
         .push(line);
     let q = query(&req);
     let method = req.method().clone();
-    let body: Value = req
+    let raw = req
         .into_body()
         .collect()
         .await
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b.to_bytes()).ok())
-        .unwrap_or(Value::Null);
+        .map(http_body_util::Collected::to_bytes)
+        .unwrap_or_default();
+    let body: Value = serde_json::from_slice(&raw).unwrap_or(Value::Null);
     let parts: Vec<&str> = path.trim_start_matches('/').split('/').collect();
     match (method, parts.as_slice()) {
         (Method::GET, ["_ping"]) => Response::new(Full::new(Bytes::from_static(b"OK")).boxed()),
@@ -216,6 +217,7 @@ async fn route(state: &Arc<Mutex<State>>, req: Request<Incoming>) -> Response<Bo
         ),
         (Method::GET, ["images", .., "json"]) => image(state, &path),
         (Method::POST, ["images", "create"]) => pull(state, &q),
+        (Method::POST, ["images", "load"]) => more::load(state, &raw),
         (Method::POST, ["containers", "create"]) => create(state, body, &q),
         (Method::GET, ["containers", "json"]) => list(state, &q),
         (m, ["containers", id, rest @ ..]) => run::container(state, m, id, rest).await,
@@ -306,8 +308,10 @@ fn create(state: &Arc<Mutex<State>>, body: Value, q: &HashMap<String, String>) -
     }
     s.next += 1;
     let id = format!("{:064x}", s.next);
+    connect_at_create(&mut s, &id, &body);
+    let n = s.next;
     s.containers
-        .insert(id.clone(), Arc::new(Boxed::new(body, found)));
+        .insert(id.clone(), Arc::new(Boxed::new(body, found, n)));
     reply(StatusCode::CREATED, json!({"Id": id, "Warnings": []}))
 }
 
@@ -341,6 +345,16 @@ fn list(state: &Arc<Mutex<State>>, q: &HashMap<String, String>) -> Response<Body
 
 fn network_create(state: &Arc<Mutex<State>>, body: Value) -> Response<Body> {
     let mut s = state.lock().unwrap_or_else(PoisonError::into_inner);
+    let name = body.get("Name").cloned().unwrap_or(Value::Null);
+    if s.networks
+        .values()
+        .any(|n| n.pointer("/Create/Name") == Some(&name))
+    {
+        return reply(
+            StatusCode::CONFLICT,
+            json!({"message": format!("network with name {name} already exists")}),
+        );
+    }
     s.next += 1;
     let id = format!("net{}", s.next);
     s.networks
@@ -359,7 +373,41 @@ fn network_connect(state: &Arc<Mutex<State>>, id: &str, body: Value) -> Response
     reply(StatusCode::OK, Value::Null)
 }
 
+/// A container created on a network (`HostConfig.NetworkMode`, its name or id) is connected to it under its aliases.
+fn connect_at_create(s: &mut State, id: &str, body: &Value) {
+    let Some(mode) = body
+        .pointer("/HostConfig/NetworkMode")
+        .and_then(Value::as_str)
+    else {
+        return;
+    };
+    let aliases = body
+        .pointer(&format!("/NetworkingConfig/EndpointsConfig/{mode}/Aliases"))
+        .cloned()
+        .unwrap_or_else(|| json!([]));
+    let net = s.networks.iter_mut().find(|(k, n)| {
+        k.as_str() == mode || n.pointer("/Create/Name").and_then(Value::as_str) == Some(mode)
+    });
+    if let Some(list) = net
+        .and_then(|(_, n)| n.get_mut("Connected"))
+        .and_then(Value::as_array_mut)
+    {
+        list.push(json!({"Container": id, "EndpointConfig": {"Aliases": aliases}}));
+    }
+}
+
 impl FakeEngine {
+    /// The network named `name` (as created), with the containers connected to it.
+    #[must_use]
+    pub fn network_named(&self, name: &str) -> Option<Value> {
+        self.with(|s| {
+            s.networks
+                .values()
+                .find(|n| n.pointer("/Create/Name").and_then(Value::as_str) == Some(name))
+                .cloned()
+        })
+    }
+
     /// What a network was created with and the containers connected to it (with their aliases).
     #[must_use]
     pub fn network(&self, id: &str) -> Option<Value> {

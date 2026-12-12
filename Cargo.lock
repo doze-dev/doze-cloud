@@ -440,6 +440,7 @@ dependencies = [
 name = "aws-ecr"
 version = "0.0.0"
 dependencies = [
+ "aws-containers",
  "aws-core",
  "aws-model-ecr",
  "aws-peers",
@@ -465,10 +466,12 @@ dependencies = [
 name = "aws-ecs"
 version = "0.0.0"
 dependencies = [
+ "aws-containers",
  "aws-core",
  "aws-model-ecs",
  "aws-peers",
  "aws-schema",
+ "aws-seal",
  "aws-testkit",
  "aws-wire",
  "doze-runtime",
@@ -476,6 +479,8 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "tokio-util",
+ "tracing",
 ]
 
 [[package]]

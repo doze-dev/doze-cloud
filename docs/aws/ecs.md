@@ -1,7 +1,7 @@
 # ECS in doze-cloud
 
-doze-cloud runs ECS inside `doze-aws`. This first part keeps clusters and task definitions; running tasks and services on a
-container engine is being built on top of it (see "Not built yet").
+doze-cloud runs ECS inside `doze-aws`: clusters, task definitions, and tasks that run as containers on a container engine
+(Colima, Docker Desktop, OrbStack, Podman, doze-containers). Services are being built on top of it (see "Not built yet").
 
 ## What works
 
@@ -23,8 +23,71 @@ aws ecs describe-task-definition --task-definition web
   task's), names are unique, one container is essential, `dependsOn` names containers of the same definition, and Fargate needs
   `awsvpc` with the task's `cpu` and `memory`. Described definitions carry ECS's defaults (`essential`, `cpu`, empty lists,
   `protocol`, and `hostPort` equal to `containerPort` under `awsvpc` and `host`).
-- Tags on clusters and task definitions.
+- Tags on clusters, task definitions and tasks.
+- Tasks: `RunTask` (count 1 to 10, overrides, tags, `group`, `startedBy`), `StartTask` (the container instances are
+  ignored), `StopTask`, `DescribeTasks`, `ListTasks`. See "Tasks" below.
 - `doze-aws data` lists each task definition family (its revisions) and each cluster; a reset removes them.
+
+## Tasks
+
+```sh
+aws ecs run-task --cluster orders --task-definition web
+aws ecs describe-tasks --cluster orders --tasks <task id or ARN>
+aws ecs stop-task --cluster orders --task <task id or ARN> --reason deploying
+```
+
+A task runs as one container per container definition on the engine doze-cloud finds: `--containers-socket` (under doze,
+`aws { containers { socket } }`), else, under doze, the engine doze hands the instance, else `DOCKER_HOST`, doze-containers,
+Docker Desktop, OrbStack, Colima, Podman. No engine is looked for until the first task. With none, `RunTask` answers a failure
+(`RESOURCE:ENGINE`) that says what was tried. FARGATE and EC2 tasks run alike.
+
+- **Its life.** `PROVISIONING`, `PENDING` (images), `RUNNING` once every container that is to run has started, then
+  `DEPROVISIONING` and `STOPPED`. An essential container that ends stops the task (`EssentialContainerExited`); `StopTask`
+  stops each container, giving it its `stopTimeout` (30 s by default) before it is killed (`UserInitiated`); a task that cannot
+  start says why (`TaskFailedToStart`: `CannotPullContainerError`, `ResourceInitializationError`). Exit codes, health and
+  `runtimeId` (the engine's container id) are in `DescribeTasks`. A stopped task is described for an hour, then forgotten.
+- **Images.** One the engine has under that name is used as it is, so a locally built image wins. One pushed to doze-cloud's
+  ECR, named in any of its forms (`123456789012.dkr.ecr.us-east-1.amazonaws.com/app:v1` included), is handed to the engine as
+  an archive: the engine needs no login and no route to the registry. Any other is pulled.
+- **Containers.** `command`, `entryPoint`, `environment`, `workingDirectory`, `user`, `hostname`, `extraHosts`, cpu
+  and memory (and `memoryReservation`), `healthCheck`, `portMappings` (published on 127.0.0.1; `networkBindings` says
+  where), `dependsOn` (`START`, `COMPLETE`, `SUCCESS`, `HEALTHY`, each after what it waits for), `essential`,
+  `stopTimeout`.
+- **Secrets.** `secrets` are read when the task starts: SSM parameters by name or ARN (decrypted), Secrets Manager secrets by
+  ARN, with `:json-key:version-stage:version-id`. A secret that cannot be read fails the task to start and names it.
+- **Credentials.** Each container gets `AWS_REGION`, `AWS_DEFAULT_REGION`, `AWS_ENDPOINT_URL` and keys: the task role's
+  (`taskRoleArn`, assumed through STS, so `--iam enforce` holds the task to its role), else the local test keys.
+- **Logs.** A container with the `awslogs` driver writes each line to CloudWatch Logs, in `awslogs-group` (made first when
+  `awslogs-create-group` is `true`; a missing group otherwise fails the task, as on AWS), stream
+  `<awslogs-stream-prefix>/<container>/<task id>`. Other drivers are left to the engine (`docker logs` while it runs).
+- **Events.** Each change of a task's `lastStatus` is put on the default event bus as `aws.ecs` / `ECS Task State Change`.
+- **ExecuteCommand** is refused: tasks here run no Session Manager agent. The refusal gives the `docker exec` line for the
+  container instead.
+
+### Networks
+
+Each cluster has a network on the engine, `doze-ecs-<scope>-<cluster>`, made by its first task and removed with the cluster.
+
+- `awsvpc`: the task's containers share one network namespace, as they share an interface on AWS, so they reach each other on
+  `localhost`; other tasks of the cluster reach the task by any of its container names. The namespace is held by the first
+  container to start that nothing waits on to finish (a migration that others wait on to `SUCCESS` runs beside it). AWS holds
+  it with a pause container; here it ends with the container that holds it.
+- `bridge` (the default): each container is on the cluster's network under its own name.
+- `host` and `none` are given to the engine as they are.
+
+### Reaching doze-cloud and the stack from a task
+
+- **Standalone.** `AWS_ENDPOINT_URL` is `http://host.docker.internal:<port>`: Docker Desktop, OrbStack, Colima and Podman carry
+  that name to this machine. On Linux with Docker Engine the name is added to the container (`host-gateway`); doze-aws must then
+  listen where the containers' bridge can reach it (`--listen 0.0.0.0:4566`), as a bridge network cannot reach this machine's
+  127.0.0.1. Rootless Docker on Linux cannot reach this machine and is not supported.
+- **Inside doze.** The engine doze hands the instance is used, and tasks reach doze-cloud by its `.doze` name (as functions do)
+  and the stack's other services by theirs.
+- **When doze-cloud stops**, its tasks' containers are removed. The next start marks the tasks that were running `STOPPED`
+  (`TerminationNotice`) and removes any container a run that did not stop cleanly left.
+
+Not built: volumes and `mountPoints` (ignored), `environmentFiles` (the task fails to start and says so), FireLens, the task
+metadata endpoint, `attachments` (empty: there is no ENI), placement constraints and strategies (accepted, not used).
 
 ## Stored only
 
@@ -33,6 +96,5 @@ task sets, daemons, gateways and Express services.
 
 ## Not built yet
 
-Refused with 501 by name until they are built: running tasks (`RunTask`, `StartTask`, `StopTask`, `DescribeTasks`, `ListTasks`),
-services and their deployments, `ExecuteCommand` and task protection. The container instance and agent calls are not planned: tasks
+Refused with 501 by name until they are built: services and their deployments, and task protection. The container instance and agent calls are not planned: tasks
 run on the container engine doze-cloud finds, not on EC2 instances that register.

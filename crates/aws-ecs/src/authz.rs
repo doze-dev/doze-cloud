@@ -43,7 +43,7 @@ impl Core {
             | O::UpdateCluster
             | O::UpdateClusterSettings
             | O::PutClusterCapacityProviders => cluster("cluster"),
-            O::DescribeTaskDefinition | O::DeregisterTaskDefinition => {
+            O::DescribeTaskDefinition | O::DeregisterTaskDefinition | O::RunTask | O::StartTask => {
                 let t = text("taskDefinition");
                 if arn_parts(&t).is_some() {
                     t

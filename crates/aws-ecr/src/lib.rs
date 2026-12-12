@@ -16,6 +16,7 @@
 mod admit;
 mod authz;
 mod core;
+mod export;
 mod images;
 mod lifecycle;
 mod model;
@@ -275,5 +276,51 @@ impl Service for Ecr {
 
     fn web(&self) -> Option<&dyn Web> {
         Some(self)
+    }
+}
+
+impl aws_containers::Images for Ecr {
+    fn owns(&self, reference: &str) -> bool {
+        uri::parse(reference).is_some()
+    }
+
+    fn archive<'a>(
+        &'a self,
+        reference: &'a str,
+        platform: &'a str,
+        out: &'a std::path::Path,
+    ) -> aws_containers::Archived<'a> {
+        Box::pin(async move {
+            let Some(image) = uri::parse(reference) else {
+                return Ok(None);
+            };
+            if !self.store.has(&image.region, &image.account) {
+                return Ok(None);
+            }
+            let reg = self.store.open(&image.region, &image.account).await?;
+            // The name it is loaded under: the reference as given, with a tag; a digest has none, so it is named by the digest's
+            // first hex digits.
+            let name = match &image.reference {
+                Some(uri::Reference::Digest(d)) => {
+                    let base = reference.split('@').next().unwrap_or(reference);
+                    format!(
+                        "{base}:sha-{}",
+                        d.trim_start_matches("sha256:")
+                            .get(..12)
+                            .unwrap_or_default()
+                    )
+                }
+                Some(uri::Reference::Tag(_)) => reference.to_owned(),
+                None => format!("{reference}:latest"),
+            };
+            let (platform, out) = (platform.to_owned(), out.to_path_buf());
+            let named = name.clone();
+            let wrote = tokio::task::spawn_blocking(move || {
+                export::write(&reg, &image, &platform, &named, &out)
+            })
+            .await
+            .map_err(|e| e.to_string())??;
+            Ok(wrote.then_some(name))
+        })
     }
 }
