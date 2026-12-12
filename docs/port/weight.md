@@ -999,16 +999,25 @@ gateway's name is looked up once, at the first image invocation on the engine do
 
 ## ECR and its registry in doze-aws (2026-12-12, branch `aws-ecr`), release-aws, darwin/arm64
 
-`cargo xtask weight doze-aws`, after (main 066de42d with `aws-ecr`, `aws-model-ecr`, the SDK's `doze-oci` and
-`doze-oci-registry`, streamed web requests in the gateway, and the ECR console page in the bundle). Before is main 066de42d as the
-container-image Lambda entry above measured it; on main 884c9716 the same change measured +300,080 B.
+`cargo xtask weight doze-aws`, after (main 0e08dce4 merged into `aws-ecr`: `aws-ecr`, `aws-model-ecr`, the SDK's `doze-oci` and
+`doze-oci-registry` at `sdk-v0.13.0`, streamed web requests in the gateway, and the ECR console page in the bundle). Before is main
+0e08dce4 as the adopted-engine entry above measured it. On main 066de42d the same change measured +300,032 B, and on 884c9716 +300,080 B.
 
 | | before | after |
 |---|---|---|
-| file | 12,610,768 B | 12,910,800 B (+300,032 B, +2.4%) |
+| file | 12,610,880 B | 12,910,864 B (+299,984 B, +2.4%) |
 | packages | 235 | 241 (+6: `aws-ecr`, `aws-model-ecr`, `doze-oci`, `doze-oci-registry` and what they bring) |
-| idle resident, median of 3 | 8,112 KB | 8,336 KB (+224 KB) |
-| after use, once idle | 11,920 KB | 12,208 KB (+288 KB) |
+| idle resident, median of 3 | 8,064 KB | 8,288 KB (+224 KB) |
+| after use, once idle | 11,696 KB | 11,888 KB (+192 KB) |
 
 The ECR model (62 operations, zstd frames like the rest) and the registry crate are most of the file. Nothing is built at start:
-ECR's actors, its content stores and its token key are made by the first ECR call or `/v2/` request. No limit moved.
+ECR's actors, its content stores and its token key are made by the first ECR call or `/v2/` request.
+
+### The byte line moves to 30 MB (2026-12-12)
+
+CI's x86_64 Linux weight job on the branch (run 48915060118, job 150440003456, before main 0e08dce4 was merged in) measured
+20,430,192 B, 245 packages, idle 14,836 KB (samples 14,836, 14,872, 14,588) and 17,388 KB after use, against 19,891,504 B on main:
+430,192 B over the 20,000,000 B line, while idle stayed under its 16,384 KB line. The bytes are ECR's API and control plane and the
+registry behind its login; nothing of it runs at start. The owner, the same day: "doze-aws lets up the limit to 30 mb. 30 mb wont
+hurt us." The byte line in `xtask/weight-limits.txt` is now 30,000,000 B; the package line (310) and the idle line (16,384 KB) are
+unchanged.

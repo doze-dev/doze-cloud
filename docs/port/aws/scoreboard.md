@@ -26,7 +26,7 @@ operations built and every difference, is `docs/aws/COMPATIBILITY.md` (generated
 | SQS | 23 of 23 | 180 of 181 | 1: decided |
 | SSM | 31 of 152 | 113 of 114 | 1: owner's wording; 12 labels unverified by design |
 
-Binary: the doze-aws line is 20 MB and 16 MB idle (owner, 2026-11-19); CI measured 15.3 MB before the last two PRs. The history
+Binary: the doze-aws line is 30 MB (owner, 2026-12-12, when ECR took CI to 20.4 MB) and 16 MB idle (owner, 2026-11-19). The history
 of this board follows.
 
 Baseline (Stage 0.3, re-run 2026-11-12): Go doze-aws (origin/main f8c31a1) against AWS recordings, all 17 modules, 850 labels: **423 exact (50%), 225 behavioural differences (26%)**, 18 unverified; the rest differ only in error-message wording. Per-module table in `baseline.md`. Weakest: S3 (33%), KMS (33%), CloudWatch (32%). Strongest: Logs (86%), EventBridge (73%), DynamoDB (68%), Step Functions (68%). The IAM and CloudFormation snapshots are not final (see STATUS.md): their numbers will move when re-recorded.

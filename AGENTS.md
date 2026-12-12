@@ -74,7 +74,7 @@ the hook compares the pushed commit's tree with it. `DOZE_SKIP_GATES=1 git push`
   300).
 - Production code does not panic: `unwrap`, `expect`, indexing, `panic!`, `todo!` and `dbg!` are denied by clippy
   outside tests, `unsafe` is forbidden, and functions stay under 70 lines (`Cargo.toml` lints, `clippy.toml`).
-- Weight is a feature. The `doze-aws` line in `xtask/weight-limits.txt` (20 MB, 310 packages, 16 MB idle) moves only
+- Weight is a feature. The `doze-aws` line in `xtask/weight-limits.txt` (30 MB, 310 packages, 16 MB idle) moves only
   with a written reason in `docs/port/weight.md`. Nothing is built at start that a first request could build: validation
   tables and the like are made lazily, and idle memory is measured.
 - Never edit `crates/aws-model-*`: change the model, the overlay or the generator and run `cargo xtask codegen`. The

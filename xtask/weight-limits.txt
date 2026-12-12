@@ -149,4 +149,8 @@
 # doze-bolt, the bbolt reader that carries a Go module's data over (+1): 293 packages. Bytes and idle stay under the ceilings.
 # 2026-11-21: both together (console on by default + module face): 10,908,496 B, 305 packages, idle 7,696 KB (macOS,
 # release-aws, median of three). Package line = 305 plus room = 310.
-doze-aws 20000000 310 16384 --listen 127.0.0.1:{port} --data-dir {data}
+# 2026-12-12, ECR (PR #30): CI's x86_64 Linux job (run 48915060118, job 150440003456) measured 20,430,192 B, 245 packages, idle 14,836 KB, against
+# 19,891,504 B on main: ECR's API and control plane (the ECR model, 62 operations), and the registry behind its login (doze-oci, doze-oci-registry), put the
+# binary 430,192 B over the 20,000,000 B line. Nothing of it is built at start, and idle stayed under its line. The owner: "doze-aws lets up the limit to
+# 30 mb. 30 mb wont hurt us." The byte line is 30,000,000 B; packages (310) and idle (16,384 KB) are unchanged. docs/port/weight.md, the ECR entry.
+doze-aws 30000000 310 16384 --listen 127.0.0.1:{port} --data-dir {data}

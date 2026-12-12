@@ -10,7 +10,7 @@
 - **The trim pass:** decided, no change (#212, closed; numbers in `docs/port/weight.md`, "Trim pass"). lld `--icf=all` would take
   304 KB off the Linux binary, but it can fold identical read-only statics, against Rust's distinct-address guarantee. `--icf=safe`
   saves nothing, because rustc emits no address-significance table. Hand-written sort helpers would save about 30 KB. The binary is
-  about 15.4 MB on Linux against the 20 MB line.
+  about 15.4 MB on Linux against the 20 MB line then; with ECR it is 20.4 MB, and the owner moved the line to 30 MB (2026-12-12).
 - **Open:**
   - **The next release tag** (0.3.7, with the three PRs above).
   - **`for the larder stack` on the CloudWatch dashboards list:** it waits on a stack-name field in the module protocol's `Instance`
@@ -25,7 +25,7 @@ WebSocket) and CloudFormation. Every scenario that can run on AWS is recorded th
 `conformance/deviations.py`). Operations not built are listed per API as planned or not planned, with the reason. Stage notes
 for this last stretch: `stages/{rec2,iam-ops,dynamodb-ops,small-ops,logs-ops,apigw-ops,cfn-ops,lambda-durable,final-ops,rec3}.md`.
 
-Open: the console (React, `console-react-plan.md`); a weight trim pass at the end (the line is 20 MB, about 15 MB measured);
+Open: the console (React, `console-react-plan.md`); a weight trim pass at the end (the line was 20 MB then, about 15 MB measured; 30 MB since 2026-12-12);
 shipping the Rust doze-aws through the registry once the Rust core lands (then undo the registry's `withdrawn.yaml` entry).
 Recording: `bun tools/aws-rec/record.ts <module>[:keyword]` with `DOZE_REC_ACCOUNT` set; the method is in `stages/rec3.md`.
 
