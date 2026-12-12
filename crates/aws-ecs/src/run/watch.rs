@@ -46,22 +46,34 @@ pub(crate) fn network_name(containers: &Containers, cluster: &str) -> String {
     format!("doze-ecs-{scope}-{cluster}")
 }
 
+/// The `/etc/hosts` line that gives a task on a bridge network the engine's gateway as `host.docker.internal`.
+const HOST_GATEWAY: &str = "host.docker.internal:host-gateway";
+
 /// The gateway's address for a task's containers (`AWS_ENDPOINT_URL`), and an `/etc/hosts` line that makes the engine's name for
-/// this machine work where the engine does not add it (Docker Engine on Linux).
+/// this machine work where the engine does not add it (Docker Engine on Linux). Functions' rule (aws-containers' `handed.rs`):
+/// the advertised address by its `.doze` name on doze's engine, at the advertised port when that is on loopback, else at the port
+/// the gateway listens on.
 pub(crate) async fn endpoint(r: &Runner, engine: &dyn Engine) -> (Option<String>, Option<String>) {
     let about = engine.about();
-    if let Some(url) = r.containers.gateway_by_name(about).await {
-        return (Some(url), None);
+    // A task is on the cluster's bridge network, not the host's (as a Lambda container is on Linux): it reaches this machine by
+    // the engine's gateway, under the name the other engines give it, where 127.0.0.1 would be the task itself.
+    let bridged = matches!(about.route, HostRoute::HostNetwork);
+    if let Some(url) = r.containers.gateway_for(about).await {
+        return match url.strip_prefix("http://127.0.0.1:") {
+            Some(port) if bridged => (
+                Some(format!("http://host.docker.internal:{port}")),
+                Some(HOST_GATEWAY.to_owned()),
+            ),
+            _ => (Some(url), None),
+        };
     }
     let Some((_, port)) = r.endpoint.get() else {
         return (None, None);
     };
     match &about.route {
-        // A task is on the cluster's bridge network, not the host's (as a Lambda container is on Linux): it reaches this machine
-        // by the engine's gateway, under the name the other engines give it.
         HostRoute::HostNetwork => (
             Some(format!("http://host.docker.internal:{port}")),
-            Some("host.docker.internal:host-gateway".to_owned()),
+            Some(HOST_GATEWAY.to_owned()),
         ),
         HostRoute::Name(host) => (Some(format!("http://{host}:{port}")), None),
         HostRoute::Unreachable(why) => {
