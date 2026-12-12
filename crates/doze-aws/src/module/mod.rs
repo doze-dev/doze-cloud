@@ -36,7 +36,9 @@ use std::path::Path;
 
 use doze_module::proto::msg::error::{Diagnostic, Error, ErrorKind};
 use doze_module::proto::msg::hello::{ClientCommand, Detect};
-use doze_module::proto::msg::instance::{Address, Connection, Instance, Listener, Toolchain};
+use doze_module::proto::msg::instance::{
+    Address, Connection, Instance, Listener, Toolchain, Transport,
+};
 use doze_module::proto::msg::run::{Pin, Plan, Process, Provisioned, Ready, Resolved, StopHow};
 use doze_module::proto::msg::value::Value;
 use doze_module::{About, Cx, Module, Result, help, serve};
@@ -156,6 +158,9 @@ pub(crate) fn listeners() -> Vec<Listener> {
         http: true,
         routes: routes.iter().map(|r| (*r).into()).collect(),
         tcp: true,
+        transport: Transport::Tcp,
+        // Clients dial the gateway they were given; containers get their endpoint from doze-cloud itself.
+        hands_back: false,
     };
     vec![
         http(doze_module::proto::network::MAIN, 0, &[]),
