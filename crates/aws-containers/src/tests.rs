@@ -250,7 +250,7 @@ async fn inside_doze_the_handed_engine_is_used_and_its_owner_labels_the_containe
     assert!(!fake.containers().contains_key(&left_by_crash));
     assert!(fake.containers().contains_key(&old_style));
     // The name does not resolve here, so containers reach the gateway by the engine's name for this machine.
-    assert_eq!(c.gateway_by_name(e.about()).await, None);
+    assert_eq!(c.gateway_for(e.about()).await, None);
 }
 
 #[tokio::test]
@@ -282,7 +282,7 @@ async fn a_socket_the_user_named_wins_over_the_handed_engine() {
         "the owner is the same on any engine"
     );
     assert_eq!(
-        c.gateway_by_name(e.about()).await,
+        c.gateway_for(e.about()).await,
         None,
         "another engine does not carry .doze names"
     );
@@ -328,4 +328,45 @@ async fn a_handed_engine_that_does_not_answer_is_said_and_nothing_else_is_tried(
     let text = e.to_string();
     assert!(text.contains("doze's built-in engine"), "{text}");
     assert!(text.contains("doze containers status"), "{text}");
+}
+
+#[test]
+fn only_dozes_own_engine_in_a_vm_is_given_a_doze_name() {
+    use crate::handed::Names;
+    let about = |kind: Kind, route: HostRoute| crate::About {
+        kind,
+        version: String::new(),
+        api_version: String::new(),
+        os: String::new(),
+        arch: String::new(),
+        socket: PathBuf::new(),
+        route,
+    };
+    let vm = || HostRoute::Name("host.docker.internal".into());
+    let found = Containers::new(Settings::default());
+    assert_eq!(
+        found.names(&about(Kind::DozeContainers, vm())),
+        Names::Found
+    );
+    for other in [
+        Kind::Colima,
+        Kind::DockerDesktop,
+        Kind::OrbStack,
+        Kind::Podman,
+        Kind::Docker,
+    ] {
+        assert_eq!(found.names(&about(other, vm())), Names::Not, "{other:?}");
+    }
+    assert_eq!(
+        found.names(&about(Kind::DozeContainers, HostRoute::HostNetwork)),
+        Names::Not
+    );
+    let inside = Containers::new(Settings {
+        handed: Some(handed(std::path::Path::new("/run/docker.sock"))),
+        ..Settings::default()
+    });
+    assert_eq!(
+        inside.names(&about(Kind::DozeContainers, vm())),
+        Names::Handed("aws.shop.doze")
+    );
 }

@@ -7,10 +7,10 @@ use std::sync::Arc;
 
 use tokio::sync::Mutex;
 
-use crate::api::{About, HostRoute};
+use crate::api::{About, HostRoute, Kind};
 use crate::api::{Engine, Error};
 use crate::find::{Lookup, NoEngine, Tried, candidates};
-use crate::handed::{Handed, authority, by_name, reachable};
+use crate::handed::{Handed, Names, authority, gateway_url};
 
 /// The label every container doze-cloud starts carries: the owner doze handed (`aws/aws.shop`), else `aws/<instance>`.
 pub const OWNER_LABEL: &str = "dev.doze.owner";
@@ -41,8 +41,8 @@ pub struct Containers {
     settings: Settings,
     run: String,
     found: Mutex<Option<Arc<dyn Engine>>>,
-    /// The gateway's address by name for containers on the handed engine, once looked up (`None`: not by name).
-    named: tokio::sync::OnceCell<Option<String>>,
+    /// What the advertised gateway's host resolves to on this machine, once looked up.
+    named: tokio::sync::OnceCell<Vec<std::net::IpAddr>>,
     /// Why the last look for an engine found none.
     failed: std::sync::Mutex<Option<String>>,
 }
@@ -183,37 +183,50 @@ impl Containers {
         }
     }
 
-    /// The gateway's address for a container on `about`'s engine when it is reached by name (`handed.rs` says why and when): the
-    /// engine doze handed, in a VM, with the instance's own `.doze` name advertised and resolving on this machine to an address
-    /// of its own. `None`: by `about`'s route to this machine, at the port the gateway listens on. Looked up once.
-    pub async fn gateway_by_name(&self, about: &About) -> Option<String> {
-        if !self.uses_handed() || !matches!(about.route, HostRoute::Name(_)) {
-            return None;
-        }
-        let host_name = self.settings.handed.as_ref()?.host_name.clone();
-        let url = by_name(&self.settings.advertised, &host_name)?.to_owned();
-        self.named
-            .get_or_init(|| async move {
-                let (host, port) = authority(&url)?;
-                let addrs: Vec<std::net::IpAddr> = match tokio::net::lookup_host((host.as_str(), port)).await {
+    /// The gateway's address for a container on `about`'s engine (`handed.rs` says which and why): by the instance's own
+    /// `.doze` name on doze's engine, at the advertised port when that is on this machine's loopback, else `None`: by
+    /// `about`'s route to this machine at the port the gateway listens on. The advertised host is looked up once.
+    pub async fn gateway_for(&self, about: &About) -> Option<String> {
+        let names = self.names(about);
+        let host = about.host().ok()?;
+        let advertised = &self.settings.advertised;
+        let addrs = self
+            .named
+            .get_or_init(|| async {
+                let Some((host, port)) = authority(advertised) else {
+                    return Vec::new();
+                };
+                match tokio::net::lookup_host((host.as_str(), port)).await {
                     Ok(found) => found.map(|a| a.ip()).collect(),
                     Err(e) => {
                         tracing::debug!("containers: {host} does not resolve here ({e})");
                         Vec::new()
                     }
-                };
-                if reachable(&addrs) {
-                    tracing::info!("containers: functions reach the gateway at {url}");
-                    Some(url)
-                } else {
-                    tracing::info!(
-                        "containers: {host} has no address of its own on this machine; functions reach the gateway by the engine's name for it"
-                    );
-                    None
                 }
             })
-            .await
-            .clone()
+            .await;
+        let url = gateway_url(advertised, names, host, addrs);
+        match &url {
+            Some(u) => tracing::debug!("containers: functions reach the gateway at {u}"),
+            None => tracing::debug!(
+                "containers: functions reach the gateway by {host} at the port it listens on"
+            ),
+        }
+        url
+    }
+
+    /// Whether a container on `about`'s engine reaches a `.doze` name: the engine doze handed reaches the one it handed, and
+    /// doze's engine found without being handed (an older doze) any; both only from a VM, whose engine carries it to this Mac.
+    pub(crate) fn names(&self, about: &About) -> Names<'_> {
+        match &about.route {
+            HostRoute::Name(_) if self.uses_handed() => self
+                .settings
+                .handed
+                .as_ref()
+                .map_or(Names::Not, |h| Names::Handed(&h.host_name)),
+            HostRoute::Name(_) if about.kind == Kind::DozeContainers => Names::Found,
+            _ => Names::Not,
+        }
     }
 
     /// Removes every container carrying this server's owner and scope labels that an earlier run started (what a server that

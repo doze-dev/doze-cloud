@@ -127,8 +127,10 @@ pub(crate) struct Inner {
     pub(crate) roles: role::Sessions,
     pub(crate) config: Config,
     pub(crate) sources: OnceLock<Sources>,
-    /// The address the gateway listens on, as functions reach it.
+    /// The address functions reach the gateway at, while nothing was advertised: the last client's `Host`, else the bound one.
     endpoint: Mutex<String>,
+    /// The address clients are told (`--advertise`; under doze `http://cloud.shop.doze:4566`): when set, functions are told it.
+    advertised: OnceLock<String>,
     /// The address the gateway is bound to (the client's `Host` does not change it): what a container reaches, by the engine's
     /// name for this machine.
     bound: Mutex<String>,
@@ -180,6 +182,7 @@ impl Lambda {
             config,
             sources: OnceLock::new(),
             endpoint: Mutex::new("http://127.0.0.1:4566".to_owned()),
+            advertised: OnceLock::new(),
             bound: Mutex::new("http://127.0.0.1:4566".to_owned()),
             account: Mutex::new("000000000000".to_owned()),
             pollers: poll::Pollers::default(),
@@ -195,10 +198,16 @@ impl Lambda {
         drop(self.inner.sources.set(sources));
     }
 
-    /// Tells functions where the other services are (`http://127.0.0.1:4566`), for `AWS_ENDPOINT_URL`.
-    pub fn set_endpoint(&self, endpoint: &str) {
+    /// Tells functions where the other services are, for `AWS_ENDPOINT_URL`: `bound` is where the gateway listens
+    /// (`http://127.0.0.1:52144`), `advertised` what clients are told (`--advertise`, empty when nothing is). An advertised
+    /// address is the one functions get, whoever called: under doze it is the instance's name, which works wherever the name
+    /// does and stays the same when doze-cloud restarts on another private port, as the URLs services hand back then do too.
+    pub fn set_endpoint(&self, bound: &str, advertised: &str) {
         for held in [&self.inner.endpoint, &self.inner.bound] {
-            endpoint.clone_into(&mut held.lock().unwrap_or_else(PoisonError::into_inner));
+            bound.clone_into(&mut held.lock().unwrap_or_else(PoisonError::into_inner));
+        }
+        if !advertised.is_empty() {
+            drop(self.inner.advertised.set(advertised.to_owned()));
         }
     }
 
@@ -226,6 +235,9 @@ impl Inner {
     }
 
     pub(crate) fn endpoint_for(&self, _caller: &aws_wire::service::Caller) -> String {
+        if let Some(a) = self.advertised.get() {
+            return a.clone();
+        }
         self.endpoint
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
