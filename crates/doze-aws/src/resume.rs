@@ -27,7 +27,7 @@ impl Resumable {
             s.set_endpoint(bound, advertised);
         }
         if let Some(s) = &self.ecs {
-            s.set_endpoint(endpoint);
+            s.set_endpoint(bound);
         }
         tasks.spawn(async move {
             let Self {

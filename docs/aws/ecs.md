@@ -82,7 +82,9 @@ Each cluster has a network on the engine, `doze-ecs-<scope>-<cluster>`, made by 
   listen where the containers' bridge can reach it (`--listen 0.0.0.0:4566`), as a bridge network cannot reach this machine's
   127.0.0.1. Rootless Docker on Linux cannot reach this machine and is not supported.
 - **Inside doze.** The engine doze hands the instance is used, and tasks reach doze-cloud by its `.doze` name (as functions do)
-  and the stack's other services by theirs.
+  and the stack's other services by theirs. With names off (the advertised address on loopback), tasks on any engine reach
+  doze's front at the advertised port (`http://host.docker.internal:4566`), not doze-cloud's private port, which changes at
+  every start: the URLs services hand back keep working after a restart.
 - **When doze-cloud stops**, its tasks' containers are removed. The next start marks the tasks that were running `STOPPED`
   (`TerminationNotice`) and removes any container a run that did not stop cleanly left.
 
