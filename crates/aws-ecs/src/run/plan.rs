@@ -98,6 +98,12 @@ pub(crate) fn plan(def: &Map<String, Value>, overrides: &Value, g: &Given) -> Ve
         })
         .collect();
     for (i, p) in out.iter_mut().enumerate() {
+        if mode == "awsvpc" {
+            // On AWS each awsvpc task has an interface of its own, so two tasks never meet on a port. Here they publish on this
+            // machine, so the engine picks each one's host port (networkBindings says which), or a service's second task could
+            // not start.
+            p.create.ports.iter_mut().for_each(|port| port.host = None);
+        }
         match (mode, owner) {
             ("awsvpc", Some(o)) if i > o => p.joins = true,
             ("awsvpc", Some(o)) if i == o => p.owner = true,
@@ -300,7 +306,8 @@ fn env(
     all.into_iter().map(|(k, v)| format!("{k}={v}")).collect()
 }
 
-/// Published ports, on this machine's loopback address: a `hostPort` given as it is (0 or none: the engine picks one).
+/// Published ports, on this machine's loopback address: a `hostPort` given as it is (0 or none: the engine picks one), but
+/// for `awsvpc` ([`plan`]).
 fn ports(c: &Value) -> Vec<PortMap> {
     c.get("portMappings")
         .and_then(Value::as_array)
@@ -373,7 +380,7 @@ mod tests {
     fn under_awsvpc_one_container_holds_the_network_and_answers_for_all() {
         let def = json!({"networkMode": "awsvpc", "containerDefinitions": [
             {"name": "app", "image": "a", "dependsOn": [{"containerName": "migrate", "condition": "SUCCESS"},
-                {"containerName": "proxy", "condition": "HEALTHY"}], "portMappings": [{"containerPort": 80}]},
+                {"containerName": "proxy", "condition": "HEALTHY"}], "portMappings": [{"containerPort": 80, "hostPort": 80}]},
             {"name": "migrate", "image": "m", "essential": false},
             {"name": "proxy", "image": "p", "essential": false, "portMappings": [{"containerPort": 9000}]}
         ]});
@@ -391,6 +398,8 @@ mod tests {
         assert_eq!(p[1].create.aliases, ["proxy", "app", "orders"]);
         let ports: Vec<u16> = p[1].create.ports.iter().map(|x| x.container).collect();
         assert_eq!(ports, [9000, 80]);
+        // Two tasks of one definition must not ask for the same host port.
+        assert!(p[1].create.ports.iter().all(|x| x.host.is_none()));
         assert!(p[2].joins && p[2].create.ports.is_empty() && p[2].create.network.is_none());
     }
 

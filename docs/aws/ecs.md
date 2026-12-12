@@ -50,8 +50,8 @@ Docker Desktop, OrbStack, Colima, Podman. No engine is looked for until the firs
   ECR, named in any of its forms (`123456789012.dkr.ecr.us-east-1.amazonaws.com/app:v1` included), is handed to the engine as
   an archive: the engine needs no login and no route to the registry. Any other is pulled.
 - **Containers.** `command`, `entryPoint`, `environment`, `workingDirectory`, `user`, `hostname`, `extraHosts`, cpu
-  and memory (and `memoryReservation`), `healthCheck`, `portMappings` (published on 127.0.0.1; `networkBindings` says
-  where), `dependsOn` (`START`, `COMPLETE`, `SUCCESS`, `HEALTHY`, each after what it waits for), `essential`,
+  and memory (and `memoryReservation`), `healthCheck`, `portMappings` (published on 127.0.0.1: under `bridge` at the `hostPort` given, else one the engine picks; under
+  `awsvpc` always one the engine picks, so a service's tasks never meet on a port; `networkBindings` says where), `dependsOn` (`START`, `COMPLETE`, `SUCCESS`, `HEALTHY`, each after what it waits for), `essential`,
   `stopTimeout`.
 - **Secrets.** `secrets` are read when the task starts: SSM parameters by name or ARN (decrypted), Secrets Manager secrets by
   ARN, with `:json-key:version-stage:version-id`. A secret that cannot be read fails the task to start and names it.
