@@ -85,6 +85,11 @@ impl<R: AsyncRead + Unpin> Lines<R> {
         }
     }
 
+    /// Takes bytes read elsewhere (a container's log stream).
+    pub(crate) fn feed(&mut self, bytes: &[u8]) {
+        self.buf.extend_from_slice(bytes);
+    }
+
     /// The next whole line read; at the end, what is left.
     pub(crate) fn line(&mut self) -> Option<String> {
         let cut = match self.buf.iter().position(|b| *b == b'\n') {
@@ -137,6 +142,48 @@ pub(crate) async fn pump<O, E>(
         tokio::select! {
             () = out.fill(), if !out.done => {}
             () = err.fill(), if !err.done => {}
+            () = &mut ended, if stop_at.is_none() => stop_at = Some(tokio::time::Instant::now() + TAIL),
+            () = tail => return,
+        }
+    }
+}
+
+/// A container's output, from the engine's log stream, as [`pump`] reads a process's pipes: each line goes to `keep`, until the
+/// stream ends or a moment after `ended` resolves.
+pub(crate) async fn pump_logs(
+    mut logs: aws_containers::LogStream,
+    ended: impl std::future::Future<Output = ()>,
+    mut keep: impl FnMut(String),
+) {
+    use aws_containers::Output;
+    let (mut out, mut err) = (
+        Lines::new(tokio::io::empty()),
+        Lines::new(tokio::io::empty()),
+    );
+    tokio::pin!(ended);
+    let mut stop_at: Option<tokio::time::Instant> = None;
+    loop {
+        while let Some(line) = out.line() {
+            keep(line);
+        }
+        while let Some(line) = err.line() {
+            keep(line);
+        }
+        if out.done {
+            return;
+        }
+        let tail = async {
+            match stop_at {
+                Some(t) => tokio::time::sleep_until(t).await,
+                None => std::future::pending::<()>().await,
+            }
+        };
+        tokio::select! {
+            piece = logs.next() => match piece {
+                Some((Output::Stdout, b)) => out.feed(&b),
+                Some((Output::Stderr, b)) => err.feed(&b),
+                None => (out.done, err.done) = (true, true),
+            },
             () = &mut ended, if stop_at.is_none() => stop_at = Some(tokio::time::Instant::now() + TAIL),
             () = tail => return,
         }

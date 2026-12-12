@@ -352,6 +352,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "aws-containers"
+version = "0.0.0"
+dependencies = [
+ "aws-containers",
+ "aws-core",
+ "bytes",
+ "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "aws-core"
 version = "0.0.0"
 
@@ -604,6 +621,7 @@ name = "aws-lambda"
 version = "0.0.0"
 dependencies = [
  "aws-cloudwatch",
+ "aws-containers",
  "aws-core",
  "aws-dynamodb",
  "aws-gateway",
@@ -1688,6 +1706,7 @@ dependencies = [
  "aws-cloudformation",
  "aws-cloudwatch",
  "aws-console",
+ "aws-containers",
  "aws-core",
  "aws-dynamodb",
  "aws-dynamodb-streams",

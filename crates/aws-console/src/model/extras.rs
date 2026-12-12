@@ -189,3 +189,20 @@ pub struct Wired {
     pub to: ResourceLink,
     pub note: Option<String>,
 }
+
+/// `GET /api/v1/resources/lambda/functions/<name>/container`: the engine container-image functions run on, as far as it is known
+/// without contacting it (an engine is looked for when an image function is first invoked).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct ContainerEngine {
+    /// The engine in use (`Colima`, `doze-containers`); `null` until one was found.
+    pub engine: Option<String>,
+    /// Its version, once found.
+    pub version: Option<String>,
+    /// Its socket once found, else the one configured (`--containers-socket`; empty when none is).
+    pub socket: String,
+    /// A socket was configured.
+    pub configured: bool,
+    /// Why the last look for an engine found none.
+    pub failure: Option<String>,
+}

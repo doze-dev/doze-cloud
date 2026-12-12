@@ -644,6 +644,22 @@ test("lambda__function-versions and lambda__version-publish: the versions, and t
   await expect(page.getByRole("table", { name: "Versions" }).locator("tbody tr[data-row]")).toHaveCount(5);
 });
 
+test("lambda__function-code-image: a container-image function's Code tab says it runs in a container, and where", async ({ page }) => {
+  // Created, never invoked: no engine is looked for, so the page names the order doze-cloud would look in.
+  cli(["lambda", "create-function", "--function-name", "image-fn", "--package-type", "Image", "--code", "ImageUri=public.ecr.aws/lambda/python:3.12", "--role", `arn:aws:iam::${server.account}:role/lambda-exec`]);
+  await go(page, fn("image-fn"), "image-fn");
+  await expect(page.getByTestId("detail-badge")).toContainText(["Image"]);
+  await expect(page.getByTestId("code-image")).toContainText("A container image");
+  await expect(page.getByTestId("code-engine")).toHaveText(
+    "image-fn is deployed as a container image, so there is no code to show here. It runs in a container on the first engine it finds (DOCKER_HOST, then doze-containers' socket, then Docker Desktop's, OrbStack's, Colima's and Podman's), from its first invocation.",
+  );
+  await expect(page.getByTestId("runtime-settings")).toContainText("A container-image function runs in a container");
+  await expect(page.getByTestId("runtime-settings")).not.toContainText("Handler");
+  await expect(page.getByTestId("layers-card")).toHaveCount(0);
+  await shot(page, "lambda__function-code-image");
+  cli(["lambda", "delete-function", "--function-name", "image-fn"]);
+});
+
 test("lambda__function-code: an edit is deployed with the files it did not touch", async ({ page }) => {
   await go(page, fn("send-email"), "send-email");
   const editor = page.getByTestId("code-editor");

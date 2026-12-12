@@ -118,6 +118,11 @@ fn schema() -> doze_module::proto::msg::hello::Schema {
 }
 
 fn instance() -> doze_module::proto::msg::instance::Instance {
+    instance_for_tests()
+}
+
+/// An instance named `local` on the stack `shop`, for the tests of the other files.
+pub(crate) fn instance_for_tests() -> doze_module::proto::msg::instance::Instance {
     doze_module::proto::msg::instance::Instance {
         name: "local".into(),
         engine: "aws".into(),

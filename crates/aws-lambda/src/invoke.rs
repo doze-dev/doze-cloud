@@ -100,11 +100,6 @@ impl Inner {
         caller: &Caller,
         creds: crate::rt::spec::Creds,
     ) -> Result<Spec, ApiError> {
-        if rs.code.image.is_some() {
-            return Err(not_runnable(
-                "Container-image functions cannot run on doze-cloud: it runs functions as host processes and pulls no images. Use a zip package, or set Command to the launch line of a process that speaks the Runtime API.",
-            ));
-        }
         let text = |k: &str| {
             rs.config
                 .get(k)
@@ -157,6 +152,12 @@ impl Inner {
                 .and_then(|l| l.get("LogFormat"))
                 .and_then(Value::as_str)
                 == Some("JSON"),
+            image: rs
+                .code
+                .image
+                .as_ref()
+                .map(|uri| crate::rt::image::run_of(uri, &rs.config)),
+            bound: self.bound(),
         })
     }
 
@@ -250,7 +251,7 @@ impl Inner {
         let running = match self.rt.begin(ask).await {
             Ok(r) => self.began(&metric, &function, start_ms, r),
             Err(why) => {
-                let throttle = !matches!(why, Refused::Launch(_));
+                let throttle = matches!(why, Refused::Reserved | Refused::Full);
                 self.count_invocation(&metric, crate::metrics::Outcome::not_started(throttle))
                     .await;
                 return match why {
@@ -259,6 +260,7 @@ impl Inner {
                     )),
                     Refused::Full => Err(throttled("ConcurrentInvocationLimitExceeded")),
                     Refused::Launch(why) => Ok(Err(launch_failure(&why))),
+                    Refused::Unrunnable(why) => Err(not_runnable(&why)),
                 };
             }
         };

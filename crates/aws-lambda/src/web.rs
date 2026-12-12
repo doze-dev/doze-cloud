@@ -28,11 +28,17 @@ const PATH_PREFIX: &str = "/_aws/lambda-url/";
 
 /// Whether the request is for a function URL.
 pub(crate) fn owns(host: &str, path: &str) -> bool {
-    host.contains(".lambda-url.") || path.starts_with(PATH_PREFIX) || path.starts_with(CODE_PREFIX)
+    host.contains(".lambda-url.")
+        || path.starts_with(PATH_PREFIX)
+        || path.starts_with(CODE_PREFIX)
+        || path == ENGINE_PATH
 }
 
 /// Where the packages of functions and layers can be downloaded from (what `Code.Location` and `Content.Location` name).
 const CODE_PREFIX: &str = "/_aws/lambda/code/";
+
+/// What the console asks of image functions' engine (`aws-containers`'s `Containers::status`): known facts, nothing contacted.
+const ENGINE_PATH: &str = "/_aws/lambda/containers";
 
 /// The package for `/_aws/lambda/code/<region>/<id>`: the zip as it was uploaded.
 async fn download(inner: &Inner, path: &str) -> WebReply {
@@ -67,7 +73,7 @@ fn is_region(segment: &str) -> bool {
 
 /// Whether the request is for a function URL (not a package download): one whose signature the gateway checks for `lambda`.
 pub(crate) fn is_url(host: &str, path: &str) -> bool {
-    owns(host, path) && !path.starts_with(CODE_PREFIX)
+    owns(host, path) && !path.starts_with(CODE_PREFIX) && path != ENGINE_PATH
 }
 
 /// The region and URL id a request is for, and the path the function is given.
@@ -120,6 +126,13 @@ fn refused(status: u16, message: &str) -> WebReply {
 pub(crate) async fn serve(inner: Arc<Inner>, req: WebRequest) -> WebReply {
     if req.path.starts_with(CODE_PREFIX) {
         return download(&inner, &req.path).await;
+    }
+    if req.path == ENGINE_PATH {
+        return WebReply {
+            status: 200,
+            headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+            body: Bytes::from(inner.rt.containers.status().to_string()),
+        };
     }
     let Some((region, id, path)) = target(&req.host, &req.path) else {
         return plain(404, "Not Found");

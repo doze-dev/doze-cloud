@@ -1,1 +1,0 @@
-export{t as SharingCreate}from"./detail-BdKHHV_y.js";

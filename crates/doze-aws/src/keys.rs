@@ -189,6 +189,22 @@ pub(crate) const KEYS: &[Key] = &[
         SERVICES,
     ),
     key(
+        "containers-socket",
+        Kind::Text,
+        "",
+        "PATH",
+        "The container engine's socket, for container-image Lambda functions (unix:///path or /path); when empty: DOCKER_HOST, then doze-containers' and the usual engines' sockets",
+        SERVICES,
+    ),
+    key(
+        "containers-instance",
+        Kind::Text,
+        "",
+        "NAME",
+        "Set by doze: the instance its containers are labelled with (dev.doze.owner=aws/<NAME>); standalone when empty",
+        SERVICES,
+    ),
+    key(
         "logs-retention-days",
         Kind::Count(0),
         "7",
