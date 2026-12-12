@@ -10,6 +10,7 @@
 use std::sync::Arc;
 
 use aws_containers::Settings;
+#[cfg(unix)]
 use aws_containers::fake::FakeEngine;
 use aws_testkit::{Harness, TempDir};
 use aws_wire::service::Service;
@@ -21,6 +22,8 @@ use crate::Ecs;
 mod clusters;
 mod services;
 mod taskdefs;
+// The fake engine runs containers as host processes over a unix socket.
+#[cfg(unix)]
 mod tasks;
 
 /// 2026-01-01 00:00:00 UTC.
@@ -42,9 +45,11 @@ pub(crate) struct World {
     pub(crate) clock: Arc<ManualClock>,
     h: Harness<Ecs>,
     pub(crate) dir: TempDir,
+    #[cfg(unix)]
     fake: Option<FakeEngine>,
 }
 
+#[cfg(unix)]
 fn engine_settings(fake: &FakeEngine) -> Settings {
     Settings {
         socket: fake.socket().display().to_string(),
@@ -71,10 +76,12 @@ impl World {
             clock,
             h,
             dir,
+            #[cfg(unix)]
             fake: None,
         }
     }
 
+    #[cfg(unix)]
     /// ECS whose tasks run on a fake engine (each container a host process), on the real clock: a task's life takes real time.
     pub(crate) async fn with_engine() -> Self {
         let dir = TempDir::new("ecs");
@@ -98,16 +105,20 @@ impl World {
         }
     }
 
+    #[cfg(unix)]
     pub(crate) fn fake(&self) -> &FakeEngine {
         self.fake.as_ref().unwrap()
     }
 
     /// The same data directory, opened again (a restart).
     pub(crate) fn reopen(&self) -> Ecs {
+        #[cfg(unix)]
         let settings = self
             .fake
             .as_ref()
             .map_or_else(Settings::default, engine_settings);
+        #[cfg(not(unix))]
+        let settings = Settings::default();
         Ecs::new(
             ctx(&self.dir.path().join("ecs"), self.clock.clone()),
             settings,

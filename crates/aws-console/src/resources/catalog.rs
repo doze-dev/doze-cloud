@@ -45,6 +45,12 @@ pub static ALL: &[Entry] = &[
     described("dynamodb", "Storage and data", &super::dynamodb::DYNAMODB),
     described("lambda", "Compute and flow", &super::lambda::LAMBDA),
     described("ecr", "Compute and flow", &super::ecr::ECR),
+    Entry {
+        service: "ecs",
+        group: "Compute and flow",
+        descriptor: None,
+        note: "No console pages in this build: read clusters and task definitions with the AWS CLI or an SDK.",
+    },
     described(
         "stepfunctions",
         "Compute and flow",
