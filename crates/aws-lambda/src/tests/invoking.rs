@@ -166,3 +166,56 @@ async fn a_command_replaces_the_launch_line_and_layers_go_on_the_search_path() {
     drop(std::fs::remove_dir_all(&dir));
     w.stop().await;
 }
+
+/// A `provided` function that answers with the `AWS_ENDPOINT_URL` it was started with.
+const ENDPOINT: &[u8] = br#"#!/bin/sh
+while true; do
+  H=$(mktemp)
+  curl -sS -D "$H" -o /dev/null "http://$AWS_LAMBDA_RUNTIME_API/2018-06-01/runtime/invocation/next"
+  ID=$(grep -i '^Lambda-Runtime-Aws-Request-Id' "$H" | cut -d: -f2 | tr -d ' \r\n')
+  rm -f "$H"
+  curl -sS -X POST "http://$AWS_LAMBDA_RUNTIME_API/2018-06-01/runtime/invocation/$ID/response" -d "{\"endpoint\":\"$AWS_ENDPOINT_URL\"}"
+done
+"#;
+
+/// What `AWS_ENDPOINT_URL` a new function gets, with the gateway bound at a private port, `advertised` told to clients, and
+/// the calls made through `host`.
+async fn endpoint_given(advertised: &str, host: &str) -> serde_json::Value {
+    let mut w = World::new();
+    w.lambda.set_endpoint("http://127.0.0.1:52144", advertised);
+    host.clone_into(&mut w.endpoint);
+    w.create(
+        "env",
+        "provided.al2023",
+        "bootstrap",
+        &[("bootstrap", ENDPOINT, 0o755)],
+    )
+    .await;
+    let answer = w.invoke("env", &json!({})).await["Payload"]["endpoint"].clone();
+    w.stop().await;
+    answer
+}
+
+#[tokio::test]
+async fn a_function_is_given_the_advertised_address_not_the_private_port() {
+    if !have("curl") || !have("sh") {
+        return;
+    }
+    // Under doze: the instance's name, whatever address the call that started the function came by.
+    let named = "http://cloud.shop.doze:4566";
+    assert_eq!(endpoint_given(named, "http://127.0.0.1:52144").await, named);
+    assert_eq!(
+        endpoint_given(named, "http://host.docker.internal:52144").await,
+        named
+    );
+    // Names off: doze's front on loopback, at the port that stays.
+    assert_eq!(
+        endpoint_given("http://127.0.0.1:4566", "http://127.0.0.1:52144").await,
+        "http://127.0.0.1:4566"
+    );
+    // Standalone, nothing advertised: as before, the address the calling client used.
+    assert_eq!(
+        endpoint_given("", "http://localhost:4566").await,
+        "http://localhost:4566"
+    );
+}

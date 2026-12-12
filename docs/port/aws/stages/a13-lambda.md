@@ -91,7 +91,8 @@ operations, and `InvokeAsync` (deprecated).
 
 **The runner** (`rt/`). A function is a host process in its own process group, started with the environment AWS gives it (the
 `AWS_LAMBDA_*` set, `_HANDLER`, `LAMBDA_TASK_ROOT`, `LAMBDA_RUNTIME_DIR`, region, `TZ=:UTC`, the function's own variables on top, and
-`AWS_ENDPOINT_URL` pointing back at the gateway; the host's own `AWS_*` variables are dropped). Each process gets a Runtime API of its own on a
+`AWS_ENDPOINT_URL` pointing back at the gateway, at the advertised address when there is one (below, "The address functions are given");
+the host's own `AWS_*` variables are dropped). Each process gets a Runtime API of its own on a
 loopback port (`rt/api.rs`: `next`, `response` (buffered or `Lambda-Runtime-Function-Response-Mode: streaming`), `error`, `init/error`), its stdout
 and stderr are read line by line, and it is ended cleanly: on a timeout, when its function's code or configuration is replaced (a busy one finishes
 its invocation first), after the idle time (`--lambda-idle-secs`, 300 since 2026-11-27, was 600; one timer per warm process, none when there are none), when the
@@ -337,8 +338,50 @@ module passes it to doze-aws as `--containers-engine`, `--containers-owner` and 
 | `dev.doze.owner` | `aws/<instance>` | the handed `owner`, `aws/<instance>.<stack>` (`aws/aws.shop`), on whichever engine is used |
 | Stopping and removing | the leftover sweep at the next start | also doze: it stops them when the instance sleeps or stops, and removes them on `doze reset` or a remove with data (built-in engine only) |
 | Runtime API | `host.docker.internal:<port>` (`host.containers.internal`, host networking on Linux) | the same: it is on 127.0.0.1 at a port of its own per function, which no `.doze` name forwards; doze's engine carries `host.docker.internal` to the Mac's loopback (its decision 0022) |
-| `AWS_ENDPOINT_URL` | the gateway at `host.docker.internal:<listen port>` | the instance's own address (`http://aws.shop.doze:4566`) when the name resolves on this Mac to an address of its own: doze's engine carries a container's `.doze` connection to the Mac (its decision 0024). URLs services hand back (queue URLs, presigned S3 URLs, API endpoints) then work from the Mac too and survive a restart on a new private port. Otherwise (names off; names on but the machine not set up, where the name is 127.0.0.1, the container itself), as standalone |
+| `AWS_ENDPOINT_URL` | the gateway at `host.docker.internal:<listen port>`; at `host.docker.internal:<advertised port>` when `--advertise` names this machine's loopback | the instance's own address (`http://aws.shop.doze:4566`) when the name resolves on this Mac to an address of its own: doze's engine carries a container's `.doze` connection to the Mac (its decision 0024). URLs services hand back (queue URLs, presigned S3 URLs, API endpoints) then work from the Mac too and survive a restart on a new private port. Names off, or names on but the machine not set up (the name is 127.0.0.1, the container itself): `host.docker.internal:<advertised port>`, doze's front, a port that stays. Also by name on doze's engine when an older doze found it without handing it (below) |
 | Console | "on Colima 29.5.2, at …" | "on doze's built-in engine (doze-containers …), at …" |
 
 A user's socket inside doze is the user's engine: doze never touches containers there, and the start-up sweep is the only cleanup, as
 standalone.
+
+## The address functions are given (2026-12-12, branch `aws-function-endpoint`)
+
+Step 1 of core's `docs/port/names/reachability.md` (rows 3.2 and 4.2): "the name is the address" holds inside functions too. Until
+then a zip function was told the gateway's private backend port (`http://127.0.0.1:<port>`, picked again at every start under doze) or
+whatever `Host` the last Lambda call came by, and a container function the private port at `host.docker.internal`, so every queue
+URL, S3 `Location` or presigned URL a function was handed carried a port that changed each run. Doze passes `--advertise` (the
+instance's front: `http://cloud.shop.doze:4566`, or `http://127.0.0.1:4566` with names off); `Lambda::set_endpoint(bound,
+advertised)` takes both.
+
+| Function | `--advertise` given (inside doze) | Nothing advertised (standalone) |
+|---|---|---|
+| Zip (a process on this machine) | the advertised URL, whoever called and by whatever `Host` | unchanged: the `Host` of the last Lambda call, else the bound address |
+| Container, doze's engine (handed, or found by an older doze that hands none), the advertised host a `.doze` name resolving here to an address that is not loopback | the advertised URL (decision 0024 carries the connection) | n/a |
+| Container, any engine, the advertised host on this machine's loopback (names off; names on, machine not set up) | `http://host.docker.internal:<advertised port>` (`host.containers.internal` on Podman, `127.0.0.1` with host networking): doze's front listens there | n/a |
+| Container, any other case (Colima, Docker Desktop, OrbStack, Podman with names on and set up; a name that does not resolve) | `host.docker.internal:<listen port>`, as before | `host.docker.internal:<listen port>` |
+
+Why each rule:
+
+- **Doze's engine found by discovery gets the name too.** It is the same engine and the same path as the handed one (0024 moves a
+  container's TCP to the `.doze` block to the Mac); the owner's shop under a doze that hands no engine showed a container on it
+  reaching `db.shop.doze:5432`. Only the advertised host's suffix (`.doze`) and its address here are checked, as there is no
+  handed name to compare with.
+- **Colima, Docker Desktop, OrbStack and Podman keep `host.docker.internal`.** The reachability note's probe saw a Colima container
+  reach `shop.doze` by TCP, but on Colima's default user-mode network only (the VM's connections leave as a Mac process); Colima's
+  `--network-address` (vmnet) mode routes the VM's own packets, and Docker Desktop, OrbStack and Podman are unproven. A wrong guess
+  would leave a function unable to reach doze-cloud at all, where `host.docker.internal` is known to work on each. Revisit with the
+  note's R-6.2 per engine.
+- **A loopback advertised address keeps its port.** With names off (and in `Shared`), doze's front listens on `127.0.0.1` at the
+  advertised port, and `host.docker.internal` leads to this machine's `127.0.0.1` on every engine (the private port relies on the
+  same path), so the port that stays is used. With names on and set up, `127.0.0.1:<advertised port>` is not the front (netd
+  translates the name's own address to a private port), so a non-doze engine stays on the listen port.
+- **The Runtime API stays at `host.docker.internal:<port>`** (or `127.0.0.1` for zip functions): it is per function and no name
+  forwards it.
+- **Function URLs and `Location`s** keep using the calling client's `Host`, as AWS builds them from the request.
+
+Compatibility notes: an SDK inside a function now signs for and dials the advertised host; nothing else in a function's environment
+changed. A standalone `doze-aws --advertise <url>` is a promise that `url` reaches this gateway from this machine: functions are told
+it too. Tests: `handed.rs` `a_container_reaches_the_gateway_by_name_only_on_dozes_engine_and_at_a_loopback_advertised_port_anywhere`,
+aws-containers `only_dozes_own_engine_in_a_vm_is_given_a_doze_name`, aws-lambda
+`a_function_is_given_the_advertised_address_not_the_private_port` and
+`a_container_reaches_an_advertised_loopback_address_at_its_port_not_the_private_one`.
