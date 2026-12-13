@@ -10,6 +10,7 @@ use crate::health_status::HealthStatus;
 use crate::model::{Cluster, TaskDef};
 use crate::rollout_state::RolloutState;
 use crate::service_status::ServiceStatus;
+use crate::stop_code::StopCode;
 use crate::svcmodel::Service;
 use crate::task_def_status::TaskDefStatus;
 use crate::task_status::TaskStatus;
@@ -178,6 +179,17 @@ fn every_status_ever_written_opens_and_is_written_back_the_same() {
             assert_eq!(task.health, want);
             assert_eq!(task.containers[0].health, want);
         }
+    }
+    for name in StopCode::NAMES {
+        let old = OldTask {
+            last_status: "STOPPED".into(),
+            desired_status: "STOPPED".into(),
+            health: "UNKNOWN".into(),
+            stop_code: Some((*name).into()),
+            ..OldTask::default()
+        };
+        let task: Task = same_bytes(&old);
+        assert_eq!(task.stop_code.map(StopCode::as_str), Some(*name));
     }
     for (service, deployment, rollout) in [
         ("ACTIVE", "PRIMARY", "IN_PROGRESS"),

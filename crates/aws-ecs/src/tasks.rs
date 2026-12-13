@@ -8,6 +8,7 @@ use crate::core::{Core, Effect, Launch};
 use crate::health_status::HealthStatus;
 use crate::model::{cluster_arn, def_arn};
 use crate::req::{Req, client, invalid, page, secs, tags_json, with_token};
+use crate::stop_code::StopCode;
 use crate::task_def_status::TaskDefStatus;
 use crate::task_status::TaskStatus;
 use crate::taskmodel::{Ctr, KEEP_STOPPED_MS, Task, task_arn, task_key};
@@ -48,9 +49,11 @@ impl Core {
         ] {
             out.insert(k.into(), json!(v));
         }
+        if let Some(code) = t.stop_code {
+            out.insert("stopCode".into(), json!(code.as_str()));
+        }
         for (k, v) in [
             ("startedBy", &t.started_by),
-            ("stopCode", &t.stop_code),
             ("stoppedReason", &t.stopped_reason),
             ("cpu", &t.cpu),
             ("memory", &t.memory),
@@ -233,7 +236,7 @@ impl Core {
             .task_of(r, r.s("task"))
             // (memory)
             .ok_or_else(|| invalid("The referenced task was not found."))?;
-        self.stop(r.region(), &key, "UserInitiated", &reason);
+        self.stop(r.region(), &key, StopCode::UserInitiated, &reason);
         let t = self
             .tasks
             .get(&key)
@@ -242,7 +245,7 @@ impl Core {
     }
 
     /// Marks a task to stop and asks the runner to stop it (a task already stopped is left as it is).
-    pub(crate) fn stop(&mut self, region: &str, key: &str, code: &str, reason: &str) {
+    pub(crate) fn stop(&mut self, region: &str, key: &str, code: StopCode, reason: &str) {
         let now = self.now_ms();
         let Some(t) = self
             .tasks
@@ -253,7 +256,7 @@ impl Core {
         };
         t.desired_status = TaskStatus::Stopped;
         t.stopping_ms = Some(now);
-        t.stop_code = Some(code.to_owned());
+        t.stop_code = Some(code);
         t.stopped_reason = Some(reason.to_owned());
         t.version += 1;
         self.effects.push(Effect::Stop {

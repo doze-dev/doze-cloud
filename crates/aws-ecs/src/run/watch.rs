@@ -14,6 +14,7 @@ use super::{Runner, tell};
 use crate::Inner;
 use crate::core::Launch;
 use crate::health_status::HealthStatus;
+use crate::stop_code::StopCode;
 use crate::task_status::TaskStatus;
 use crate::taskmodel::{Change, CtrChange};
 
@@ -110,15 +111,15 @@ pub(crate) async fn watch(
     let mut left = started.len();
     let outcome = loop {
         tokio::select! {
-            () = stop.cancelled() => break Some(("UserInitiated", "Task stopped by user".to_owned())),
+            () = stop.cancelled() => break Some((StopCode::UserInitiated, "Task stopped by user".to_owned())),
             () = shutdown.cancelled() => break None,
             got = ended.recv() => {
-                let Some((name, code)) = got else { break Some(("EssentialContainerExited", "Essential container in task exited".into())) };
+                let Some((name, code)) = got else { break Some((StopCode::EssentialContainerExited, "Essential container in task exited".into())) };
                 left = left.saturating_sub(1);
                 let change = CtrChange { name: name.clone(), last_status: Some(TaskStatus::Stopped), exit_code: Some(code), ..CtrChange::default() };
                 tell(inner, &launch.region, &launch.key, Change::Container(Box::new(change))).await;
                 if started.iter().any(|s| s.name == name && s.essential) || left == 0 {
-                    break Some(("EssentialContainerExited", "Essential container in task exited".into()));
+                    break Some((StopCode::EssentialContainerExited, "Essential container in task exited".into()));
                 }
             }
             () = tokio::time::sleep(HEALTH_EVERY), if started.iter().any(|s| s.has_health) => {
@@ -140,7 +141,7 @@ async fn finish(
     launch: &Launch,
     engine: &dyn Engine,
     started: &[Started],
-    code: &str,
+    code: StopCode,
     reason: String,
 ) {
     tell(
@@ -148,7 +149,7 @@ async fn finish(
         &launch.region,
         &launch.key,
         Change::Stopping {
-            code: code.into(),
+            code,
             reason: reason.clone(),
         },
     )
@@ -180,10 +181,7 @@ async fn finish(
         inner,
         &launch.region,
         &launch.key,
-        Change::Stopped {
-            code: code.into(),
-            reason,
-        },
+        Change::Stopped { code, reason },
     )
     .await;
 }

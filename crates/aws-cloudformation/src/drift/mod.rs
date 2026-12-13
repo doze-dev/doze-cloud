@@ -266,7 +266,9 @@ impl Core {
             .iter()
             .filter(|d| match d.status {
                 ResourceDriftStatus::Modified | ResourceDriftStatus::Deleted => true,
-                ResourceDriftStatus::InSync | ResourceDriftStatus::Unknown => false,
+                ResourceDriftStatus::InSync
+                | ResourceDriftStatus::Unknown
+                | ResourceDriftStatus::NotChecked => false,
             })
             .count();
         let unknown = f

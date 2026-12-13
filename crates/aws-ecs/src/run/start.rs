@@ -13,6 +13,7 @@ use super::plan::{Given, Planned, plan};
 use super::{peer, tell};
 use crate::Inner;
 use crate::core::Launch;
+use crate::stop_code::StopCode;
 use crate::task_status::TaskStatus;
 use crate::taskmodel::{Change, CtrChange};
 
@@ -54,7 +55,7 @@ pub(crate) async fn supervise(inner: Weak<Inner>, launch: Launch, stop: Cancella
                 &region,
                 &key,
                 Change::Stopped {
-                    code: "UserInitiated".into(),
+                    code: StopCode::UserInitiated,
                     reason: "Task stopped by user".into(),
                 },
             )
@@ -67,7 +68,7 @@ pub(crate) async fn supervise(inner: Weak<Inner>, launch: Launch, stop: Cancella
                 &region,
                 &key,
                 Change::Stopped {
-                    code: "TaskFailedToStart".into(),
+                    code: StopCode::TaskFailedToStart,
                     reason: why,
                 },
             )

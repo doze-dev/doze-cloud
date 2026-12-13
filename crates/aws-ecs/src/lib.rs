@@ -19,6 +19,7 @@ mod rollout_state;
 mod run;
 mod service_status;
 mod services;
+mod stop_code;
 mod storage;
 mod svcmodel;
 mod tags;
@@ -49,6 +50,7 @@ use serde_json::Value;
 
 use crate::core::{Answer, Core, Effect, Request};
 use crate::run::Runner;
+use crate::stop_code::StopCode;
 use crate::taskmodel::Change;
 
 /// The region whose files are kept in the service's directory itself.
@@ -276,7 +278,7 @@ impl Inner {
             Effect::Stop { region, key } => {
                 if !self.runner.stop(&key) {
                     let change = Change::Stopped {
-                        code: "UserInitiated".into(),
+                        code: StopCode::UserInitiated,
                         reason: "Task stopped by user".into(),
                     };
                     Box::pin(self.update(&region, &key, change)).await.ok();

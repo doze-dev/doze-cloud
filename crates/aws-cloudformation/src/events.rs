@@ -22,6 +22,7 @@ use crate::describe::secs;
 use crate::errors::validation;
 use crate::j::J;
 use crate::model::Event;
+use crate::operation_status::OperationStatus;
 use crate::req::Req;
 use crate::status::Status;
 
@@ -50,7 +51,7 @@ fn kind_of(last_op: &str) -> &str {
 #[derive(Debug, Default)]
 struct Op {
     kind: String,
-    status: &'static str,
+    status: OperationStatus,
     /// When each resource's work in it began.
     started: BTreeMap<String, i64>,
     /// Its first event, by index among the chosen events.
@@ -59,19 +60,19 @@ struct Op {
     end: Option<usize>,
 }
 
-fn op_status(kind: &str, last: Option<Status>) -> &'static str {
+fn op_status(kind: &str, last: Option<Status>) -> OperationStatus {
     let Some(last) = last else {
-        return "SUCCEEDED";
+        return OperationStatus::Succeeded;
     };
     if last.in_progress() {
-        "IN_PROGRESS"
+        OperationStatus::InProgress
     } else if last.is_failed() {
-        "FAILED"
+        OperationStatus::Failed
     } else if last.is_rollback() && kind != "ROLLBACK" && kind != "CONTINUE_ROLLBACK" {
         // An operation that rolled back did not do what it was asked to.
-        "FAILED"
+        OperationStatus::Failed
     } else {
-        "SUCCEEDED"
+        OperationStatus::Succeeded
     }
 }
 
@@ -116,7 +117,13 @@ impl Core {
             if let Some((id, op)) = op
                 && op.first == i
             {
-                items.push(operation_event(e, id, op, "IN_PROGRESS", None));
+                items.push(operation_event(
+                    e,
+                    id,
+                    op,
+                    OperationStatus::InProgress,
+                    None,
+                ));
             }
             items.push(progress_event(e, op.map(|(_, op)| op)));
             if let Some((id, op)) = op
@@ -220,7 +227,13 @@ fn is_stack(e: &Event) -> bool {
 }
 
 /// The operation's own event (a `STACK_EVENT`), at `e`: `status` is how it stands; `ended` when it ended, if it has.
-fn operation_event(e: &Event, op_id: &str, op: &Op, status: &str, ended: Option<i64>) -> Value {
+fn operation_event(
+    e: &Event,
+    op_id: &str,
+    op: &Op,
+    status: OperationStatus,
+    ended: Option<i64>,
+) -> Value {
     let mut o = Map::new();
     let at = ended.unwrap_or(e.at_ms);
     o.insert("EventId".into(), format!("{}-{status}", e.id).into());
@@ -229,7 +242,7 @@ fn operation_event(e: &Event, op_id: &str, op: &Op, status: &str, ended: Option<
     if !op.kind.is_empty() {
         o.insert("OperationType".into(), op.kind.clone().into());
     }
-    o.insert("OperationStatus".into(), status.to_owned().into());
+    o.insert("OperationStatus".into(), status.as_str().into());
     o.insert("EventType".into(), "STACK_EVENT".into());
     o.insert("Timestamp".into(), secs(at));
     let start = op.started.values().min().copied().unwrap_or(e.at_ms);
