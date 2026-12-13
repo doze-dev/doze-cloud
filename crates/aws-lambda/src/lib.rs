@@ -105,7 +105,11 @@ pub struct Config {
     pub account: String,
 }
 
-/// The streams and queues that tell a poller they have something, which Lambda is handed because the bus does not carry them.
+/// The streams and queues that tell a poller they have something.
+///
+/// WHY these services are handed in rather than called over the bus (`aws_peers`): a poller waits on a wake-up the queue or
+/// stream gives when a record arrives (`aws_sqs::Watch`, `watch_stream`), and the bus carries a request and its JSON answer,
+/// not a wake-up. Over the bus each mapping would wake on a timer to find nothing, which is the idle cost doze-cloud avoids.
 #[derive(Debug, Clone)]
 pub struct Sources {
     /// SQS.
