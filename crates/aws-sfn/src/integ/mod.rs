@@ -66,7 +66,7 @@ async fn outcome(shared: &Shared, starter: &Caller, job: &Job) -> Outcome {
         .and_then(|c| c.get("RoleArn"))
         .and_then(Value::as_str)
         .unwrap_or(&job.role_arn);
-    let caller = shared.sessions.caller(&peers, &base, role, now).await;
+    let caller = crate::role::caller(&shared.sessions, &peers, &base, role, now).await;
     let got = call(&peers, &caller, job).await;
     match (got, &job.token) {
         (Ok(v), Some(_)) => Outcome::Submitted(v),

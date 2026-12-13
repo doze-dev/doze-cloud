@@ -15,8 +15,8 @@ use tokio::sync::{Notify, oneshot};
 
 use crate::core::{Answer, Asked, Core, Request};
 use crate::effects::Effects;
-use crate::role::Sessions;
 use crate::timers::Timers;
+use aws_peers::role_sessions::RoleSessions;
 
 /// The region whose files are kept in the service's directory itself.
 pub(crate) const HOME_REGION: &str = "us-east-1";
@@ -37,7 +37,7 @@ pub(crate) struct Shared {
     pub(crate) actors: Keyed<Core>,
     pub(crate) timers: Arc<Timers>,
     pub(crate) peers: Option<Arc<Peers>>,
-    pub(crate) sessions: Sessions,
+    pub(crate) sessions: RoleSessions,
     pub(crate) config: Arc<crate::Config>,
     sync: Mutex<HashMap<String, Slot>>,
     polls: Mutex<HashMap<String, Arc<Notify>>>,
@@ -57,7 +57,7 @@ impl Shared {
             actors: Keyed::new("states", Arc::clone(&ctx), HOME_REGION),
             ctx,
             peers,
-            sessions: Sessions::default(),
+            sessions: RoleSessions::default(),
             config: Arc::new(config),
             sync: Mutex::new(HashMap::new()),
             polls: Mutex::new(HashMap::new()),

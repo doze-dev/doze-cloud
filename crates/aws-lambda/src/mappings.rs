@@ -314,28 +314,17 @@ async fn session_for(
     caller: &aws_wire::service::Caller,
     role: &str,
 ) -> Option<aws_wire::service::Caller> {
-    let acting = aws_wire::service::Caller {
-        service: Some("lambda".to_owned()),
-        ..caller.clone()
-    };
-    let ask =
-        json!({"RoleArn": role, "RoleSessionName": "awslambda_mapping", "DurationSeconds": 900});
-    let got = peers
-        .call("lambda", &acting, "sts", "AssumeRole", &ask)
-        .await
-        .ok()?;
-    let text = |k: &str| {
-        got.pointer(&format!("/Credentials/{k}"))
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned()
-    };
-    Some(aws_wire::service::Caller {
-        access_key_id: text("AccessKeyId"),
-        session_token: Some(text("SessionToken")),
-        service: None,
-        ..caller.clone()
-    })
+    // STS's shortest session: it is made for one check.
+    const CHECK_SECONDS: u32 = 900;
+    aws_peers::role_sessions::assume(
+        peers,
+        ("lambda", caller),
+        (role, "awslambda_mapping"),
+        CHECK_SECONDS,
+    )
+    .await
+    .ok()
+    .map(|s| s.caller(caller))
 }
 
 /// Whether the function's execution role may read the source, asked of IAM as the role (a session made for it). A refusal is AWS's

@@ -212,16 +212,14 @@ impl Inner {
             .get("Role")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        let creds = self
-            .roles
-            .credentials(
-                self.peers.as_deref(),
-                caller,
-                role,
-                &rs.name,
-                self.clock.now_ms(),
-            )
-            .await;
+        let creds = crate::role::credentials(
+            &self.roles,
+            self.peers.as_deref(),
+            caller,
+            (role, &rs.name),
+            self.clock.now_ms(),
+        )
+        .await;
         let spec = self.spec(rs, creds)?;
         let (group, version, memory, json_logs) = (
             spec.log_group.clone(),

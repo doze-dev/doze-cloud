@@ -11,6 +11,7 @@ pub mod envelope;
 pub mod input;
 mod metrics;
 pub mod naming;
+pub mod role_sessions;
 pub mod seen;
 pub mod summary;
 

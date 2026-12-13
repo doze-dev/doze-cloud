@@ -136,7 +136,7 @@ pub(crate) struct Inner {
     pub(crate) logger: rt::logger::Logger,
     /// Asynchronous invocations waiting for their function (`async_invoke.rs`).
     pub(crate) queued: async_invoke::Queue<async_invoke::Event>,
-    pub(crate) roles: role::Sessions,
+    pub(crate) roles: aws_peers::role_sessions::RoleSessions,
     pub(crate) config: Config,
     pub(crate) sources: OnceLock<Sources>,
     /// Where the gateway is, told once it listens ([`Lambda::set_endpoint`]); the default address before.
@@ -184,7 +184,7 @@ impl Lambda {
             ),
             logger: rt::logger::Logger::default(),
             queued: async_invoke::Queue::default(),
-            roles: role::Sessions::default(),
+            roles: aws_peers::role_sessions::RoleSessions::default(),
             config,
             sources: OnceLock::new(),
             gateway: OnceLock::new(),

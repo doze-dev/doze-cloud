@@ -237,10 +237,14 @@ async fn outcome(shared: &Arc<Shared>, caller: &Caller, r: &Value, d: &Dispatch)
         ));
     };
     let role = r.get("roleArn").and_then(Value::as_str).unwrap_or_default();
-    let as_role = shared
-        .sessions
-        .caller(&peers, caller, role, shared.ctx.clock.now_ms())
-        .await;
+    let as_role = crate::role::caller(
+        &shared.sessions,
+        &peers,
+        caller,
+        role,
+        shared.ctx.clock.now_ms(),
+    )
+    .await;
     let job = Job {
         execution: String::new(),
         frame: d.frame,

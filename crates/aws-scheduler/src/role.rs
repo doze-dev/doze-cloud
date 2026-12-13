@@ -6,28 +6,25 @@
 //! the invocation under enforce (and is dead-lettered like any failure); under soft the log says so and the invocation is made as
 //! Scheduler itself. The session is made with `AssumeRole` over the bus and kept until shortly before it ends.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
+use aws_peers::role_sessions::{RoleSessions, Session};
 use aws_peers::{Mode, Peers};
 use aws_wire::service::Caller;
 use serde_json::{Value, json};
 
 use crate::deliver::{Failure, Outcome};
 
-/// Credentials for a role.
-#[derive(Clone, Debug)]
-struct Session {
-    key: String,
-    token: String,
-    expires_ms: i64,
-}
+/// How long a role stays warned about under soft before a firing says so again.
+const WARN_AGAIN_MS: i64 = 60 * 60 * 1000;
 
-/// The sessions made so far, by role, and the roles already warned about under soft (said once, not on every firing).
+/// The sessions made so far, by role, and when each role was last warned about under soft (said once an hour, not on every
+/// firing; a role warned about longer ago is forgotten).
 #[derive(Debug, Default)]
 pub(crate) struct Sessions {
-    made: Mutex<HashMap<String, Session>>,
-    warned: Mutex<HashSet<String>>,
+    made: RoleSessions,
+    warned: Mutex<HashMap<String, i64>>,
 }
 
 impl Sessions {
@@ -47,47 +44,40 @@ impl Sessions {
         if peers.mode() == Mode::Off {
             return Ok(as_service);
         }
-        let cached = self.lock().get(role).cloned();
-        let session = match cached.filter(|s| s.expires_ms - now_ms > 600_000) {
-            Some(s) => s,
-            None => match assume(peers, base, role, now_ms).await {
-                Ok(s) => {
-                    self.lock().insert(role.to_owned(), s.clone());
-                    s
+        if let Some(s) = self.made.fresh(role, now_ms) {
+            return Ok(s.caller(base));
+        }
+        match assume(&self.made, peers, base, role, now_ms).await {
+            Ok(s) => Ok(s.caller(base)),
+            Err(why) if peers.mode() == Mode::Enforce => {
+                Err(Failure::fatal("AccessDeniedException", why))
+            }
+            Err(why) => {
+                if self.first_warning(role, now_ms) {
+                    tracing::warn!(
+                        "iam soft mode: EventBridge Scheduler invocations as {role} would fail under --iam enforce: {why} (said once an hour per role; invocations go on as Scheduler itself)"
+                    );
                 }
-                Err(why) if peers.mode() == Mode::Enforce => {
-                    return Err(Failure::fatal("AccessDeniedException", why));
-                }
-                Err(why) => {
-                    let first = self
-                        .warned
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .insert(role.to_owned());
-                    if first {
-                        tracing::warn!(
-                            "iam soft mode: EventBridge Scheduler invocations as {role} would fail under --iam enforce: {why} (said once per role; invocations go on as Scheduler itself)"
-                        );
-                    }
-                    return Ok(as_service);
-                }
-            },
-        };
-        Ok(Caller {
-            access_key_id: session.key,
-            session_token: Some(session.token),
-            service: None,
-            ..base.clone()
-        })
+                Ok(as_service)
+            }
+        }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Session>> {
-        self.made.lock().unwrap_or_else(PoisonError::into_inner)
+    /// Whether `role` has not been warned about within the hour; notes it as warned now. Older notes are forgotten.
+    fn first_warning(&self, role: &str, now_ms: i64) -> bool {
+        let mut warned = self.warned.lock().unwrap_or_else(PoisonError::into_inner);
+        warned.retain(|_, at| now_ms - *at < WARN_AGAIN_MS);
+        if warned.contains_key(role) {
+            return false;
+        }
+        warned.insert(role.to_owned(), now_ms);
+        true
     }
 }
 
 /// Checks the role trusts Scheduler and makes a session for it. The error says what to fix.
 async fn assume(
+    sessions: &RoleSessions,
     peers: &Peers,
     caller: &Caller,
     role: &str,
@@ -111,35 +101,16 @@ async fn assume(
             "the execution role {role} does not trust scheduler.amazonaws.com: add it as a Service principal of the role's trust policy"
         ));
     }
-    let ask = json!({"RoleArn": role, "RoleSessionName": format!("scheduler-{now_ms}"), "DurationSeconds": 3600});
-    let got = peers
-        .call("scheduler", caller, "sts", "AssumeRole", &ask)
+    let session_name = format!("scheduler-{now_ms}");
+    sessions
+        .assume(peers, ("scheduler", caller), (role, &session_name), role)
         .await
         .map_err(|e| {
             format!(
                 "the execution role {role} could not be assumed: {}",
                 e.message
             )
-        })?;
-    let c = got.get("Credentials").cloned().unwrap_or(Value::Null);
-    let text = |k: &str| {
-        c.get(k)
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned()
-    };
-    #[allow(clippy::cast_possible_truncation)]
-    // WHY: seconds since the epoch in ms fit an i64 by far.
-    let expires_ms = match c.get("Expiration") {
-        Some(Value::Number(n)) => n.as_f64().map_or(0, |s| (s * 1000.0) as i64),
-        Some(Value::String(s)) => aws_core::time::parse_rfc3339(s).map_or(0, |s| s * 1000),
-        _ => 0,
-    };
-    Ok(Session {
-        key: text("AccessKeyId"),
-        token: text("SessionToken"),
-        expires_ms,
-    })
+        })
 }
 
 /// Whether a trust policy lets EventBridge Scheduler, for a schedule of `account`, assume the role.
@@ -152,4 +123,28 @@ pub(crate) fn trusts_scheduler(document: &str, account: &str) -> bool {
             source_arn: None,
         },
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_role_is_warned_about_once_an_hour_and_forgotten_after() {
+        let s = Sessions::default();
+        assert!(s.first_warning("r", 0));
+        assert!(!s.first_warning("r", 1000));
+        assert!(s.first_warning("r2", 2000));
+        let count = || {
+            s.warned
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .len()
+        };
+        assert_eq!(count(), 2);
+        // An hour on, both are forgotten: the set holds only the roles warned about within the hour.
+        assert!(s.first_warning("r3", WARN_AGAIN_MS + 2000));
+        assert_eq!(count(), 1);
+        assert!(s.first_warning("r", WARN_AGAIN_MS + 3000));
+    }
 }

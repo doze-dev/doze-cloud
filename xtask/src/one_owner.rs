@@ -14,11 +14,22 @@ mod tests {
         why: &'static str,
     }
 
-    const RULES: &[Rule] = &[Rule {
-        pattern: "starts_with(\"no service",
-        owners: &[],
-        why: "a call to a service that is not running is told by aws_peers::not_running, not by its words",
-    }];
+    const RULES: &[Rule] = &[
+        Rule {
+            pattern: "starts_with(\"no service",
+            owners: &[],
+            why: "a call to a service that is not running is told by aws_peers::not_running, not by its words",
+        },
+        Rule {
+            pattern: "\"RoleSessionName\"",
+            owners: &[
+                "crates/aws-peers/src/role_sessions.rs",
+                "crates/aws-peers/src/summary",
+                "crates/aws-iam/",
+            ],
+            why: "a service's role session is made by aws_peers::role_sessions",
+        },
+    ];
 
     fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
         let Ok(entries) = fs::read_dir(dir) else {
@@ -29,11 +40,13 @@ mod tests {
             let name = entry.file_name();
             let name = name.to_string_lossy();
             if path.is_dir() {
-                // The generated model crates, fuzz workspaces' builds and the console's bundle hold no service code.
-                if !(name.starts_with("aws-model-") || name == "target" || name == "web-dist") {
+                // The generated model crates, fuzz workspaces and the console's bundle hold no service code; a test may speak to a
+                // service as any client does.
+                let skipped = ["target", "web-dist", "tests", "fuzz"].contains(&name.as_ref());
+                if !(name.starts_with("aws-model-") || skipped) {
                     sources(&path, out);
                 }
-            } else if name.ends_with(".rs") {
+            } else if name.ends_with(".rs") && name != "tests.rs" {
                 out.push(path);
             }
         }

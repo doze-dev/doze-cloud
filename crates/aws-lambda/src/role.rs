@@ -7,20 +7,12 @@
 //! must let `lambda.amazonaws.com` assume it. A role IAM has never heard of is accepted unless IAM is enforcing, because a local
 //! account is often created without the roles a template names; the function then runs as the local test identity.
 
-use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
-
+use aws_peers::role_sessions::RoleSessions;
 use aws_peers::{Mode, Peers};
 use aws_wire::service::Caller;
 use serde_json::{Value, json};
 
 use crate::rt::spec::Creds;
-
-/// The sessions made so far, by role and function.
-#[derive(Debug, Default)]
-pub(crate) struct Sessions {
-    made: Mutex<HashMap<String, Creds>>,
-}
 
 /// The role name of `arn:aws:iam::<account>:role/<path>/<name>`.
 fn role_name(arn: &str) -> Option<&str> {
@@ -71,71 +63,40 @@ pub(crate) async fn check(peers: Option<&Peers>, caller: &Caller, role: &str) ->
     }
 }
 
-impl Sessions {
-    /// Credentials for a process of function `name` that runs as `role`: a session, or the local test identity when there is no
-    /// role to assume or nothing to assume it.
-    pub(crate) async fn credentials(
-        &self,
-        peers: Option<&Peers>,
-        caller: &Caller,
-        role: &str,
-        name: &str,
-        now_ms: i64,
-    ) -> Creds {
-        let key = format!("{role}/{name}");
-        if let Some(c) = self
-            .made
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(&key)
-            && c.expires_ms - now_ms > 600_000
-        {
-            return c.clone();
-        }
-        let Some(peers) = peers.filter(|p| p.mode() != Mode::Off) else {
-            return crate::rt::test_credentials();
-        };
-        let acting = Caller {
-            service: Some("lambda".to_owned()),
-            ..caller.clone()
-        };
-        let ask = json!({"RoleArn": role, "RoleSessionName": format!("awslambda_{name}_{now_ms}").chars().take(64).collect::<String>(), "DurationSeconds": 3600});
-        let got = match peers
-            .call("lambda", &acting, "sts", "AssumeRole", &ask)
-            .await
-        {
-            Ok(got) => got,
-            Err(e) => {
-                tracing::warn!("could not assume {role} for {name}: {}", e.message);
+/// Credentials for a process of function `name` that runs as `role`: a session (kept by role and function), or the local test
+/// identity when there is no role to assume or nothing to assume it.
+pub(crate) async fn credentials(
+    sessions: &RoleSessions,
+    peers: Option<&Peers>,
+    caller: &Caller,
+    (role, name): (&str, &str),
+    now_ms: i64,
+) -> Creds {
+    let key = format!("{role}/{name}");
+    let session = match sessions.fresh(&key, now_ms) {
+        Some(s) => s,
+        None => {
+            let Some(peers) = peers.filter(|p| p.mode() != Mode::Off) else {
                 return crate::rt::test_credentials();
+            };
+            let session_name = format!("awslambda_{name}_{now_ms}");
+            match sessions
+                .assume(peers, ("lambda", caller), (role, &session_name), &key)
+                .await
+            {
+                Ok(s) => s,
+                Err(e) => {
+                    tracing::warn!("could not assume {role} for {name}: {}", e.message);
+                    return crate::rt::test_credentials();
+                }
             }
-        };
-        let Some(c) = got.get("Credentials") else {
-            tracing::warn!("{role} was assumed and no credentials came back");
-            return crate::rt::test_credentials();
-        };
-        let text = |k: &str| {
-            c.get(k)
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_owned()
-        };
-        let expires_ms = match c.get("Expiration") {
-            Some(Value::Number(n)) => n.as_f64().map_or(0, |s| (s * 1000.0) as i64),
-            Some(Value::String(s)) => aws_core::time::parse_rfc3339(s).map_or(0, |s| s * 1000),
-            _ => 0,
-        };
-        let made = Creds {
-            key: text("AccessKeyId"),
-            secret: text("SecretAccessKey"),
-            token: text("SessionToken"),
-            expires_ms,
-        };
-        self.made
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(key, made.clone());
-        made
+        }
+    };
+    Creds {
+        key: session.access_key_id,
+        secret: session.secret_access_key,
+        token: session.session_token,
+        expires_ms: session.expires_ms,
     }
 }
 
