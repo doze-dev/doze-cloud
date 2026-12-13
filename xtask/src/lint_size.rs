@@ -17,12 +17,6 @@ const OVERFLOW_WORDS: &[&str] = &["more", "extras", "other", "misc"];
 /// Refused only as the end of a name (`lab_once_rest`, `list_second`, `table_a`): alone, `rest` is the REST protocol.
 const OVERFLOW_ENDINGS: &[&str] = &["rest", "second", "a", "b"];
 
-/// Files whose part-like name is what they hold.
-const NAMED_FOR_WHAT_THEY_HOLD: &[&str] = &[
-    // The module of DynamoDB's `extras` table and its `Extra` records: the table's name on disk.
-    "crates/aws-dynamodb/src/extras.rs",
-];
-
 /// A file and its length in lines.
 #[derive(Debug, PartialEq, Eq)]
 struct Sized {
@@ -99,13 +93,6 @@ fn report(files: &[Sized], soft: usize, hard: usize) -> ExitCode {
 
 /// Whether a file's name says it is part of another file (`check_more.rs`, `part2.rs`, `r4.rs`) rather than what it holds.
 fn misnamed(path: &Path) -> bool {
-    let shown = path.to_string_lossy().replace('\\', "/");
-    if NAMED_FOR_WHAT_THEY_HOLD
-        .iter()
-        .any(|p| shown.trim_start_matches("./") == *p)
-    {
-        return false;
-    }
     // A `mod.rs` is named by its folder.
     let stem = match path.file_stem().and_then(|s| s.to_str()) {
         Some("mod") => path
@@ -249,7 +236,6 @@ mod tests {
                 "{name}"
             );
         }
-        assert!(!misnamed(Path::new("./crates/aws-dynamodb/src/extras.rs")));
         assert!(misnamed(Path::new("./crates/aws-sqs/src/extras.rs")));
         assert!(misnamed(Path::new("crates/x/src/more/mod.rs")));
         assert!(!misnamed(Path::new("crates/x/src/rest/mod.rs")));

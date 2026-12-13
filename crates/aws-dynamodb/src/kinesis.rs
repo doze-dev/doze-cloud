@@ -13,9 +13,9 @@ use aws_wire::ApiError;
 use serde_json::{Value as Json, json};
 
 use crate::core::{Core, Cx};
-use crate::extras::{Destination, Extra, kinesis_key};
 use crate::meta::Table;
 use crate::req::{str_of, table_not_found, validation};
+use crate::side_records::{Destination, SideRecord, kinesis_key};
 use crate::work::Work;
 
 const MILLISECOND: &str = "MILLISECOND";
@@ -26,17 +26,18 @@ fn in_use(message: impl Into<String>) -> ApiError {
 
 impl Core {
     fn destinations(&self, table: &str) -> Vec<Destination> {
-        match self.extras.get(&kinesis_key(table)) {
-            Some(Extra::Kinesis(d)) => d.clone(),
+        match self.side_records.get(&kinesis_key(table)) {
+            Some(SideRecord::Kinesis(d)) => d.clone(),
             _ => Vec::new(),
         }
     }
 
     fn set_destinations(&mut self, table: &str, list: Vec<Destination>) {
         if list.is_empty() {
-            self.extras.remove(&kinesis_key(table));
+            self.side_records.remove(&kinesis_key(table));
         } else {
-            self.extras.insert(kinesis_key(table), Extra::Kinesis(list));
+            self.side_records
+                .insert(kinesis_key(table), SideRecord::Kinesis(list));
         }
     }
 
@@ -224,7 +225,7 @@ impl Core {
         new: Option<&Item>,
         by_ttl: bool,
     ) {
-        let Some(Extra::Kinesis(list)) = self.extras.get(&kinesis_key(&t.name)) else {
+        let Some(SideRecord::Kinesis(list)) = self.side_records.get(&kinesis_key(&t.name)) else {
             return;
         };
         let active: Vec<(String, Option<String>)> = list

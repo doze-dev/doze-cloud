@@ -249,7 +249,7 @@ fn function(
     };
     f.put("Role", role);
     out.put(name, resource("AWS::Lambda::Function", f, r));
-    sam_events::function_extras(name, &p, r, out, pseudo);
+    sam_events::function_url_alias_and_invoke_config(name, &p, r, out, pseudo);
     sam_events::function_events(name, &p, r, all, out)
 }
 

@@ -13,10 +13,10 @@ use serde_json::{Value as Json, json};
 use crate::core::{Core, Cx};
 use crate::describe::{key_schema, projection, seconds};
 use crate::disk::{Flow, TxnOp};
-use crate::extras::{Backup, Extra, backup_key, task_id};
 use crate::keys::{self, Space};
 use crate::meta::Table;
 use crate::req::{bad_param, int_of, str_of, table_arn, time_ms_of};
+use crate::side_records::{Backup, SideRecord, backup_key, task_id};
 
 /// How long a `SYSTEM` backup is kept (the model).
 const SYSTEM_DAYS_MS: i64 = 35 * 24 * 60 * 60 * 1000;
@@ -120,14 +120,14 @@ impl Core {
             items,
             bytes,
         };
-        self.extras
-            .insert(backup_key(&b.arn), Extra::Backup(Box::new(b.clone())));
+        self.side_records
+            .insert(backup_key(&b.arn), SideRecord::Backup(Box::new(b.clone())));
         Ok(b)
     }
 
     fn backup(&mut self, arn: &str) -> Result<Backup, ApiError> {
-        match self.extras.get(&backup_key(arn)) {
-            Some(Extra::Backup(b)) => {
+        match self.side_records.get(&backup_key(arn)) {
+            Some(SideRecord::Backup(b)) => {
                 let b = (**b).clone();
                 self.counted(&b)
             }
@@ -159,8 +159,8 @@ impl Core {
             .map_err(|e| ApiError::internal(e.to_string()))?;
         if items > 0 {
             (b.items, b.bytes) = (items, bytes);
-            self.extras
-                .insert(backup_key(&b.arn), Extra::Backup(Box::new(b.clone())));
+            self.side_records
+                .insert(backup_key(&b.arn), SideRecord::Backup(Box::new(b.clone())));
         }
         Ok(b)
     }
@@ -174,7 +174,7 @@ impl Core {
     pub(crate) fn delete_backup(&mut self, cx: &Cx<'_>) -> Result<Json, ApiError> {
         let arn = str_of(&cx.body, "BackupArn").unwrap_or_default();
         let b = self.backup(arn)?;
-        self.extras.remove(&backup_key(arn));
+        self.side_records.remove(&backup_key(arn));
         let prefix = item_prefix(&b.id);
         self.pending
             .ranges
@@ -201,10 +201,10 @@ impl Core {
             .and_then(|l| usize::try_from(l).ok())
             .unwrap_or(LIST_MAX);
         let mut all: Vec<Backup> = self
-            .extras
+            .side_records
             .with_prefix("backup/")
             .filter_map(|(_, e)| match e {
-                Extra::Backup(b) => Some((**b).clone()),
+                SideRecord::Backup(b) => Some((**b).clone()),
                 _ => None,
             })
             .filter(|b| table.as_deref().is_none_or(|t| b.table.name == t))
@@ -251,17 +251,17 @@ impl Core {
     /// Removes the `SYSTEM` backups past their 35 days.
     pub(crate) fn expire_backups(&mut self, now_ms: i64) {
         let gone: Vec<(String, [u8; 16])> = self
-            .extras
+            .side_records
             .with_prefix("backup/")
             .filter_map(|(k, e)| match e {
-                Extra::Backup(b) if b.system && b.created_ms + SYSTEM_DAYS_MS <= now_ms => {
+                SideRecord::Backup(b) if b.system && b.created_ms + SYSTEM_DAYS_MS <= now_ms => {
                     Some((k.to_owned(), b.id))
                 }
                 _ => None,
             })
             .collect();
         for (key, id) in gone {
-            self.extras.remove(&key);
+            self.side_records.remove(&key);
             let prefix = item_prefix(&id);
             self.pending
                 .ranges

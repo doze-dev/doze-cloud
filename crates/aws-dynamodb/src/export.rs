@@ -19,9 +19,9 @@ use serde_json::{Value as Json, json};
 use crate::backup::table_missing;
 use crate::core::{Core, Cx};
 use crate::describe::seconds;
-use crate::extras::{Extra, Task, export_key, task_id};
 use crate::meta::Table;
 use crate::req::{int_of, set, str_of, validation};
+use crate::side_records::{SideRecord, Task, export_key, task_id};
 use crate::work::{Failure, Work};
 
 /// A client token holds for 8 hours (the model).
@@ -99,9 +99,9 @@ impl Core {
         let shown = shown(cx, &t, &arn, &window, items, billed);
         let summary = summary(&shown, cx.now_ms);
         let data = gzip(&lines)?;
-        self.extras.insert(
+        self.side_records.insert(
             export_key(&arn),
-            Extra::Task(Task {
+            SideRecord::Task(Task {
                 arn: arn.clone(),
                 table_arn,
                 started_ms: cx.now_ms,
@@ -141,8 +141,8 @@ impl Core {
         let Some(token) = str_of(body, "ClientToken") else {
             return Ok(None);
         };
-        for (_, e) in self.extras.with_prefix("export/") {
-            let Extra::Task(task) = e else { continue };
+        for (_, e) in self.side_records.with_prefix("export/") {
+            let SideRecord::Task(task) = e else { continue };
             let Some((t, f)) = &task.token else { continue };
             if t != token || task.started_ms + TOKEN_MS < now_ms {
                 continue;
@@ -265,7 +265,7 @@ impl Core {
     /// The writing finished (or failed).
     pub(crate) fn exported(&mut self, arn: &str, result: Result<Written, Failure>, now_ms: i64) {
         let key = export_key(arn);
-        let Some(Extra::Task(task)) = self.extras.get(&key).cloned() else {
+        let Some(SideRecord::Task(task)) = self.side_records.get(&key).cloned() else {
             return;
         };
         let mut shown: Json = serde_json::from_str(&task.shown).unwrap_or_else(|_| json!({}));
@@ -286,9 +286,9 @@ impl Core {
                 }
             }
         }
-        self.extras.insert(
+        self.side_records.insert(
             key,
-            Extra::Task(Task {
+            SideRecord::Task(Task {
                 shown: shown.to_string(),
                 ..task
             }),
@@ -297,8 +297,8 @@ impl Core {
 
     pub(crate) fn describe_export(&mut self, cx: &Cx<'_>) -> Result<Json, ApiError> {
         let arn = str_of(&cx.body, "ExportArn").unwrap_or_default();
-        match self.extras.get(&export_key(arn)) {
-            Some(Extra::Task(t)) => Ok(json!({
+        match self.side_records.get(&export_key(arn)) {
+            Some(SideRecord::Task(t)) => Ok(json!({
                 "ExportDescription": serde_json::from_str::<Json>(&t.shown).unwrap_or_default()
             })),
             _ => Err(not_found(arn)),
@@ -339,10 +339,10 @@ impl Core {
             .and_then(|n| usize::try_from(n).ok())
             .unwrap_or(LIST_MAX);
         let mut all: Vec<&Task> = self
-            .extras
+            .side_records
             .with_prefix(prefix)
             .filter_map(|(_, e)| match e {
-                Extra::Task(t) => Some(t),
+                SideRecord::Task(t) => Some(t),
                 _ => None,
             })
             .filter(|t| table.is_none_or(|a| t.table_arn == a))

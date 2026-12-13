@@ -92,7 +92,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     inline(rc, kind, &name, &Value::Null, p).await?;
     managed(rc, kind, &name, &Value::Null, p).await?;
     if kind.noun == "User" {
-        user_extras(rc, &name, &Value::Null, p).await?;
+        user_groups_and_password(rc, &name, &Value::Null, p).await?;
     }
     Ok(described(kind, &name, entity))
 }
@@ -193,7 +193,12 @@ async fn managed(rc: &Rc, kind: Kind, name: &str, before: &Value, p: &Value) -> 
 }
 
 /// A user's groups and console password.
-async fn user_extras(rc: &Rc, name: &str, before: &Value, p: &Value) -> Result<(), String> {
+async fn user_groups_and_password(
+    rc: &Rc,
+    name: &str,
+    before: &Value,
+    p: &Value,
+) -> Result<(), String> {
     let groups = |v: &Value| -> Vec<String> {
         v.get("Groups")
             .and_then(Value::as_array)
@@ -291,7 +296,7 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
     inline(rc, kind, &name, &before, p).await?;
     managed(rc, kind, &name, &before, p).await?;
     if kind.noun == "User" {
-        user_extras(rc, &name, &before, p).await?;
+        user_groups_and_password(rc, &name, &before, p).await?;
     }
     if kind.noun != "Group" {
         retag(rc, kind, &name, &tag_list(rc, &before), &tag_list(rc, p)).await?;
@@ -353,7 +358,7 @@ pub(super) async fn delete(rc: &Rc, res: &Res) -> Result<(), String> {
     inline(rc, kind, &name, &before, &Value::Null).await?;
     managed(rc, kind, &name, &before, &Value::Null).await?;
     if kind.noun == "User" {
-        user_extras(rc, &name, &before, &Value::Null).await?;
+        user_groups_and_password(rc, &name, &before, &Value::Null).await?;
         if before.get("LoginProfile").is_some() {
             drop(
                 rc.call(SVC, "DeleteLoginProfile", json!({"UserName": name}))

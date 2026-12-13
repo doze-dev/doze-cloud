@@ -91,8 +91,8 @@ impl Core {
                 out.push((Space::Stream, s.id.to_vec()));
             }
         }
-        for (_, e) in self.extras.with_prefix("backup/") {
-            if let crate::extras::Extra::Backup(b) = e {
+        for (_, e) in self.side_records.with_prefix("backup/") {
+            if let crate::side_records::SideRecord::Backup(b) = e {
                 out.push((Space::Backup, b.id.to_vec()));
             }
         }

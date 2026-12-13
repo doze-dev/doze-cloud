@@ -66,7 +66,7 @@ impl Held {
 const ALL_END: [u8; 17] = [0xFF; 17];
 
 /// A backup's name as `doze-aws data` shows it: the resource part of its ARN, `<table>/backup/<id>`.
-fn backup_name(b: &crate::extras::Backup) -> &str {
+fn backup_name(b: &crate::side_records::Backup) -> &str {
     b.arn
         .rsplit_once(":table/")
         .map_or(b.arn.as_str(), |(_, r)| r)
@@ -108,8 +108,8 @@ impl Core {
     /// Each backup, as a resource of its own: it outlives its table.
     fn backup_usage(&self, region: &str) -> Result<Vec<Resource>, doze_store::StoreError> {
         let mut out = Vec::new();
-        for (_, e) in self.extras.with_prefix("backup/") {
-            let crate::extras::Extra::Backup(b) = e else {
+        for (_, e) in self.side_records.with_prefix("backup/") {
+            let crate::side_records::SideRecord::Backup(b) = e else {
                 continue;
             };
             let (rows, bytes) =
@@ -136,10 +136,10 @@ impl Core {
     /// Deletes a backup by the name `doze-aws data` shows.
     async fn empty_backup(&mut self, name: &str, dry_run: bool) -> Result<Emptied, StorageError> {
         let found = self
-            .extras
+            .side_records
             .with_prefix("backup/")
             .find_map(|(k, e)| match e {
-                crate::extras::Extra::Backup(b) if backup_name(b) == name => {
+                crate::side_records::SideRecord::Backup(b) if backup_name(b) == name => {
                     Some((k.to_owned(), b.id))
                 }
                 _ => None,
@@ -157,7 +157,7 @@ impl Core {
         if dry_run {
             return Ok(done);
         }
-        self.extras.remove(&key);
+        self.side_records.remove(&key);
         self.pending
             .ranges
             .push((Space::Backup, id.to_vec(), keys::prefix_end(&id)));
@@ -294,9 +294,13 @@ impl Core {
                 .ranges
                 .push((space, Vec::new(), ALL_END.to_vec()));
         }
-        let extras: Vec<String> = self.extras.iter().map(|(k, _)| k.to_owned()).collect();
-        for k in extras {
-            self.extras.remove(&k);
+        let keys: Vec<String> = self
+            .side_records
+            .iter()
+            .map(|(k, _)| k.to_owned())
+            .collect();
+        for k in keys {
+            self.side_records.remove(&k);
         }
         let names: Vec<String> = self.tables.iter().map(|(n, _)| n.to_owned()).collect();
         for name in names {

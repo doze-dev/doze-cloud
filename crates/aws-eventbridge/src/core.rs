@@ -345,11 +345,12 @@ impl Core {
             O::TagResource => self.tag_resource(r),
             O::UntagResource => self.untag_resource(r),
             O::ListTagsForResource => self.list_tags(r),
-            other => self.run_more(other, r),
+            other => self.run_archives_and_replays(other, r),
         }
     }
 
-    fn run_more(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    /// Archives and the replays read from them.
+    fn run_archives_and_replays(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
         use Operation as O;
         match op {
             O::CreateArchive => self.create_archive(r),
@@ -360,6 +361,18 @@ impl Core {
             O::DescribeReplay => self.describe_replay(r),
             O::ListReplays => self.list_replays(r),
             O::CancelReplay => self.cancel_replay(r),
+            _ => self.run_connections_and_destinations(op, r),
+        }
+    }
+
+    /// Connections and the API destinations that use them.
+    fn run_connections_and_destinations(
+        &mut self,
+        op: Operation,
+        r: &Req<'_>,
+    ) -> Result<Value, ApiError> {
+        use Operation as O;
+        match op {
             O::CreateConnection => self.create_connection(r),
             O::UpdateConnection => self.update_connection(r),
             O::DeauthorizeConnection => self.deauthorize_connection(r),

@@ -13,7 +13,7 @@ pub(crate) const VERSION: u8 = 2;
 
 /// One record.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub(crate) enum Extra {
+pub(crate) enum SideRecord {
     Backup(Box<Backup>),
     /// An export or an import: what its describe answers, as JSON text, and what a repeated client token is held against.
     Task(Task),

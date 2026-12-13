@@ -346,11 +346,12 @@ impl Core {
             O::UpdateStateMachineAlias => self.update_alias(r),
             O::DeleteStateMachineAlias => self.delete_alias(r),
             O::ListStateMachineAliases => self.list_aliases(r),
-            other => self.run_more(other, r),
+            other => self.run_executions(other, r),
         }
     }
 
-    fn run_more(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    /// Executions and the map runs inside them.
+    fn run_executions(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
         use Operation as O;
         match op {
             O::StartExecution => self.start_execution(r, false),
@@ -360,6 +361,17 @@ impl Core {
             O::ListExecutions => self.list_executions(r),
             O::GetExecutionHistory => self.history_of(r),
             O::RedriveExecution => self.redrive(r),
+            O::DescribeMapRun => self.describe_map_run(r),
+            O::ListMapRuns => self.list_map_runs(r),
+            O::UpdateMapRun => self.update_map_run(r),
+            _ => self.run_activities_and_tags(op, r),
+        }
+    }
+
+    /// Activities, the task tokens workers answer with, and the tags of machines and activities.
+    fn run_activities_and_tags(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+        use Operation as O;
+        match op {
             O::CreateActivity => self.create_activity(r),
             O::DescribeActivity => self.describe_activity(r),
             O::DeleteActivity => self.delete_activity(r),
@@ -371,9 +383,6 @@ impl Core {
             O::TagResource => self.tag_resource(r),
             O::UntagResource => self.untag_resource(r),
             O::ListTagsForResource => self.list_tags(r),
-            O::DescribeMapRun => self.describe_map_run(r),
-            O::ListMapRuns => self.list_map_runs(r),
-            O::UpdateMapRun => self.update_map_run(r),
             // TestState runs beside the actor (lib.rs): it keeps nothing.
             _ => Err(not_built()),
         }

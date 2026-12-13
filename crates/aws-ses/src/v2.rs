@@ -13,6 +13,19 @@ use crate::req::{Api, Req, not_built};
 /// Whether doze-cloud serves `op`.
 pub(crate) const fn built(op: Operation) -> bool {
     use Operation as O;
+    sending_built(op)
+        || identities_built(op)
+        || configuration_sets_built(op)
+        || recipients_built(op)
+        || matches!(
+            op,
+            O::TagResource | O::UntagResource | O::ListTagsForResource
+        )
+}
+
+/// Sending, templates and the account's sending settings.
+const fn sending_built(op: Operation) -> bool {
+    use Operation as O;
     matches!(
         op,
         O::SendEmail
@@ -27,7 +40,15 @@ pub(crate) const fn built(op: Operation) -> bool {
             | O::PutAccountDetails
             | O::PutAccountSendingAttributes
             | O::PutAccountSuppressionAttributes
-            | O::CreateEmailIdentity
+    )
+}
+
+/// Identities and their policies.
+const fn identities_built(op: Operation) -> bool {
+    use Operation as O;
+    matches!(
+        op,
+        O::CreateEmailIdentity
             | O::GetEmailIdentity
             | O::ListEmailIdentities
             | O::DeleteEmailIdentity
@@ -40,10 +61,11 @@ pub(crate) const fn built(op: Operation) -> bool {
             | O::UpdateEmailIdentityPolicy
             | O::DeleteEmailIdentityPolicy
             | O::GetEmailIdentityPolicies
-    ) || built_more(op)
+    )
 }
 
-const fn built_more(op: Operation) -> bool {
+/// Configuration sets and their event destinations.
+const fn configuration_sets_built(op: Operation) -> bool {
     use Operation as O;
     matches!(
         op,
@@ -61,7 +83,15 @@ const fn built_more(op: Operation) -> bool {
             | O::GetConfigurationSetEventDestinations
             | O::UpdateConfigurationSetEventDestination
             | O::DeleteConfigurationSetEventDestination
-            | O::PutSuppressedDestination
+    )
+}
+
+/// Who mail goes to: the suppression list, contact lists and contacts.
+const fn recipients_built(op: Operation) -> bool {
+    use Operation as O;
+    matches!(
+        op,
+        O::PutSuppressedDestination
             | O::GetSuppressedDestination
             | O::DeleteSuppressedDestination
             | O::ListSuppressedDestinations
@@ -75,9 +105,6 @@ const fn built_more(op: Operation) -> bool {
             | O::ListContacts
             | O::UpdateContact
             | O::DeleteContact
-            | O::TagResource
-            | O::UntagResource
-            | O::ListTagsForResource
     )
 }
 

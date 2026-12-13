@@ -29,7 +29,13 @@ impl Out {
 }
 
 /// A function's URL, version and alias, and event invoke configuration.
-pub(crate) fn function_extras(name: &str, p: &Value, r: &Value, out: &mut Out, _pseudo: &Pseudo) {
+pub(crate) fn function_url_alias_and_invoke_config(
+    name: &str,
+    p: &Value,
+    r: &Value,
+    out: &mut Out,
+    _pseudo: &Pseudo,
+) {
     if let Some(url) = p.get("FunctionUrlConfig") {
         let mut u = url.clone();
         u.put("TargetFunctionArn", json!({"Ref": name}));

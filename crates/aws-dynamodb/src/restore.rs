@@ -17,10 +17,10 @@ use crate::backup::table_missing;
 use crate::core::{Core, Cx};
 use crate::describe::{Shape, Sizes, description, seconds};
 use crate::disk::{TxnOp, def};
-use crate::extras::{Extra, Restored, restored_key};
 use crate::keys::{self, Space};
 use crate::meta::{Index, Pitr, Status, Table, Ttl};
 use crate::req::{bad_param, bool_of, int_of, set, str_of, table_arn, time_ms_of, validation};
+use crate::side_records::{Restored, SideRecord, restored_key};
 use crate::stage;
 use doze_store::StoreError;
 
@@ -42,8 +42,8 @@ enum Items {
 impl Core {
     pub(crate) fn restore_from_backup(&mut self, cx: &Cx<'_>) -> Result<Json, ApiError> {
         let arn = str_of(&cx.body, "BackupArn").unwrap_or_default();
-        let b = match self.extras.get(&crate::extras::backup_key(arn)) {
-            Some(Extra::Backup(b)) => (**b).clone(),
+        let b = match self.side_records.get(&crate::side_records::backup_key(arn)) {
+            Some(SideRecord::Backup(b)) => (**b).clone(),
             _ => {
                 return Err(ApiError::modeled(
                     "BackupNotFoundException",
@@ -153,8 +153,8 @@ impl Core {
             summary(&source.restored, true),
         );
         self.tables.insert(target.to_owned(), t);
-        self.extras
-            .insert(restored_key(target), Extra::Restored(source.restored));
+        self.side_records
+            .insert(restored_key(target), SideRecord::Restored(source.restored));
         Ok(json!({ "TableDescription": shown }))
     }
 
@@ -207,8 +207,8 @@ impl Core {
 
     /// The `RestoreSummary` a describe of a restored table carries.
     pub(crate) fn restore_summary(&self, table: &str) -> Option<Json> {
-        match self.extras.get(&restored_key(table)) {
-            Some(Extra::Restored(r)) => Some(summary(r, false)),
+        match self.side_records.get(&restored_key(table)) {
+            Some(SideRecord::Restored(r)) => Some(summary(r, false)),
             _ => None,
         }
     }
