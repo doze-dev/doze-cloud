@@ -1,4 +1,4 @@
-//! The Lab's rules through the CBOR path (CloudWatch), the REST XML path (S3) and the REST JSON path (Lambda).
+//! The Lab's rules through the CBOR path (CloudWatch) and the REST XML path (S3).
 
 #![allow(
     clippy::unwrap_used,

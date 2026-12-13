@@ -72,7 +72,8 @@ the hook compares the pushed commit's tree with it. `DOZE_SKIP_GATES=1 git push`
   host's architecture, path separator or line endings.
 - No `.rs` file under `crates/`, `xtask/` or `codegen/` passes 1000 lines (`cargo xtask lint-size`; it lists files
   over 700). A file holds one concept and is named for it, never split to get under the limit: a part that only
-  continues another file goes back into it.
+  continues another file goes back into it. The same check refuses names that only mean overflow: `more`, `extras`,
+  `other`, `misc` (alone or as `*_more`), `*_rest`, `*_second`, `*_a`/`*_b`, `part<n>`/`*_part<n>`, `r<n>`/`*_r<n>`.
 - Production code does not panic: `unwrap`, `expect`, indexing, `panic!`, `todo!` and `dbg!` are denied by clippy
   outside tests, `unsafe` is forbidden, and functions stay under 70 lines (`Cargo.toml` lints, `clippy.toml`).
 - Weight is a feature. The `doze-aws` line in `xtask/weight-limits.txt` (30 MB, 310 packages, 16 MB idle) moves only

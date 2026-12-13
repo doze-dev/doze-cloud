@@ -1,5 +1,5 @@
-//! The deep pages' API, part two, against real services on a real bus as the caller `console`: a log stream read both ways, a
-//! group searched, a Live Tail carried over server-sent events; a stack's events, template and change sets.
+//! The deep pages' API for logs and stacks, against real services on a real bus as the caller `console`: a log stream read
+//! both ways, a group searched, a Live Tail carried over server-sent events; a stack's events, template and change sets.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,

@@ -23,7 +23,6 @@ mod legacy;
 mod migration;
 mod multikey;
 mod partiql;
-mod partiql_more;
 mod persistence;
 mod policies;
 mod queries;

@@ -17,7 +17,6 @@
 //! - the shell client (`aws`, pointed at the instance) and `doze init`'s detection are declared.
 
 mod check;
-mod check_more;
 mod converge;
 mod engine;
 mod godata;
@@ -26,7 +25,6 @@ mod ses;
 mod ses_tests;
 mod spec;
 mod template;
-mod template_more;
 #[cfg(test)]
 mod tests;
 

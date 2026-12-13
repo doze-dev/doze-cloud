@@ -2,20 +2,17 @@
 //! a replacement, and the class of every other type (decision D5).
 
 mod apigw;
-mod apigw_more;
 mod apigwv2;
+mod cloudformation_types;
 mod cloudwatch;
 mod coerce;
 mod ddb;
 mod events;
 mod iam;
-mod iam_more;
 mod kinesis;
 mod kms;
 mod lambda;
-mod lambda_more;
 mod logs;
-pub(crate) mod more;
 mod naming;
 pub(crate) mod policy;
 mod s3;
@@ -28,6 +25,7 @@ mod sns;
 mod sqs;
 mod ssm;
 mod ssm_doc;
+pub(crate) mod supported_types;
 mod table;
 pub(crate) mod wait;
 
@@ -240,7 +238,7 @@ pub(crate) async fn create(rc: &Rc, props: &Value) -> Done {
         "ApiGateway" => Box::pin(apigw::create(rc, props)).await,
         "ApiGatewayV2" => Box::pin(apigwv2::create(rc, props)).await,
         "Scheduler" => Box::pin(scheduler::create(rc, props)).await,
-        _ => Box::pin(more::create(rc, props)).await,
+        _ => Box::pin(cloudformation_types::create(rc, props)).await,
     }
 }
 
@@ -261,10 +259,10 @@ pub(crate) async fn update(rc: &Rc, old: &Res, props: &Value) -> Done {
         "Events" => Box::pin(events::update(rc, old, props)).await,
         "CloudWatch" => Box::pin(cloudwatch::update(rc, old, props)).await,
         "StepFunctions" => Box::pin(sfn::update(rc, old, props)).await,
-        "ApiGateway" => Box::pin(apigw_more::update(rc, old, props)).await,
+        "ApiGateway" => Box::pin(apigw::update(rc, old, props)).await,
         "ApiGatewayV2" => Box::pin(apigwv2::update(rc, old, props)).await,
         "Scheduler" => Box::pin(scheduler::update(rc, old, props)).await,
-        _ => Box::pin(more::update(rc, old, props)).await,
+        _ => Box::pin(cloudformation_types::update(rc, old, props)).await,
     }
 }
 
@@ -285,10 +283,10 @@ pub(crate) async fn delete(rc: &Rc, res: &Res) -> Result<(), String> {
         "Events" => Box::pin(events::delete(rc, res)).await,
         "CloudWatch" => Box::pin(cloudwatch::delete(rc, res)).await,
         "StepFunctions" => Box::pin(sfn::delete(rc, res)).await,
-        "ApiGateway" => Box::pin(apigw_more::delete(rc, res)).await,
+        "ApiGateway" => Box::pin(apigw::delete(rc, res)).await,
         "ApiGatewayV2" => Box::pin(apigwv2::delete(rc, res)).await,
         "Scheduler" => Box::pin(scheduler::delete(rc, res)).await,
-        _ => Box::pin(more::delete(rc, res)).await,
+        _ => Box::pin(cloudformation_types::delete(rc, res)).await,
     }
 }
 

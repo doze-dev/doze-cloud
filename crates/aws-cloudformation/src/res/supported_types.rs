@@ -1,10 +1,5 @@
-//! The families beyond the first six, the types CloudFormation makes itself (`AWS::CDK::Metadata`, wait condition handles), and the
-//! list of mapped types.
-
-use serde_json::Value;
-
-use super::{Done, Made, Rc};
-use crate::model::Res;
+//! The types doze-cloud makes ([`MAPPED`], and the ones CloudFormation makes itself), and the mapped type a misspelt one probably
+//! is (`near_miss`). The tests hold the list against the dispatch in `mod.rs` and the handlers that serve each type.
 
 /// The mapped types of the served families.
 const MAPPED: &[&str] = &[
@@ -153,49 +148,89 @@ pub(crate) fn mapped(ty: &str) -> bool {
     MAPPED.contains(&ty) || natively_made(ty)
 }
 
-pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
-    match rc.ty.as_str() {
-        "AWS::CloudFormation::Stack" => crate::nested::create(rc, p).await,
-        t if crate::custom::is_custom(t) => crate::custom::create(rc, p).await,
-        "AWS::CDK::Metadata" => Ok(Made::new(aws_seal::uuid_v4().unwrap_or_default())),
-        "AWS::CloudFormation::WaitConditionHandle" => Ok(Made::new(crate::signal::handle_url(
-            &rc.caller.endpoint,
-            &rc.caller.region,
-            &rc.stack_id,
-            &rc.logical,
-        ))),
-        // Made with its creation policy in `engine::launch`; without one, from its properties.
-        "AWS::CloudFormation::WaitCondition" => super::wait::create(rc, p, None).await,
-        other => Err(format!("{other} is not a type doze-cloud makes")),
-    }
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::res::family;
 
-pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
-    if rc.ty == "AWS::CloudFormation::Stack" {
-        return crate::nested::update(rc, old, p).await;
-    }
-    if crate::custom::is_custom(&rc.ty) {
-        return crate::custom::update(rc, old, p).await;
-    }
-    if natively_made(&rc.ty) {
-        let mut m = Made::new(old.physical.clone().unwrap_or_default());
-        m.attrs = old.attrs_map();
-        return Ok(m);
-    }
-    create(rc, p).await
-}
+    /// The handlers' sources: every mapped type is named in the one that serves it.
+    const HANDLERS: &[&str] = &[
+        include_str!("apigw.rs"),
+        include_str!("apigwv2.rs"),
+        include_str!("cloudwatch.rs"),
+        include_str!("ddb.rs"),
+        include_str!("events.rs"),
+        include_str!("iam.rs"),
+        include_str!("kinesis.rs"),
+        include_str!("kms.rs"),
+        include_str!("lambda.rs"),
+        include_str!("logs.rs"),
+        include_str!("cloudformation_types.rs"),
+        include_str!("s3.rs"),
+        include_str!("s3_config.rs"),
+        include_str!("scheduler.rs"),
+        include_str!("secrets.rs"),
+        include_str!("sfn.rs"),
+        include_str!("sns.rs"),
+        include_str!("sqs.rs"),
+        include_str!("ssm.rs"),
+        include_str!("ssm_doc.rs"),
+        include_str!("../custom.rs"),
+    ];
 
-pub(super) async fn delete(rc: &Rc, res: &Res) -> Result<(), String> {
-    if rc.ty == "AWS::CloudFormation::Stack" {
-        return crate::nested::delete(rc, res).await;
+    /// The families `create` in `mod.rs` sends to a handler of their own (`"SQS" => Box::pin(sqs::create(...`).
+    fn dispatched() -> Vec<&'static str> {
+        let src = include_str!("mod.rs");
+        let start = src.find("pub(crate) async fn create(").unwrap();
+        let body = &src[start..];
+        let body = &body[..body.find("\n}\n").unwrap()];
+        body.lines()
+            .filter_map(|l| l.trim().strip_prefix('"')?.split_once('"'))
+            .map(|(family, _)| family)
+            .collect()
     }
-    if crate::custom::is_custom(&rc.ty) {
-        return crate::custom::delete(rc, res).await;
+
+    /// Whether a handler's source names `ty`: as a string (`"AWS::SQS::Queue"` or a match arm's `::Queue"`), or in
+    /// its header, which says which types the file serves (ddb.rs takes every DynamoDB type but GlobalTable as a table).
+    fn names(src: &str, ty: &str) -> bool {
+        let short = ty.rsplit("::").next().unwrap();
+        src.contains(&format!("\"{ty}\""))
+            || src.contains(&format!("::{short}\""))
+            || src
+                .lines()
+                .take_while(|l| l.starts_with("//!"))
+                .any(|l| l.contains(&format!("`{ty}`")))
     }
-    if rc.ty == "AWS::CloudFormation::WaitConditionHandle"
-        && let Some(url) = &res.physical
-    {
-        crate::signal::close_handle(url);
+
+    #[test]
+    fn every_mapped_type_is_dispatched_and_named_by_a_handler() {
+        let families = dispatched();
+        assert!(families.len() > 10, "{families:?}");
+        for ty in MAPPED {
+            let family = family(ty);
+            assert!(
+                families.contains(&family) || family == "CloudFormation",
+                "{ty}: its family is not in the dispatch"
+            );
+            assert!(
+                HANDLERS.iter().any(|h| names(h, ty)),
+                "{ty}: no handler names it"
+            );
+        }
+        for f in families {
+            assert!(
+                MAPPED.iter().any(|t| family(t) == f),
+                "{f} is dispatched but none of its types is mapped"
+            );
+        }
     }
-    Ok(())
+
+    #[test]
+    fn a_misspelt_type_names_the_type_it_probably_is() {
+        assert_eq!(near_miss("AWS::SQS::Queu"), Some("AWS::SQS::Queue"));
+        assert_eq!(near_miss("AWS::SQS::queue"), Some("AWS::SQS::Queue"));
+        assert_eq!(near_miss("AWS::SQS::Queue"), None);
+        assert!(mapped("AWS::CDK::Metadata"));
+        assert!(!mapped("AWS::EC2::Instance"));
+    }
 }

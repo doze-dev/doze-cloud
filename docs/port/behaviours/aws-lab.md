@@ -7,9 +7,9 @@ build's services); the tag on a Live row is `aws-console::ring` and `model::LabT
 was decided where the design was silent: `docs/port/aws/lab.md`. The Kafka Lab's rules (`behaviours/lab.md`, LAB-1 to LAB-22) are the model;
 these are numbered AWS-LAB-1 and up. Forced events (`lab_once`) are another part and are not here.
 Where the tests are: `aws-gateway/tests/fault_verdicts.rs` and `fault_slow_drop.rs` (the hook with a scripted table and a fake SQS, shared in `tests/fault/mod.rs`); `aws-console/src/lab/**/tests*.rs` (the table,
-rules, glob, codes, words, lessons); `aws-console/tests/lab_wire_json.rs`, `lab_wire_query.rs`, `lab_wire_others.rs` and `lab_wire_lambda.rs` (a real gateway with real SQS,
+rules, glob, codes, words, lessons); `aws-console/tests/lab_wire_json.rs`, `lab_wire_query.rs`, `lab_wire_cbor_rest_xml.rs` and `lab_wire_lambda.rs` (a real gateway with real SQS,
 SNS, S3, CloudWatch and Lambda behind it, shared in `tests/lab_wire/mod.rs`: the four protocol paths and the REST JSON one);
-`aws-console/tests/lab_api_rules.rs`, `lab_api_more.rs` and `lab_api_custom.rs` (the console API, shared in `tests/lab_api/mod.rs`), `lab_wire_listed.rs`, `lab_send_body.rs`; `doze-aws/tests/lab.rs` (the binary);
+`aws-console/tests/lab_api_rules.rs` and `lab_api_custom.rs` (the console API, shared in `tests/lab_api/mod.rs`), `lab_wire_listed.rs`, `lab_send_body.rs`; `doze-aws/tests/lab.rs` (the binary);
 `console/apps/aws/e2e/tests/live-lab.spec.ts` (Live in a browser with the real AWS CLI). A name below with no file before it is in the file the last
 `tests/...::` named.
 

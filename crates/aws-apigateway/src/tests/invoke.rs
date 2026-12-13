@@ -1,4 +1,4 @@
-//! Stage apigw-ops, continued: usage (metered, enforced, reported and granted), imported API keys, and the test invocations.
+//! Usage plans at work (metered, enforced, reported and granted), imported API keys, and the test invocations.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use serde_json::{Value, json};
