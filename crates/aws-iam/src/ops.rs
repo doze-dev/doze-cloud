@@ -4,11 +4,11 @@
 
 use aws_model_iam::Operation as Op;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::Value;
 
 use crate::core::Core;
 use crate::model::Kind::{Group, Role, User};
-use crate::req::Req;
 
 /// The operations IAM runs.
 pub(crate) const BUILT: &[Op] = &[
@@ -195,7 +195,7 @@ pub(crate) const BUILT: &[Op] = &[
 ];
 
 impl Core {
-    pub(crate) fn run_iam(&mut self, op: u32, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn run_iam(&mut self, op: u32, r: &In<'_>) -> Result<Value, ApiError> {
         let Some(op) = Op::from_index(op).filter(|op| BUILT.contains(op)) else {
             return Err(ApiError::new(
                 501,
@@ -240,7 +240,7 @@ impl Core {
     }
 
     /// Managed and inline policies, their attachments and permissions boundaries.
-    fn run_policies(&mut self, op: Op, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run_policies(&mut self, op: Op, r: &In<'_>) -> Result<Value, ApiError> {
         match op {
             Op::CreatePolicy => self.create_policy(r),
             Op::GetPolicy => self.get_policy(r),
@@ -285,7 +285,7 @@ impl Core {
     }
 
     /// A user's credentials: access keys and console login profiles.
-    fn run_credentials(&mut self, op: Op, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run_credentials(&mut self, op: Op, r: &In<'_>) -> Result<Value, ApiError> {
         match op {
             Op::CreateAccessKey => self.create_access_key(r),
             Op::ListAccessKeys => self.list_access_keys(r),
@@ -301,7 +301,7 @@ impl Core {
     }
 
     /// Instance profiles and the roles in them.
-    fn run_instance_profiles(&mut self, op: Op, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run_instance_profiles(&mut self, op: Op, r: &In<'_>) -> Result<Value, ApiError> {
         match op {
             Op::CreateInstanceProfile => self.create_instance_profile(r),
             Op::GetInstanceProfile => self.get_instance_profile(r),
@@ -318,7 +318,7 @@ impl Core {
     }
 
     /// The account: its aliases, summary, password policy and authorization details, and policy simulation.
-    fn run_account_and_simulation(&mut self, op: Op, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run_account_and_simulation(&mut self, op: Op, r: &In<'_>) -> Result<Value, ApiError> {
         match op {
             Op::GetAccountAuthorizationDetails => self.account_authorization_details(r),
             Op::SimulateCustomPolicy => self.simulate_custom(r),
@@ -336,7 +336,7 @@ impl Core {
         }
     }
 
-    fn run_providers(&mut self, op: Op, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run_providers(&mut self, op: Op, r: &In<'_>) -> Result<Value, ApiError> {
         const OIDC: &str = "OpenIDConnectProviderArn";
         const SAML: &str = "SAMLProviderArn";
         match op {

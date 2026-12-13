@@ -1,18 +1,18 @@
 //! What a call to IAM or STS asks to do, for the authorizer; and the credential behind a key, for the gateway's signature check.
 
 use aws_peers::Need;
+use aws_wire::input::In;
 use aws_wire::service::{Call, Caller};
 
 use crate::core::{Core, Which};
 use crate::model::Kind;
-use crate::req::Req;
 use crate::session::Session;
 
 impl Core {
     /// Every thing a call to IAM or STS asks to do. `GetCallerIdentity` and `GetSessionToken` are never asked about: AWS lets any
     /// caller see who they are, and a session token is made from what a user already has.
     pub(crate) fn needs_of(&self, which: Which, call: &Call) -> Vec<Need> {
-        let r = Req::new(call);
+        let r = In::of(which.tables(), call);
         match which {
             Which::Sts => self.sts_needs(call, &r),
             Which::Iam => {
@@ -34,7 +34,7 @@ impl Core {
         }
     }
 
-    fn sts_needs(&self, call: &Call, r: &Req<'_>) -> Vec<Need> {
+    fn sts_needs(&self, call: &Call, r: &In<'_>) -> Vec<Need> {
         use aws_model_sts::Operation as O;
         let Some(op) = O::from_index(call.op) else {
             return Vec::new();
@@ -75,7 +75,7 @@ impl Core {
     }
 
     /// The ARN of what an IAM operation is on: the entity, policy or profile it names, else `*`.
-    fn iam_resource(&self, op: aws_model_iam::Operation, r: &Req<'_>, caller: &Caller) -> String {
+    fn iam_resource(&self, op: aws_model_iam::Operation, r: &In<'_>, caller: &Caller) -> String {
         use aws_model_iam::Operation as O;
         let account = &caller.account_id;
         let entity = |kind: Kind, name: &str| {
@@ -152,7 +152,7 @@ impl Core {
     fn held_resource(
         &self,
         op: aws_model_iam::Operation,
-        r: &Req<'_>,
+        r: &In<'_>,
         account: &str,
     ) -> Option<String> {
         use aws_model_iam::Operation as O;

@@ -86,6 +86,13 @@ impl Arena {
         self.nodes.get(i as usize)
     }
 
+    /// Puts `val` in place of the value of node `i` (a member read in another spelling: IAM names a user as it was made).
+    pub fn set(&mut self, i: u32, val: Val) {
+        if let Some(n) = self.nodes.get_mut(i as usize) {
+            n.val = val;
+        }
+    }
+
     /// Makes `to` the node after `from` (the next member, item, or map key).
     pub fn link(&mut self, from: u32, to: u32) {
         if let Some(n) = self.nodes.get_mut(from as usize) {

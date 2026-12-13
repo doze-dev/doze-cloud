@@ -9,6 +9,7 @@ use aws_peers::{Mode, Need, Peers};
 use aws_schema::patterns::Patterns;
 use aws_wire::ApiError;
 use aws_wire::handler::reply_json;
+use aws_wire::input::In;
 use aws_wire::service::{Call, Caller, Reply};
 use doze_runtime::{Clock, Ctx};
 use doze_store::records::Records;
@@ -18,7 +19,6 @@ use serde_json::Value;
 use crate::accesslog::Seen;
 use crate::held::Held;
 use crate::model::{AccessKey, Account, Entity, Kind, Managed, Profile, Provider};
-use crate::req::Req;
 
 pub(crate) const FILE: &str = "iam.redb";
 const ENTITIES: &str = "entities";
@@ -36,6 +36,16 @@ const VERSION: u8 = 1;
 pub(crate) enum Which {
     Iam,
     Sts,
+}
+
+impl Which {
+    /// The model its calls are decoded against.
+    pub(crate) fn tables(self) -> &'static aws_schema::tables::Tables {
+        match self {
+            Self::Iam => &aws_model_iam::tables::TABLES,
+            Self::Sts => &aws_model_sts::tables::TABLES,
+        }
+    }
 }
 
 /// What the actor is asked.
@@ -316,10 +326,12 @@ impl Core {
                 denied
             })?;
         }
-        let mut r = Req::new(call);
-        if which == Which::Iam {
-            self.respell(call.op, &mut r);
-        }
+        let respelled = match which {
+            Which::Iam => self.respell(call),
+            Which::Sts => None,
+        };
+        let call = respelled.as_ref().unwrap_or(call);
+        let r = In::of(which.tables(), call);
         let value: Value = match which {
             Which::Iam => self.run_iam(call.op, &r)?,
             Which::Sts => self.run_sts(call.op, &r)?,

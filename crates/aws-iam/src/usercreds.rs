@@ -5,14 +5,15 @@
 //! Wording marked (memory) was not seen recorded.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{page, secs};
 use crate::core::Core;
 use crate::entity::new_id;
 use crate::errors::limit;
 use crate::held::{CredKind, Service, UserCred};
 use crate::model::Kind;
-use crate::req::{Req, page, secs};
 use crate::sshkey::{self, KeyFault};
 
 /// (memory) AWS's quota of SSH public keys per user.
@@ -63,7 +64,7 @@ impl Core {
             .filter(move |c| c.user == user && matches!(c.kind, CredKind::Ssh { .. }))
     }
 
-    pub(crate) fn upload_ssh_public_key(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn upload_ssh_public_key(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let user = r.s("UserName").to_owned();
         self.entity(Kind::User, &user)?;
         let body = r.s("SSHPublicKeyBody");
@@ -111,7 +112,7 @@ impl Core {
         Ok(json!({"SSHPublicKey": shown}))
     }
 
-    pub(crate) fn get_ssh_public_key(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_ssh_public_key(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let user = r.s("UserName");
         self.entity(Kind::User, user)?;
         let id = r.s("SSHPublicKeyId");
@@ -133,7 +134,7 @@ impl Core {
         Ok(json!({"SSHPublicKey": ssh_json(c, Some(&shown))}))
     }
 
-    pub(crate) fn list_ssh_public_keys(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_ssh_public_keys(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let user = self.credential_user(r)?;
         let mut keys: Vec<&UserCred> = self.ssh_keys_of(&user).collect();
         keys.sort_by_key(|c| c.created_ms);
@@ -144,7 +145,7 @@ impl Core {
         page(r, items, "SSHPublicKeys")
     }
 
-    pub(crate) fn update_ssh_public_key(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_ssh_public_key(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let user = r.s("UserName");
         self.entity(Kind::User, user)?;
         let active = r.s("Status") == "Active";
@@ -152,7 +153,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn delete_ssh_public_key(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_ssh_public_key(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let user = r.s("UserName");
         self.entity(Kind::User, user)?;
         let id = r.s("SSHPublicKeyId");
@@ -199,7 +200,7 @@ impl Core {
 
     pub(crate) fn create_service_specific_credential(
         &mut self,
-        r: &Req<'_>,
+        r: &In<'_>,
     ) -> Result<Value, ApiError> {
         let user = r.s("UserName").to_owned();
         self.entity(Kind::User, &user)?;
@@ -258,7 +259,7 @@ impl Core {
         Ok(s)
     }
 
-    pub(crate) fn list_service_specific_credentials(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_service_specific_credentials(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let all = r.flag("AllUsers").unwrap_or(false);
         if all && r.opt("UserName").is_some() {
             // The model: AllUsers "cannot be specified together with UserName". (memory: the words.)
@@ -285,7 +286,7 @@ impl Core {
 
     pub(crate) fn reset_service_specific_credential(
         &mut self,
-        r: &Req<'_>,
+        r: &In<'_>,
     ) -> Result<Value, ApiError> {
         let user = self.credential_user(r)?;
         let id = r.s("ServiceSpecificCredentialId");
@@ -305,7 +306,7 @@ impl Core {
 
     pub(crate) fn update_service_specific_credential(
         &mut self,
-        r: &Req<'_>,
+        r: &In<'_>,
     ) -> Result<Value, ApiError> {
         let user = self.credential_user(r)?;
         let active = r.s("Status") == "Active";
@@ -316,7 +317,7 @@ impl Core {
 
     pub(crate) fn delete_service_specific_credential(
         &mut self,
-        r: &Req<'_>,
+        r: &In<'_>,
     ) -> Result<Value, ApiError> {
         let user = self.credential_user(r)?;
         let id = r.s("ServiceSpecificCredentialId");

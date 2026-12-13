@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
 use crate::core::Core;
@@ -12,7 +13,7 @@ use crate::held::Pref;
 use crate::model::{Entity, Kind};
 
 const TOKEN_VERSION: &str = "global-endpoint-token-version";
-use crate::req::{Req, page, secs};
+use crate::answer::{page, secs};
 
 /// The password-policy members, as the request gives them and as `GetAccountPasswordPolicy` shows them (with these defaults).
 const POLICY_DEFAULTS: [(&str, i64); 3] = [
@@ -30,7 +31,7 @@ const POLICY_FLAGS: [&str; 6] = [
 ];
 
 impl Core {
-    pub(crate) fn create_account_alias(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_account_alias(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let alias = r.s("AccountAlias").to_owned();
         let Some(a) = self.account_mut() else {
             return Ok(Value::Null);
@@ -42,7 +43,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn delete_account_alias(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_account_alias(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let alias = r.s("AccountAlias").to_owned();
         let Some(a) = self.account_mut() else {
             return Ok(Value::Null);
@@ -54,7 +55,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn list_account_aliases(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_account_aliases(&self, r: &In<'_>) -> Result<Value, ApiError> {
         page(
             r,
             self.account().aliases.iter().map(|a| json!(a)).collect(),
@@ -90,7 +91,7 @@ impl Core {
 
     /// `SetSecurityTokenServicePreferences`: the version of the tokens the global STS endpoint gives. Kept and reported in
     /// `GetAccountSummary`; doze-aws has one endpoint and one token form, valid in every region.
-    pub(crate) fn set_sts_preferences(&mut self, r: &Req<'_>) -> Value {
+    pub(crate) fn set_sts_preferences(&mut self, r: &In<'_>) -> Value {
         let version = if r.s("GlobalEndpointTokenVersion") == "v2Token" {
             2
         } else {
@@ -109,7 +110,7 @@ impl Core {
         }
     }
 
-    pub(crate) fn update_password_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_password_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let mut m = Map::new();
         for (k, default) in POLICY_DEFAULTS {
             // MaxPasswordAge and PasswordReusePrevention are left out when they are not set (zero), as AWS leaves them out.
@@ -132,7 +133,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn get_password_policy(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_password_policy(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let text = self
             .account()
             .password_policy
@@ -140,7 +141,7 @@ impl Core {
         Ok(json!({"PasswordPolicy": serde_json::from_str::<Value>(&text).unwrap_or(Value::Null)}))
     }
 
-    pub(crate) fn delete_password_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_password_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let had = self.account().password_policy.is_some();
         if !had {
             return Err(no_policy(r.account()));
@@ -151,7 +152,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn create_login_profile(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_login_profile(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let now = self.now_ms();
         let name = r.s("UserName");
         if self.entity(Kind::User, name)?.password_set_ms.is_some() {
@@ -168,7 +169,7 @@ impl Core {
         )
     }
 
-    pub(crate) fn get_login_profile(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_login_profile(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let u = self.entity(Kind::User, r.s("UserName"))?;
         let at = u.password_set_ms.ok_or_else(|| no_profile(&u.name))?;
         let reset = self
@@ -181,7 +182,7 @@ impl Core {
         )
     }
 
-    pub(crate) fn delete_login_profile(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_login_profile(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let u = self.entity_mut(Kind::User, r.s("UserName"))?;
         if u.password_set_ms.take().is_none() {
             return Err(no_profile(&u.name));
@@ -190,7 +191,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn update_login_profile(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_login_profile(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("UserName");
         let u = self.entity(Kind::User, name)?;
         if u.password_set_ms.is_none() {
@@ -208,7 +209,7 @@ impl Core {
     }
 
     /// `CreateServiceLinkedRole`: a role named `AWSServiceRoleFor<Service>` under `/aws-service-role/<service>/`, trusting the service.
-    pub(crate) fn create_service_linked_role(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_service_linked_role(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let service = r.s("AWSServiceName");
         let stem: String = service
             .split('.')
@@ -259,7 +260,7 @@ impl Core {
         Ok(json!({"Role": shown}))
     }
 
-    pub(crate) fn delete_service_linked_role(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_service_linked_role(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("RoleName");
         let e = self.entity(Kind::Role, name)?;
         if e.service_linked.is_none() {

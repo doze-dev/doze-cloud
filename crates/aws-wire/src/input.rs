@@ -55,6 +55,28 @@ impl<'a> In<'a> {
         }
     }
 
+    /// A copy of the call with its string member `key` reading `text`, if the input has that member (IAM reads a name typed in
+    /// another case in the spelling it was made with, so every handler sees one spelling).
+    #[must_use]
+    pub fn with_text(&self, key: &str, text: &str) -> Option<Call> {
+        let Val::Obj(first) = self.val else {
+            return None;
+        };
+        let mut at = first;
+        let mut found = None;
+        while let Some(n) = self.call.arena.node(at).filter(|_| at != NIL) {
+            if self.tables.member(n.member).is_some_and(|m| m.wire == key) {
+                found = Some(at);
+            }
+            at = n.next;
+        }
+        let at = found?;
+        let mut call = self.call.duplicate();
+        let val = call.arena.push_text(text);
+        call.arena.set(at, val);
+        Some(call)
+    }
+
     /// The call this input belongs to.
     #[must_use]
     pub fn call(&self) -> &'a Call {

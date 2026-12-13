@@ -17,6 +17,7 @@
 //! a session). The 20,000-byte payload limit is the guide's. The JWT header (`alg`, `kid`, `typ`) is not documented: (memory).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use p384::ecdsa::signature::Signer;
 use p384::ecdsa::{Signature, SigningKey, VerifyingKey};
 use rsa::pkcs8::{DecodePrivateKey, EncodePrivateKey};
@@ -25,9 +26,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::answer::secs;
 use crate::core::Core;
 use crate::held::Pref;
-use crate::req::{Req, secs};
 use crate::session::Session;
 
 /// The preference the feature is kept under.
@@ -175,7 +176,7 @@ impl Core {
     }
 
     /// `EnableOutboundWebIdentityFederation`: the issuer, made the first time.
-    pub(crate) fn enable_outbound(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn enable_outbound(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let o = match self.outbound().cloned() {
             Some(o) if o.enabled => {
                 return Err(ApiError::modeled(
@@ -190,7 +191,7 @@ impl Core {
             None => Outbound::new()
                 .ok_or_else(|| ApiError::internal("could not make the issuer's signing keys"))?,
         };
-        let out = json!({"IssuerIdentifier": issuer(&r.call.caller.endpoint, &o.id)});
+        let out = json!({"IssuerIdentifier": issuer(&r.caller().endpoint, &o.id)});
         self.keep_outbound(o);
         Ok(out)
     }
@@ -209,7 +210,7 @@ impl Core {
 
     /// `GetOutboundWebIdentityFederationInfo`. (memory) An account that never enabled the feature is answered the model's
     /// `FeatureDisabled`; one that enabled and disabled it is told its issuer and `false`.
-    pub(crate) fn outbound_info(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn outbound_info(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let o = self.outbound().ok_or_else(|| {
             ApiError::modeled(
                 "FeatureDisabledException",
@@ -217,7 +218,7 @@ impl Core {
             )
         })?;
         Ok(json!({
-            "IssuerIdentifier": issuer(&r.call.caller.endpoint, &o.id),
+            "IssuerIdentifier": issuer(&r.caller().endpoint, &o.id),
             "JwtVendingEnabled": o.enabled,
         }))
     }
@@ -228,7 +229,7 @@ impl Core {
     }
 
     /// STS `GetWebIdentityToken`.
-    pub(crate) fn web_identity_token(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn web_identity_token(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let o = self.outbound().filter(|o| o.enabled).ok_or_else(|| {
             ApiError::modeled(
                 "OutboundWebIdentityFederationDisabledException",
@@ -248,8 +249,7 @@ impl Core {
         let now = self.now_ms();
         let expires = now + r.int("DurationSeconds").unwrap_or(DEFAULT_SECS) * 1000;
         let session = r
-            .call
-            .caller
+            .caller()
             .session_token
             .as_deref()
             .and_then(|t| Session::verify(t, &self.account().signing_key, now).ok());
@@ -276,7 +276,7 @@ impl Core {
 
     fn token_claims(
         &self,
-        r: &Req<'_>,
+        r: &In<'_>,
         session: Option<&Session>,
         now: i64,
         expires: i64,
@@ -290,7 +290,7 @@ impl Core {
         };
         let mut aws = Map::new();
         aws.insert("aws_account".into(), json!(who.account));
-        aws.insert("source_region".into(), json!(r.call.caller.region));
+        aws.insert("source_region".into(), json!(r.region()));
         let principal = session
             .filter(|s| s.kind == crate::session::SessionKind::Role)
             .map_or_else(|| who.arn.clone(), |s| s.subject.clone());
@@ -298,13 +298,13 @@ impl Core {
         if let Some(s) = session {
             aws.insert("original_session_exp".into(), json!(s.expires_ms / 1000));
         }
-        let tags = r.tags();
+        let tags = r.key_values("Tags", "Key", "Value");
         if !tags.is_empty() {
             let tags: Map<String, Value> = tags.into_iter().map(|(k, v)| (k, json!(v))).collect();
             aws.insert("request_tags".into(), Value::Object(tags));
         }
         Ok(json!({
-            "iss": issuer(&r.call.caller.endpoint, id),
+            "iss": issuer(&r.caller().endpoint, id),
             "aud": aud,
             "sub": who.arn,
             "iat": now / 1000,

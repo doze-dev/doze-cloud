@@ -4,8 +4,8 @@
 
 use serde_json::{Map, Value, json};
 
+use crate::answer::{encoded, secs};
 use crate::model::{Entity, Kind, Managed, Profile};
-use crate::req::{encoded, secs};
 
 pub(crate) fn boundary(arn: &str) -> Value {
     json!({"PermissionsBoundaryType": "PermissionsBoundaryPolicy", "PermissionsBoundaryArn": arn})

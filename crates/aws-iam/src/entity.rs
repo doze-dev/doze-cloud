@@ -5,12 +5,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use aws_iam_policy::Kind as Doc;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::page;
 use crate::core::{Core, entity_key};
 use crate::errors::{conflict, exists, invalid_input, limit, malformed};
 use crate::model::{Entity, Kind};
-use crate::req::{Req, page};
 use crate::view;
 
 const MAX_TAGS: usize = 50;
@@ -53,7 +54,7 @@ impl Core {
             .any(|(key, e)| key.starts_with(&prefix) && e.name.eq_ignore_ascii_case(name))
     }
 
-    pub(crate) fn create_entity(&mut self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_entity(&mut self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s(&name_key(kind)).to_owned();
         if self.name_taken(kind, &name) {
             return Err(exists(kind.title(), &name));
@@ -66,7 +67,8 @@ impl Core {
             None
         };
         let boundary = self.checked_boundary(r.opt("PermissionsBoundary"))?;
-        let tags: BTreeMap<String, String> = r.tags().into_iter().collect();
+        let tags: BTreeMap<String, String> =
+            r.key_values("Tags", "Key", "Value").into_iter().collect();
         if tags.len() > MAX_TAGS {
             return Err(limit("Cannot exceed quota for TagsPerEntity: 50"));
         }
@@ -111,13 +113,13 @@ impl Core {
         Ok(Some(arn.to_owned()))
     }
 
-    pub(crate) fn get_entity(&self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_entity(&self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s(&name_key(kind));
         let e = self.entity(kind, name)?;
         Ok(json!({ kind.title(): view::entity(e, true) }))
     }
 
-    pub(crate) fn list_entities(&self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_entities(&self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
         let prefix = r.opt("PathPrefix").unwrap_or("/");
         let items: Vec<Value> = self
             .entities
@@ -129,7 +131,7 @@ impl Core {
         page(r, items, &format!("{}s", kind.title()))
     }
 
-    pub(crate) fn update_role(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_role(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let description = r.opt("Description").map(str::to_owned);
         let max = r.int("MaxSessionDuration");
         if max.is_some_and(|m| !(DEFAULT_SESSION_SECS..=43_200).contains(&m)) {
@@ -147,13 +149,13 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn update_role_description(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_role_description(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let role = self.entity_mut(Kind::Role, r.s("RoleName"))?;
         role.description = Some(r.s("Description").to_owned());
         Ok(json!({"Role": view::entity(role, true)}))
     }
 
-    pub(crate) fn update_assume_role_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_assume_role_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         self.entity(Kind::Role, r.s("RoleName"))?;
         let text = r.s("PolicyDocument");
         aws_iam_policy::check(text, Doc::Trust).map_err(|e| malformed(e.0))?;
@@ -162,7 +164,7 @@ impl Core {
     }
 
     /// `UpdateUser` and `UpdateGroup`: a new path, a new name. A rename moves the record and everything that names it.
-    pub(crate) fn update_named(&mut self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_named(&mut self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
         let old = r.s(&name_key(kind)).to_owned();
         let mut e = self.entity(kind, &old)?.clone();
         let new_name = r
@@ -225,7 +227,7 @@ impl Core {
         }
     }
 
-    pub(crate) fn delete_entity(&mut self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_entity(&mut self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s(&name_key(kind)).to_owned();
         let e = self.entity(kind, &name)?;
         if !e.inline.is_empty() || !e.attached.is_empty() {
@@ -277,8 +279,8 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn tag_entity(&mut self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
-        let new = r.tags();
+    pub(crate) fn tag_entity(&mut self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
+        let new = r.key_values("Tags", "Key", "Value");
         let e = self.entity_mut(kind, r.s(&name_key(kind)))?;
         let added = new.iter().filter(|(k, _)| !e.tags.contains_key(k)).count();
         if e.tags.len() + added > MAX_TAGS {
@@ -288,7 +290,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn untag_entity(&mut self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn untag_entity(&mut self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
         let keys = r.strings("TagKeys");
         let e = self.entity_mut(kind, r.s(&name_key(kind)))?;
         for k in keys {
@@ -297,7 +299,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn list_entity_tags(&self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_entity_tags(&self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
         let e = self.entity(kind, r.s(&name_key(kind)))?;
         let Value::Array(items) = aws_wire::tags::list(e.tags.iter()) else {
             return Ok(Value::Null);

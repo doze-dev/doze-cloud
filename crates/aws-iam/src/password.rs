@@ -5,6 +5,7 @@
 //! Wording marked (memory) was not seen recorded.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use hmac::{Hmac, KeyInit, Mac};
 use serde_json::Value;
 use sha2::Sha256;
@@ -12,7 +13,6 @@ use sha2::Sha256;
 use crate::core::Core;
 use crate::held::Password;
 use crate::model::Kind;
-use crate::req::Req;
 
 const ROUNDS: u32 = 4096;
 /// The most earlier passwords the policy can ask about (the model: `PasswordReusePrevention` is 1 to 24).
@@ -139,7 +139,7 @@ impl Core {
     }
 
     /// `ChangePassword`: the caller's own, given the one it has now.
-    pub(crate) fn change_password(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn change_password(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let arn = self.identify(r).arn;
         let user = arn
             .split_once(":user/")

@@ -7,14 +7,15 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{page, secs};
 use crate::core::Core;
 use crate::entity::arn_of;
 use crate::errors::{exists, limit, no_such};
 use crate::held::Mfa;
 use crate::model::Kind;
-use crate::req::{Req, page, secs};
 use crate::totp;
 
 /// How many MFA devices one user may have (memory: AWS raised it to eight in 2022).
@@ -43,7 +44,7 @@ fn bad_codes() -> ApiError {
 
 impl Core {
     /// The user a call is about: the one it names, or the IAM user whose credentials signed it; `None` for the root or a role.
-    pub(crate) fn named_or_caller(&self, r: &Req<'_>) -> Result<Option<String>, ApiError> {
+    pub(crate) fn named_or_caller(&self, r: &In<'_>) -> Result<Option<String>, ApiError> {
         if let Some(name) = r.opt("UserName") {
             self.entity(Kind::User, name)?;
             return Ok(Some(name.to_owned()));
@@ -68,7 +69,7 @@ impl Core {
             .ok_or_else(|| no_device(serial))
     }
 
-    pub(crate) fn create_virtual_mfa_device(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_virtual_mfa_device(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let path = r.opt("Path").unwrap_or("/");
         let serial = arn_of(r.account(), "mfa", path, r.s("VirtualMFADeviceName"));
         if self.held.mfa.get(&serial).is_some() {
@@ -78,7 +79,8 @@ impl Core {
                 "MFA device already exists.",
             ));
         }
-        let tags: BTreeMap<String, String> = r.tags().into_iter().collect();
+        let tags: BTreeMap<String, String> =
+            r.key_values("Tags", "Key", "Value").into_iter().collect();
         // Recorded 2026-11-19: AWS's seed is 40 bytes (64 base32 characters).
         let seed = aws_seal::random::bytes::<40>()?.to_vec();
         let mut shown = Map::new();
@@ -103,7 +105,7 @@ impl Core {
         Ok(json!({"VirtualMFADevice": shown}))
     }
 
-    pub(crate) fn enable_mfa_device(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn enable_mfa_device(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let user = r.s("UserName");
         self.entity(Kind::User, user)?;
         let serial = r.s("SerialNumber");
@@ -134,7 +136,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn resync_mfa_device(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn resync_mfa_device(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let user = r.s("UserName");
         self.entity(Kind::User, user)?;
         let serial = r.s("SerialNumber");
@@ -153,7 +155,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn deactivate_mfa_device(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn deactivate_mfa_device(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let serial = r.s("SerialNumber");
         let user = self.named_or_caller(r)?.ok_or_else(|| no_device(serial))?;
         let d = self.device(serial)?;
@@ -170,7 +172,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn delete_virtual_mfa_device(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_virtual_mfa_device(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let serial = r.s("SerialNumber");
         if self.device(serial)?.user.is_some() {
             // Recorded 2026-11-19.
@@ -184,7 +186,7 @@ impl Core {
 
     /// The model: "For this API, we only accept FIDO security key ARNs." None can be registered locally, so every serial is refused
     /// as AWS refuses a virtual device's.
-    pub(crate) fn get_mfa_device(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_mfa_device(&self, r: &In<'_>) -> Result<Value, ApiError> {
         if let Some(name) = r.opt("UserName") {
             self.entity(Kind::User, name)?;
         }
@@ -205,7 +207,7 @@ impl Core {
             .filter(move |d| d.user.as_ref().is_some_and(|(u, _)| u == user))
     }
 
-    pub(crate) fn list_mfa_devices(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_mfa_devices(&self, r: &In<'_>) -> Result<Value, ApiError> {
         // The root's devices are not IAM's to hold here: it has none.
         let items = match self.named_or_caller(r)? {
             Some(user) => self
@@ -217,7 +219,7 @@ impl Core {
         page(r, items, "MFADevices")
     }
 
-    pub(crate) fn list_virtual_mfa_devices(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_virtual_mfa_devices(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let status = r.opt("AssignmentStatus").unwrap_or("Any");
         let items = self
             .held
@@ -253,8 +255,8 @@ impl Core {
             .ok_or_else(|| no_such("MFA device", serial))
     }
 
-    pub(crate) fn tag_mfa_device(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let new = r.tags();
+    pub(crate) fn tag_mfa_device(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let new = r.key_values("Tags", "Key", "Value");
         let d = self.device_mut(r.s("SerialNumber"))?;
         let added = new.iter().filter(|(k, _)| !d.tags.contains_key(k)).count();
         if d.tags.len() + added > MAX_TAGS {
@@ -264,7 +266,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn untag_mfa_device(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn untag_mfa_device(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let keys = r.strings("TagKeys");
         let d = self.device_mut(r.s("SerialNumber"))?;
         for k in keys {
@@ -273,7 +275,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn list_mfa_device_tags(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_mfa_device_tags(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let serial = r.s("SerialNumber");
         let d = self
             .held
@@ -328,7 +330,7 @@ impl Core {
     /// Checks a session request's MFA code and spends it. `Ok(None)` when the request names no device.
     pub(crate) fn spend_mfa(
         &mut self,
-        r: &Req<'_>,
+        r: &In<'_>,
         user: Option<&str>,
     ) -> Result<Option<i64>, ApiError> {
         let Some(serial) = r.opt("SerialNumber") else {

@@ -2,12 +2,13 @@
 //! one answer. What an audit tool or a policy-analysis script reads to see who can do what.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{encoded, secs};
 use crate::core::Core;
 use crate::errors::invalid_input;
 use crate::model::{Entity, Kind};
-use crate::req::{Req, encoded, secs};
 use crate::view;
 
 /// The sections of the answer, in the order AWS lists them.
@@ -19,7 +20,7 @@ const SECTIONS: [(&str, &str); 4] = [
 ];
 
 impl Core {
-    pub(crate) fn account_authorization_details(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn account_authorization_details(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let filter = r.strings("Filter");
         let wants = |kind: &str| {
             filter.is_empty()

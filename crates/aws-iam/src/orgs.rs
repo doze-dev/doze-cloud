@@ -13,12 +13,13 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::secs;
 use crate::core::Core;
 use crate::errors::invalid_input;
 use crate::held::Pref;
-use crate::req::{Req, secs};
 
 const PROPERTIES: &str = "account-properties";
 const REPORT: &str = "org-report/";
@@ -47,7 +48,7 @@ impl Core {
     }
 
     /// `GetOrganizationsAccessReport`.
-    pub(crate) fn get_org_report(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_org_report(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let id = r.s("JobId");
         let Some(Pref::OrgReport(at)) = self.held.prefs.get(&format!("{REPORT}{id}")) else {
             return Err(ApiError::modeled(
@@ -62,7 +63,7 @@ impl Core {
     }
 
     /// `AcquireRole` and `GetRoleTemplateVersion`: there are no role templates locally.
-    pub(crate) fn no_role_template(r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn no_role_template(r: &In<'_>) -> Result<Value, ApiError> {
         Err(ApiError::modeled(
             "NoSuchEntityException",
             format!(
@@ -85,16 +86,8 @@ impl Core {
     }
 
     /// `PutAccountProperties`: the keys checked, the values kept.
-    pub(crate) fn put_account_properties(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let given: BTreeMap<String, String> =
-            r.v.get("Properties")
-                .and_then(Value::as_object)
-                .map(|o| {
-                    o.iter()
-                        .map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_owned()))
-                        .collect()
-                })
-                .unwrap_or_default();
+    pub(crate) fn put_account_properties(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let given = r.string_map("Properties");
         let mut namespace: Option<&str> = None;
         for key in given.keys() {
             let ns = match key.split_once('/') {

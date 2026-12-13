@@ -9,15 +9,16 @@ use std::collections::BTreeSet;
 use aws_iam_policy::Document;
 use aws_peers::Need;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{page, secs};
 use crate::core::Core;
 use crate::errors::{invalid_input, no_such};
 use crate::gather::{default_document, read};
 use crate::grants::{self, service_name};
 use crate::held::{Access, Job, ServiceUse, Use};
 use crate::model::{Entity, Kind};
-use crate::req::{Req, page, secs};
 use crate::tracked::tracked_actions;
 
 /// A use is written at most once a minute for each entity and service (and each action), as access keys' last use is.
@@ -141,10 +142,7 @@ impl Core {
         );
     }
 
-    pub(crate) fn generate_service_last_accessed(
-        &mut self,
-        r: &Req<'_>,
-    ) -> Result<Value, ApiError> {
+    pub(crate) fn generate_service_last_accessed(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let arn = r.s("Arn");
         let (docs, entities) = self.subject_of(arn)?;
         let mut namespaces = BTreeSet::new();
@@ -205,14 +203,14 @@ impl Core {
         }
     }
 
-    fn job(&self, r: &Req<'_>) -> Result<&Job, ApiError> {
+    fn job(&self, r: &In<'_>) -> Result<&Job, ApiError> {
         self.held
             .jobs
             .get(r.s("JobId"))
             .ok_or_else(|| no_job(r.s("JobId")))
     }
 
-    pub(crate) fn get_service_last_accessed(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_service_last_accessed(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let job = self.job(r)?;
         let items = job
             .services
@@ -236,7 +234,7 @@ impl Core {
 
     pub(crate) fn get_service_last_accessed_with_entities(
         &self,
-        r: &Req<'_>,
+        r: &In<'_>,
     ) -> Result<Value, ApiError> {
         let job = self.job(r)?;
         let ns = r.s("ServiceNamespace");
@@ -267,7 +265,7 @@ impl Core {
 
     pub(crate) fn list_policies_granting_service_access(
         &self,
-        r: &Req<'_>,
+        r: &In<'_>,
     ) -> Result<Value, ApiError> {
         let arn = r.s("Arn");
         if arn.contains(":policy/") {

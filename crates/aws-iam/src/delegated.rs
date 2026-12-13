@@ -10,6 +10,7 @@
 //! locale asked (the locale is echoed).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::Core;
@@ -18,7 +19,6 @@ use crate::entity::new_id;
 use crate::errors::invalid_input;
 use crate::model::Kind;
 use crate::outbound::b64url;
-use crate::req::Req;
 use crate::session::{Session, SessionKind, mac, same};
 
 fn invalid_token() -> ApiError {
@@ -70,7 +70,7 @@ impl Core {
     }
 
     /// STS `GetDelegatedAccessToken`: credentials of the identity that accepted the request, until the delegated access ends.
-    pub(crate) fn delegated_access_token(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delegated_access_token(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let (d, expires_ms) = self.redeem(r.s("TradeInToken"))?;
         if expires_ms <= self.now_ms() {
             return Err(ApiError::modeled(
@@ -118,7 +118,7 @@ impl Core {
     }
 
     /// `GetHumanReadableSummary` of a delegation request (the only entity type the model names).
-    pub(crate) fn human_readable_summary(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn human_readable_summary(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let arn = r.s("EntityArn");
         let Some((_, id)) = arn.split_once(":delegation-request/") else {
             return Err(invalid_input(format!(

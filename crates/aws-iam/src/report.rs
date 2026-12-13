@@ -6,10 +6,10 @@
 use aws_wire::ApiError;
 use serde_json::{Value, json};
 
+use crate::answer::secs;
 use crate::core::Core;
 use crate::held::{CredKind, Pref, Report};
 use crate::model::{AccessKey, Entity};
-use crate::req::secs;
 
 const KEY: &str = "credential";
 /// How long a report lasts, and how often one is made.
