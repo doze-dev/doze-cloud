@@ -15,6 +15,7 @@ use crate::j::J;
 use crate::model::Res;
 use crate::req::Req;
 use crate::res::{Done, Made, Rc, text};
+use crate::status::Status;
 
 /// What a parent's job asks for.
 #[derive(Debug)]
@@ -76,7 +77,7 @@ impl Core {
             // Nothing to do (a delete of a stack already gone).
             Ok(_) => {
                 drop(done.send(Outcome {
-                    status: "DELETE_COMPLETE".into(),
+                    status: Status::DeleteComplete,
                     ..Outcome::default()
                 }));
                 Ok(id)
@@ -88,7 +89,7 @@ impl Core {
                     .map(|s| s.outputs.clone())
                     .unwrap_or_default();
                 drop(done.send(Outcome {
-                    status: "UPDATE_COMPLETE".into(),
+                    status: Status::UpdateComplete,
                     reason: None,
                     outputs,
                 }));
@@ -179,7 +180,7 @@ pub(crate) async fn create(rc: &Rc, p: &Value) -> Done {
     let (id, outcome) = run(rc, "CreateStack", body(&name, p, rc))
         .await
         .map_err(|e| rc.handler(&e, "InvalidRequest"))?;
-    if outcome.status != "CREATE_COMPLETE" {
+    if outcome.status != Status::CreateComplete {
         // (memory)
         return Err(format!(
             "Embedded stack {id} was not successfully created: {}",
@@ -194,7 +195,7 @@ pub(crate) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
     let (_, outcome) = run(rc, "UpdateStack", body(&id, p, rc))
         .await
         .map_err(|e| rc.handler(&e, "InvalidRequest"))?;
-    if outcome.status != "UPDATE_COMPLETE" {
+    if outcome.status != Status::UpdateComplete {
         // (memory)
         return Err(format!(
             "Embedded stack {id} was not successfully updated. Currently in {}.",
@@ -207,7 +208,7 @@ pub(crate) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
 pub(crate) async fn delete(rc: &Rc, res: &Res) -> Result<(), String> {
     let id = res.physical.clone().unwrap_or_default();
     let (_, outcome) = run(rc, "DeleteStack", json!({"StackName": id})).await?;
-    if outcome.status == "DELETE_COMPLETE" {
+    if outcome.status == Status::DeleteComplete {
         Ok(())
     } else {
         // (memory)

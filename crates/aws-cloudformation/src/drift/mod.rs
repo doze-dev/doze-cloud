@@ -10,10 +10,17 @@
 //! resource's drift information, and a detection older than the stack's last update does in the stack's.
 
 mod compare;
+pub(crate) mod detection_status;
 mod read;
+pub(crate) mod resource_drift_status;
 mod shown;
+pub(crate) mod stack_drift_status;
 
 use serde::{Deserialize, Serialize};
+
+use self::detection_status::DetectionStatus;
+use self::resource_drift_status::ResourceDriftStatus;
+use self::stack_drift_status::StackDriftStatus;
 use serde_json::{Map, Value, json};
 
 use aws_wire::ApiError;
@@ -36,11 +43,10 @@ pub(crate) struct Detection {
     pub(crate) id: String,
     pub(crate) stack_id: String,
     pub(crate) started_ms: i64,
-    /// `DETECTION_IN_PROGRESS`, `DETECTION_COMPLETE` or `DETECTION_FAILED`.
-    pub(crate) status: String,
+    pub(crate) status: DetectionStatus,
     pub(crate) reason: Option<String>,
-    /// `DRIFTED`, `IN_SYNC` or `UNKNOWN`, once complete.
-    pub(crate) stack_status: Option<String>,
+    /// Once complete.
+    pub(crate) stack_status: Option<StackDriftStatus>,
     pub(crate) drifted: Option<u32>,
 }
 
@@ -51,8 +57,7 @@ pub(crate) struct ResourceDrift {
     pub(crate) logical: String,
     pub(crate) physical: Option<String>,
     pub(crate) ty: String,
-    /// `IN_SYNC`, `MODIFIED`, `DELETED` or `UNKNOWN`.
-    pub(crate) status: String,
+    pub(crate) status: ResourceDriftStatus,
     pub(crate) expected: Option<String>,
     pub(crate) actual: Option<String>,
     pub(crate) diffs: Vec<Diff>,
@@ -87,8 +92,8 @@ pub(crate) fn checkable(r: &Res) -> bool {
     read::readable(&r.ty)
         && !r.skipped
         && r.physical.is_some()
-        && r.status.ends_with("_COMPLETE")
-        && !r.status.starts_with("DELETE")
+        && r.status.is_complete()
+        && !r.status.is_delete()
 }
 
 /// The stack's tags (CloudFormation puts them on its resources) and AWS's own `aws:` tags are not the template's.
@@ -137,22 +142,21 @@ pub(crate) async fn check_one(
     };
     let expected = res.props_value();
     match got {
-        Ok(Live::Gone) => d.status = "DELETED".into(),
+        Ok(Live::Gone) => d.status = ResourceDriftStatus::Deleted,
         Ok(Live::Found(mut actual)) => {
             strip_tags(&mut actual, &expected, stack_tags);
             let c = compare::compare(expected.as_object().unwrap_or(&Map::new()), &actual);
             d.status = if c.diffs.is_empty() {
-                "IN_SYNC"
+                ResourceDriftStatus::InSync
             } else {
-                "MODIFIED"
-            }
-            .into();
+                ResourceDriftStatus::Modified
+            };
             d.expected = Some(Value::Object(c.expected).to_string());
             d.actual = Some(Value::Object(c.actual).to_string());
             d.diffs = c.diffs;
         }
         Err(why) => {
-            d.status = "UNKNOWN".into();
+            d.status = ResourceDriftStatus::Unknown;
             d.reason = Some(format!("The resource could not be read: {why}"));
         }
     }
@@ -199,7 +203,7 @@ impl Core {
     /// The stack a drift operation names, if drift can be detected on it now.
     fn drift_target(&self, r: &Req<'_>) -> Result<crate::model::Stack, ApiError> {
         let s = self.named(r)?.clone();
-        if s.status.ends_with("_IN_PROGRESS") {
+        if s.status.in_progress() {
             // (memory)
             return Err(validation(format!(
                 "Drift detection cannot be performed on stack [{}] in status [{}]",
@@ -224,7 +228,7 @@ impl Core {
             id: id.clone(),
             stack_id: s.id.clone(),
             started_ms: self.tick(),
-            status: "DETECTION_IN_PROGRESS".into(),
+            status: DetectionStatus::InProgress,
             ..Detection::default()
         };
         self.keep_detection(detection);
@@ -260,25 +264,29 @@ impl Core {
         let drifted = f
             .drifts
             .iter()
-            .filter(|d| d.status == "MODIFIED" || d.status == "DELETED")
+            .filter(|d| match d.status {
+                ResourceDriftStatus::Modified | ResourceDriftStatus::Deleted => true,
+                ResourceDriftStatus::InSync | ResourceDriftStatus::Unknown => false,
+            })
             .count();
-        let unknown = f.drifts.iter().find(|d| d.status == "UNKNOWN").cloned();
+        let unknown = f
+            .drifts
+            .iter()
+            .find(|d| d.status == ResourceDriftStatus::Unknown)
+            .cloned();
         for d in f.drifts {
             self.drifts.insert(drift_key(&d.stack_id, &d.logical), d);
         }
         if let Some(det) = self.detections.get_mut(&f.detection) {
             det.drifted = Some(u32::try_from(drifted).unwrap_or(u32::MAX));
-            det.stack_status = Some(
-                match (drifted, &unknown) {
-                    (0, Some(_)) => "UNKNOWN",
-                    (0, None) => "IN_SYNC",
-                    _ => "DRIFTED",
-                }
-                .into(),
-            );
+            det.stack_status = Some(match (drifted, &unknown) {
+                (0, Some(_)) => StackDriftStatus::Unknown,
+                (0, None) => StackDriftStatus::InSync,
+                _ => StackDriftStatus::Drifted,
+            });
             match unknown {
                 Some(u) => {
-                    det.status = "DETECTION_FAILED".into();
+                    det.status = DetectionStatus::Failed;
                     // (memory)
                     det.reason = Some(format!(
                         "Failed to detect drift on resource [{}]: {}",
@@ -287,7 +295,7 @@ impl Core {
                     ));
                 }
                 None => {
-                    det.status = "DETECTION_COMPLETE".into();
+                    det.status = DetectionStatus::Complete;
                     det.reason = Some("Stack drift detection completed successfully".into());
                 }
             }
@@ -338,7 +346,7 @@ impl Core {
             .drifts
             .with_prefix(&prefix)
             .map(|(_, d)| d)
-            .filter(|d| filter.is_empty() || filter.contains(&d.status))
+            .filter(|d| filter.is_empty() || filter.iter().any(|f| f == d.status.as_str()))
             .map(shown::resource_drift)
             .collect();
         Ok(shown::page(r, items))

@@ -24,6 +24,7 @@ use tokio::sync::oneshot;
 use crate::Config;
 use crate::core::{Answer, Core, Request};
 use crate::model::{Draft, Output, Previous, Progress, Res};
+use crate::status::Status;
 use crate::tmpl::params::Bound;
 use crate::web::Responses;
 
@@ -50,7 +51,7 @@ pub(crate) enum OnFailure {
 /// How an operation ended, for a parent stack waiting on a nested one.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Outcome {
-    pub(crate) status: String,
+    pub(crate) status: Status,
     pub(crate) reason: Option<String>,
     pub(crate) outputs: Vec<Output>,
 }

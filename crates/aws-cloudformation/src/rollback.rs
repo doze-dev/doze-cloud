@@ -12,18 +12,19 @@ use crate::engine::{Kind, OnFailure};
 use crate::errors::validation;
 use crate::model::{Draft, Stack};
 use crate::req::Req;
+use crate::status::Status;
 
 impl Core {
     /// A stack that only ever had an unexecuted change set goes at once, with its change sets.
     pub(crate) fn forget_review(&mut self, stack: &Stack) -> Value {
         let now = self.now_ms();
         if let Some(s) = self.stacks.get_mut(&stack.id) {
-            s.status = "DELETE_COMPLETE".into();
+            s.status = Status::DeleteComplete;
             s.deleted_ms = Some(now);
         }
         self.push_event(
             &stack.id,
-            Draft::stack(&stack.name, &stack.id, "DELETE_COMPLETE", None),
+            Draft::stack(&stack.name, &stack.id, Status::DeleteComplete, None),
         );
         let sets: Vec<String> = self
             .change_sets
@@ -42,7 +43,7 @@ impl Core {
         for o in &stack.outputs {
             let Some(e) = &o.export else { continue };
             if let Some((_, user)) = self.stacks.iter().find(|(_, s)| {
-                s.id != stack.id && s.status != "DELETE_COMPLETE" && s.imports.contains(e)
+                s.id != stack.id && s.status != Status::DeleteComplete && s.imports.contains(e)
             }) {
                 return Some(format!(
                     "Cannot delete export {e} as it is in use by {}.",
@@ -58,10 +59,10 @@ impl Core {
         let Some(stack) = self.find(name).cloned() else {
             return Err(crate::errors::no_stack(name));
         };
-        let (kind, status) = match stack.status.as_str() {
-            "CREATE_FAILED" => (Kind::RollbackCreate, "ROLLBACK_IN_PROGRESS"),
-            "UPDATE_FAILED" if stack.previous.is_some() => {
-                (Kind::RollbackUpdate, "UPDATE_ROLLBACK_IN_PROGRESS")
+        let (kind, status) = match stack.status {
+            Status::CreateFailed => (Kind::RollbackCreate, Status::RollbackInProgress),
+            Status::UpdateFailed if stack.previous.is_some() => {
+                (Kind::RollbackUpdate, Status::UpdateRollbackInProgress)
             }
             // (memory)
             st => {
@@ -79,7 +80,7 @@ impl Core {
         let Some(stack) = self.find(name).cloned() else {
             return Err(crate::errors::no_stack(name));
         };
-        if stack.status != "UPDATE_ROLLBACK_FAILED" || stack.previous.is_none() {
+        if stack.status != Status::UpdateRollbackFailed || stack.previous.is_none() {
             // (memory)
             return Err(validation(format!(
                 "Stack {} is in {} state and can not continue update rollback",
@@ -91,7 +92,7 @@ impl Core {
             r,
             &stack,
             Kind::RollbackUpdate,
-            ("UPDATE_ROLLBACK_IN_PROGRESS", "CONTINUE_ROLLBACK"),
+            (Status::UpdateRollbackInProgress, "CONTINUE_ROLLBACK"),
             skip,
         )?;
         Ok(json!({}))
@@ -102,12 +103,12 @@ impl Core {
         r: &Req<'_>,
         stack: &Stack,
         kind: Kind,
-        (status, op_type): (&str, &str),
+        (status, op_type): (Status, &str),
         skip: BTreeSet<String>,
     ) -> Result<Value, ApiError> {
         let op = aws_seal::random::uuid_v4()?;
         if let Some(s) = self.stacks.get_mut(&stack.id) {
-            s.status = status.to_owned();
+            s.status = status;
             s.reason = None;
             s.last_op = Some((op.clone(), op_type.to_owned()));
         }

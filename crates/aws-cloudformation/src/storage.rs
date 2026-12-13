@@ -18,6 +18,7 @@ use tokio::sync::oneshot;
 use crate::Cloudformation;
 use crate::core::{Core, Request, VERSION};
 use crate::model::Stack;
+use crate::status::Status;
 
 /// What the actor is asked about its data.
 #[derive(Debug)]
@@ -64,7 +65,7 @@ struct Tally {
 }
 
 fn is_deleted(s: &Stack) -> bool {
-    s.status == "DELETE_COMPLETE"
+    s.status == Status::DeleteComplete
 }
 
 impl Core {

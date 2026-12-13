@@ -19,6 +19,7 @@ use aws_wire::ApiError;
 use crate::core::Core;
 use crate::errors::{no_stack_colon, validation};
 use crate::req::Req;
+use crate::status::Status;
 
 /// One update's flag.
 #[derive(Debug, Default)]
@@ -102,10 +103,13 @@ pub(crate) fn cut_off(creating: bool) -> String {
 impl Core {
     pub(crate) fn cancel_update_stack(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
         let name = r.s("StackName");
-        let Some(stack) = self.find(name).filter(|s| s.status != "DELETE_COMPLETE") else {
+        let Some(stack) = self
+            .find(name)
+            .filter(|s| s.status != Status::DeleteComplete)
+        else {
             return Err(no_stack_colon(name));
         };
-        if stack.status != "UPDATE_IN_PROGRESS" {
+        if stack.status != Status::UpdateInProgress {
             // Recorded 2026-11-19: AWS's refusal names no status.
             return Err(validation(
                 "CancelUpdateStack cannot be called from current stack status",
@@ -118,7 +122,7 @@ impl Core {
             .stacks
             .iter()
             .filter(|(_, s)| {
-                s.status == "UPDATE_IN_PROGRESS"
+                s.status == Status::UpdateInProgress
                     && (s.parent_id.as_deref() == Some(id.as_str())
                         || s.root_id.as_deref() == Some(id.as_str()))
             })

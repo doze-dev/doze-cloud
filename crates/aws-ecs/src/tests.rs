@@ -25,6 +25,7 @@ mod lifecycle;
 #[cfg(unix)]
 mod services;
 mod settled;
+mod stored_status;
 mod taskdefs;
 // The fake engine runs containers as host processes over a unix socket.
 #[cfg(unix)]

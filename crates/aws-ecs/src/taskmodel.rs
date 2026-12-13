@@ -4,6 +4,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
+use crate::health_status::HealthStatus;
+use crate::task_status::TaskStatus;
+
 /// How long a stopped task stays described.
 pub(crate) const KEEP_STOPPED_MS: i64 = 60 * 60 * 1000;
 
@@ -21,12 +24,10 @@ pub(crate) struct Task {
     pub(crate) started_by: Option<String>,
     /// `FARGATE` or `EC2` (both run on the engine).
     pub(crate) launch_type: String,
-    /// `PROVISIONING`, `PENDING`, `RUNNING`, `DEPROVISIONING`, `STOPPED`.
-    pub(crate) last_status: String,
+    pub(crate) last_status: TaskStatus,
     /// `RUNNING` or `STOPPED`.
-    pub(crate) desired_status: String,
-    /// `UNKNOWN`, `HEALTHY` or `UNHEALTHY`.
-    pub(crate) health: String,
+    pub(crate) desired_status: TaskStatus,
+    pub(crate) health: HealthStatus,
     pub(crate) created_ms: i64,
     pub(crate) pull_started_ms: Option<i64>,
     pub(crate) pull_stopped_ms: Option<i64>,
@@ -61,11 +62,10 @@ pub(crate) struct Ctr {
     /// The engine's id for it, once created.
     pub(crate) runtime_id: Option<String>,
     /// `PENDING`, `RUNNING`, `STOPPED`.
-    pub(crate) last_status: String,
+    pub(crate) last_status: TaskStatus,
     pub(crate) exit_code: Option<i64>,
     pub(crate) reason: Option<String>,
-    /// `UNKNOWN`, `HEALTHY`, `UNHEALTHY`.
-    pub(crate) health: String,
+    pub(crate) health: HealthStatus,
     pub(crate) essential: bool,
     /// Published ports: container port, port on this machine, protocol.
     pub(crate) bindings: Vec<(u16, u16, String)>,
@@ -89,7 +89,7 @@ pub(crate) enum Change {
     /// A container changed.
     Container(Box<CtrChange>),
     /// The task's health, from its essential containers'.
-    Health(String),
+    Health(HealthStatus),
 }
 
 /// What changed of a container.
@@ -97,10 +97,10 @@ pub(crate) enum Change {
 pub(crate) struct CtrChange {
     pub(crate) name: String,
     pub(crate) runtime_id: Option<String>,
-    pub(crate) last_status: Option<String>,
+    pub(crate) last_status: Option<TaskStatus>,
     pub(crate) exit_code: Option<i64>,
     pub(crate) reason: Option<String>,
-    pub(crate) health: Option<String>,
+    pub(crate) health: Option<HealthStatus>,
     pub(crate) bindings: Option<Vec<(u16, u16, String)>>,
     pub(crate) address: Option<String>,
 }
@@ -115,40 +115,38 @@ pub(crate) fn task_arn(region: &str, account: &str, cluster: &str, id: &str) -> 
 
 impl Task {
     pub(crate) fn is_stopped(&self) -> bool {
-        self.last_status == "STOPPED"
+        self.last_status == TaskStatus::Stopped
     }
 
     /// Applies what the runner said at `now`; whether `lastStatus` moved.
     pub(crate) fn apply(&mut self, change: Change, now: i64) -> bool {
-        let before = self.last_status.clone();
+        let before = self.last_status;
         match change {
             Change::Pulling => {
-                self.last_status = "PENDING".into();
+                self.last_status = TaskStatus::Pending;
                 self.pull_started_ms = Some(now);
             }
             Change::Pulled => self.pull_stopped_ms = Some(now),
             Change::Running => {
-                self.last_status = "RUNNING".into();
+                self.last_status = TaskStatus::Running;
                 self.started_ms = Some(now);
             }
             Change::Stopping { code, reason } => {
-                self.desired_status = "STOPPED".into();
-                self.last_status = "DEPROVISIONING".into();
+                self.desired_status = TaskStatus::Stopped;
+                self.last_status = TaskStatus::Deprovisioning;
                 self.stopping_ms.get_or_insert(now);
                 self.stop_code.get_or_insert(code);
                 self.stopped_reason.get_or_insert(reason);
             }
             Change::Stopped { code, reason } => {
-                self.desired_status = "STOPPED".into();
-                self.last_status = "STOPPED".into();
+                self.desired_status = TaskStatus::Stopped;
+                self.last_status = TaskStatus::Stopped;
                 self.stopping_ms.get_or_insert(now);
                 self.stopped_ms = Some(now);
                 self.stop_code.get_or_insert(code);
                 self.stopped_reason.get_or_insert(reason);
                 for c in &mut self.containers {
-                    if c.last_status != "STOPPED" {
-                        c.last_status = "STOPPED".into();
-                    }
+                    c.last_status = TaskStatus::Stopped;
                 }
             }
             Change::Container(c) => self.container(*c),
@@ -199,8 +197,8 @@ pub(crate) fn ctr_view(region: &str, t: &Task, task_arn: &str, c: &Ctr) -> Value
     out.insert("taskArn".into(), json!(task_arn));
     out.insert("name".into(), json!(c.name));
     out.insert("image".into(), json!(c.image));
-    out.insert("lastStatus".into(), json!(c.last_status));
-    out.insert("healthStatus".into(), json!(c.health));
+    out.insert("lastStatus".into(), json!(c.last_status.as_str()));
+    out.insert("healthStatus".into(), json!(c.health.as_str()));
     if let Some(id) = &c.runtime_id {
         out.insert("runtimeId".into(), json!(id));
     }
@@ -219,10 +217,11 @@ pub(crate) fn ctr_view(region: &str, t: &Task, task_arn: &str, c: &Ctr) -> Value
     // A running container with no address of its own shares another's namespace (`awsvpc`): ECS gives each container of
     // the task the task's address. Under `bridge` every running container has its own.
     let shared = t.containers.iter().find_map(|o| o.address.as_ref());
-    let address = c
-        .address
-        .as_ref()
-        .or_else(|| (c.last_status == "RUNNING").then_some(shared).flatten());
+    let address = c.address.as_ref().or_else(|| {
+        (c.last_status == TaskStatus::Running)
+            .then_some(shared)
+            .flatten()
+    });
     let nics: Vec<Value> = address
         .iter()
         .map(|a| json!({"privateIpv4Address": a}))

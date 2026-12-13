@@ -4,13 +4,15 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::cluster_status::ClusterStatus;
+use crate::task_def_status::TaskDefStatus;
+
 /// A cluster. Keyed `<account>/<name>`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Cluster {
     pub(crate) account: String,
     pub(crate) name: String,
-    /// `ACTIVE`, or `INACTIVE` once deleted (still described, as AWS keeps it a while).
-    pub(crate) status: String,
+    pub(crate) status: ClusterStatus,
     pub(crate) created_ms: i64,
     pub(crate) tags: Vec<(String, String)>,
     /// `containerInsights` and the like, as given.
@@ -30,8 +32,7 @@ pub(crate) struct TaskDef {
     pub(crate) account: String,
     pub(crate) family: String,
     pub(crate) revision: u32,
-    /// `ACTIVE`, `INACTIVE` (deregistered) or `DELETE_IN_PROGRESS` (deleted; AWS removes it later).
-    pub(crate) status: String,
+    pub(crate) status: TaskDefStatus,
     pub(crate) registered_ms: i64,
     pub(crate) deregistered_ms: Option<i64>,
     pub(crate) registered_by: String,

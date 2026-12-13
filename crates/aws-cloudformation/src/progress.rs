@@ -5,7 +5,9 @@ use std::collections::HashSet;
 use std::sync::{Mutex, PoisonError};
 
 use crate::core::Core;
+use crate::execution_status::ExecutionStatus;
 use crate::model::{Draft, Event, Progress, Stack};
+use crate::status::Status;
 
 /// The stacks whose operation runs in this process (an actor that was reaped while one runs must not mark it failed on reopening).
 static RUNNING: Mutex<Option<HashSet<String>>> = Mutex::new(None);
@@ -35,11 +37,6 @@ pub(crate) fn iso_ms(ms: i64) -> String {
     let base = aws_core::time::format_iso8601(secs);
     let base = base.trim_end_matches(".000Z");
     format!("{base}.{:03}Z", ms.rem_euclid(1000))
-}
-
-/// Whether a status is final (nothing is running).
-pub(crate) fn terminal(status: &str) -> bool {
-    !status.ends_with("_IN_PROGRESS")
 }
 
 impl Core {
@@ -90,7 +87,7 @@ impl Core {
         let key = event_key(stack_id, seq);
         let (logical, status, is_detailed) = (
             event.logical.clone(),
-            event.status.clone(),
+            event.status,
             event.detailed.is_some(),
         );
         self.events.insert(key, event);
@@ -103,7 +100,7 @@ impl Core {
                 .and_then(|s| s.resources.get_mut(&logical))
         {
             r.updated_ms = now;
-            if status.ends_with("COMPLETE") {
+            if status.is_complete() {
                 r.status = status;
             }
         }
@@ -134,9 +131,9 @@ impl Core {
             }
         }
         if let Some((status, reason)) = &p.status {
-            stack.status.clone_from(status);
+            stack.status = *status;
             stack.reason.clone_from(reason);
-            if status == "DELETE_COMPLETE" {
+            if *status == Status::DeleteComplete {
                 stack.deleted_ms = Some(now);
             }
         }
@@ -154,51 +151,48 @@ impl Core {
         let Some(stack) = self.stacks.get(stack_id) else {
             return;
         };
-        if !terminal(&stack.status) {
+        if stack.status.in_progress() {
             return;
         }
         let Some(cs) = stack.change_set_id.clone() else {
             return;
         };
-        let failed = stack.status.contains("ROLLBACK") || stack.status.ends_with("FAILED");
+        let failed = stack.status.is_rollback() || stack.status.is_failed();
         if let Some(c) = self.change_sets.get(&cs)
-            && c.execution == "EXECUTE_IN_PROGRESS"
+            && c.execution == ExecutionStatus::ExecuteInProgress
             && let Some(c) = self.change_sets.get_mut(&cs)
         {
             c.execution = if failed {
-                "EXECUTE_FAILED"
+                ExecutionStatus::ExecuteFailed
             } else {
-                "EXECUTE_COMPLETE"
-            }
-            .into();
+                ExecutionStatus::ExecuteComplete
+            };
         }
     }
 
     /// Marks the operations a stopped process left in progress as failed (`open` runs this).
     pub(crate) fn interrupted(&mut self) {
-        let stuck: Vec<(String, String)> = self
+        let stuck: Vec<(String, Status)> = self
             .stacks
             .iter()
             .filter(|(id, s)| {
-                s.status.ends_with("_IN_PROGRESS")
-                    && s.status != "REVIEW_IN_PROGRESS"
-                    && !is_running(id)
+                s.status.in_progress() && s.status != Status::ReviewInProgress && !is_running(id)
             })
-            .map(|(id, s)| (id.to_owned(), s.status.clone()))
+            .map(|(id, s)| (id.to_owned(), s.status))
             .collect();
         for (id, status) in stuck {
-            let next = match status.as_str() {
-                "CREATE_IN_PROGRESS" => "CREATE_FAILED",
-                "ROLLBACK_IN_PROGRESS" => "ROLLBACK_FAILED",
-                "DELETE_IN_PROGRESS" => "DELETE_FAILED",
-                "UPDATE_COMPLETE_CLEANUP_IN_PROGRESS" => "UPDATE_COMPLETE",
-                s if s.starts_with("UPDATE_ROLLBACK") => "UPDATE_ROLLBACK_FAILED",
-                _ => "UPDATE_FAILED",
+            let next = match status {
+                Status::CreateInProgress => Status::CreateFailed,
+                Status::RollbackInProgress => Status::RollbackFailed,
+                Status::DeleteInProgress => Status::DeleteFailed,
+                Status::UpdateCompleteCleanupInProgress => Status::UpdateComplete,
+                s if s.is_update_rollback() => Status::UpdateRollbackFailed,
+                _ => Status::UpdateFailed,
             };
             let reason = "doze-cloud stopped while this operation was in progress";
             let (name, sid) = match self.stacks.get_mut(&id) {
                 Some(s) => {
-                    s.status = next.to_owned();
+                    s.status = next;
                     s.reason = Some(reason.to_owned());
                     (s.name.clone(), s.id.clone())
                 }
@@ -228,8 +222,8 @@ fn finish(stack: &mut Stack, f: crate::model::Finish) {
         stack.imports = i;
     }
     if !matches!(
-        stack.status.as_str(),
-        "UPDATE_FAILED" | "UPDATE_ROLLBACK_FAILED"
+        stack.status,
+        Status::UpdateFailed | Status::UpdateRollbackFailed
     ) {
         stack.previous = None;
     }

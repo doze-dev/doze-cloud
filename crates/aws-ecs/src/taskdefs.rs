@@ -8,6 +8,7 @@ use serde_json::{Map, Value, json};
 use crate::core::Core;
 use crate::model::{Family, TaskDef, arn_parts, def_arn, def_key, family_prefix, is_name};
 use crate::req::{Req, client, page, secs, tags_json, with_token};
+use crate::task_def_status::TaskDefStatus;
 
 /// The members of `RegisterTaskDefinition` that are not the definition itself.
 const NOT_BODY: [&str; 2] = ["family", "tags"];
@@ -31,7 +32,7 @@ impl Core {
                 let key = self
                     .defs
                     .with_prefix(&prefix)
-                    .filter(|(_, d)| d.status == "ACTIVE")
+                    .filter(|(_, d)| d.status == TaskDefStatus::Active)
                     .last()
                     .map(|(k, _)| k.to_owned())?;
                 self.defs.get(&key)
@@ -80,7 +81,7 @@ impl Core {
             account: account.clone(),
             family: family.clone(),
             revision,
-            status: "ACTIVE".into(),
+            status: TaskDefStatus::Active,
             registered_ms: self.now_ms(),
             deregistered_ms: None,
             registered_by: format!("arn:aws:iam::{account}:root"),
@@ -114,7 +115,7 @@ impl Core {
             .defs
             .with_prefix(&format!("{}/", r.account()))
             .map(|(_, d)| d)
-            .filter(|d| d.status == status)
+            .filter(|d| d.status.as_str() == status)
             .filter(|d| prefix.is_none_or(|p| d.family == p))
             .map(|d| def_arn(r.region(), &d.account, &d.family, d.revision))
             .collect();
@@ -134,12 +135,12 @@ impl Core {
         let prefix = r.opt("familyPrefix").unwrap_or_default();
         let mut families: Vec<(String, bool)> = Vec::new();
         for (_, d) in self.defs.with_prefix(&format!("{}/", r.account())) {
-            if !d.family.starts_with(prefix) || d.status == "DELETE_IN_PROGRESS" {
+            if !d.family.starts_with(prefix) || d.status == TaskDefStatus::DeleteInProgress {
                 continue;
             }
             match families.last_mut() {
-                Some((f, active)) if *f == d.family => *active |= d.status == "ACTIVE",
-                _ => families.push((d.family.clone(), d.status == "ACTIVE")),
+                Some((f, active)) if *f == d.family => *active |= d.status == TaskDefStatus::Active,
+                _ => families.push((d.family.clone(), d.status == TaskDefStatus::Active)),
             }
         }
         let items = families
@@ -165,8 +166,8 @@ impl Core {
             .defs
             .get_mut(&key)
             .ok_or_else(|| client("The specified task definition does not exist."))?;
-        if d.status == "ACTIVE" {
-            d.status = "INACTIVE".into();
+        if d.status == TaskDefStatus::Active {
+            d.status = TaskDefStatus::Inactive;
             d.deregistered_ms = Some(now);
         }
         Ok(json!({"taskDefinition": Self::def_view(r.region(), d)}))
@@ -184,14 +185,14 @@ impl Core {
             let Some(d) = self.defs.get_mut(&key) else {
                 continue;
             };
-            if d.status == "ACTIVE" {
+            if d.status == TaskDefStatus::Active {
                 // (memory)
                 failures.push(failed(
                     "The specified task definition must be INACTIVE before deletion.",
                 ));
                 continue;
             }
-            d.status = "DELETE_IN_PROGRESS".into();
+            d.status = TaskDefStatus::DeleteInProgress;
             done.push(Self::def_view(r.region(), d));
         }
         json!({"taskDefinitions": done, "failures": failures})

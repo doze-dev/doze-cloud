@@ -4,6 +4,7 @@
 use aws_wire::ApiError;
 use serde_json::Value;
 
+use crate::cluster_status::ClusterStatus;
 use crate::core::{Core, Effect};
 use crate::req::{Req, invalid};
 use crate::taskmodel::{Change, task_arn};
@@ -18,7 +19,7 @@ impl Core {
         if t.is_stopped() {
             return;
         }
-        let health_before = t.health.clone();
+        let health_before = t.health;
         let moved = t.apply(change, now);
         let health_moved = t.health != health_before;
         let stopped = t.is_stopped().then(|| t.clone());
@@ -84,7 +85,7 @@ impl Core {
         let idle: std::collections::BTreeSet<String> = self
             .clusters
             .iter()
-            .filter(|(_, c)| c.status == "ACTIVE" && !busy.contains(c.name.as_str()))
+            .filter(|(_, c)| c.status == ClusterStatus::Active && !busy.contains(c.name.as_str()))
             .map(|(_, c)| c.name.clone())
             .collect();
         if !idle.is_empty() {

@@ -20,6 +20,7 @@ use crate::core::Core;
 use crate::errors::no_stack_plain;
 use crate::model::Draft;
 use crate::req::Req;
+use crate::status::Status;
 
 /// The path a wait condition handle's URL starts with: AWS's is a presigned URL in a bucket of this name.
 pub(crate) const HANDLE_PREFIX: &str = "/cloudformation-waitcondition-";
@@ -227,7 +228,10 @@ pub(crate) fn data_attribute(got: &BTreeMap<String, String>) -> String {
 impl Core {
     pub(crate) fn signal_resource(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
         let name = r.s("StackName");
-        let Some(stack) = self.find(name).filter(|s| s.status != "DELETE_COMPLETE") else {
+        let Some(stack) = self
+            .find(name)
+            .filter(|s| s.status != Status::DeleteComplete)
+        else {
             return Err(no_stack_plain(name));
         };
         let logical = r.s("LogicalResourceId");
@@ -235,7 +239,7 @@ impl Core {
             // Recorded 2026-11-19: AWS accepts a signal for a resource the stack does not have, and does nothing with it.
             return Ok(json!({}));
         };
-        let (stack_id, ty, status) = (stack.id.clone(), res.ty.clone(), res.status.clone());
+        let (stack_id, ty, status) = (stack.id.clone(), res.ty.clone(), res.status);
         let success = r.s("Status") == "SUCCESS";
         let unique = r.s("UniqueId").to_owned();
         let s = Signal {

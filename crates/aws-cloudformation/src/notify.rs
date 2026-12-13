@@ -28,7 +28,7 @@ pub(crate) fn message(e: &Event, account: &str) -> String {
         "ResourceProperties",
         e.props.as_deref().unwrap_or("null"),
     ));
-    out.push_str(&line("ResourceStatus", &e.status));
+    out.push_str(&line("ResourceStatus", e.status.as_str()));
     out.push_str(&line(
         "ResourceStatusReason",
         e.reason.as_deref().unwrap_or(""),

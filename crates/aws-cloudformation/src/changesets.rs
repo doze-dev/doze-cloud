@@ -7,15 +7,18 @@ use serde_json::{Map, Value, json};
 
 use aws_wire::ApiError;
 
+use crate::change_set_status::ChangeSetStatus;
 use crate::core::Core;
 use crate::describe::secs;
 use crate::engine::{Kind, OnFailure, Working};
 use crate::errors::{no_change_set, no_stack_bracketed, validation};
+use crate::execution_status::ExecutionStatus;
 use crate::j::J;
 use crate::model::{ChangeSet, Draft, Previous, Stack};
 use crate::prepare::Caps;
 use crate::req::Req;
 use crate::stacks::stack_arn;
+use crate::status::Status;
 
 /// The words AWS gives a change set with nothing in it (the AWS CLI looks for them).
 const NO_CHANGES: &str = "The submitted information didn't contain changes. Submit different information to create a change set.";
@@ -58,7 +61,7 @@ impl Core {
             crate::stacks::check_name(&stack_name)?;
         }
         let stack = match (kind, existing) {
-            ("CREATE", Some(s)) if s.status == "REVIEW_IN_PROGRESS" => s,
+            ("CREATE", Some(s)) if s.status == Status::ReviewInProgress => s,
             // (memory)
             ("CREATE", Some(_)) => {
                 return Err(validation(format!(
@@ -68,13 +71,17 @@ impl Core {
             ("CREATE", None) => Stack {
                 id: stack_arn(r.region(), r.account(), &stack_name)?,
                 name: stack_name.clone(),
-                status: "REVIEW_IN_PROGRESS".into(),
+                status: Status::ReviewInProgress,
                 created_ms: self.now_ms(),
                 ..Stack::default()
             },
-            (_, Some(s)) if s.status != "REVIEW_IN_PROGRESS" && s.status != "DELETE_COMPLETE" => s,
-            (_, Some(s)) if s.status == "REVIEW_IN_PROGRESS" => {
-                return Err(crate::errors::cannot_update(&s.id, &s.status));
+            (_, Some(s))
+                if s.status != Status::ReviewInProgress && s.status != Status::DeleteComplete =>
+            {
+                s
+            }
+            (_, Some(s)) if s.status == Status::ReviewInProgress => {
+                return Err(crate::errors::cannot_update(&s.id, s.status.as_str()));
             }
             _ => return Err(no_stack_bracketed(&stack_name)),
         };
@@ -162,14 +169,15 @@ impl Core {
         let tags = r.tags().unwrap_or_else(|| stack.tags.clone());
         let nothing =
             changes.is_empty() && p.processed == old && changed.is_empty() && tags == stack.tags;
+        let (status, execution) = worked_out(nothing);
         let cs = ChangeSet {
             name: cs_name,
             stack_id: stack.id.clone(),
             stack_name: stack.name.clone(),
             created_ms: self.now_ms(),
-            status: if nothing { "FAILED" } else { "CREATE_COMPLETE" }.into(),
+            status,
             reason: nothing.then(|| NO_CHANGES.to_owned()),
-            execution: if nothing { "UNAVAILABLE" } else { "AVAILABLE" }.into(),
+            execution,
             kind: kind.clone(),
             body: p.body,
             processed: p.processed.to_string(),
@@ -182,11 +190,12 @@ impl Core {
         };
         let id = cs.id.clone();
         if kind == "CREATE" && self.stacks.get(&stack.id).is_none() {
-            let (sid, sname) = (stack.id.clone(), stack.name.clone());
+            // A stack made here is `REVIEW_IN_PROGRESS` until the change set is executed.
+            let (sid, sname, status) = (stack.id.clone(), stack.name.clone(), stack.status);
             self.stacks.insert(stack.id.clone(), stack);
             self.push_event(
                 &sid,
-                Draft::stack(&sname, &sid, "REVIEW_IN_PROGRESS", Some("User Initiated")),
+                Draft::stack(&sname, &sid, status, Some("User Initiated")),
             );
         }
         let stack_id = cs.stack_id.clone();
@@ -211,8 +220,8 @@ impl Core {
             );
         }
         o.insert("CreationTime".into(), secs(c.created_ms));
-        o.insert("ExecutionStatus".into(), c.execution.clone().into());
-        o.insert("Status".into(), c.status.clone().into());
+        o.insert("ExecutionStatus".into(), c.execution.as_str().into());
+        o.insert("Status".into(), c.status.as_str().into());
         if let Some(rsn) = &c.reason {
             o.insert("StatusReason".into(), rsn.clone().into());
         }
@@ -274,7 +283,7 @@ impl Core {
 
     pub(crate) fn delete_change_set(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
         let c = self.change_set(r, r.s("ChangeSetName"))?.clone();
-        if c.execution == "EXECUTE_IN_PROGRESS" {
+        if c.execution == ExecutionStatus::ExecuteInProgress {
             // (memory)
             return Err(ApiError::modeled(
                 "InvalidChangeSetStatusException",
@@ -290,7 +299,7 @@ impl Core {
 
     pub(crate) fn execute_change_set(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
         let c = self.change_set(r, r.s("ChangeSetName"))?.clone();
-        if c.execution != "AVAILABLE" {
+        if c.execution != ExecutionStatus::Available {
             // Recorded 2026-11-12.
             return Err(ApiError::modeled(
                 "InvalidChangeSetStatusException",
@@ -303,7 +312,7 @@ impl Core {
         let Some(stack) = self.stacks.get(&c.stack_id).cloned() else {
             return Err(no_change_set(&c.name));
         };
-        let creating = stack.status == "REVIEW_IN_PROGRESS";
+        let creating = stack.status == Status::ReviewInProgress;
         let disable = r.flag("DisableRollback") == Some(true)
             || c.on_failure.as_deref() == Some("DO_NOTHING");
         let on_failure = match (disable, c.on_failure.as_deref()) {
@@ -313,39 +322,33 @@ impl Core {
         };
         let op = aws_seal::random::uuid_v4()?;
         let now = self.now_ms();
-        let status = if creating {
-            "CREATE_IN_PROGRESS"
+        let (status, op_type) = if creating {
+            (Status::CreateInProgress, "CREATE_STACK")
         } else {
-            "UPDATE_IN_PROGRESS"
+            (Status::UpdateInProgress, "UPDATE_STACK")
         };
         let tags_changed = c.tags != stack.tags;
         if let Some(s) = self.stacks.get_mut(&stack.id) {
             take_change_set(s, &c, creating, now);
-            s.status = status.into();
+            s.status = status;
             s.disable_rollback = disable;
-            s.last_op = Some((
-                op,
-                if creating {
-                    "CREATE_STACK"
-                } else {
-                    "UPDATE_STACK"
-                }
-                .into(),
-            ));
+            s.last_op = Some((op, op_type.to_owned()));
         }
         for (_, other) in self
             .change_sets
             .iter()
-            .filter(|(_, x)| x.stack_id == stack.id && x.id != c.id && x.execution == "AVAILABLE")
+            .filter(|(_, x)| {
+                x.stack_id == stack.id && x.id != c.id && x.execution == ExecutionStatus::Available
+            })
             .map(|(k, x)| (k.to_owned(), x.id.clone()))
             .collect::<Vec<_>>()
         {
             if let Some(x) = self.change_sets.get_mut(&other) {
-                x.execution = "OBSOLETE".into();
+                x.execution = ExecutionStatus::Obsolete;
             }
         }
         if let Some(x) = self.change_sets.get_mut(&c.id) {
-            x.execution = "EXECUTE_IN_PROGRESS".into();
+            x.execution = ExecutionStatus::ExecuteInProgress;
         }
         self.push_event(
             &stack.id,
@@ -390,6 +393,16 @@ fn take_change_set(s: &mut Stack, c: &ChangeSet, creating: bool, now: i64) {
     s.notification_arns.clone_from(&c.notification_arns);
     s.role_arn.clone_from(&c.role_arn);
     s.change_set_id = Some(c.id.clone());
+}
+
+/// A change set's status and execution status once its changes are worked out: one that changes `nothing` fails and cannot
+/// be executed.
+fn worked_out(nothing: bool) -> (ChangeSetStatus, ExecutionStatus) {
+    if nothing {
+        (ChangeSetStatus::Failed, ExecutionStatus::Unavailable)
+    } else {
+        (ChangeSetStatus::CreateComplete, ExecutionStatus::Available)
+    }
 }
 
 /// What a change set takes from the request as it stands.

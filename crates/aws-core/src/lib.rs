@@ -6,3 +6,4 @@ pub mod base64;
 pub mod hex;
 pub mod time;
 pub mod uri;
+pub mod wire_name;

@@ -6,17 +6,24 @@
 
 mod authz;
 mod changes;
+mod cluster_status;
 mod clusters;
 mod core;
 mod defcheck;
+mod deployment_status;
+mod health_status;
 mod model;
 mod reconcile;
 mod req;
+mod rollout_state;
 mod run;
+mod service_status;
 mod services;
 mod storage;
 mod svcmodel;
 mod tags;
+mod task_def_status;
+mod task_status;
 mod taskdefs;
 mod taskmodel;
 mod tasks;

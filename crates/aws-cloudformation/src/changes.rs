@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use crate::engine::Working;
 use crate::j::J;
 use crate::model::{Res, Stack};
+use crate::status::Status;
 use crate::tmpl::deps::{Name, names};
 use crate::tmpl::eval::Fault;
 
@@ -26,7 +27,7 @@ pub(crate) fn compute(
         let live = w.live.contains(id);
         let before = old
             .get(id)
-            .filter(|r| r.physical.is_some() && !r.status.starts_with("DELETE_COMPLETE"));
+            .filter(|r| r.physical.is_some() && r.status != Status::DeleteComplete);
         match (live, before) {
             (true, None) => out.push(json!({"Type": "Resource", "ResourceChange": {
                 "Action": "Add", "LogicalResourceId": id, "ResourceType": w.type_of(id), "Scope": [], "Details": []}})),
