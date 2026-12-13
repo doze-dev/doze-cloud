@@ -322,7 +322,9 @@ impl Core {
         self.find(r, &f)?;
         let arn = self.arn(r, &f.name, None);
         let stored = Value::Object(r.members().clone()).to_string();
-        self.find_mut(r, &f)?.extras.insert(key.to_owned(), stored);
+        self.find_mut(r, &f)?
+            .stored_settings
+            .insert(key.to_owned(), stored);
         Ok(if key == "RecursiveLoop" {
             json!({"RecursiveLoop": r.text("RecursiveLoop")}).into()
         } else {
@@ -336,7 +338,7 @@ impl Core {
         let f = r.function()?;
         let function = self.find(r, &f)?;
         let stored: Value = function
-            .extras
+            .stored_settings
             .get("RuntimeManagementConfig")
             .and_then(|s| serde_json::from_str(s).ok())
             .unwrap_or(Value::Null);
@@ -352,7 +354,7 @@ impl Core {
         let f = r.function()?;
         let function = self.find(r, &f)?;
         let stored: Value = function
-            .extras
+            .stored_settings
             .get("RecursiveLoop")
             .and_then(|s| serde_json::from_str(s).ok())
             .unwrap_or(Value::Null);

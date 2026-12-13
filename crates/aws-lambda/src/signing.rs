@@ -83,7 +83,7 @@ impl Core {
         let arn = r.text("CodeSigningConfigArn");
         self.signing_of(arn)?;
         if self.functions.iter().any(|(_, f)| {
-            f.extras
+            f.stored_settings
                 .get("CodeSigningConfigArn")
                 .is_some_and(|a| a == arn)
         }) {
@@ -120,7 +120,7 @@ impl Core {
         let arn = r.text("CodeSigningConfigArn");
         self.signing_of(arn)?;
         self.find_mut(r, &f)?
-            .extras
+            .stored_settings
             .insert("CodeSigningConfigArn".into(), arn.to_owned());
         Ok(json!({"CodeSigningConfigArn": arn, "FunctionName": f.name}).into())
     }
@@ -128,14 +128,16 @@ impl Core {
     pub(crate) fn get_function_signing(&self, r: &Req) -> Result<Out, ApiError> {
         let f = r.function()?;
         let function = self.find(r, &f)?;
-        Ok(json!({"CodeSigningConfigArn": function.extras.get("CodeSigningConfigArn").cloned().unwrap_or_default(),
+        Ok(json!({"CodeSigningConfigArn": function.stored_settings.get("CodeSigningConfigArn").cloned().unwrap_or_default(),
             "FunctionName": f.name})
         .into())
     }
 
     pub(crate) fn delete_function_signing(&mut self, r: &Req) -> Result<Out, ApiError> {
         let f = r.function()?;
-        self.find_mut(r, &f)?.extras.remove("CodeSigningConfigArn");
+        self.find_mut(r, &f)?
+            .stored_settings
+            .remove("CodeSigningConfigArn");
         Ok(Out {
             json: json!({}),
             status: Some(204),
@@ -150,7 +152,7 @@ impl Core {
             .functions
             .iter()
             .filter(|(_, f)| {
-                f.extras
+                f.stored_settings
                     .get("CodeSigningConfigArn")
                     .is_some_and(|a| a == arn)
             })
