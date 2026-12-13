@@ -89,8 +89,8 @@ pub struct Config {
     /// What every durable execution wait and step retry delay is multiplied by (`None` is 1, AWS; `0.01` makes an hour 36 seconds).
     /// Not AWS behaviour: for local runs that should not wait in real time.
     pub durable_wait_scale: Option<f64>,
-    /// Where container-image functions find their engine, and the labels their containers carry.
-    pub containers: aws_containers::Settings,
+    /// The engine container-image functions run on: the server's one, shared with ECS (one run label, one marker, one sweep).
+    pub containers: Arc<aws_containers::Containers>,
 }
 
 /// The streams and queues that tell a poller they have something, which Lambda is handed because the bus does not carry them.
@@ -174,7 +174,7 @@ impl Lambda {
                 Arc::clone(&ctx.clock),
                 config.runtime.clone(),
                 ctx.dir.clone(),
-                config.containers.clone(),
+                Arc::clone(&config.containers),
             ),
             logger: rt::logger::Logger::default(),
             queued: async_invoke::Queue::default(),
@@ -213,9 +213,6 @@ impl Lambda {
 
     /// Starts the pollers of the mappings that were enabled when the process last stopped.
     pub async fn resume(&self) {
-        // Containers a server that did not stop cleanly left: removed, if there were any (a file says so; no engine is contacted
-        // otherwise).
-        self.inner.rt.sweep_leftovers(&self.inner.tasks);
         poll::resume(&self.inner).await;
         self.inner.resume_durable().await;
     }

@@ -9,9 +9,9 @@
 
 use std::sync::Arc;
 
-use aws_containers::Settings;
 #[cfg(unix)]
 use aws_containers::fake::FakeEngine;
+use aws_containers::{Containers, Settings};
 use aws_testkit::{Harness, TempDir};
 use aws_wire::service::Service;
 use doze_runtime::{Ctx, ManualClock, Tasks};
@@ -53,8 +53,10 @@ pub(crate) struct World {
 }
 
 #[cfg(unix)]
-fn engine_settings(fake: &FakeEngine) -> Settings {
+/// The server's marker sits beside ECS's directory, in the data directory, as doze-aws's wiring puts it.
+fn engine_settings(fake: &FakeEngine, dir: &std::path::Path) -> Settings {
     Settings {
+        marker: Some(dir.join("containers-used")),
         socket: fake.socket().display().to_string(),
         instance: "test".into(),
         scope: "0123456789abcdef".into(),
@@ -66,13 +68,10 @@ impl World {
     pub(crate) fn new() -> Self {
         let dir = TempDir::new("ecs");
         let clock = Arc::new(ManualClock::at(START));
-        let ecs = Ecs::new(
-            ctx(&dir.path().join("ecs"), clock.clone()),
-            Settings::default(),
-        );
+        let ecs = Ecs::new(ctx(&dir.path().join("ecs"), clock.clone()), Arc::default());
         let h = Harness::new(Ecs::new(
             ctx(&dir.path().join("unused"), clock.clone()),
-            Settings::default(),
+            Arc::default(),
         ));
         Self {
             ecs,
@@ -98,15 +97,15 @@ impl World {
         let clock = Arc::new(ManualClock::at(START));
         let ecs = Ecs::new(
             ctx(&dir.path().join("ecs"), clock.clone()),
-            Settings {
+            Arc::new(Containers::new(Settings {
                 advertised: advertised.to_owned(),
-                ..engine_settings(&fake)
-            },
+                ..engine_settings(&fake, dir.path())
+            })),
         );
         ecs.set_endpoint("http://127.0.0.1:4566");
         let h = Harness::new(Ecs::new(
             ctx(&dir.path().join("unused"), clock.clone()),
-            Settings::default(),
+            Arc::default(),
         ));
         Self {
             ecs,
@@ -128,12 +127,12 @@ impl World {
         let settings = self
             .fake
             .as_ref()
-            .map_or_else(Settings::default, engine_settings);
+            .map_or_else(Settings::default, |f| engine_settings(f, self.dir.path()));
         #[cfg(not(unix))]
         let settings = Settings::default();
         Ecs::new(
             ctx(&self.dir.path().join("ecs"), self.clock.clone()),
-            settings,
+            Arc::new(Containers::new(settings)),
         )
     }
 

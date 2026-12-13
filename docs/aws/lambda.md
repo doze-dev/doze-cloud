@@ -112,7 +112,9 @@ Code tab names the engine a function runs on.
   reaches (next section).
 
 Every container carries the label `dev.doze.owner`, and doze-aws removes only its own: those an earlier run left behind are
-removed at the next start. Images are never removed.
+removed at the next start, on every engine the server started containers on (one list for the server, shared with ECS's tasks,
+kept in `containers-used` in the data directory). A server that never started a container contacts no engine. Images are never
+removed.
 
 ## Calling the other services
 

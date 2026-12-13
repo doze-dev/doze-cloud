@@ -16,6 +16,9 @@ pub(crate) struct Resumable {
     pub(crate) states: Option<Arc<aws_sfn::Sfn>>,
     pub(crate) logs: Option<Arc<aws_logs::Logs>>,
     pub(crate) ecs: Option<Arc<aws_ecs::Ecs>>,
+    /// The one container engine handle: what earlier runs left on the engines it noted is removed after the services resume
+    /// (ECS first stops the tasks those containers were).
+    pub(crate) engine: Arc<aws_containers::Containers>,
 }
 
 impl Resumable {
@@ -40,6 +43,7 @@ impl Resumable {
                 states,
                 logs,
                 ecs,
+                engine,
             } = self;
             tokio::join!(
                 async {
@@ -84,13 +88,14 @@ impl Resumable {
                         s.resume().await;
                     }
                 },
-                // Tasks an earlier run left are stopped and their containers removed.
+                // Tasks an earlier run left are stopped, and idle clusters' networks removed; their containers go in the sweep below.
                 async {
                     if let Some(s) = ecs {
                         s.resume().await;
                     }
                 },
             );
+            engine.sweep_leftovers().await;
         });
     }
 }

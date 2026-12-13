@@ -35,9 +35,6 @@ use crate::Inner;
 use crate::core::Launch;
 use crate::taskmodel::Change;
 
-/// Written once a task has used the engine: a later start looks for containers an earlier run left only when it is there.
-pub(crate) const MARKER: &str = "containers-used";
-
 /// What runs tasks.
 #[derive(Debug)]
 pub(crate) struct Runner {
@@ -56,14 +53,14 @@ pub(crate) struct Runner {
 
 impl Runner {
     pub(crate) fn new(
-        containers: Containers,
+        containers: Arc<Containers>,
         peers: Option<Arc<Peers>>,
         tasks: Tasks,
         dir: PathBuf,
         clock: Arc<dyn Clock>,
     ) -> Self {
         Self {
-            containers: Arc::new(containers),
+            containers,
             images: OnceLock::new(),
             peers,
             endpoint: OnceLock::new(),
@@ -140,30 +137,6 @@ pub(crate) async fn tell(inner: &Weak<Inner>, region: &str, key: &str, change: C
     }
 }
 
-/// Removes the containers an earlier run of this server left (their tasks were stopped by `resume`), when [`MARKER`] says it ran
-/// any.
-pub(crate) async fn sweep(r: &Runner) {
-    let file = r.dir.join(MARKER);
-    let Ok(socket) = std::fs::read_to_string(&file) else {
-        return;
-    };
-    let engine = match aws_containers::connect_at(std::path::Path::new(socket.trim())).await {
-        Ok(e) => e,
-        Err(e) => {
-            tracing::debug!(
-                "ecs: leftovers not looked for, {} did not answer: {e}",
-                socket.trim()
-            );
-            return;
-        }
-    };
-    match r.containers.sweep(engine.as_ref()).await {
-        Ok(0) => {}
-        Ok(n) => tracing::info!("ecs: removed {n} task containers left by an earlier run"),
-        Err(e) => tracing::warn!("ecs: leftovers could not be listed: {e}"),
-    }
-}
-
 /// Puts an `ECS Task State Change` event on the account's default bus; a bus that is not served is skipped.
 pub(crate) async fn event(
     peers: Option<Arc<Peers>>,
@@ -194,11 +167,12 @@ pub(crate) async fn event(
     }
 }
 
-/// Removes a deleted cluster's network, when a task has ever used an engine here (else there is none to remove).
+/// Removes a deleted cluster's network, when the server noted it started containers (else there is none to remove: one is made
+/// only by a task about to start, and a start removes those of clusters with nothing running).
 pub(crate) async fn drop_network(r: &Runner, cluster: &str) {
     let engine = match r.containers.known() {
         Some(e) => e,
-        None if r.dir.join(MARKER).exists() => match r.containers.engine().await {
+        None if r.containers.ever_started() => match r.containers.engine().await {
             Ok(e) => e,
             Err(_) => return,
         },

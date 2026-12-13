@@ -9,21 +9,17 @@
 //!   address the container reaches this machine by. On doze's engine `AWS_ENDPOINT_URL` is the instance's own `.doze` address
 //!   when the name has one; on any engine it is at the advertised port when that is on loopback (aws-containers' `handed.rs`
 //!   says why). Labels say whose it is (`aws-containers`).
-//! - **Leftovers.** The first container a data directory's server starts writes [`MARKER`] (the engine's socket); a later start
-//!   finds it and removes that server's containers of earlier runs. No marker, no engine contacted.
+//! - **Leftovers.** Before a container is made, the engine is noted in the server's one marker (`aws_containers::Containers::starting`);
+//!   a later start removes what earlier runs left there, once for the server (`Containers::sweep_leftovers`).
 
 use std::path::Path;
 use std::sync::Arc;
 
 use aws_containers::{Containers, Create, Engine, Images, Ready, Unready};
-use doze_runtime::Tasks;
 use serde_json::{Map, Value};
 
 use super::Refused;
 use super::spec::{ImageRun, Spec};
-
-/// The file that says this data directory's server has started containers, and on which engine.
-pub(crate) const MARKER: &str = "containers-used";
 
 const CANNOT: &str = "This container-image function cannot run:";
 
@@ -104,12 +100,12 @@ pub(crate) async fn prepare(rt: &super::Runtime, run: &ImageRun) -> Result<Prepa
         Err(e) => {
             if e.1 {
                 // The engine did not answer: it is looked for again next time.
-                containers.forget().await;
+                containers.lost(&engine).await;
             }
             return Err(Refused::Unrunnable(e.0));
         }
     };
-    mark(dir, &about.socket);
+    containers.starting(about);
     let gateway = containers.gateway_for(about).await;
     Ok(Prepared {
         engine,
@@ -276,52 +272,6 @@ pub(crate) fn environment(spec: &Spec, api: &str, endpoint: &str) -> Vec<String>
         .collect();
     out.extend(spec.vars.iter().map(|(k, v)| format!("{k}={v}")));
     out
-}
-
-/// Notes that this server starts containers, on the engine at `socket` (once).
-fn mark(dir: &Path, socket: &Path) {
-    let file = dir.join(MARKER);
-    if file.exists() {
-        return;
-    }
-    if let Err(e) = std::fs::create_dir_all(dir)
-        .and_then(|()| std::fs::write(&file, socket.to_string_lossy().as_bytes()))
-    {
-        tracing::warn!(
-            "{}: {e} (containers left by a crash will not be removed at the next start)",
-            file.display()
-        );
-    }
-}
-
-/// Removes, on a task, the containers earlier runs of this server left, when [`MARKER`] says it started any.
-pub(crate) fn sweep_leftovers(dir: &Path, containers: &Arc<Containers>, tasks: &Tasks) {
-    let file = dir.join(MARKER);
-    let Ok(socket) = std::fs::read_to_string(&file) else {
-        return;
-    };
-    let containers = Arc::clone(containers);
-    tasks.spawn(async move {
-        let engine = match aws_containers::connect_at(Path::new(socket.trim())).await {
-            Ok(e) => e,
-            Err(e) => {
-                tracing::debug!(
-                    "containers: leftovers not looked for, {} did not answer: {e}",
-                    socket.trim()
-                );
-                return;
-            }
-        };
-        match containers.sweep(engine.as_ref()).await {
-            Ok(n) => {
-                if n > 0 {
-                    tracing::info!("containers: removed {n} left by an earlier run");
-                }
-                drop(std::fs::remove_file(&file));
-            }
-            Err(e) => tracing::warn!("containers: leftovers could not be listed: {e}"),
-        }
-    });
 }
 
 impl crate::Lambda {

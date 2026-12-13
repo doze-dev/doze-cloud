@@ -17,7 +17,7 @@ use crate::services::{Off, Svc};
 
 mod engine;
 
-use self::engine::{containerised, containers_settings};
+use self::engine::{containerised, engine};
 
 /// Every API on the gateway by its catalogue entry: the service itself, never the stand-in of one left out of `--services`
 /// (the console counts what the build can do).
@@ -87,7 +87,9 @@ pub(crate) fn gateway(
     let secrets = Arc::new(aws_secrets::Secrets::new(ctx("secretsmanager")));
     let scheduler = Arc::new(aws_scheduler::Scheduler::new(ctx("scheduler")));
     let states = Arc::new(aws_sfn::Sfn::with_config(ctx("states"), states_config()));
-    let (sqs, dynamodb, kinesis, lambda) = compute(&ctx, cfg);
+    // The one container engine handle: Lambda's image functions and ECS's tasks run on it, with one marker and one sweep.
+    let engine = engine(cfg);
+    let (sqs, dynamodb, kinesis, lambda) = compute(&ctx, cfg, &engine);
     let cloudformation = aws_cloudformation::Cloudformation::with_config(
         ctx("cloudformation"),
         cloudformation_config(cfg),
@@ -111,7 +113,7 @@ pub(crate) fn gateway(
         ("stepfunctions", states.clone()),
         ("cloudformation", Arc::new(cloudformation)),
     ];
-    let (containers, ecs) = containerised(&ctx, cfg, &lambda);
+    let (containers, ecs) = containerised(&ctx, &engine, &lambda);
     services.extend(containers);
     // The data engine sees every service, served or not: what one keeps on disk is the person's whatever `--services` says today.
     let mut kept = catalogued(&services);
@@ -136,6 +138,7 @@ pub(crate) fn gateway(
         states: on.keep("stepfunctions", &states),
         logs: on.keep("logs", &logs),
         ecs: on.keep("ecs", &ecs),
+        engine,
     };
     (gateway, resumable, data, on.apis.into_inner())
 }
@@ -310,6 +313,7 @@ fn observability(
 fn compute(
     ctx: &impl Fn(&str) -> Arc<Ctx>,
     cfg: &Config,
+    engine: &Arc<aws_containers::Containers>,
 ) -> (
     Arc<aws_sqs::Sqs>,
     Arc<aws_dynamodb::Dynamodb>,
@@ -327,7 +331,7 @@ fn compute(
     let kinesis = Arc::new(aws_kinesis::Kinesis::new(ctx("kinesis")));
     let lambda = Arc::new(aws_lambda::Lambda::with_config(
         ctx("lambda"),
-        lambda_config(cfg),
+        lambda_config(cfg, engine),
     ));
     lambda.connect(aws_lambda::Sources {
         sqs: Arc::clone(&sqs),
@@ -360,7 +364,7 @@ fn dynamodb_windows(cfg: &Config) -> aws_dynamodb::Windows {
 
 /// How Lambda runs functions: the idle time and quiet switch, and the interpreters from `DOZE_LAMBDA_PYTHON`, `_NODE`, `_RUBY`,
 /// `_JAVA` and `_DOTNET` (the one on `PATH` otherwise).
-fn lambda_config(cfg: &Config) -> aws_lambda::Config {
+fn lambda_config(cfg: &Config, engine: &Arc<aws_containers::Containers>) -> aws_lambda::Config {
     let env = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
     aws_lambda::Config {
         runtime: aws_lambda::RuntimeConfig {
@@ -375,7 +379,7 @@ fn lambda_config(cfg: &Config) -> aws_lambda::Config {
             },
         },
         quiet: cfg.switch("lambda-quiet"),
-        containers: containers_settings(cfg),
+        containers: Arc::clone(engine),
         // Not AWS behaviour: every durable execution wait and step retry delay multiplied by it (as `DOZE_SFN_WAIT_SCALE` is for
         // Step Functions).
         durable_wait_scale: env("DOZE_LAMBDA_DURABLE_WAIT_SCALE")

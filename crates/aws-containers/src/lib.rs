@@ -23,6 +23,7 @@ mod handed;
 #[cfg(unix)]
 mod http;
 mod lazy;
+mod marker;
 mod ready;
 pub mod reference;
 
@@ -44,5 +45,7 @@ pub use ready::{Ready, Unready, engine_platform, ready};
 
 #[cfg(all(test, unix, feature = "fake"))]
 mod tests;
+#[cfg(all(test, unix, feature = "fake"))]
+mod tests_marker;
 #[cfg(all(test, unix, feature = "fake"))]
 mod tests_ready;

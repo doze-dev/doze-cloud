@@ -2,7 +2,7 @@
 //! the whole path runs here (the image, the container's settings, the Runtime API reached through the engine's name for this
 //! machine, the logs, a warm container reused, a timeout, shutdown) with no real engine. A real engine is the end-to-end run's.
 
-use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use aws_containers::fake::{FakeEngine, FakeImage, FakeRegistry};
 use serde_json::{Value, json};
@@ -65,12 +65,12 @@ impl Engine {
 fn world_on(socket: &str) -> World {
     World::with_config(Config {
         quiet: true,
-        containers: aws_containers::Settings {
+        containers: Arc::new(aws_containers::Containers::new(aws_containers::Settings {
             socket: socket.to_owned(),
             instance: "local".into(),
             scope: "test".into(),
             ..aws_containers::Settings::default()
-        },
+        })),
         ..Config::default()
     })
 }
@@ -275,41 +275,6 @@ async fn what_cannot_run_says_why() {
 }
 
 #[tokio::test]
-async fn containers_an_earlier_run_left_are_removed_at_start() {
-    let e = Engine::start();
-    e.fake.add_image("local/fn:1", e.image());
-    let w = e.world();
-    let mut earlier = BTreeMap::from([
-        ("dev.doze.owner".to_owned(), "aws/local".to_owned()),
-        ("dev.doze.aws.scope".to_owned(), "test".to_owned()),
-        ("dev.doze.aws.run".to_owned(), "1-1".to_owned()),
-    ]);
-    let left = e.fake.add_stopped(&earlier);
-    earlier.insert(
-        "dev.doze.aws.scope".to_owned(),
-        "another-data-dir".to_owned(),
-    );
-    let not_ours = e.fake.add_stopped(&earlier);
-    // No marker: nothing is contacted.
-    w.lambda.resume().await;
-    assert!(e.fake.requests().is_empty(), "{:?}", e.fake.requests());
-    let dir = w.dir().join("lambda");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(
-        dir.join(crate::rt::image::MARKER),
-        e.fake.socket().display().to_string(),
-    )
-    .unwrap();
-    w.lambda.resume().await;
-    w.eventually("the leftover is removed", || async {
-        !e.fake.containers().contains_key(&left)
-    })
-    .await;
-    assert!(e.fake.containers().contains_key(&not_ours));
-    w.stop().await;
-}
-
-#[tokio::test]
 async fn inside_doze_the_handed_engine_runs_it_under_dozes_owner() {
     if !have("curl") || !have("sh") {
         return;
@@ -318,7 +283,7 @@ async fn inside_doze_the_handed_engine_runs_it_under_dozes_owner() {
     e.fake.add_image("local/fn:1", e.image());
     let w = World::with_config(Config {
         quiet: true,
-        containers: aws_containers::Settings {
+        containers: Arc::new(aws_containers::Containers::new(aws_containers::Settings {
             instance: "aws".into(),
             scope: "test".into(),
             handed: Some(aws_containers::Handed {
@@ -328,7 +293,7 @@ async fn inside_doze_the_handed_engine_runs_it_under_dozes_owner() {
             }),
             advertised: "http://aws.shop.doze:4566".into(),
             ..aws_containers::Settings::default()
-        },
+        })),
         ..Config::default()
     });
     create(&w, "img", "local/fn:1", json!({})).await;
@@ -351,13 +316,13 @@ async fn a_container_reaches_an_advertised_loopback_address_at_its_port_not_the_
     e.fake.add_image("local/fn:1", e.image());
     let w = World::with_config(Config {
         quiet: true,
-        containers: aws_containers::Settings {
+        containers: Arc::new(aws_containers::Containers::new(aws_containers::Settings {
             socket: e.fake.socket().display().to_string(),
             instance: "local".into(),
             scope: "test".into(),
             advertised: "http://127.0.0.1:4599".into(),
             ..aws_containers::Settings::default()
-        },
+        })),
         ..Config::default()
     });
     w.lambda

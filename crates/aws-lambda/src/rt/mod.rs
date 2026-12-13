@@ -141,13 +141,13 @@ impl Runtime {
         clock: Arc<dyn Clock>,
         config: RuntimeConfig,
         dir: PathBuf,
-        containers: aws_containers::Settings,
+        containers: Arc<aws_containers::Containers>,
     ) -> Self {
         Self {
             tasks,
             clock,
             pool: Pool::new(config.max_processes),
-            containers: Arc::new(aws_containers::Containers::new(containers)),
+            containers,
             images: std::sync::OnceLock::new(),
             config,
             dir,
@@ -317,12 +317,6 @@ impl Runtime {
             .map(|(_, n)| *n)
             .sum();
         (m.get(function).copied().unwrap_or(0), total)
-    }
-
-    /// Removes, beside the server, the containers a server on this data directory left when it did not stop cleanly. Only when
-    /// it ever started one (`image::MARKER`): otherwise no engine is contacted.
-    pub(crate) fn sweep_leftovers(&self, tasks: &Tasks) {
-        image::sweep_leftovers(&self.dir, &self.containers, tasks);
     }
 
     /// The invocation finished: the count of reserved concurrency goes down.

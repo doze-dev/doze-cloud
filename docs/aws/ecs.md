@@ -113,7 +113,9 @@ aws ecs describe-services --cluster orders --services api
   cluster reaches `http://api:8080`. This stands in for Service Connect and Cloud Map names within a cluster.
 - **After a restart** of doze-cloud the tasks the earlier run left are stopped (`TerminationNotice`) and each service starts
   its tasks again. This happens in a region before any request reaches it, so a task started after the restart is never
-  taken for one of the earlier run's.
+  taken for one of the earlier run's. The containers the earlier run left are removed then, on every engine it used (one list
+  for the server, shared with Lambda's image functions), and the networks of clusters with nothing running; the next task makes
+  its cluster's network again.
 - Load balancers, service registries, Service Connect settings, the deployment circuit breaker, blue/green and external
   deployment controllers, placement and capacity provider strategies are kept as given and answered back; nothing acts on them.
 

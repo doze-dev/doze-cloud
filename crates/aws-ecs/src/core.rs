@@ -167,6 +167,7 @@ impl doze_runtime::Service for Core {
             Request::Resume(region) => {
                 let stopped = self.stop_all_at_start();
                 self.reconcile_all(&region);
+                self.forget_idle_networks();
                 Ok(Value::from(stopped))
             }
             Request::Reconcile(region, key) => {

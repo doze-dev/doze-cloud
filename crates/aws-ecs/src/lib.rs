@@ -27,7 +27,7 @@ mod tests;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use aws_containers::{Containers, Images, Settings};
+use aws_containers::{Containers, Images};
 use aws_model_ecs::Operation;
 use aws_model_ecs::meta::META;
 use aws_model_ecs::tables::TABLES;
@@ -64,14 +64,13 @@ pub(crate) struct Inner {
 }
 
 impl Ecs {
-    /// Registers ECS. `ctx` says where its files live and how it reads the time; `containers` where its tasks' engine is found
-    /// (its scope is kept apart from Lambda's, so neither's sweep takes the other's containers).
+    /// Registers ECS. `ctx` says where its files live and how it reads the time; `containers` is the server's one engine handle,
+    /// shared with Lambda's image functions (one run label, one marker, one sweep).
     #[must_use]
-    pub fn new(ctx: Arc<Ctx>, mut containers: Settings) -> Self {
-        containers.scope = format!("{}-ecs", containers.scope);
+    pub fn new(ctx: Arc<Ctx>, containers: Arc<Containers>) -> Self {
         let peers = core::peers_of(&ctx);
         let runner = Runner::new(
-            Containers::new(containers),
+            containers,
             peers,
             ctx.tasks.clone(),
             ctx.dir.clone(),
@@ -103,11 +102,12 @@ impl Ecs {
         drop(self.inner.runner.endpoint.set((endpoint.to_owned(), port)));
     }
 
-    /// After a start: the tasks an earlier run left running are stopped (their containers went with it) and the containers it
-    /// left are removed. Nothing is opened unless a task ever used an engine here. A region not resumed here is resumed by its
+    /// After a start: the tasks an earlier run left running are stopped (their containers went with it), and the networks of
+    /// clusters with nothing running are removed; the containers it left are removed by the server's one sweep, after this
+    /// (`Containers::sweep_leftovers`). Nothing is opened unless the server ever started a container. A region not resumed here is resumed by its
     /// first request; a region resumed once is not again.
     pub async fn resume(&self) {
-        if !self.inner.runner.dir.join(run::MARKER).exists() {
+        if !self.inner.runner.containers.ever_started() {
             return;
         }
         for region in self.regions() {
@@ -115,7 +115,6 @@ impl Ecs {
                 tracing::warn!("ecs: tasks of an earlier run in {region}: {}", e.message);
             }
         }
-        run::sweep(&self.inner.runner).await;
     }
 
     /// For `RunTask` and `StartTask` with no engine to run on: the answer, a failure saying what was tried and how to get one
