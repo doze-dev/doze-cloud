@@ -1763,7 +1763,6 @@ dependencies = [
  "aws-wire",
  "clap",
  "crc32fast",
- "doze-bolt",
  "doze-fs",
  "doze-module",
  "doze-module-proto",
@@ -1783,11 +1782,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
 ]
-
-[[package]]
-name = "doze-bolt"
-version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.15.0#154c64bd10168f031801281fb9722f935e7e9e32"
 
 [[package]]
 name = "doze-engine"

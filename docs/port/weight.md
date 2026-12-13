@@ -1080,3 +1080,17 @@ bundle is embedded compressed). Before is the `aws-ecs-svc` entry above.
 | after use, once idle | 12,160 KB | 12,672 KB |
 
 The descriptor is static data; nothing is built at start.
+
+## The Go-data take-over removed (2026-12-13, branch `cloud-cleanup`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws` on main (6461c33e) and on `cloud-cleanup`: the take-over of the Go module's data folder
+goes, and with it its bbolt reader (doze-bolt) and the client's general signed request, which only it used.
+
+| | before | after |
+|---|---|---|
+| file | 13,227,760 B | 13,194,384 B (-33,376 B, -0.3%) |
+| packages | 243 | 242 |
+| idle resident, median of 3 | 8,688 KB | 8,640 KB (samples 8,640, 8,640, 8,656) |
+| after use, once idle | 12,032 KB | 12,576 KB |
+
+The after-use figure moves from run to run by about this much; nothing that runs after use changed.
