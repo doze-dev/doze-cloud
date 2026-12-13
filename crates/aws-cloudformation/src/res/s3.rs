@@ -112,7 +112,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     if rc.ty != "AWS::S3::Bucket" {
         return Err(format!("{} is not a type doze-cloud makes", rc.ty));
     }
-    let name = text(p, "BucketName").unwrap_or_else(|| super::generated_name(rc, 63, true));
+    let name = text(p, "BucketName").map_or_else(|| super::generated_name(rc, 63, true), Ok)?;
     if rc
         .rest(SVC, "HeadBucket", json!({"Bucket": name}))
         .await

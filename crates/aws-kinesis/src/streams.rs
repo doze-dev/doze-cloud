@@ -58,7 +58,7 @@ impl Core {
                 .max()
                 .map_or(1, |n| n + 1),
             name: name.clone(),
-            stream_id: new_stream_id(),
+            stream_id: new_stream_id()?,
             created_ms: now,
             on_demand,
             shards: Vec::new(),

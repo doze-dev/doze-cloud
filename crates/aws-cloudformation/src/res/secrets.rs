@@ -67,8 +67,10 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
         put_policy(rc, &id, p).await?;
         return Ok(Made::new(id));
     }
-    let name = text(p, "Name")
-        .unwrap_or_else(|| format!("{}-{}", rc.logical, crate::model::suffix(12, false)));
+    let name = match text(p, "Name") {
+        Some(name) => name,
+        None => format!("{}-{}", rc.logical, crate::model::suffix(12, false)?),
+    };
     let mut body = json!({"Name": name});
     for k in ["Description", "KmsKeyId"] {
         if let Some(v) = text(p, k) {

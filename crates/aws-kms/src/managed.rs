@@ -6,7 +6,7 @@ use aws_wire::ApiError;
 use aws_wire::service::Call;
 
 use crate::core::Core;
-use crate::keys::{default_policy, no_randomness};
+use crate::keys::default_policy;
 use crate::model::{Alias, Key, State};
 use crate::spec::{Spec, Usage};
 
@@ -39,7 +39,7 @@ impl Core {
         if self.aliases.get(alias).is_some() {
             return Ok(());
         }
-        let id = aws_seal::uuid_v4().ok_or_else(no_randomness)?;
+        let id = aws_seal::random::uuid_v4()?;
         let now = self.now_ms();
         let key = Key {
             arn: crate::find::key_arn(call, &id),

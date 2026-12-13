@@ -52,7 +52,7 @@ pub(crate) fn dispatch(core: &mut Core, op: u32, r: &Req) -> Res {
         && !name.starts_with("Get")
         && let Ok(doc) = api_mut(core, r)
     {
-        stages::auto_deploy(doc, &r.now_iso());
+        stages::auto_deploy(doc, &r.now_iso())?;
     }
     res
 }

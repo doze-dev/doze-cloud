@@ -72,7 +72,7 @@ impl Core {
                     ..Removed::default()
                 })
             }
-            Versioning::Enabled => self.add_marker(bucket, key, new_version_id(), size),
+            Versioning::Enabled => self.add_marker(bucket, key, new_version_id()?, size),
             Versioning::Suspended => {
                 for v in existing.iter().filter(|v| v.version_id == "null") {
                     self.guard_removal(v, bypass)?;

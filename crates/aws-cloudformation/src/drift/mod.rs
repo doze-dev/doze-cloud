@@ -213,7 +213,7 @@ impl Core {
         let s = self.drift_target(r)?;
         let only = r.strings("LogicalResourceIds");
         // Recorded 2026-11-19: AWS starts the detection when a named resource does not exist; it has nothing to check for it.
-        let id = aws_seal::uuid_v4().unwrap_or_default();
+        let id = aws_seal::random::uuid_v4()?;
         let resources: Vec<(String, Res)> = s
             .resources
             .iter()

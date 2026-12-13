@@ -29,8 +29,8 @@ fn sequence_number(n: u64) -> String {
     format!("1{:019}", n.saturating_mul(1000))
 }
 
-fn id() -> String {
-    aws_seal::uuid_v4().unwrap_or_default()
+fn id() -> Result<String, aws_seal::random::NoRandomness> {
+    aws_seal::random::uuid_v4()
 }
 
 /// `2026-11-12T10:00:00.123Z`: the time of a notification, to the millisecond.
@@ -97,7 +97,7 @@ impl Core {
                 "Endpoint is disabled",
             ));
         }
-        Ok(json!({"MessageId": id()}))
+        Ok(json!({"MessageId": id()?}))
     }
 
     /// Checks, records and delivers one message to topic `key`.
@@ -136,7 +136,7 @@ impl Core {
         let topic = self.topics.get_mut(key).ok_or_else(crate::req::no_topic)?;
         message::check(topic, m)?;
         let mut accepted = Accepted {
-            message_id: id(),
+            message_id: id()?,
             sequence: None,
         };
         let mut dedup_id = None;
@@ -239,7 +239,7 @@ fn publish_to_phone(number: &str, m: &Message) -> Result<Value, ApiError> {
             format!("{number} is not valid to publish to"),
         ));
     }
-    Ok(json!({"MessageId": id()}))
+    Ok(json!({"MessageId": id()?}))
 }
 
 /// The refusals for the shape of a batch (the first three recorded 2026-11-09, the others from memory).

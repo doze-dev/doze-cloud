@@ -170,7 +170,7 @@ impl Core {
         let cap = plan
             .cap
             .unwrap_or(if own { MOST_ROWS } else { DEFAULT_ROWS });
-        let id = aws_seal::uuid_v4().unwrap_or_default();
+        let id = aws_seal::random::uuid_v4()?;
         let region = (plan.region.as_str(), plan.account.as_str());
         let run = Arc::new(QueryRun::new(
             id.clone(),

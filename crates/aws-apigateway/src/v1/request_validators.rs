@@ -48,7 +48,7 @@ const VALIDATOR_FIELDS: &[Field] = &[
 
 fn create_validator(core: &mut Core, r: &Req) -> Res {
     let doc = api_mut(core, r)?;
-    let id = new_id(6);
+    let id = new_id(6)?;
     let mut v = Map::new();
     v.insert("id".into(), json!(id));
     copy(&mut v, &r.body, &["name"]);

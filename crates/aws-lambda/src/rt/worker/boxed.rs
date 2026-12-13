@@ -38,7 +38,8 @@ impl Worker {
             .local_addr()
             .map_err(|e| LaunchError(e.to_string()))?
             .port();
-        let create = image::create(&spec, &p, port, containers);
+        let create =
+            image::create(&spec, &p, port, containers).map_err(|e| LaunchError(e.to_string()))?;
         let engine = Arc::clone(&p.engine);
         let id = engine
             .create(&create)

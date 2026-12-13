@@ -18,7 +18,7 @@ use aws_wire::service::{Call, Reply};
 
 use crate::core::{Core, validation};
 use crate::find::not_found_key;
-use crate::keys::{invalid_state, no_randomness, seconds};
+use crate::keys::{invalid_state, seconds};
 use crate::model::{Grant, Key, State};
 
 /// Every grant operation, in the order AWS lists them in a refusal (recorded 2026-11-15).
@@ -120,8 +120,8 @@ fn grant_of(v: &aws_schema::view::View<'_, Create>, now: i64) -> Result<Grant, A
         .ok_or_else(|| validation("A grant needs a grantee principal."))?;
     let constraints = v.get(Create::CONSTRAINTS);
     let grant = Grant {
-        id: aws_core::hex::encode(&aws_seal::random_bytes::<32>().ok_or_else(no_randomness)?),
-        token: aws_core::hex::encode(&aws_seal::random_bytes::<48>().ok_or_else(no_randomness)?),
+        id: aws_core::hex::encode(&aws_seal::random::bytes::<32>()?),
+        token: aws_core::hex::encode(&aws_seal::random::bytes::<48>()?),
         name: v.get(Create::NAME).map(str::to_owned),
         grantee: grantee.to_owned(),
         retiring: v

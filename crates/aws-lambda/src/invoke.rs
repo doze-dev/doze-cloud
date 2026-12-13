@@ -72,7 +72,7 @@ impl Inner {
         url: bool,
     ) -> Result<Box<Resolved>, ApiError> {
         let f = r.function()?;
-        let draw = aws_seal::random_below(1_000_000).map_or(0.0, |n| n as f64 / 1_000_000.0);
+        let draw = aws_seal::random::below(1_000_000)? as f64 / 1_000_000.0;
         let ask = Resolving {
             caller: call.caller.clone(),
             function: f.name.clone(),

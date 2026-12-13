@@ -9,14 +9,17 @@ use serde_json::json;
 use super::worker::Line;
 
 /// `2026/11/13/[$LATEST]5f0c…`: the day, the version and a fresh id, as Lambda names the stream of a new execution environment.
-pub(crate) fn stream_name(version: &str, now_ms: i64) -> String {
+pub(crate) fn stream_name(
+    version: &str,
+    now_ms: i64,
+) -> Result<String, aws_seal::random::NoRandomness> {
     let day = format_iso8601(now_ms.div_euclid(1000))
         .chars()
         .take(10)
         .collect::<String>()
         .replace('-', "/");
-    let id = aws_seal::uuid_v4().unwrap_or_default().replace('-', "");
-    format!("{day}/[{version}]{id}")
+    let id = aws_seal::random::uuid_v4()?.replace('-', "");
+    Ok(format!("{day}/[{version}]{id}"))
 }
 
 /// What one invocation reports.
@@ -139,7 +142,7 @@ mod tests {
 
     #[test]
     fn the_stream_is_named_for_the_day_and_the_version() {
-        let s = stream_name("$LATEST", 1_700_000_000_000);
+        let s = stream_name("$LATEST", 1_700_000_000_000).unwrap_or_default();
         assert!(s.starts_with("2023/11/14/[$LATEST]"), "{s}");
         assert_eq!(s.len(), "2023/11/14/[$LATEST]".len() + 32);
     }

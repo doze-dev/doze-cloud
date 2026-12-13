@@ -195,11 +195,11 @@ pub(crate) struct Finish {
 }
 
 /// The pseudo-random id AWS puts at the end of a generated name: upper-case letters and digits.
-pub(crate) fn suffix(n: usize, lower: bool) -> String {
-    let s = aws_seal::alphanumeric(n).unwrap_or_else(|| "X".repeat(n));
-    if lower {
+pub(crate) fn suffix(n: usize, lower: bool) -> Result<String, String> {
+    let s = aws_seal::random::alphanumeric(n).map_err(|e| e.to_string())?;
+    Ok(if lower {
         s.to_ascii_lowercase()
     } else {
         s.to_ascii_uppercase()
-    }
+    })
 }

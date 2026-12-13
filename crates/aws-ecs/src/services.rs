@@ -40,10 +40,9 @@ fn not_active() -> ApiError {
 }
 
 /// A deployment id: `ecs-svc/` and 19 digits.
-pub(crate) fn deployment_id() -> String {
-    let n =
-        aws_seal::random_bytes::<8>().map_or(0, u64::from_be_bytes) % 10_000_000_000_000_000_000;
-    format!("ecs-svc/{n:019}")
+pub(crate) fn deployment_id() -> Result<String, aws_seal::random::NoRandomness> {
+    let n = u64::from_be_bytes(aws_seal::random::bytes::<8>()?) % 10_000_000_000_000_000_000;
+    Ok(format!("ecs-svc/{n:019}"))
 }
 
 impl Core {
@@ -180,7 +179,7 @@ impl Core {
             ..Service::default()
         };
         s.deployments.push(Deployment {
-            id: deployment_id(),
+            id: deployment_id()?,
             status: "PRIMARY".into(),
             family: d.family.clone(),
             revision: d.revision,
@@ -242,7 +241,7 @@ impl Core {
             s.deployments.insert(
                 0,
                 Deployment {
-                    id: deployment_id(),
+                    id: deployment_id()?,
                     status: "PRIMARY".into(),
                     family,
                     revision,

@@ -157,7 +157,7 @@ impl Rc {
             (s, _) if s >= 500 => "ServiceInternalError",
             _ => "InvalidRequest",
         };
-        let request_id = aws_seal::uuid_v4().unwrap_or_default();
+        let request_id = aws_wire::RequestId::new().to_string();
         self.handler(
             &format!(
                 "{} (Service: {}, Status Code: {}, Request ID: {request_id})",

@@ -69,7 +69,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             None => {
                 let mut b = body(p, &[]);
                 if b.get("name").is_none() {
-                    b.put("name", super::generated_name(rc, 128, false).into());
+                    b.put("name", super::generated_name(rc, 128, false)?.into());
                 }
                 call(rc, "CreateApi", b).await?
             }

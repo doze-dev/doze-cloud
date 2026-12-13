@@ -162,8 +162,7 @@ impl Core {
         let body = &cx.body;
         let until = cx.now_ms + self.windows.create_ms;
         let mut t = source.clone();
-        t.id =
-            aws_seal::random_bytes::<16>().ok_or_else(|| ApiError::internal("no random bytes"))?;
+        t.id = aws_seal::random::bytes::<16>()?;
         target.clone_into(&mut t.name);
         t.created_ms = cx.now_ms;
         t.status = Status::Creating;

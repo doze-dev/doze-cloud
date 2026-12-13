@@ -52,15 +52,15 @@ fn draw(sets: &[Vec<char>], length: usize, each: bool) -> Option<String> {
     let mut out: Vec<char> = Vec::with_capacity(length);
     if each && length >= sets.len() {
         for set in sets {
-            out.push(*set.get(aws_seal::random_below(set.len())?)?);
+            out.push(*set.get(aws_seal::random::below(set.len()).ok()?)?);
         }
     }
     while out.len() < length {
-        out.push(*all.get(aws_seal::random_below(all.len())?)?);
+        out.push(*all.get(aws_seal::random::below(all.len()).ok()?)?);
     }
     // Shuffle, so the guaranteed characters are not always first.
     for i in (1..out.len()).rev() {
-        out.swap(i, aws_seal::random_below(i + 1)?);
+        out.swap(i, aws_seal::random::below(i + 1).ok()?);
     }
     Some(out.into_iter().collect())
 }

@@ -246,9 +246,7 @@ impl Core {
             )));
         }
         // (memory) AWS's certificate ids are upper-case letters and digits; 32 of them here.
-        let id = aws_seal::alphanumeric(32)
-            .ok_or_else(|| ApiError::internal("no randomness"))?
-            .to_ascii_uppercase();
+        let id = aws_seal::random::alphanumeric(32)?.to_ascii_uppercase();
         let c = UserCred {
             id: id.clone(),
             user,

@@ -118,6 +118,13 @@ impl ApiError {
     }
 }
 
+/// No randomness for an id or a key: the service failed, and nothing was made.
+impl From<aws_seal::random::NoRandomness> for ApiError {
+    fn from(e: aws_seal::random::NoRandomness) -> Self {
+        Self::internal(e.to_string())
+    }
+}
+
 /// The extra members of an awsJson error body, each a name and JSON text. Boxed in [`ApiError`] so the error stays small.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BodyFields(pub Vec<(String, String)>);

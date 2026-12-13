@@ -92,7 +92,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     if rc.ty != "AWS::Lambda::Function" {
         return create_non_function(rc, p).await;
     }
-    let name = text(p, "FunctionName").unwrap_or_else(|| super::generated_name(rc, 64, false));
+    let name = text(p, "FunctionName").map_or_else(|| super::generated_name(rc, 64, false), Ok)?;
     if rc
         .call(SVC, "GetFunction", json!({"FunctionName": name}))
         .await
@@ -329,7 +329,7 @@ const MAPPING: &[&str] = &[
 async fn create_non_function(rc: &Rc, p: &Value) -> Done {
     match rc.ty.as_str() {
         "AWS::Lambda::Permission" => {
-            let id = super::generated_name(rc, 100, false);
+            let id = super::generated_name(rc, 100, false)?;
             let mut body = pick(p, PERMISSION);
             body.put("StatementId", id.clone().into());
             call(rc, "AddPermission", body).await?;
@@ -388,7 +388,7 @@ async fn create_layer_or_config(rc: &Rc, p: &Value) -> Done {
     match rc.ty.as_str() {
         "AWS::Lambda::LayerVersion" => {
             let name =
-                text(p, "LayerName").unwrap_or_else(|| super::generated_name(rc, 140, false));
+                text(p, "LayerName").map_or_else(|| super::generated_name(rc, 140, false), Ok)?;
             let mut body = pick(
                 p,
                 &[
@@ -411,7 +411,7 @@ async fn create_layer_or_config(rc: &Rc, p: &Value) -> Done {
         "AWS::Lambda::LayerVersionPermission" => {
             let arn = text(p, "LayerVersionArn").unwrap_or_default();
             let (layer, version) = layer_parts(&arn);
-            let id = super::generated_name(rc, 100, false);
+            let id = super::generated_name(rc, 100, false)?;
             let mut body = pick(p, &["Action", "Principal", "OrganizationId"]);
             for (k, v) in [
                 ("LayerName", json!(layer)),
@@ -435,7 +435,7 @@ async fn create_layer_or_config(rc: &Rc, p: &Value) -> Done {
                 ],
             );
             call(rc, "PutFunctionEventInvokeConfig", body).await?;
-            Ok(Made::new(super::generated_name(rc, 128, false)))
+            Ok(Made::new(super::generated_name(rc, 128, false)?))
         }
         other => Err(format!("{other} is not a type doze-cloud makes")),
     }

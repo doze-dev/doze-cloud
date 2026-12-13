@@ -96,7 +96,14 @@ impl Core {
         let Some(token) = sub.token.as_deref() else {
             return;
         };
-        let message_id = aws_seal::uuid_v4().unwrap_or_default();
+        let message_id = match aws_seal::random::uuid_v4() {
+            Ok(id) => id,
+            Err(e) => {
+                // The subscription waits, as for a lost confirmation: the owner can ask for it again.
+                tracing::warn!(subscription = %sub.arn, "SNS did not send the confirmation: {e}");
+                return;
+            }
+        };
         let mut doc = serde_json::Map::new();
         doc.insert("Type".into(), json!("SubscriptionConfirmation"));
         doc.insert("MessageId".into(), json!(message_id));

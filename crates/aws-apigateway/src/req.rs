@@ -99,22 +99,8 @@ pub(crate) fn none() -> Res {
 }
 
 /// A random id of `n` characters from `[a-z0-9]`, as API Gateway's ids are.
-pub(crate) fn new_id(n: usize) -> String {
-    const ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789";
-    let mut bytes = vec![0u8; n];
-    // WHY: with no randomness from the system the zeros give a valid (if poor) id; uniqueness is checked by the caller where it matters.
-    if getrandom::fill(&mut bytes).is_err() {
-        bytes.fill(0);
-    }
-    bytes
-        .iter()
-        .map(|b| {
-            ALPHABET
-                .get(usize::from(*b) % ALPHABET.len())
-                .copied()
-                .map_or('a', char::from)
-        })
-        .collect()
+pub(crate) fn new_id(n: usize) -> Result<String, aws_seal::random::NoRandomness> {
+    aws_seal::random::text(b"abcdefghijklmnopqrstuvwxyz0123456789", n)
 }
 
 #[cfg(test)]
@@ -122,13 +108,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ids_are_lower_case_letters_and_digits() {
-        let id = new_id(10);
+    fn ids_are_lower_case_letters_and_digits() -> Result<(), aws_seal::random::NoRandomness> {
+        let id = new_id(10)?;
         assert_eq!(id.len(), 10);
         assert!(
             id.bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
         );
-        assert_ne!(id, new_id(10));
+        assert_ne!(id, new_id(10)?);
+        Ok(())
     }
 }

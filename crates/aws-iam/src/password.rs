@@ -116,9 +116,7 @@ impl Core {
         reset_required: bool,
     ) -> Result<(), ApiError> {
         self.check_policy(user, password)?;
-        let salt = aws_seal::random_bytes::<16>()
-            .ok_or_else(|| ApiError::internal("no randomness"))?
-            .to_vec();
+        let salt = aws_seal::random::bytes::<16>()?.to_vec();
         let hashed = hash(&salt, password);
         let now = self.now_ms();
         let mut previous = self.held.passwords.remove(user).map_or_else(Vec::new, |p| {

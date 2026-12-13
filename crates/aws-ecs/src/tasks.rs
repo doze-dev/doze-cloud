@@ -121,7 +121,7 @@ impl Core {
             .saturating_mul(per.max(1));
         let mut out = Vec::new();
         for _ in 0..count {
-            let t = self.new_task(r, &cluster, &d, &body, &launch_type);
+            let t = self.new_task(r, &cluster, &d, &body, &launch_type)?;
             out.push(Self::task_view(r.region(), &t, true));
             self.launch(r, t, &body);
         }
@@ -136,9 +136,9 @@ impl Core {
         d: &crate::model::TaskDef,
         body: &Map<String, Value>,
         launch_type: &str,
-    ) -> Task {
+    ) -> Result<Task, aws_seal::random::NoRandomness> {
         let overrides = r.v.get("overrides").cloned().unwrap_or_else(|| json!({}));
-        let mut t = self.task_from(r.account(), cluster, d, body, launch_type);
+        let mut t = self.task_from(r.account(), cluster, d, body, launch_type)?;
         for k in ["cpu", "memory"] {
             if let Some(v) = overrides.get(k).and_then(Value::as_str) {
                 let slot = if k == "cpu" {
@@ -160,7 +160,7 @@ impl Core {
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
         t.access_key.clone_from(&r.call.caller.access_key_id);
-        t
+        Ok(t)
     }
 
     /// A new task of definition `d`, as it is before anything a request adds.
@@ -171,17 +171,18 @@ impl Core {
         d: &crate::model::TaskDef,
         body: &Map<String, Value>,
         launch_type: &str,
-    ) -> Task {
+    ) -> Result<Task, aws_seal::random::NoRandomness> {
         let text = |k: &str| body.get(k).and_then(Value::as_str).map(str::to_owned);
         let containers = body
             .get("containerDefinitions")
             .and_then(Value::as_array)
-            .map(|a| a.iter().map(new_ctr).collect())
+            .map(|a| a.iter().map(new_ctr).collect::<Result<Vec<_>, _>>())
+            .transpose()?
             .unwrap_or_default();
-        Task {
+        Ok(Task {
             account: account.to_owned(),
             cluster: cluster.to_owned(),
-            id: new_id(),
+            id: new_id()?,
             family: d.family.clone(),
             revision: d.revision,
             group: format!("family:{}", d.family),
@@ -195,7 +196,7 @@ impl Core {
             cpu: text("cpu"),
             memory: text("memory"),
             ..Task::default()
-        }
+        })
     }
 
     /// Keeps a new task and hands it to the runner.
@@ -328,29 +329,27 @@ impl Core {
     }
 }
 
-fn new_ctr(c: &Value) -> Ctr {
+fn new_ctr(c: &Value) -> Result<Ctr, aws_seal::random::NoRandomness> {
     let text = |k: &str| {
         c.get(k)
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned()
     };
-    Ctr {
+    Ok(Ctr {
         name: text("name"),
         image: text("image"),
-        uid: aws_seal::uuid_v4().unwrap_or_default(),
+        uid: aws_seal::random::uuid_v4()?,
         last_status: "PENDING".into(),
         health: "UNKNOWN".into(),
         essential: crate::defcheck::essential(c),
         ..Ctr::default()
-    }
+    })
 }
 
 /// A task id: 32 hex digits.
-pub(crate) fn new_id() -> String {
-    aws_seal::random_bytes::<16>()
-        .map(|b| b.iter().map(|x| format!("{x:02x}")).collect())
-        .unwrap_or_default()
+pub(crate) fn new_id() -> Result<String, aws_seal::random::NoRandomness> {
+    aws_seal::random::hex(16)
 }
 
 /// The launch type a task runs as: the one asked for, which the definition must allow; else `FARGATE` when the definition requires

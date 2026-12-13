@@ -183,7 +183,8 @@ fn partition(distribution: Option<&str>, stream: &str) -> String {
     if distribution == Some("ByLogStream") {
         return stream.to_owned();
     }
-    aws_seal::alphanumeric(16).unwrap_or_else(|| stream.to_owned())
+    // WHY: a partition key only spreads records over shards: the stream's name is a fine one when there is no randomness.
+    aws_seal::random::alphanumeric(16).unwrap_or_else(|_| stream.to_owned())
 }
 
 fn gzip(bytes: &[u8]) -> Vec<u8> {

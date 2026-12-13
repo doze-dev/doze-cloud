@@ -96,8 +96,8 @@ impl Core {
                 domain,
                 created_ms: self.now_ms(),
                 status: SUCCESS.to_owned(),
-                token: format!("{}=", token(43)),
-                dkim_tokens: if domain { dkim_tokens() } else { Vec::new() },
+                token: format!("{}=", token(43)?),
+                dkim_tokens: if domain { dkim_tokens()? } else { Vec::new() },
                 dkim_enabled: domain,
                 dkim_origin: "AWS_SES".to_owned(),
                 mail_from_mx_failure: "USE_DEFAULT_VALUE".to_owned(),
@@ -148,7 +148,7 @@ impl Core {
 }
 
 /// Three DKIM tokens, as SES makes for Easy DKIM.
-pub(crate) fn dkim_tokens() -> Vec<String> {
+pub(crate) fn dkim_tokens() -> Result<Vec<String>, aws_seal::random::NoRandomness> {
     (0..3).map(|_| token(32)).collect()
 }
 

@@ -36,8 +36,10 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             "InvalidRequest",
         ));
     }
-    let name = text(p, "Name")
-        .unwrap_or_else(|| format!("CFN-{}-{}", rc.logical, crate::model::suffix(12, false)));
+    let name = match text(p, "Name") {
+        Some(name) => name,
+        None => format!("CFN-{}-{}", rc.logical, crate::model::suffix(12, false)?),
+    };
     if rc
         .call(SVC, "GetParameter", json!({"Name": name}))
         .await

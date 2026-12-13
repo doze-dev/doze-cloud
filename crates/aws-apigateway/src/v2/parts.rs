@@ -119,7 +119,7 @@ fn list(core: &Core, r: &Req, map: &str) -> Res {
 /// A new part with the request's members, `extra` defaults beneath them.
 fn create(core: &mut Core, r: &Req, p: &Part, id_len: usize, extra: Value) -> Res {
     let doc = api_mut(core, r)?;
-    let id = new_id(id_len);
+    let id = new_id(id_len)?;
     let mut v = extra.as_object().cloned().unwrap_or_default();
     v.extend(members(r, &[]));
     v.insert(p.id.into(), json!(id));
@@ -233,7 +233,7 @@ fn create_route(core: &mut Core, r: &Req) -> Res {
         .unwrap_or_default();
     route.extend(members(r, &[]));
     check_route(doc, &route)?;
-    let id = new_id(7);
+    let id = new_id(7)?;
     route.insert("routeId".into(), json!(id));
     let route = Value::Object(route);
     if let Some(m) = child(doc, "routes") {
@@ -413,7 +413,7 @@ fn responses(core: &mut Core, op: Operation, r: &Req) -> Option<Res> {
             .ok_or_else(|| bad("the API is damaged"))?;
         let rid = r.s(label);
         if name.starts_with("Create") {
-            let new = new_id(6);
+            let new = new_id(6)?;
             let mut v = members(r, &[]);
             v.insert(id.into(), json!(new));
             mine.insert(new, Value::Object(v.clone()));

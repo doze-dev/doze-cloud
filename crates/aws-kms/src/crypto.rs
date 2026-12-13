@@ -49,7 +49,7 @@ pub(crate) fn seal(
     plain: &[u8],
 ) -> Option<Vec<u8>> {
     let cipher = Aes256Gcm::new_from_slice(material).ok()?;
-    let nonce = aws_seal::random_bytes::<NONCE>()?;
+    let nonce = aws_seal::random::bytes::<NONCE>().ok()?;
     let body = cipher
         .encrypt(
             &Nonce::from(nonce),

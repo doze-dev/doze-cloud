@@ -56,7 +56,7 @@ fn table_body(name: &str, p: &Value) -> Value {
 
 pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     let p = &local_replica(rc, p);
-    let name = text(p, "TableName").unwrap_or_else(|| super::generated_name(rc, 255, false));
+    let name = text(p, "TableName").map_or_else(|| super::generated_name(rc, 255, false), Ok)?;
     if rc
         .call(SVC, "DescribeTable", json!({"TableName": name}))
         .await

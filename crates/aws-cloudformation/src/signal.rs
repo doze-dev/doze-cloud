@@ -99,13 +99,18 @@ pub(crate) fn handle_key(token: &str) -> String {
 }
 
 /// A new wait condition handle's URL, its inbox opened. `endpoint` is where this process is reached.
-pub(crate) fn handle_url(endpoint: &str, region: &str, stack_id: &str, logical: &str) -> String {
-    let token = aws_seal::alphanumeric(40).unwrap_or_default();
+pub(crate) fn handle_url(
+    endpoint: &str,
+    region: &str,
+    stack_id: &str,
+    logical: &str,
+) -> Result<String, String> {
+    let token = aws_seal::random::alphanumeric(40).map_err(|e| e.to_string())?;
     open(&handle_key(&token));
     let key = aws_core::uri::encode(format!("{stack_id}|{logical}").as_bytes(), false);
-    format!(
+    Ok(format!(
         "{endpoint}{HANDLE_PREFIX}{region}/{key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=86399&X-Amz-SignedHeaders=host&X-Amz-Signature={token}"
-    )
+    ))
 }
 
 /// The token a handle's URL carries.

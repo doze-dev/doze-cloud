@@ -240,7 +240,16 @@ impl Core {
                 new,
                 by_ttl,
             };
-            let (key, record) = record(t, &stream_arn, precision.as_deref(), &change);
+            let (key, record) = match record(t, &stream_arn, precision.as_deref(), &change) {
+                Ok(made) => made,
+                Err(e) => {
+                    tracing::warn!(
+                        "dynamodb: a change to {} was not sent to {stream_arn}: {e}",
+                        t.name
+                    );
+                    continue;
+                }
+            };
             let data = record.to_string().into_bytes();
             match self.work.iter_mut().find_map(|w| match w {
                 Work::Deliver {
@@ -268,7 +277,12 @@ struct Change<'a> {
     by_ttl: bool,
 }
 
-fn record(t: &Table, stream_arn: &str, precision: Option<&str>, c: &Change<'_>) -> (String, Json) {
+fn record(
+    t: &Table,
+    stream_arn: &str,
+    precision: Option<&str>,
+    c: &Change<'_>,
+) -> Result<(String, Json), aws_seal::random::NoRandomness> {
     let Change {
         now_ms,
         old,
@@ -313,7 +327,7 @@ fn record(t: &Table, stream_arn: &str, precision: Option<&str>, c: &Change<'_>) 
     };
     let record = json!({
         "awsRegion": region,
-        "eventID": aws_seal::uuid_v4().unwrap_or_default(),
+        "eventID": aws_seal::random::uuid_v4()?,
         "eventName": event,
         "userIdentity": identity,
         "recordFormat": "application/json",
@@ -321,5 +335,5 @@ fn record(t: &Table, stream_arn: &str, precision: Option<&str>, c: &Change<'_>) 
         "dynamodb": inner,
         "eventSource": "aws:dynamodb",
     });
-    (partition, record)
+    Ok((partition, record))
 }

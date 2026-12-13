@@ -55,7 +55,7 @@ fn create_authorizer(core: &mut Core, r: &Req) -> Res {
         return Err(conflict(format!("Authorizer name already exists: {name}")));
     }
     check_authorizer(kind, r)?;
-    let id = new_id(6);
+    let id = new_id(6)?;
     let mut a = Map::new();
     a.insert("id".into(), json!(id));
     a.insert("name".into(), json!(name));

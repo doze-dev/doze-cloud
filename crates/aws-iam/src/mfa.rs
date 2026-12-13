@@ -80,9 +80,7 @@ impl Core {
         }
         let tags: BTreeMap<String, String> = r.tags().into_iter().collect();
         // Recorded 2026-11-19: AWS's seed is 40 bytes (64 base32 characters).
-        let seed = aws_seal::random_bytes::<40>()
-            .ok_or_else(|| ApiError::internal("no randomness"))?
-            .to_vec();
+        let seed = aws_seal::random::bytes::<40>()?.to_vec();
         let mut shown = Map::new();
         shown.insert("SerialNumber".into(), json!(serial));
         // A blob on the wire: the base32 text, base64-encoded.

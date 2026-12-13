@@ -102,7 +102,7 @@ async fn retarget(rc: &Rc, name: &str, before: &Value, p: &Value) -> Result<(), 
 pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     match rc.ty.as_str() {
         "AWS::Events::Rule" => {
-            let name = text(p, "Name").unwrap_or_else(|| super::generated_name(rc, 64, false));
+            let name = text(p, "Name").map_or_else(|| super::generated_name(rc, 64, false), Ok)?;
             let arn = put_rule(rc, &name, p).await?;
             retarget(rc, &name, &Value::Null, p).await?;
             Ok(Made::new(rule_id(p, &name)).with("Arn", arn))
@@ -156,7 +156,7 @@ async fn create_beside_bus(rc: &Rc, p: &Value) -> Done {
         }
         "AWS::Events::Archive" => {
             let name =
-                text(p, "ArchiveName").unwrap_or_else(|| super::generated_name(rc, 48, false));
+                text(p, "ArchiveName").map_or_else(|| super::generated_name(rc, 48, false), Ok)?;
             let mut body = pick(p, &["SourceArn", "Description", "RetentionDays"]);
             body.put("ArchiveName", name.clone().into());
             if let Some(pattern) = document(p, "EventPattern") {
@@ -168,7 +168,7 @@ async fn create_beside_bus(rc: &Rc, p: &Value) -> Done {
                 .with("ArchiveName", name.clone()))
         }
         "AWS::Events::Connection" => {
-            let name = text(p, "Name").unwrap_or_else(|| super::generated_name(rc, 64, false));
+            let name = text(p, "Name").map_or_else(|| super::generated_name(rc, 64, false), Ok)?;
             let mut body = pick(p, &["AuthorizationType", "AuthParameters", "Description"]);
             body.put("Name", name.clone().into());
             let made = call(rc, "CreateConnection", body).await?;
@@ -182,7 +182,7 @@ async fn create_beside_bus(rc: &Rc, p: &Value) -> Done {
             ))
         }
         "AWS::Events::ApiDestination" => {
-            let name = text(p, "Name").unwrap_or_else(|| super::generated_name(rc, 64, false));
+            let name = text(p, "Name").map_or_else(|| super::generated_name(rc, 64, false), Ok)?;
             let mut body = pick(
                 p,
                 &[

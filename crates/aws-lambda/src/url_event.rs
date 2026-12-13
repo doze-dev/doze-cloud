@@ -52,7 +52,7 @@ pub(crate) fn event_of(req: &WebRequest, path: &str, id: &str, region: &str) -> 
             "domainName": req.host,
             "domainPrefix": id,
             "http": {"method": req.method, "path": path, "protocol": "HTTP/1.1", "sourceIp": "127.0.0.1", "userAgent": ua},
-            "requestId": aws_seal::uuid_v4().unwrap_or_default(),
+            "requestId": aws_wire::RequestId::new().to_string(),
             "routeKey": "$default",
             "stage": "$default",
             "region": region,

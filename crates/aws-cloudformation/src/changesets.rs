@@ -66,7 +66,7 @@ impl Core {
                 )));
             }
             ("CREATE", None) => Stack {
-                id: stack_arn(r.region(), r.account(), &stack_name),
+                id: stack_arn(r.region(), r.account(), &stack_name)?,
                 name: stack_name.clone(),
                 status: "REVIEW_IN_PROGRESS".into(),
                 created_ms: self.now_ms(),
@@ -178,7 +178,7 @@ impl Core {
             notification_arns: arns,
             changes: Value::Array(changes).to_string(),
             imports: adopted.keys().cloned().collect(),
-            ..from_request(r)
+            ..from_request(r)?
         };
         let id = cs.id.clone();
         if kind == "CREATE" && self.stacks.get(&stack.id).is_none() {
@@ -311,7 +311,7 @@ impl Core {
             (false, Some("DELETE")) if creating => OnFailure::Delete,
             _ => OnFailure::Rollback,
         };
-        let op = aws_seal::uuid_v4().unwrap_or_default();
+        let op = aws_seal::random::uuid_v4()?;
         let now = self.now_ms();
         let status = if creating {
             "CREATE_IN_PROGRESS"
@@ -393,15 +393,15 @@ fn take_change_set(s: &mut Stack, c: &ChangeSet, creating: bool, now: i64) {
 }
 
 /// What a change set takes from the request as it stands.
-fn from_request(r: &Req<'_>) -> ChangeSet {
-    ChangeSet {
+fn from_request(r: &Req<'_>) -> Result<ChangeSet, aws_seal::random::NoRandomness> {
+    Ok(ChangeSet {
         id: format!(
             "arn:{}:cloudformation:{}:{}:changeSet/{}/{}",
             crate::tmpl::eval::partition(r.region()),
             r.region(),
             r.account(),
             r.s("ChangeSetName"),
-            aws_seal::uuid_v4().unwrap_or_default()
+            aws_seal::random::uuid_v4()?
         ),
         description: r.opt("Description").map(str::to_owned),
         capabilities: r.strings("Capabilities"),
@@ -409,5 +409,5 @@ fn from_request(r: &Req<'_>) -> ChangeSet {
         on_failure: r.opt("OnStackFailure").map(str::to_owned),
         role_arn: r.opt("RoleARN").map(str::to_owned),
         ..ChangeSet::default()
-    }
+    })
 }

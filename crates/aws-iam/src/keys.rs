@@ -13,15 +13,10 @@ const MAX_KEYS: usize = 2;
 
 /// 40 characters of a key's secret.
 fn new_secret() -> Result<String, ApiError> {
-    const SET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    (0..40)
-        .map(|_| {
-            aws_seal::random_below(SET.len())
-                .and_then(|i| SET.get(i))
-                .map(|b| char::from(*b))
-        })
-        .collect::<Option<String>>()
-        .ok_or_else(|| ApiError::internal("no randomness"))
+    Ok(aws_seal::random::text(
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
+        40,
+    )?)
 }
 
 impl Core {

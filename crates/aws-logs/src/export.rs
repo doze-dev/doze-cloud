@@ -87,7 +87,7 @@ impl Core {
                 "The specified time range is invalid: 'to' must not be earlier than 'from'.",
             ));
         }
-        let id = aws_seal::uuid_v4().unwrap_or_default();
+        let id = aws_seal::random::uuid_v4()?;
         let key_prefix = r
             .opt("destinationPrefix")
             .unwrap_or("exportedlogs")

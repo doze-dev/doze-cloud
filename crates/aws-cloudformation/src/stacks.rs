@@ -17,12 +17,16 @@ use crate::req::Req;
 use crate::tmpl::eval::Pseudo;
 
 /// A new stack's id.
-pub(crate) fn stack_arn(region: &str, account: &str, name: &str) -> String {
-    format!(
+pub(crate) fn stack_arn(
+    region: &str,
+    account: &str,
+    name: &str,
+) -> Result<String, aws_seal::random::NoRandomness> {
+    Ok(format!(
         "arn:{}:cloudformation:{region}:{account}:stack/{name}/{}",
         crate::tmpl::eval::partition(region),
-        aws_seal::uuid_v4().unwrap_or_default()
-    )
+        aws_seal::random::uuid_v4()?
+    ))
 }
 
 /// What a failed create does, from `OnFailure` and `DisableRollback`.
@@ -116,7 +120,7 @@ impl Core {
             return Err(exists(&name));
         }
         let on_failure = on_failure(r)?;
-        let id = stack_arn(r.region(), r.account(), &name);
+        let id = stack_arn(r.region(), r.account(), &name)?;
         let arns = r.strings("NotificationARNs");
         let pseudo = Self::pseudo(&r.call.caller, &id, &name, &arns);
         let body = self.template_text(r, None).await?;
@@ -124,7 +128,7 @@ impl Core {
         let policy = self
             .policy_text(r, "StackPolicyBody", "StackPolicyURL")
             .await?;
-        let op = aws_seal::uuid_v4().unwrap_or_default();
+        let op = aws_seal::random::uuid_v4()?;
         let stack = Stack {
             id: id.clone(),
             name: name.clone(),
@@ -231,7 +235,7 @@ impl Core {
         let policy = self
             .policy_text(r, "StackPolicyBody", "StackPolicyURL")
             .await?;
-        let op = aws_seal::uuid_v4().unwrap_or_default();
+        let op = aws_seal::random::uuid_v4()?;
         let now = self.now_ms();
         let disable = r.flag("DisableRollback") == Some(true);
         let tags_changed = tags != stack.tags;
@@ -287,7 +291,7 @@ impl Core {
             return Ok(json!({}));
         }
         let retain = deletable(&stack, r)?;
-        let op = aws_seal::uuid_v4().unwrap_or_default();
+        let op = aws_seal::random::uuid_v4()?;
         if let Some(s) = self.stacks.get_mut(&stack.id) {
             s.last_op = Some((op, "DELETE_STACK".into()));
         }

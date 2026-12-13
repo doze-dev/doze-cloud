@@ -2,7 +2,6 @@
 //! event, and accepted for its bus; it runs through the bus after the answer (`route.rs`).
 
 use aws_wire::ApiError;
-use aws_wire::RequestId;
 use serde_json::{Value, json};
 
 use crate::core::Core;
@@ -111,7 +110,7 @@ impl Core {
             .and_then(Value::as_f64)
             .map_or(now, |s| (s * 1000.0).round() as i64);
         let event = Event {
-            id: RequestId::new().to_string(),
+            id: aws_seal::random::uuid_v4()?,
             source: source.to_owned(),
             detail_type: detail_type.to_owned(),
             account: r.account().to_owned(),

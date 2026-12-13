@@ -8,32 +8,9 @@ pub struct RequestId(String);
 
 impl RequestId {
     /// A fresh random id (UUID version 4).
-    ///
-    /// If the operating system has no randomness to give, the id is all zeros apart from its version bits: a request is
-    /// not failed for want of an identifier.
     #[must_use]
     pub fn new() -> Self {
-        let mut b = [0u8; 16];
-        // WHY: a failed read leaves the zeros above, which is a valid (if unremarkable) id.
-        if getrandom::fill(&mut b).is_err() {
-            b = [0; 16];
-        }
-        if let Some(x) = b.get_mut(6) {
-            *x = (*x & 0x0f) | 0x40;
-        }
-        if let Some(x) = b.get_mut(8) {
-            *x = (*x & 0x3f) | 0x80;
-        }
-        let hex = aws_core::hex::encode(&b);
-        let part = |r: std::ops::Range<usize>| hex.get(r).unwrap_or_default().to_owned();
-        Self(format!(
-            "{}-{}-{}-{}-{}",
-            part(0..8),
-            part(8..12),
-            part(12..16),
-            part(16..20),
-            part(20..32)
-        ))
+        Self(aws_seal::random::uuid_v4().unwrap_or_else(|_| sequential()))
     }
 
     /// The id as text.
@@ -41,6 +18,15 @@ impl RequestId {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+}
+
+/// WHY: a request id names a request in a log, a trace and an answer's header, and is never a stored key; with no randomness it is
+/// the run's next number in a UUID's shape, unique within the run, so a request is not failed for want of one. An id that is
+/// kept (a message's, an event's) comes from `aws_seal::random` and fails instead.
+fn sequential() -> String {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("00000000-0000-4000-8000-{n:012x}")
 }
 
 impl Default for RequestId {

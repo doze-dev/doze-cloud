@@ -15,13 +15,8 @@ const TARGETS: [(&str, &str); 3] = [
     ("LambdaFunctionConfigurations", "LambdaFunctionArn"),
 ];
 
-fn new_id() -> String {
-    let mut b = [0u8; 18];
-    // WHY: without randomness the id is the zero string; ids only need to differ within a configuration.
-    if getrandom::fill(&mut b).is_err() {
-        b.fill(0);
-    }
-    aws_core::base64::encode(&b).replace(['+', '/'], "x")
+fn new_id() -> Result<String, aws_seal::random::NoRandomness> {
+    Ok(aws_core::base64::encode(&aws_seal::random::bytes::<18>()?).replace(['+', '/'], "x"))
 }
 
 impl Core {
@@ -59,7 +54,7 @@ impl Core {
                 if let Some(o) = entry.as_object_mut()
                     && !o.contains_key("Id")
                 {
-                    o.insert("Id".into(), json!(new_id()));
+                    o.insert("Id".into(), json!(new_id()?));
                 }
             }
         }

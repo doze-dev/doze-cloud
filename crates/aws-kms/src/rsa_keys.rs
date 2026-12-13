@@ -2,7 +2,7 @@
 //! The `rsa` crate is a release candidate (pinned exactly) and has a timing advisory (RUSTSEC-2023-0071) that is acceptable for a
 //! local development tool and is noted in `docs/port/aws/PLAN.md`.
 
-use getrandom::SysRng;
+use aws_seal::random::SysRng;
 use rsa::PrivateKey;
 use rsa::pkcs8::{DecodePrivateKey, EncodePrivateKey, EncodePublicKey};
 use rsa::sha2::{Sha256, Sha384, Sha512};

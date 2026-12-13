@@ -49,7 +49,7 @@ fn group_of(p: &Value) -> String {
 
 pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     if rc.ty == "AWS::Scheduler::ScheduleGroup" {
-        let name = text(p, "Name").unwrap_or_else(|| super::generated_name(rc, 64, false));
+        let name = text(p, "Name").map_or_else(|| super::generated_name(rc, 64, false), Ok)?;
         let tags: Vec<Value> = tag_list(rc, p)
             .into_iter()
             .map(|(k, v)| json!({"Key": k, "Value": v}))
@@ -61,7 +61,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
         call(rc, "CreateScheduleGroup", body).await?;
         return group_made(rc, &name).await;
     }
-    let name = text(p, "Name").unwrap_or_else(|| super::generated_name(rc, 64, false));
+    let name = text(p, "Name").map_or_else(|| super::generated_name(rc, 64, false), Ok)?;
     let made = call(rc, "CreateSchedule", schedule_body(&name, p)).await?;
     Ok(Made::new(&name).with("Arn", made.at("ScheduleArn").clone()))
 }

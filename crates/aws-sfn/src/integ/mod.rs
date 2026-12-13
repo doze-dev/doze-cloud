@@ -157,7 +157,7 @@ pub(crate) fn failure(prefix: &str, resource: &str, e: &ApiError) -> Failure {
 /// What AWS's optimized integrations add to a service's answer (memory: the members, not the values).
 pub(crate) fn with_metadata(mut v: Value, status: u16) -> Value {
     if let Some(m) = v.as_object_mut() {
-        let id = crate::util::uuid();
+        let id = aws_wire::RequestId::new().to_string();
         m.insert(
             "SdkHttpMetadata".into(),
             json!({"AllHttpHeaders": {"x-amzn-RequestId": [id]}, "HttpHeaders": {"x-amzn-RequestId": id}, "HttpStatusCode": status}),

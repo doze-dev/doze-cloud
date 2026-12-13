@@ -22,7 +22,7 @@ fn content(p: &Value) -> String {
 }
 
 pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
-    let name = text(p, "Name").unwrap_or_else(|| super::generated_name(rc, 128, false));
+    let name = text(p, "Name").map_or_else(|| super::generated_name(rc, 128, false), Ok)?;
     let mut b = json!({"Name": name, "Content": content(p)});
     for k in [
         "DocumentType",

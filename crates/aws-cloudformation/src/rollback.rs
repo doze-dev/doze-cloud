@@ -71,7 +71,7 @@ impl Core {
                 )));
             }
         };
-        Ok(self.start_rollback(r, &stack, kind, (status, "ROLLBACK_STACK"), BTreeSet::new()))
+        self.start_rollback(r, &stack, kind, (status, "ROLLBACK_STACK"), BTreeSet::new())
     }
 
     pub(crate) fn continue_update_rollback(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
@@ -93,7 +93,7 @@ impl Core {
             Kind::RollbackUpdate,
             ("UPDATE_ROLLBACK_IN_PROGRESS", "CONTINUE_ROLLBACK"),
             skip,
-        );
+        )?;
         Ok(json!({}))
     }
 
@@ -104,8 +104,8 @@ impl Core {
         kind: Kind,
         (status, op_type): (&str, &str),
         skip: BTreeSet<String>,
-    ) -> Value {
-        let op = aws_seal::uuid_v4().unwrap_or_default();
+    ) -> Result<Value, ApiError> {
+        let op = aws_seal::random::uuid_v4()?;
         if let Some(s) = self.stacks.get_mut(&stack.id) {
             s.status = status.to_owned();
             s.reason = None;
@@ -125,6 +125,6 @@ impl Core {
             job.retain = skip;
             self.started.push(job);
         }
-        json!({"StackId": stack.id, "OperationId": op})
+        Ok(json!({"StackId": stack.id, "OperationId": op}))
     }
 }

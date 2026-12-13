@@ -16,7 +16,6 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 use aws_wire::ApiError;
-use aws_wire::RequestId;
 use serde_json::Value;
 
 use crate::core::Core;
@@ -104,7 +103,7 @@ impl Core {
                 r.account(),
                 "api-destination",
                 name,
-                &RequestId::new().to_string(),
+                &aws_seal::random::uuid_v4()?,
             ),
             description: r.opt("Description").map(str::to_owned),
             connection_arn: r.s("ConnectionArn").to_owned(),

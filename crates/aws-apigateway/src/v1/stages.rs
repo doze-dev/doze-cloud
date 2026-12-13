@@ -106,7 +106,7 @@ fn create_deployment(core: &mut Core, r: &Req) -> Res {
     if let Some(name) = stage_name {
         valid_stage_name(name)?;
     }
-    let id = new_id(6);
+    let id = new_id(6)?;
     let mut dep = Map::new();
     dep.insert("id".into(), json!(id));
     copy(&mut dep, &r.body, &["description"]);

@@ -175,7 +175,7 @@ fn made(id: &str, outcome: &Outcome) -> Made {
 }
 
 pub(crate) async fn create(rc: &Rc, p: &Value) -> Done {
-    let name = crate::res::generated_name(rc, 128, false);
+    let name = crate::res::generated_name(rc, 128, false)?;
     let (id, outcome) = run(rc, "CreateStack", body(&name, p, rc))
         .await
         .map_err(|e| rc.handler(&e, "InvalidRequest"))?;

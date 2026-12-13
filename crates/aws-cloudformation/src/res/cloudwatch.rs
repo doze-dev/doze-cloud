@@ -84,14 +84,14 @@ async fn put(rc: &Rc, name: &str, p: &Value, first: bool) -> Result<(), String> 
 pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     if rc.ty == "AWS::CloudWatch::Dashboard" {
         let name =
-            text(p, "DashboardName").unwrap_or_else(|| super::generated_name(rc, 255, false));
+            text(p, "DashboardName").map_or_else(|| super::generated_name(rc, 255, false), Ok)?;
         let body = json!({"DashboardName": name, "DashboardBody": document(p, "DashboardBody")});
         rc.call(SVC, "PutDashboard", body)
             .await
             .map_err(|e| rc.fail(SVC, &e))?;
         return Ok(Made::new(name));
     }
-    let name = text(p, "AlarmName").unwrap_or_else(|| super::generated_name(rc, 255, false));
+    let name = text(p, "AlarmName").map_or_else(|| super::generated_name(rc, 255, false), Ok)?;
     let found = rc
         .call(SVC, "DescribeAlarms", json!({"AlarmNames": [name]}))
         .await;

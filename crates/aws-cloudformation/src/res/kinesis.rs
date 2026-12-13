@@ -36,7 +36,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             )
             .with("StreamARN", text(p, "StreamARN").unwrap_or_default()));
     }
-    let name = text(p, "Name").unwrap_or_else(|| super::generated_name(rc, 128, false));
+    let name = text(p, "Name").map_or_else(|| super::generated_name(rc, 128, false), Ok)?;
     if rc
         .call(SVC, "DescribeStreamSummary", json!({"StreamName": name}))
         .await

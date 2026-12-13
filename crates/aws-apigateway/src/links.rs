@@ -56,7 +56,7 @@ pub(crate) fn create_v1(core: &mut Core, r: &Req) -> Res {
         }
         _ => return Err(bad("A VPC link takes exactly one target ARN")),
     }
-    let id = new_id(6);
+    let id = new_id(6)?;
     let mut v = Map::new();
     v.insert("id".into(), json!(id));
     copy(
@@ -156,7 +156,7 @@ fn create_v2(core: &mut Core, r: &Req) -> Res {
     if subnets == 0 {
         return Err(bad("A VPC link needs at least one subnet id"));
     }
-    let id = new_id(6);
+    let id = new_id(6)?;
     let mut v = Map::new();
     v.insert("vpcLinkId".into(), json!(id));
     v.insert("createdDate".into(), json!(r.now_iso()));

@@ -27,8 +27,8 @@ fn create(core: &mut Core, r: &Req, name: &str, v1: Value, v2: Value) -> Result<
         return Err(conflict("The domain name you provided already exists."));
     }
     tracing::info!("domain name {name} is stored, not active locally: nothing is served at it");
-    let regional = format!("d-{}.execute-api.{}.amazonaws.com", new_id(10), r.region());
-    let edge = format!("d{}.cloudfront.net", new_id(13));
+    let regional = format!("d-{}.execute-api.{}.amazonaws.com", new_id(10)?, r.region());
+    let edge = format!("d{}.cloudfront.net", new_id(13)?);
     let doc = json!({
         "name": name, "v1": v1, "v2": v2, "mappings": {},
         "tags": r.value("tags").cloned().unwrap_or_else(|| json!({})),
@@ -209,7 +209,7 @@ fn mappings_v1(core: &mut Core, op: V1, r: &Req, name: &str) -> Res {
                 json!({"key": base, "apiId": r.s("restApiId"), "stage": r.opt("stage"), "v": 1});
             let shown = mapping_v1(&m);
             if let Some(ms) = child(d, "mappings") {
-                ms.insert(new_id(6), m);
+                ms.insert(new_id(6)?, m);
             }
             Ok(shown.into())
         }
@@ -345,7 +345,7 @@ fn mappings_v2(core: &mut Core, op: V2, r: &Req, name: &str) -> Res {
                     "ApiMapping key {key} already exists for domain name {name}"
                 )));
             }
-            let mid = new_id(6);
+            let mid = new_id(6)?;
             let m = json!({"key": key, "apiId": r.s("apiId"), "stage": r.s("stage"), "v": 2});
             let shown = mapping_v2(&mid, &m);
             if let Some(ms) = child(d, "mappings") {

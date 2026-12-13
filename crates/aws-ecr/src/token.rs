@@ -58,8 +58,8 @@ impl Tokens {
         if !make {
             return Ok(None);
         }
-        let mut key = [0u8; 32];
-        getrandom::fill(&mut key).map_err(|e| format!("no randomness for the token key: {e}"))?;
+        let key = aws_seal::random::bytes::<32>()
+            .map_err(|e| format!("no randomness for the token key: {e}"))?;
         let key = write_key(&self.path, &key)
             .map_err(|e| format!("the token key could not be written: {e}"))?;
         *slot = Some(key);

@@ -78,12 +78,12 @@ impl Outbound {
     /// A new issuer with new keys.
     fn new() -> Option<Self> {
         let ec = (0..16).find_map(|_| {
-            let bytes = aws_seal::random_bytes::<48>()?;
+            let bytes = aws_seal::random::bytes::<48>().ok()?;
             SigningKey::from_slice(&bytes).ok().map(|_| bytes.to_vec())
         })?;
-        let rsa = rsa::PrivateKey::new(&mut getrandom::SysRng, RSA_BITS).ok()?;
+        let rsa = rsa::PrivateKey::new(&mut aws_seal::random::SysRng, RSA_BITS).ok()?;
         Some(Self {
-            id: aws_seal::uuid_v4()?,
+            id: aws_seal::random::uuid_v4().ok()?,
             enabled: true,
             ec,
             rsa: rsa.to_pkcs8_der().ok()?.as_bytes().to_vec(),
@@ -309,7 +309,7 @@ impl Core {
             "sub": who.arn,
             "iat": now / 1000,
             "exp": expires / 1000,
-            "jti": aws_seal::uuid_v4().ok_or_else(|| ApiError::internal("no randomness"))?,
+            "jti": aws_seal::random::uuid_v4()?,
             "https://sts.amazonaws.com/": aws,
         }))
     }

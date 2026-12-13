@@ -62,9 +62,15 @@ impl Service {
         self.deployments.iter().find(|d| d.status == "PRIMARY")
     }
 
-    /// Keeps an event, the newest first.
-    pub(crate) fn event(&mut self, id: String, at: i64, message: String) {
-        self.events.insert(0, (id, at, message));
-        self.events.truncate(MAX_EVENTS);
+    /// Keeps an event, the newest first, under an id of its own. An event that cannot be given an id is not kept: it is a
+    /// note, and the service's state does not depend on it.
+    pub(crate) fn event(&mut self, at: i64, message: String) {
+        match crate::tasks::new_id() {
+            Ok(id) => {
+                self.events.insert(0, (id, at, message));
+                self.events.truncate(MAX_EVENTS);
+            }
+            Err(e) => tracing::warn!("ecs: an event of {} was not kept: {e}", self.name),
+        }
     }
 }

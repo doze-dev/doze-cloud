@@ -39,8 +39,8 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     match rc.ty.as_str() {
         "AWS::Logs::LogGroup" => group(rc, p).await,
         "AWS::Logs::LogStream" => {
-            let name =
-                text(p, "LogStreamName").unwrap_or_else(|| super::generated_name(rc, 512, false));
+            let name = text(p, "LogStreamName")
+                .map_or_else(|| super::generated_name(rc, 512, false), Ok)?;
             rc.call(
                 SVC,
                 "CreateLogStream",
@@ -52,13 +52,13 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
         }
         "AWS::Logs::MetricFilter" => {
             let name =
-                text(p, "FilterName").unwrap_or_else(|| super::generated_name(rc, 512, false));
+                text(p, "FilterName").map_or_else(|| super::generated_name(rc, 512, false), Ok)?;
             put_metric_filter(rc, &name, p).await?;
             Ok(Made::new(name))
         }
         "AWS::Logs::SubscriptionFilter" => {
             let name =
-                text(p, "FilterName").unwrap_or_else(|| super::generated_name(rc, 512, false));
+                text(p, "FilterName").map_or_else(|| super::generated_name(rc, 512, false), Ok)?;
             put_subscription(rc, &name, p).await?;
             Ok(Made::new(name))
         }
@@ -95,7 +95,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
 }
 
 async fn group(rc: &Rc, p: &Value) -> Done {
-    let name = text(p, "LogGroupName").unwrap_or_else(|| super::generated_name(rc, 512, false));
+    let name = text(p, "LogGroupName").map_or_else(|| super::generated_name(rc, 512, false), Ok)?;
     let found = rc
         .call(
             SVC,

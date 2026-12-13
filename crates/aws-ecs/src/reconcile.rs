@@ -135,7 +135,6 @@ impl Core {
         if !started.is_empty() {
             let ids: Vec<String> = started.iter().map(|i| format!("(task {i})")).collect();
             s.event(
-                crate::tasks::new_id(),
                 now,
                 format!(
                     "(service {}) has started {} tasks: {}.",
@@ -148,7 +147,6 @@ impl Core {
         if !stopped.is_empty() {
             let ids: Vec<String> = stopped.iter().map(|i| format!("(task {i})")).collect();
             s.event(
-                crate::tasks::new_id(),
                 now,
                 format!(
                     "(service {}) has stopped {} running tasks: {}.",
@@ -169,7 +167,14 @@ impl Core {
             .get(&crate::model::def_key(&s.account, &p.family, p.revision))?
             .clone();
         let def: Map<String, Value> = serde_json::from_str(&d.body).unwrap_or_default();
-        let mut t: Task = self.task_from(&s.account, &s.cluster, &d, &def, &s.launch_type);
+        let mut t: Task = match self.task_from(&s.account, &s.cluster, &d, &def, &s.launch_type) {
+            Ok(t) => t,
+            Err(e) => {
+                // The service stays short a task: the next pass starts it.
+                tracing::warn!("ecs: a task of {key} did not start: {e}");
+                return None;
+            }
+        };
         t.group = format!("service:{}", s.name);
         t.started_by = Some(p.id.clone());
         t.service = Some(s.name.clone());
@@ -237,15 +242,10 @@ impl Core {
             p.updated_ms = now;
             let id = p.id.clone();
             m.event(
-                crate::tasks::new_id(),
                 now,
                 format!("(service {name}) deployment {id} deployment completed."),
             );
-            m.event(
-                crate::tasks::new_id(),
-                now,
-                format!("(service {name}) has reached a steady state."),
-            );
+            m.event(now, format!("(service {name}) has reached a steady state."));
         }
     }
 

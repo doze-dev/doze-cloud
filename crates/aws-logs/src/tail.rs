@@ -101,7 +101,7 @@ impl Core {
         }
         let mut start = json!({
             "requestId": call.id.as_str(),
-            "sessionId": aws_seal::uuid_v4().unwrap_or_default(),
+            "sessionId": aws_seal::random::uuid_v4()?,
             "logGroupIdentifiers": ids,
         });
         for (k, v) in [

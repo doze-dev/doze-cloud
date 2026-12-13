@@ -31,14 +31,10 @@ pub(crate) fn new_key_id(prefix: &str) -> Result<String, ApiError> {
 }
 
 fn new_id_of(prefix: &str, len: usize) -> Result<String, ApiError> {
-    const SET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-    let mut out = String::from(prefix);
-    for _ in 0..len {
-        let ix =
-            aws_seal::random_below(SET.len()).ok_or_else(|| ApiError::internal("no randomness"))?;
-        out.push(char::from(SET.get(ix).copied().unwrap_or(b'A')));
-    }
-    Ok(out)
+    Ok(format!(
+        "{prefix}{}",
+        aws_seal::random::text(b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", len)?
+    ))
 }
 
 /// `arn:aws:iam::<account>:<word><path><name>`; the path starts and ends with a slash.

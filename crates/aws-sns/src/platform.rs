@@ -214,7 +214,7 @@ impl Core {
                 ))
             };
         }
-        let id = aws_seal::uuid_v4().unwrap_or_default();
+        let id = aws_seal::random::uuid_v4()?;
         let arn = arn::endpoint(r.region(), r.account(), &app.platform, &app.name, &id);
         let endpoint = Endpoint {
             arn: arn.clone(),

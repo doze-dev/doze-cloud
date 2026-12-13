@@ -137,7 +137,7 @@ impl Core {
         i.dkim_tokens = if origin == "EXTERNAL" {
             Vec::new()
         } else {
-            dkim_tokens()
+            dkim_tokens()?
         };
         i.dkim_origin = origin;
         let mut v = json!({"DkimStatus": "SUCCESS"});

@@ -17,7 +17,7 @@ pub(crate) const LATEST: &str = "$LATEST";
 
 /// A uuid, for revisions and ids.
 pub(crate) fn uuid() -> Result<String, ApiError> {
-    aws_seal::uuid_v4().ok_or_else(|| ApiError::internal("no randomness"))
+    Ok(aws_seal::random::uuid_v4()?)
 }
 
 impl Core {

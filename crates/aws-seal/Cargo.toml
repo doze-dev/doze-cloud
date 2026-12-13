@@ -13,4 +13,6 @@ workspace = true
 
 [dependencies]
 aes-gcm = "0.11"
-getrandom = "0.4"
+# The system's randomness, and the generator a library that draws its own (an RSA key) is handed.
+getrandom = { version = "0.4", features = ["sys_rng"] }
+aws-core = { path = "../aws-core" }

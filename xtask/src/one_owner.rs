@@ -29,6 +29,11 @@ mod tests {
             ],
             why: "a service's role session is made by aws_peers::role_sessions",
         },
+        Rule {
+            pattern: "getrandom::",
+            owners: &["crates/aws-seal/src/random.rs"],
+            why: "randomness is drawn through aws_seal::random, which fails rather than make an id that could collide",
+        },
     ];
 
     fn sources(dir: &Path, out: &mut Vec<PathBuf>) {

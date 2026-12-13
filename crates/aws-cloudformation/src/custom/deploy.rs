@@ -69,12 +69,13 @@ fn fill(contents: Vec<u8>, markers: &Value) -> Vec<u8> {
 pub(super) async fn run(rc: &Rc, req: Request, old: Option<&Res>, p: &Value) -> Done {
     let bucket = text(p, "DestinationBucketName").unwrap_or_default();
     let prefix = text(p, "DestinationBucketKeyPrefix").unwrap_or_default();
-    let physical = old.and_then(|o| o.physical.clone()).unwrap_or_else(|| {
-        format!(
+    let physical = match old.and_then(|o| o.physical.clone()) {
+        Some(physical) => physical,
+        None => format!(
             "aws.cdk.s3deployment.{}",
-            aws_seal::uuid_v4().unwrap_or_default()
-        )
-    });
+            aws_seal::random::uuid_v4().map_err(|e| e.to_string())?
+        ),
+    };
     let made = Made::new(&physical).with("DestinationBucketArn", format!("arn:aws:s3:::{bucket}"));
     if req == Request::Delete {
         if !flag(p, "RetainOnDelete", true) {

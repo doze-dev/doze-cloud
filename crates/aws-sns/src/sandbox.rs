@@ -37,7 +37,7 @@ fn not_found(number: &str) -> ApiError {
 
 /// A six-digit password.
 fn new_otp() -> Result<String, ApiError> {
-    let n = aws_seal::random_below(1_000_000).ok_or_else(|| ApiError::internal("no randomness"))?;
+    let n = aws_seal::random::below(1_000_000)?;
     Ok(format!("{n:06}"))
 }
 

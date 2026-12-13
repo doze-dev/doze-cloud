@@ -20,7 +20,7 @@ pub(crate) fn import(core: &mut Core, r: &Req) -> Res {
         .pointer("/info/title")
         .and_then(Value::as_str)
         .unwrap_or("imported");
-    let (id, mut doc) = crate::v1::new_api(r, name);
+    let (id, mut doc) = crate::v1::new_api(r, name)?;
     let warnings = apply(&mut doc, &spec, true, r)?;
     let mut shown = crate::v1::view(&doc);
     if !warnings.is_empty() {
@@ -75,9 +75,9 @@ fn apply(doc: &mut Value, spec: &Value, overwrite: bool, r: &Req) -> Result<Vec<
             put(doc, part, json!({}));
         }
     }
-    models(doc, spec, &api_id);
-    let validators = validators(doc, spec);
-    let authorizers = authorizers(doc, spec, &mut warnings);
+    models(doc, spec, &api_id)?;
+    let validators = validators(doc, spec)?;
+    let authorizers = authorizers(doc, spec, &mut warnings)?;
     if let Some(responses) = spec
         .get("x-amazon-apigateway-gateway-responses")
         .and_then(Value::as_object)
@@ -152,13 +152,17 @@ fn settings(doc: &mut Value, spec: &Value) {
 }
 
 /// `definitions` / `components.schemas` as models, their `$ref`s pointed at the API's own models as API Gateway writes them.
-fn models(doc: &mut Value, spec: &Value, api_id: &str) {
+fn models(
+    doc: &mut Value,
+    spec: &Value,
+    api_id: &str,
+) -> Result<(), aws_seal::random::NoRandomness> {
     let Some(schemas) = spec
         .pointer("/components/schemas")
         .or_else(|| spec.get("definitions"))
         .and_then(Value::as_object)
     else {
-        return;
+        return Ok(());
     };
     for (name, schema) in schemas {
         let text = schema
@@ -171,14 +175,18 @@ fn models(doc: &mut Value, spec: &Value, api_id: &str) {
                 "#/definitions/",
                 &format!("https://apigateway.amazonaws.com/restapis/{api_id}/models/"),
             );
-        let m = crate::v1::new_model(name, None, Some(&text), "application/json");
+        let m = crate::v1::new_model(name, None, Some(&text), "application/json")?;
         if let Some(ms) = child(doc, "models") {
             ms.insert(name.clone(), m);
         }
     }
+    Ok(())
 }
 
-fn validators(doc: &mut Value, spec: &Value) -> Map<String, Value> {
+fn validators(
+    doc: &mut Value,
+    spec: &Value,
+) -> Result<Map<String, Value>, aws_seal::random::NoRandomness> {
     let mut ids = Map::new();
     for (name, v) in spec
         .get("x-amazon-apigateway-request-validators")
@@ -186,7 +194,7 @@ fn validators(doc: &mut Value, spec: &Value) -> Map<String, Value> {
         .into_iter()
         .flatten()
     {
-        let id = new_id(6);
+        let id = new_id(6)?;
         let rec = json!({"id": id, "name": name,
             "validateRequestBody": v.get("validateRequestBody").and_then(Value::as_bool).unwrap_or(false),
             "validateRequestParameters": v.get("validateRequestParameters").and_then(Value::as_bool).unwrap_or(false)});
@@ -195,16 +203,20 @@ fn validators(doc: &mut Value, spec: &Value) -> Map<String, Value> {
         }
         ids.insert(name.clone(), json!(id));
     }
-    ids
+    Ok(ids)
 }
 
 /// What each security scheme means for a method: `{"kind": "CUSTOM"|"COGNITO_USER_POOLS"|"AWS_IAM"|"API_KEY", "id": authorizer}`.
-fn authorizers(doc: &mut Value, spec: &Value, warnings: &mut Vec<String>) -> Map<String, Value> {
+fn authorizers(
+    doc: &mut Value,
+    spec: &Value,
+    warnings: &mut Vec<String>,
+) -> Result<Map<String, Value>, aws_seal::random::NoRandomness> {
     let mut out = Map::new();
     for (name, scheme) in schemes(spec).into_iter().flatten() {
         if let Some(a) = scheme.get("x-amazon-apigateway-authorizer") {
             let kind = upper(a.get("type")).unwrap_or_else(|| "TOKEN".into());
-            let id = new_id(6);
+            let id = new_id(6)?;
             let mut rec = Map::new();
             rec.insert("id".into(), json!(id));
             rec.insert("name".into(), json!(name));
@@ -252,5 +264,5 @@ fn authorizers(doc: &mut Value, spec: &Value, warnings: &mut Vec<String>) -> Map
             ));
         }
     }
-    out
+    Ok(out)
 }

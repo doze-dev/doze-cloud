@@ -94,7 +94,7 @@ impl Core {
         let id = if multi_region {
             format!("mrk-{}", id_hex()?)
         } else {
-            aws_seal::uuid_v4().ok_or_else(no_randomness)?
+            aws_seal::random::uuid_v4()?
         };
         let tags: BTreeMap<String, String> = v
             .get(Create::TAGS)
@@ -162,8 +162,7 @@ impl Core {
     pub(crate) fn new_material(&self, spec: Spec, now: i64) -> Result<Material, ApiError> {
         // An RSA key's material is made when it is first used; until then it has an id and nothing sealed.
         if spec.is_rsa() {
-            let id =
-                aws_core::hex::encode(&aws_seal::random_bytes::<32>().ok_or_else(no_randomness)?);
+            let id = aws_core::hex::encode(&aws_seal::random::bytes::<32>()?);
             return Ok(Material {
                 id,
                 sealed: Vec::new(),
@@ -346,7 +345,5 @@ pub(crate) fn no_randomness() -> ApiError {
 }
 
 fn id_hex() -> Result<String, ApiError> {
-    Ok(aws_core::hex::encode(
-        &aws_seal::random_bytes::<16>().ok_or_else(no_randomness)?,
-    ))
+    Ok(aws_core::hex::encode(&aws_seal::random::bytes::<16>()?))
 }

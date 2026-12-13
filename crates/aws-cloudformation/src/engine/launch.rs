@@ -57,7 +57,7 @@ pub(super) async fn perform(rc: Rc, l: Launch) -> Result<(Made, Option<String>),
     if let Class::Skip(why) = &l.class {
         let physical = match (&l.old, l.step) {
             (Some(old), Step::Update) => old.physical.clone().unwrap_or_default(),
-            _ => res::skip::physical(&rc, &l.props),
+            _ => res::skip::physical(&rc, &l.props)?,
         };
         return Ok((Made::new(physical), Some(res::policy::reason(why))));
     }
@@ -104,7 +104,7 @@ pub(super) fn context(runner: &Arc<Runner>, job: &super::Job, logical: &str, ty:
         tags: job.tags.clone(),
         logical_names: runner.config.logical_names,
         runner: Arc::clone(runner),
-        token: aws_seal::uuid_v4().unwrap_or_default(),
+        token: aws_wire::RequestId::new().to_string(),
     }
 }
 

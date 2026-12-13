@@ -50,11 +50,13 @@ impl Core {
         };
         let mut taken = Vec::with_capacity(ords.len());
         for ord in &ords {
+            // Drawn before the message changes: with no randomness the receive fails and the message stays as it was.
+            let handle = crate::handles::new_handle(*ord)?;
             let given = queue.messages.update(*ord, |m| {
                 if fresh {
-                    take(m, now, hidden_for, want, &account)
+                    take(m, (now, hidden_for), handle, want, &account)
                 } else {
-                    retake(m, want, &account)
+                    retake(m, handle, want, &account)
                 }
             });
             taken.extend(given);
@@ -205,16 +207,17 @@ fn retried(queue: &Queue, attempt: Option<&str>, now_ms: i64) -> Option<Vec<u64>
 }
 
 /// Hands `m` out again for a retry: a new handle, and nothing else about it changes.
-fn retake(m: &mut Message, want: (&[&str], &[&str]), account: &str) -> Taken {
-    let handle = give_handle(m);
+fn retake(m: &mut Message, handle: String, want: (&[&str], &[&str]), account: &str) -> Taken {
+    let handle = give_handle(m, handle);
     taken_from(m, handle, want, account)
 }
 
-/// Marks `m` received and hides it for `hidden_for` milliseconds. `want` is the system and the user attribute names asked for.
+/// Marks `m` received at `now` and hides it for `hidden_for` milliseconds, under `handle`. `want` is the system and the user
+/// attribute names asked for.
 fn take(
     m: &mut Message,
-    now: i64,
-    hidden_for: i64,
+    (now, hidden_for): (i64, i64),
+    handle: String,
     want: (&[&str], &[&str]),
     account: &str,
 ) -> Taken {
@@ -222,7 +225,7 @@ fn take(
     m.first_received_ms.get_or_insert(now);
     m.visible_at_ms = now + hidden_for;
     m.received_ms = now;
-    let handle = give_handle(m);
+    let handle = give_handle(m, handle);
     taken_from(m, handle, want, account)
 }
 

@@ -90,7 +90,9 @@ fn key_view(k: &Value, with_value: bool) -> Value {
 }
 
 fn create_key(core: &mut Core, r: &Req) -> Res {
-    let value = r.opt("value").map_or_else(|| new_id(40), str::to_owned);
+    let value = r
+        .opt("value")
+        .map_or_else(|| new_id(40), |v| Ok(v.to_owned()))?;
     if value.len() < 20 {
         return Err(bad("API Key value should be at least 20 characters"));
     }
@@ -101,7 +103,7 @@ fn create_key(core: &mut Core, r: &Req) -> Res {
     {
         return Err(conflict("API Key already exists"));
     }
-    let id = new_id(10);
+    let id = new_id(10)?;
     let mut k = Map::new();
     k.insert("id".into(), json!(id));
     k.insert("value".into(), json!(value));
@@ -224,7 +226,7 @@ fn check_stages(core: &Core, stages: Option<&Value>) -> Result<(), ApiError> {
 
 fn create_plan(core: &mut Core, r: &Req) -> Res {
     check_stages(core, r.value("apiStages"))?;
-    let id = new_id(6);
+    let id = new_id(6)?;
     let mut p = Map::new();
     p.insert("id".into(), json!(id));
     copy(

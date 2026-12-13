@@ -127,7 +127,7 @@ async fn rest_api(rc: &Rc, p: &Value) -> Done {
     let made = match spec {
         Some(s) => call(rc, "ImportRestApi", json!({"body": aws_core::base64::encode(s.as_bytes()), "failOnWarnings": text(p, "FailOnWarnings") == Some("true".into())})).await?,
         None => {
-            let name = text(p, "Name").unwrap_or_else(|| super::generated_name(rc, 128, false));
+            let name = text(p, "Name").map_or_else(|| super::generated_name(rc, 128, false), Ok)?;
             let keys = ["Description", "BinaryMediaTypes", "MinimumCompressionSize", "ApiKeySourceType", "EndpointConfiguration", "DisableExecuteApiEndpoint", "CloneFrom"];
             let mut b = body(p, &keys, &[("name", json!(name)), ("tags", tags(p))]);
             if let Some(policy) = document(p, "Policy") {

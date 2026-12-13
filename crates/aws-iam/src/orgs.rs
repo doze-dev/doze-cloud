@@ -38,7 +38,7 @@ impl Core {
 
     /// `GenerateOrganizationsAccessReport`: a job, which fails.
     pub(crate) fn generate_org_report(&mut self) -> Result<Value, ApiError> {
-        let id = aws_seal::uuid_v4().ok_or_else(|| ApiError::internal("no randomness"))?;
+        let id = aws_seal::random::uuid_v4()?;
         let now = self.now_ms();
         self.held
             .prefs

@@ -45,7 +45,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             for url in urls(p) {
                 set_policy(rc, &url, &document(p, "PolicyDocument").unwrap_or_default()).await?;
             }
-            Ok(Made::new(super::generated_name(rc, 128, false)))
+            Ok(Made::new(super::generated_name(rc, 128, false)?))
         }
         "AWS::SQS::QueueInlinePolicy" => {
             let url = text(p, "Queue").unwrap_or_default();
@@ -58,13 +58,11 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
 
 async fn queue(rc: &Rc, p: &Value) -> Done {
     let fifo = text(p, "FifoQueue").as_deref() == Some("true");
-    let name = text(p, "QueueName").unwrap_or_else(|| {
-        if fifo {
-            super::naming::generated_with(rc, 80, false, ".fifo")
-        } else {
-            super::generated_name(rc, 80, false)
-        }
-    });
+    let name = match text(p, "QueueName") {
+        Some(name) => name,
+        None if fifo => super::naming::generated_with(rc, 80, false, ".fifo")?,
+        None => super::generated_name(rc, 80, false)?,
+    };
     if rc
         .call(SVC, "GetQueueUrl", json!({"QueueName": name}))
         .await

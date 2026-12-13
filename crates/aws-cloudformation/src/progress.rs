@@ -54,10 +54,13 @@ impl Core {
         let is_stack = d.logical == stack.name
             && d.ty == "AWS::CloudFormation::Stack"
             && d.physical == stack.id;
+        let resource_form = || format!("{}-{}-{}", d.logical, d.status, iso_ms(now));
+        // WHY: a stack's event has a UUID, as AWS's; without randomness it takes the form a resource's event has (its name, status
+        // and time), which the trail already holds for every other event. The trail is a record of what happened, not a key.
         let id = if is_stack {
-            aws_seal::uuid_v4().unwrap_or_default()
+            aws_seal::random::uuid_v4().unwrap_or_else(|_| resource_form())
         } else {
-            format!("{}-{}-{}", d.logical, d.status, iso_ms(now))
+            resource_form()
         };
         let event = Event {
             stack_id: stack.id.clone(),

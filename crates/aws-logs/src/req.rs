@@ -113,7 +113,7 @@ pub(crate) fn invalid(message: impl Into<String>) -> ApiError {
 pub(crate) fn backend(code: &str, words: &str) -> String {
     format!(
         "{words} (Service: AWSLogs; Status Code: 400; Error Code: {code}; Request ID: {}; Proxy: null)",
-        aws_seal::uuid_v4().unwrap_or_default()
+        aws_wire::RequestId::new()
     )
 }
 

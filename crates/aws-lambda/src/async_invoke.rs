@@ -116,7 +116,8 @@ impl Inner {
             function: e.name.clone(),
             qualifier: e.qualifier.clone(),
             source_arn: None,
-            draw: aws_seal::random_below(1_000_000).map_or(0.0, |n| n as f64 / 1_000_000.0),
+            // WHY: the draw only picks between an alias's two versions; with no randomness an event runs the first.
+            draw: aws_seal::random::below(1_000_000).map_or(0.0, |n| n as f64 / 1_000_000.0),
             url: false,
             // Its permission was asked when the event was accepted.
             internal: true,
@@ -305,7 +306,7 @@ impl Inner {
                     crate::set(
                         &mut body,
                         "MessageDeduplicationId",
-                        json!(aws_seal::uuid_v4().unwrap_or_default()),
+                        json!(aws_seal::random::uuid_v4().map_err(|e| e.to_string())?),
                     );
                 }
                 call("sqs", "SendMessage", body).await.map(|_| ())

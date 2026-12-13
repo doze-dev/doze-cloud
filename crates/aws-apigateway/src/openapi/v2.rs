@@ -66,7 +66,7 @@ fn apply(doc: &mut Value, spec: &Value, r: &Req) -> Result<Vec<String>, ApiError
     if let (Some(cors), Some(a)) = (spec.get("x-amazon-apigateway-cors"), doc.get_mut("api")) {
         put(a, "corsConfiguration", cors.clone());
     }
-    let authorizers = authorizers(doc, spec, &mut warnings);
+    let authorizers = authorizers(doc, spec, &mut warnings)?;
     // `basepath` (ignore, prepend, split) matters for custom domain mappings, which serve nothing locally: the paths are taken as written.
     let mut routes = Map::new();
     let mut integrations = Map::new();
@@ -82,9 +82,9 @@ fn apply(doc: &mut Value, spec: &Value, r: &Req) -> Result<Vec<String>, ApiError
             } else {
                 format!("{verb} {path}")
             };
-            let mut route = json!({"routeId": new_id(7), "routeKey": key, "apiKeyRequired": false, "authorizationType": "NONE"});
+            let mut route = json!({"routeId": new_id(7)?, "routeKey": key, "apiKeyRequired": false, "authorizationType": "NONE"});
             if let Some(i) = op.get("x-amazon-apigateway-integration") {
-                let iid = new_id(7);
+                let iid = new_id(7)?;
                 integrations.insert(iid.clone(), integration(&iid, i));
                 put(&mut route, "target", json!(format!("integrations/{iid}")));
             } else {
@@ -140,7 +140,11 @@ fn integration(id: &str, i: &Value) -> Value {
     out
 }
 
-fn authorizers(doc: &mut Value, spec: &Value, warnings: &mut Vec<String>) -> Map<String, Value> {
+fn authorizers(
+    doc: &mut Value,
+    spec: &Value,
+    warnings: &mut Vec<String>,
+) -> Result<Map<String, Value>, aws_seal::random::NoRandomness> {
     let mut by_name = Map::new();
     let mut records = Map::new();
     for (name, scheme) in schemes(spec).into_iter().flatten() {
@@ -151,7 +155,7 @@ fn authorizers(doc: &mut Value, spec: &Value, warnings: &mut Vec<String>) -> Map
             continue;
         };
         let kind = upper(a.get("type")).unwrap_or_else(|| "REQUEST".into());
-        let id = new_id(6);
+        let id = new_id(6)?;
         let sources: Vec<Value> = match a.get("identitySource") {
             Some(Value::String(s)) => s.split(',').map(|x| json!(x.trim())).collect(),
             Some(Value::Array(list)) => list.clone(),
@@ -178,7 +182,7 @@ fn authorizers(doc: &mut Value, spec: &Value, warnings: &mut Vec<String>) -> Map
         );
     }
     put(doc, "authorizers", Value::Object(records));
-    by_name
+    Ok(by_name)
 }
 
 fn secure(

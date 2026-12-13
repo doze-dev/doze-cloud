@@ -38,20 +38,19 @@ pub(crate) struct Staging<F: Fs> {
     pub(crate) len: u64,
 }
 
-fn random_hex(bytes: usize) -> String {
-    let mut b = vec![0u8; bytes];
-    // WHY: with no randomness the name is all zeros; the counter still keeps staging names apart within a run, and blob ids are
-    // checked for a collision before use.
-    if getrandom::fill(&mut b).is_err() {
-        b.fill(0);
-    }
-    aws_core::hex::encode(&b)
+/// The name this run gives its staging files, so a later run's sweep tells them from its own: the process id and the time it was
+/// first asked for, which no other run shares. Not an id that is kept, so it needs no randomness.
+fn run_name() -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    format!("{:x}{nanos:x}", std::process::id())
 }
 
 impl<F: Fs> Blobs<F> {
     pub(crate) fn new(fs: F, region_dir: &Path) -> Self {
         static RUN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-        Self::with_run(fs, region_dir, RUN.get_or_init(|| random_hex(6)).clone())
+        Self::with_run(fs, region_dir, RUN.get_or_init(run_name).clone())
     }
 
     /// Blobs under an explicit run name (a test plays two runs).
@@ -94,9 +93,10 @@ impl<F: Fs> Blobs<F> {
 
     fn publish_inner(&self, staged: &Staging<F>) -> io::Result<String> {
         staged.file.sync_data()?;
-        let mut id = random_hex(16);
+        let draw = || aws_seal::random::hex(16).map_err(io::Error::other);
+        let mut id = draw()?;
         while self.fs.open_existing(&self.dir.join(&id)).is_ok() {
-            id = random_hex(16);
+            id = draw()?;
         }
         self.fs.rename(&staged.path, &self.dir.join(&id))?;
         self.fs.sync_dir(&self.dir)?;
