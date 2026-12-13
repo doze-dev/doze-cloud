@@ -2,7 +2,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{Done, Made, Rc, document, gone, tag_list, text};
+use super::{Done, Made, Rc, document, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -74,7 +74,7 @@ async fn queue(rc: &Rc, p: &Value) -> Done {
             "AlreadyExists",
         ));
     }
-    let tags: Map<String, Value> = tag_list(rc, p)
+    let tags: Map<String, Value> = merged_tags(rc, p)
         .into_iter()
         .map(|(k, v)| (k, Value::String(v)))
         .collect();
@@ -150,8 +150,8 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
 }
 
 async fn retag(rc: &Rc, url: &str, before: &Value, p: &Value) -> Result<(), String> {
-    let old = tag_list(rc, before);
-    let new = tag_list(rc, p);
+    let old = merged_tags(rc, before);
+    let new = merged_tags(rc, p);
     let gone_keys: Vec<&String> = old
         .iter()
         .map(|(k, _)| k)

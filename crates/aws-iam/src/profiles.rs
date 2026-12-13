@@ -9,7 +9,7 @@ use crate::core::Core;
 use crate::entity::{arn_of, new_id};
 use crate::errors::{conflict, exists, limit, no_such};
 use crate::model::{Kind, Profile};
-use crate::req::{Req, page, tag_list};
+use crate::req::{Req, page};
 use crate::view;
 
 impl Core {
@@ -141,7 +141,7 @@ impl Core {
 
     pub(crate) fn list_profile_tags(&self, r: &Req<'_>) -> Result<Value, ApiError> {
         let p = self.profile_named(r.s("InstanceProfileName"))?;
-        let Value::Array(items) = tag_list(p.tags.iter()) else {
+        let Value::Array(items) = aws_wire::tags::list(p.tags.iter()) else {
             return Ok(Value::Null);
         };
         page(r, items, "Tags")

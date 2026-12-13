@@ -61,8 +61,7 @@ impl Req {
 
     /// ISO 8601, as v2 writes a timestamp.
     pub(crate) fn now_iso(&self) -> String {
-        let whole = aws_core::time::format_iso8601(self.now_ms.div_euclid(1000));
-        whole.replace(".000Z", &format!(".{:03}Z", self.now_ms.rem_euclid(1000)))
+        aws_core::time::format_iso8601_ms(self.now_ms)
     }
 
     /// The patch operations of an `Update*`.

@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Done, Made, Rc, document, gone, tag_list, text};
+use super::{Done, Made, Rc, document, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -43,7 +43,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     if let Some(policy) = document(p, "KeyPolicy") {
         body.put("Policy", policy.into());
     }
-    let tags: Vec<Value> = tag_list(rc, p)
+    let tags: Vec<Value> = merged_tags(rc, p)
         .into_iter()
         .map(|(k, v)| json!({"TagKey": k, "TagValue": v}))
         .collect();

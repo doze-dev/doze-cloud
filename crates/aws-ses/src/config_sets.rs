@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 use crate::core::Core;
 use crate::ids::key;
 use crate::model::ConfigSet;
-use crate::req::{Api, Req, exists, invalid, not_found, page, tag_list};
+use crate::req::{Api, Req, exists, invalid, not_found, page};
 
 /// The option groups `CreateConfigurationSet` takes and `GetConfigurationSet` gives back.
 pub(crate) const GROUPS: &[&str] = &[
@@ -215,7 +215,7 @@ impl Core {
             "SendingOptions".into(),
             json!({"SendingEnabled": s.sending()}),
         );
-        out.insert("Tags".into(), tag_list(&s.tags));
+        out.insert("Tags".into(), aws_wire::tags::list(&s.tags));
         Ok(Value::Object(out))
     }
 

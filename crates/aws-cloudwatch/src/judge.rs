@@ -9,7 +9,6 @@ use std::collections::BTreeMap;
 
 use serde_json::json;
 
-use crate::alarms::iso;
 use crate::model::Spec;
 
 /// A verdict: the state the data calls for (`None` when the alarm should keep its state), and why.
@@ -97,8 +96,8 @@ pub(crate) fn judge(
     };
     let mut data = json!({
         "version": "1.0",
-        "queryDate": iso(now_ms),
-        "startDate": iso(newest - (n - 1) * period),
+        "queryDate": aws_core::time::format_iso8601_ms_offset(now_ms),
+        "startDate": aws_core::time::format_iso8601_ms_offset(newest - (n - 1) * period),
         "period": spec.period_s,
         "recentDatapoints": window.values().rev().take(usize::try_from(n).unwrap_or(1)).rev().collect::<Vec<_>>(),
     });

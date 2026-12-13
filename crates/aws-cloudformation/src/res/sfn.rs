@@ -5,7 +5,7 @@
 use serde_json::{Value, json};
 
 use super::logs::camel;
-use super::{Done, Made, Rc, document, gone, tag_list, text};
+use super::{Done, Made, Rc, document, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -17,9 +17,9 @@ async fn call(rc: &Rc, op: &str, body: Value) -> Result<Value, String> {
 
 fn tags(rc: &Rc, p: &Value) -> Value {
     Value::Array(
-        tag_list(rc, p)
+        merged_tags(rc, p)
             .into_iter()
-            .map(|(k, v)| json!({"key": k, "value": v}))
+            .map(aws_wire::tags::entry_lower_case)
             .collect(),
     )
 }

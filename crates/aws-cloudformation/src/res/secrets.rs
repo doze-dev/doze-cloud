@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Done, Made, Rc, document, gone, tag_list, text};
+use super::{Done, Made, Rc, document, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -80,9 +80,9 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     if let Some(v) = value(rc, p).await? {
         body.put("SecretString", v.into());
     }
-    let tags: Vec<Value> = tag_list(rc, p)
+    let tags: Vec<Value> = merged_tags(rc, p)
         .into_iter()
-        .map(|(k, v)| json!({"Key": k, "Value": v}))
+        .map(aws_wire::tags::entry)
         .collect();
     if !tags.is_empty() {
         body.put("Tags", Value::Array(tags));
@@ -126,7 +126,7 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
     if changed {
         call(rc, "UpdateSecret", body).await?;
     }
-    let (then, now) = (tag_list(rc, &before), tag_list(rc, p));
+    let (then, now) = (merged_tags(rc, &before), merged_tags(rc, p));
     if then != now {
         let removed: Vec<&String> = then
             .iter()
@@ -141,10 +141,7 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
             )
             .await?;
         }
-        let tags: Vec<Value> = now
-            .iter()
-            .map(|(k, v)| json!({"Key": k, "Value": v}))
-            .collect();
+        let tags: Vec<Value> = now.iter().map(aws_wire::tags::entry).collect();
         if !tags.is_empty() {
             call(rc, "TagResource", json!({"SecretId": id, "Tags": tags})).await?;
         }

@@ -214,7 +214,7 @@ impl Inner {
         };
         json!({
             "version": "1.0",
-            "timestamp": format!("{}Z", format_iso8601(self.clock.now_ms() / 1000).trim_end_matches('Z')),
+            "timestamp": format_iso8601(self.clock.now_ms() / 1000),
             "requestContext": {
                 "requestId": r.out.map(|o| o.request_id.clone()),
                 "functionArn": r.rs.invoked_arn,

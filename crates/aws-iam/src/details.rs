@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 use crate::core::Core;
 use crate::errors::invalid_input;
 use crate::model::{Entity, Kind};
-use crate::req::{Req, encoded, secs, tag_list};
+use crate::req::{Req, encoded, secs};
 use crate::view;
 
 /// The sections of the answer, in the order AWS lists them.
@@ -146,7 +146,7 @@ impl Core {
             m.insert("PermissionsBoundary".into(), view::boundary(b));
         }
         if e.kind != Kind::Group {
-            m.insert("Tags".into(), tag_list(e.tags.iter()));
+            m.insert("Tags".into(), aws_wire::tags::list(e.tags.iter()));
         }
         if e.kind == Kind::Role
             && let Some((at, region)) = &e.last_used

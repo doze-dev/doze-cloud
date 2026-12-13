@@ -3,7 +3,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{Done, Made, Rc, gone, tag_list, text};
+use super::{Done, Made, Rc, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -65,9 +65,9 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
         return Err(rc.taken(&name));
     }
     let mut body = table_body(&name, p);
-    let tags: Vec<Value> = tag_list(rc, p)
+    let tags: Vec<Value> = merged_tags(rc, p)
         .into_iter()
-        .map(|(k, v)| json!({"Key": k, "Value": v}))
+        .map(aws_wire::tags::entry)
         .collect();
     if !tags.is_empty() {
         body.put("Tags", Value::Array(tags));
@@ -194,8 +194,8 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
     retag(
         rc,
         desc.at("Table").at("TableArn").as_str().unwrap_or_default(),
-        &tag_list(rc, &before),
-        &tag_list(rc, p),
+        &merged_tags(rc, &before),
+        &merged_tags(rc, p),
     )
     .await?;
     Ok(described(desc.at("Table")))
@@ -266,10 +266,7 @@ async fn retag(
         .map_err(|e| rc.fail(SVC, &e))?;
     }
     if !now.is_empty() {
-        let tags: Vec<Value> = now
-            .iter()
-            .map(|(k, v)| json!({"Key": k, "Value": v}))
-            .collect();
+        let tags: Vec<Value> = now.iter().map(aws_wire::tags::entry).collect();
         rc.call(
             SVC,
             "TagResource",

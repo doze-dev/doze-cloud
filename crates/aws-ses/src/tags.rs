@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::core::Core;
 use crate::ids::key;
-use crate::req::{Api, Req, invalid, not_found, tag_list, tags_of};
+use crate::req::{Api, Req, invalid, not_found, tags_of};
 
 /// (doc) The most tags a resource carries.
 const MAX_TAGS: usize = 50;
@@ -61,6 +61,6 @@ impl Core {
 
     pub(crate) fn v2_list_tags(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
         let tags = self.tags_mut(r.s("ResourceArn"))?;
-        Ok(json!({"Tags": tag_list(tags)}))
+        Ok(json!({"Tags": aws_wire::tags::list(&*tags)}))
     }
 }

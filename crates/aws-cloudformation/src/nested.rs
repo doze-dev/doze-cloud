@@ -129,11 +129,7 @@ fn parameters(p: &Value) -> Value {
 fn body(name: &str, p: &Value, rc: &Rc) -> Value {
     let mut b = json!({"StackName": name, "TemplateURL": text(p, "TemplateURL"), "Parameters": parameters(p),
         "Capabilities": ["CAPABILITY_IAM", "CAPABILITY_NAMED_IAM", "CAPABILITY_AUTO_EXPAND"]});
-    let mut tags: Vec<Value> = rc
-        .tags
-        .iter()
-        .map(|(k, v)| json!({"Key": k, "Value": v}))
-        .collect();
+    let mut tags: Vec<Value> = rc.tags.iter().map(aws_wire::tags::entry).collect();
     if let Some(Value::Array(own)) = p.get("Tags") {
         tags.extend(own.iter().cloned());
     }

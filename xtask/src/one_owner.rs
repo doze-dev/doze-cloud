@@ -63,6 +63,20 @@ mod tests {
             ],
             why: "an ARN's fields are read by aws_core::arn::Arn",
         },
+        Rule {
+            pattern: "\".000Z\"",
+            owners: &["crates/aws-core/src/time.rs"],
+            why: "a time is written by aws_core::time, in each of its forms",
+        },
+        Rule {
+            pattern: "\"Key\": k, \"Value\": v",
+            // A SAM template's tag values are JSON values as written, not text.
+            owners: &[
+                "crates/aws-wire/src/tags.rs",
+                "crates/aws-cloudformation/src/transform/sam.rs",
+            ],
+            why: "a tag is written by aws_wire::tags",
+        },
     ];
 
     fn sources(dir: &Path, out: &mut Vec<PathBuf>) {

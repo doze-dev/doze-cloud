@@ -75,12 +75,7 @@ impl Core {
         let tags: Vec<Value> = self
             .topics
             .get(&key)
-            .map(|t| {
-                t.tags
-                    .iter()
-                    .map(|(k, v)| json!({"Key": k, "Value": v}))
-                    .collect()
-            })
+            .map(|t| t.tags.iter().map(aws_wire::tags::entry).collect())
             .unwrap_or_default();
         Ok(json!({"Tags": tags}))
     }

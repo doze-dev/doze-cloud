@@ -45,11 +45,7 @@ impl Core {
             .iter()
             .filter(|(k, _)| after.is_none_or(|a| k.as_str() > a))
             .collect();
-        let tags: Vec<Value> = rest
-            .iter()
-            .take(limit)
-            .map(|(k, v)| json!({"Key": k, "Value": v}))
-            .collect();
+        let tags: Vec<Value> = rest.iter().take(limit).map(aws_wire::tags::entry).collect();
         let mut out = json!({"Tags": tags});
         // `ListTagsForStream` says whether there are more; `ListTagsForResource` has no such member.
         if r.opt("ResourceARN").is_none() {

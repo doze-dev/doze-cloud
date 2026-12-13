@@ -231,12 +231,7 @@ impl Core {
         if !c.tags.is_empty() {
             o.insert(
                 "Tags".into(),
-                Value::Array(
-                    c.tags
-                        .iter()
-                        .map(|(k, v)| json!({"Key": k, "Value": v}))
-                        .collect(),
-                ),
+                Value::Array(c.tags.iter().map(aws_wire::tags::entry).collect()),
             );
         }
         o.insert(

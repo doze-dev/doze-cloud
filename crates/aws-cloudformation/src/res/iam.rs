@@ -5,7 +5,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Done, Made, Rc, document, gone, tag_list, text};
+use super::{Done, Made, Rc, document, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -76,9 +76,9 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             o.retain(|k, _| k == "GroupName" || k == "Path");
         }
     } else {
-        let tags: Vec<Value> = tag_list(rc, p)
+        let tags: Vec<Value> = merged_tags(rc, p)
             .into_iter()
-            .map(|(k, v)| json!({"Key": k, "Value": v}))
+            .map(aws_wire::tags::entry)
             .collect();
         if !tags.is_empty() {
             body.put("Tags", Value::Array(tags));
@@ -299,7 +299,14 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
         user_groups_and_password(rc, &name, &before, p).await?;
     }
     if kind.noun != "Group" {
-        retag(rc, kind, &name, &tag_list(rc, &before), &tag_list(rc, p)).await?;
+        retag(
+            rc,
+            kind,
+            &name,
+            &merged_tags(rc, &before),
+            &merged_tags(rc, p),
+        )
+        .await?;
     }
     let got = rc
         .call(SVC, &format!("Get{}", kind.noun), json!({kind.name: name}))
@@ -333,10 +340,7 @@ async fn retag(
         .map_err(|e| rc.fail(SVC, &e))?;
     }
     if !now.is_empty() {
-        let tags: Vec<Value> = now
-            .iter()
-            .map(|(k, v)| json!({"Key": k, "Value": v}))
-            .collect();
+        let tags: Vec<Value> = now.iter().map(aws_wire::tags::entry).collect();
         rc.call(
             SVC,
             &format!("Tag{}", kind.noun),

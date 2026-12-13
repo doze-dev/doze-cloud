@@ -33,16 +33,6 @@ fn id() -> Result<String, aws_seal::random::NoRandomness> {
     aws_seal::random::uuid_v4()
 }
 
-/// `2026-11-12T10:00:00.123Z`: the time of a notification, to the millisecond.
-pub(crate) fn timestamp(ms: i64) -> String {
-    let whole = aws_core::time::format_iso8601(ms.div_euclid(1000));
-    format!(
-        "{}.{:03}Z",
-        whole.trim_end_matches(".000Z"),
-        ms.rem_euclid(1000)
-    )
-}
-
 /// Whether a `TargetArn` names a topic (and not an application endpoint).
 fn is_topic_arn(text: &str) -> bool {
     arn::split(text, "TargetArn")
@@ -111,7 +101,7 @@ impl Core {
         if !subs.is_empty() {
             let topic = self.topics.get(key).map(crate::model::Topic::light);
             if let Some(topic) = topic {
-                let when = timestamp(self.now_ms());
+                let when = aws_core::time::format_iso8601_ms(self.now_ms());
                 let published = Published {
                     topic: &topic,
                     message_id: &accepted.message_id,

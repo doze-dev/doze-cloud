@@ -21,7 +21,10 @@ pub(crate) fn message(e: &Event, account: &str) -> String {
     let line = |k: &str, v: &str| format!("{k}='{v}'\n");
     let mut out = String::new();
     out.push_str(&line("StackId", &e.stack_id));
-    out.push_str(&line("Timestamp", &crate::progress::iso_ms(e.at_ms)));
+    out.push_str(&line(
+        "Timestamp",
+        &aws_core::time::format_iso8601_ms(e.at_ms),
+    ));
     out.push_str(&line("EventId", &e.id));
     out.push_str(&line("LogicalResourceId", &e.logical));
     out.push_str(&line("Namespace", account));

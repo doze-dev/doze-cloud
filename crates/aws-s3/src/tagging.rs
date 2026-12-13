@@ -53,9 +53,7 @@ fn tag_set(tagging: &Value, limit: usize) -> Result<Vec<(String, String)>, ApiEr
 }
 
 fn tags_json(tags: &[(String, String)]) -> Vec<Value> {
-    tags.iter()
-        .map(|(k, v)| json!({"Key": k, "Value": v}))
-        .collect()
+    tags.iter().map(aws_wire::tags::entry).collect()
 }
 
 impl Core {

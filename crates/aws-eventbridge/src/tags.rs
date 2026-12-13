@@ -9,7 +9,7 @@ use crate::core::Core;
 use crate::model::key;
 use crate::names::Parts;
 use crate::req::{Req, invalid, no_bus, no_rule, not_found};
-use crate::util::{Out, tag_list};
+use crate::util::Out;
 
 impl Core {
     /// The tags of the bus or rule the ARN names.
@@ -54,6 +54,6 @@ impl Core {
 
     pub(crate) fn list_tags(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
         let tags = self.tags_of(r.account(), r.s("ResourceARN"))?;
-        Ok(Out::new().with("Tags", tag_list(tags)).done())
+        Ok(Out::new().with("Tags", aws_wire::tags::list(&*tags)).done())
     }
 }

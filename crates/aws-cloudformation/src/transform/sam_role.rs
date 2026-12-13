@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use aws_wire::ApiError;
 
-use super::sam::{resource, tag_list};
+use super::sam::{resource, sam_tags};
 use crate::errors::validation;
 use crate::j::J;
 
@@ -94,7 +94,7 @@ pub(crate) fn execution_role(p: &Value, r: &Value, service: &str) -> Result<Valu
     let trust = json!({"Version": "2012-10-17", "Statement": [
         {"Effect": "Allow", "Action": ["sts:AssumeRole"], "Principal": {"Service": [service]}}]});
     let mut props = json!({"AssumeRolePolicyDocument": trust, "ManagedPolicyArns": arns,
-        "Tags": tag_list(p, service == "lambda.amazonaws.com")});
+        "Tags": sam_tags(p, service == "lambda.amazonaws.com")});
     if !inline.is_empty() {
         props.put("Policies", Value::Array(inline));
     }

@@ -79,7 +79,7 @@ impl Core {
         let data = json!({
             "version": "1.0",
             "type": if created { "Create" } else { "Update" },
-            "timestamp": iso(now),
+            "timestamp": aws_core::time::format_iso8601_ms_offset(now),
             "configuration": request,
         })
         .to_string();
@@ -262,15 +262,6 @@ pub(crate) fn type_of(kind: Kind) -> &'static str {
         Kind::Log => "LogAlarm",
         Kind::Metric | Kind::Math => "MetricAlarm",
     }
-}
-
-/// An ISO 8601 time, as an alarm's history data writes one.
-pub(crate) fn iso(ms: i64) -> String {
-    let secs = ms.div_euclid(1000);
-    let base = aws_core::time::format_iso8601(secs);
-    let millis = ms.rem_euclid(1000);
-    // `format_iso8601` writes whole seconds with `.000Z`; the milliseconds go in their place.
-    format!("{}.{millis:03}+0000", base.trim_end_matches(".000Z"))
 }
 
 /// An alarm as `DescribeAlarms` shows it: what was sent, the defaults AWS fills in, and the state.

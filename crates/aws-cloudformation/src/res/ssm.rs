@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Done, Made, Rc, gone, tag_list, text};
+use super::{Done, Made, Rc, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -48,9 +48,9 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
         return Err(rc.taken(&name));
     }
     let mut b = body(&name, p);
-    let tags: Vec<Value> = tag_list(rc, p)
+    let tags: Vec<Value> = merged_tags(rc, p)
         .into_iter()
-        .map(|(k, v)| json!({"Key": k, "Value": v}))
+        .map(aws_wire::tags::entry)
         .collect();
     if !tags.is_empty() {
         b.put("Tags", Value::Array(tags));
@@ -77,7 +77,7 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
     rc.call(SVC, "PutParameter", b)
         .await
         .map_err(|e| rc.fail(SVC, &e))?;
-    let (then, now) = (tag_list(rc, &old.props_value()), tag_list(rc, p));
+    let (then, now) = (merged_tags(rc, &old.props_value()), merged_tags(rc, p));
     if then != now {
         let removed: Vec<&String> = then
             .iter()
@@ -94,10 +94,7 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
             .map_err(|e| rc.fail(SVC, &e))?;
         }
         if !now.is_empty() {
-            let tags: Vec<Value> = now
-                .iter()
-                .map(|(k, v)| json!({"Key": k, "Value": v}))
-                .collect();
+            let tags: Vec<Value> = now.iter().map(aws_wire::tags::entry).collect();
             rc.call(
                 SVC,
                 "AddTagsToResource",

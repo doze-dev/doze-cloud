@@ -22,7 +22,6 @@ use crate::input::{self, Names};
 use crate::model::{Pending, Who, key};
 use crate::pattern;
 use crate::req::no_bus;
-use crate::util::iso;
 
 /// How many buses one event may be forwarded across before the rest are dropped (a bus that targets itself would otherwise never end).
 const MAX_FORWARDS: usize = 32;
@@ -180,7 +179,7 @@ impl Core {
         let Some(rule) = self.rules.get(rule_key) else {
             return Vec::new();
         };
-        let ingestion = iso(self.now_ms());
+        let ingestion = aws_core::time::format_iso8601_secs(self.now_ms().div_euclid(1000));
         let names = Names {
             rule_arn: &rule.arn,
             rule_name: &rule.name,

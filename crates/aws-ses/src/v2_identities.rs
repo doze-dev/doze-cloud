@@ -7,7 +7,7 @@ use crate::core::Core;
 use crate::identities::dkim_tokens;
 use crate::ids::key;
 use crate::model::Identity;
-use crate::req::{Api, Req, exists, invalid, not_found, page, secs, tag_list};
+use crate::req::{Api, Req, exists, invalid, not_found, page, secs};
 
 /// v2's `DkimAttributes` of an identity.
 fn dkim(i: &Identity) -> Value {
@@ -77,7 +77,7 @@ impl Core {
             "VerifiedForSendingStatus": i.status == crate::identities::SUCCESS,
             "DkimAttributes": dkim(i),
             "Policies": i.policies,
-            "Tags": tag_list(&i.tags),
+            "Tags": aws_wire::tags::list(&i.tags),
             "VerificationStatus": i.status,
             "VerificationInfo": {"LastCheckedTimestamp": secs(i.created_ms), "LastSuccessTimestamp": secs(i.created_ms)},
         });

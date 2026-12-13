@@ -126,7 +126,7 @@ impl Core {
         if let Some(url) = &subscribe_url {
             doc.insert("SubscribeURL".into(), json!(url));
         }
-        let timestamp = crate::publish::timestamp(self.now_ms());
+        let timestamp = aws_core::time::format_iso8601_ms(self.now_ms());
         doc.insert("Timestamp".into(), json!(timestamp));
         doc.insert("SignatureVersion".into(), json!("1"));
         // Signed as a notification is: a digest of the text AWS signs, so a message's `Signature` is never empty.

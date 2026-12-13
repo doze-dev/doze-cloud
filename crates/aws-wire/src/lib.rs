@@ -22,6 +22,7 @@ mod request_id;
 pub mod rest;
 pub mod service;
 pub mod storage;
+pub mod tags;
 
 pub use auth_error::{Family, from_auth};
 pub use error::{Absent, ApiError, BodyFields, Fault};

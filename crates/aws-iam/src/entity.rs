@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::core::{Core, entity_key};
 use crate::errors::{conflict, exists, invalid_input, limit, malformed};
 use crate::model::{Entity, Kind};
-use crate::req::{Req, page, tag_list};
+use crate::req::{Req, page};
 use crate::view;
 
 const MAX_TAGS: usize = 50;
@@ -299,7 +299,7 @@ impl Core {
 
     pub(crate) fn list_entity_tags(&self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
         let e = self.entity(kind, r.s(&name_key(kind)))?;
-        let Value::Array(items) = tag_list(e.tags.iter()) else {
+        let Value::Array(items) = aws_wire::tags::list(e.tags.iter()) else {
             return Ok(Value::Null);
         };
         page(r, items, "Tags")

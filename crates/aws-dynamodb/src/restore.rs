@@ -249,19 +249,14 @@ fn restore_time(t: &Table, body: &Json, now_ms: i64) -> Result<i64, ApiError> {
             "InvalidRestoreTimeException",
             format!(
                 "RestoreDateTime '{}' must be within EarliestRestorableDateTime '{}' and LatestRestorableDateTime '{}' for table '{}'",
-                iso(at),
-                iso(earliest),
-                iso(now_ms),
+                aws_core::time::format_iso8601_secs(at.div_euclid(1000)),
+                aws_core::time::format_iso8601_secs(earliest.div_euclid(1000)),
+                aws_core::time::format_iso8601_secs(now_ms.div_euclid(1000)),
                 t.name
             ),
         ));
     }
     Ok(at)
-}
-
-/// A time as a restore refusal shows it: whole seconds, `2001-09-09T01:46:40Z`.
-fn iso(ms: i64) -> String {
-    aws_core::time::format_iso8601(ms.div_euclid(1000)).replace(".000Z", "Z")
 }
 
 /// The indexes an override keeps: all of them with none given, else the ones it names, each of which must exist.

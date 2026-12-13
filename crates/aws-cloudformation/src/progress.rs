@@ -31,14 +31,6 @@ fn is_running(stack_id: &str) -> bool {
         .is_some_and(|s| s.contains(stack_id))
 }
 
-/// A time as AWS writes an event's: `2026-11-12T10:00:00.123Z`.
-pub(crate) fn iso_ms(ms: i64) -> String {
-    let secs = ms.div_euclid(1000);
-    let base = aws_core::time::format_iso8601(secs);
-    let base = base.trim_end_matches(".000Z");
-    format!("{base}.{:03}Z", ms.rem_euclid(1000))
-}
-
 impl Core {
     /// Adds an event to a stack's trail.
     pub(crate) fn push_event(&mut self, stack_id: &str, d: Draft) {
@@ -51,7 +43,14 @@ impl Core {
         let is_stack = d.logical == stack.name
             && d.ty == "AWS::CloudFormation::Stack"
             && d.physical == stack.id;
-        let resource_form = || format!("{}-{}-{}", d.logical, d.status, iso_ms(now));
+        let resource_form = || {
+            format!(
+                "{}-{}-{}",
+                d.logical,
+                d.status,
+                aws_core::time::format_iso8601_ms(now)
+            )
+        };
         // WHY: a stack's event has a UUID, as AWS's; without randomness it takes the form a resource's event has (its name, status
         // and time), which the trail already holds for every other event. The trail is a record of what happened, not a key.
         let id = if is_stack {

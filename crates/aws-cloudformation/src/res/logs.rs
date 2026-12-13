@@ -3,7 +3,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{Done, Made, Rc, document, gone, tag_list, text};
+use super::{Done, Made, Rc, document, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -117,7 +117,7 @@ async fn group(rc: &Rc, p: &Value) -> Done {
     if let Some(c) = text(p, "LogGroupClass") {
         body.put("logGroupClass", c.into());
     }
-    let tags: Map<String, Value> = tag_list(rc, p)
+    let tags: Map<String, Value> = merged_tags(rc, p)
         .into_iter()
         .map(|(k, v)| (k, Value::String(v)))
         .collect();
@@ -186,7 +186,7 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
     match rc.ty.as_str() {
         "AWS::Logs::LogGroup" => {
             retention(rc, &physical, &before, p).await?;
-            let (then, now) = (tag_list(rc, &before), tag_list(rc, p));
+            let (then, now) = (merged_tags(rc, &before), merged_tags(rc, p));
             if then != now {
                 let arn = group_arn(rc, &physical);
                 let arn = arn.trim_end_matches(":*");

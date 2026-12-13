@@ -7,7 +7,6 @@ use serde_json::{Map, Value, json};
 
 use crate::core::Core;
 use crate::deliver::{Outbound, Target};
-use crate::events::iso;
 use crate::model::{Mail, MailEvent};
 
 /// The member an event's own object is under (`bounce`, `failure`...).
@@ -79,7 +78,7 @@ impl Shared<'_> {
             crate::req::put(&mut common, "date", json!(d));
         }
         let mut o = json!({
-            "timestamp": iso(m.at_ms), "source": m.source, "sourceArn": self.source_arn,
+            "timestamp": aws_core::time::format_iso8601_ms(m.at_ms), "source": m.source, "sourceArn": self.source_arn,
             "sendingAccountId": self.caller.account_id, "messageId": m.id,
             "destination": m.destinations().iter().map(|a| crate::address::bare(a)).collect::<Vec<_>>(),
         });

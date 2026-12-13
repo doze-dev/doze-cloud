@@ -109,6 +109,30 @@ pub fn format_iso8601(secs: i64) -> String {
     format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}.000Z")
 }
 
+/// Format unix seconds as `YYYY-MM-DDTHH:MM:SSZ`, with no fraction (an EventBridge event's `time`, a schedule's time).
+#[must_use]
+pub fn format_iso8601_secs(secs: i64) -> String {
+    let (y, mo, d, h, mi, s) = split(secs);
+    format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}Z")
+}
+
+/// Format milliseconds since the epoch as `YYYY-MM-DDTHH:MM:SS.mmmZ` (a log line's time, an SES or SNS event's).
+#[must_use]
+pub fn format_iso8601_ms(ms: i64) -> String {
+    let (y, mo, d, h, mi, s) = split(ms.div_euclid(1000));
+    let milli = ms.rem_euclid(1000);
+    format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}.{milli:03}Z")
+}
+
+/// Format milliseconds since the epoch as `YYYY-MM-DDTHH:MM:SS.mmm+0000`: the numeric offset CloudWatch writes in an alarm's
+/// history data and state reason data.
+#[must_use]
+pub fn format_iso8601_ms_offset(ms: i64) -> String {
+    let (y, mo, d, h, mi, s) = split(ms.div_euclid(1000));
+    let milli = ms.rem_euclid(1000);
+    format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}.{milli:03}+0000")
+}
+
 /// Format as an HTTP-date, e.g. `Sun, 06 Nov 1994 08:49:37 GMT`.
 #[must_use]
 pub fn format_http_date(secs: i64) -> String {
@@ -152,6 +176,16 @@ mod tests {
         );
         assert!(parse_amz_date("2013-05-24").is_none());
         assert!(parse_amz_date("20131324T000000Z").is_none());
+    }
+
+    #[test]
+    fn each_iso_form_writes_its_fraction_and_zone() {
+        let ms = 1_369_353_600_123;
+        assert_eq!(format_iso8601_secs(ms / 1000), "2013-05-24T00:00:00Z");
+        assert_eq!(format_iso8601_ms(ms), "2013-05-24T00:00:00.123Z");
+        assert_eq!(format_iso8601_ms_offset(ms), "2013-05-24T00:00:00.123+0000");
+        // Before 1970 the millisecond still counts forward from its second.
+        assert_eq!(format_iso8601_ms(-1), "1969-12-31T23:59:59.999Z");
     }
 
     #[test]

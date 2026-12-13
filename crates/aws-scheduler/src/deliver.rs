@@ -63,8 +63,7 @@ impl Failure {
 /// `<aws.scheduler.scheduled-time>`, `<aws.scheduler.execution-id>`, `<aws.scheduler.attempt-number>`).
 pub(crate) fn input(inv: &Invocation, attempt: u32) -> Option<String> {
     let text = inv.target.get("Input").and_then(Value::as_str)?;
-    let time =
-        aws_core::time::format_iso8601(inv.scheduled_ms.div_euclid(1000)).replace(".000Z", "Z");
+    let time = aws_core::time::format_iso8601_secs(inv.scheduled_ms.div_euclid(1000));
     Some(
         text.replace("<aws.scheduler.schedule-arn>", &inv.schedule_arn)
             .replace("<aws.scheduler.scheduled-time>", &time)

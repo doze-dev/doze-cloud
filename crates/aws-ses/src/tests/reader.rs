@@ -125,7 +125,10 @@ fn recipients_are_grouped_once_a_message_with_cc_and_bcc_newest_first() {
         .iter()
         .find(|r| r["count"] == 2)
         .unwrap();
-    assert_eq!(ann["latest"], crate::events::iso(super::START + 60_000));
+    assert_eq!(
+        ann["latest"],
+        aws_core::time::format_iso8601_ms(super::START + 60_000)
+    );
     // Under a search, only the results' recipients; `limit` bounds the addresses and says there are more.
     let found = ask(&mut w, LocalCall::Recipients(q("LD-2041")));
     assert_eq!(found["messages"], 2);

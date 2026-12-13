@@ -3,7 +3,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{Done, Made, Rc, document, gone, tag_list, text};
+use super::{Done, Made, Rc, document, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -89,9 +89,9 @@ async fn topic(rc: &Rc, p: &Value) -> Done {
     if fifo {
         attrs.insert("FifoTopic".into(), "true".into());
     }
-    let tags: Vec<Value> = tag_list(rc, p)
+    let tags: Vec<Value> = merged_tags(rc, p)
         .into_iter()
-        .map(|(k, v)| json!({"Key": k, "Value": v}))
+        .map(aws_wire::tags::entry)
         .collect();
     let mut body = json!({"Name": name, "Attributes": attrs});
     if !tags.is_empty() {

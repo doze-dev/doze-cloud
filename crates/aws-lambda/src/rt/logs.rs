@@ -39,7 +39,7 @@ pub(crate) fn start_event(start_ms: i64, id: &str, version: &str, json: bool) ->
     if json {
         (
             start_ms,
-            json!({"time": iso(start_ms), "type": "platform.start", "record": {"requestId": id, "version": version}})
+            json!({"time": aws_core::time::format_iso8601_ms(start_ms), "type": "platform.start", "record": {"requestId": id, "version": version}})
                 .to_string(),
         )
     } else {
@@ -81,7 +81,7 @@ pub(crate) fn events(
             json!({"requestId": r.id, "metrics": metrics, "status": r.status.unwrap_or("success")});
         out.push((
             end_ms,
-            json!({"time": iso(end_ms), "type": "platform.report", "record": record}).to_string(),
+            json!({"time": aws_core::time::format_iso8601_ms(end_ms), "type": "platform.report", "record": record}).to_string(),
         ));
         return out;
     }
@@ -99,18 +99,6 @@ pub(crate) fn events(
     report.push('\n');
     out.push((end_ms, report));
     out
-}
-
-fn iso(ms: i64) -> String {
-    format!(
-        "{}.{:03}Z",
-        format_iso8601(ms.div_euclid(1000))
-            .trim_end_matches('Z')
-            .split('.')
-            .next()
-            .unwrap_or_default(),
-        ms.rem_euclid(1000)
-    )
 }
 
 #[cfg(test)]

@@ -88,11 +88,7 @@ pub(crate) fn tags_of(list: &[Value]) -> Vec<(String, String)> {
 
 /// Pairs as `[{"key":..,"value":..}]`.
 pub(crate) fn tags_json(tags: &[(String, String)]) -> Value {
-    Value::Array(
-        tags.iter()
-            .map(|(k, v)| serde_json::json!({"key": k, "value": v}))
-            .collect(),
-    )
+    aws_wire::tags::list_lower_case(tags)
 }
 
 /// Adds `tags` to `into`, replacing a key already there.

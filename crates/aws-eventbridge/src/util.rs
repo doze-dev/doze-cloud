@@ -8,12 +8,6 @@ pub(crate) fn secs(ms: i64) -> Value {
     Value::from(ms as f64 / 1000.0)
 }
 
-/// The time as `2026-11-13T10:15:00Z`.
-pub(crate) fn iso(ms: i64) -> String {
-    // The shared formatter writes `.000Z`; an event's time has no fraction.
-    aws_core::time::format_iso8601(ms.div_euclid(1000)).replace(".000Z", "Z")
-}
-
 /// An answer under construction: members that are absent are left out.
 #[derive(Debug, Default)]
 pub(crate) struct Out(Map<String, Value>);
@@ -48,15 +42,6 @@ impl Out {
     pub(crate) fn done(self) -> Value {
         Value::Object(self.0)
     }
-}
-
-/// `[{"Key": .., "Value": ..}]` from a map of tags.
-pub(crate) fn tag_list(tags: &std::collections::BTreeMap<String, String>) -> Value {
-    Value::Array(
-        tags.iter()
-            .map(|(k, v)| serde_json::json!({"Key": k, "Value": v}))
-            .collect(),
-    )
 }
 
 /// A JSON value kept on disk as its text (the record format cannot carry a self-describing value).

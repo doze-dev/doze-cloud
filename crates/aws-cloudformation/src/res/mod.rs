@@ -320,7 +320,7 @@ pub(crate) fn document(p: &Value, key: &str) -> Option<String> {
 }
 
 /// CloudFormation's `[{Key, Value}]` tags with the stack's added (the template's win).
-pub(crate) fn tag_list(rc: &Rc, p: &Value) -> Vec<(String, String)> {
+pub(crate) fn merged_tags(rc: &Rc, p: &Value) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = rc.tags.clone();
     match p.get("Tags") {
         Some(Value::Array(a)) => {

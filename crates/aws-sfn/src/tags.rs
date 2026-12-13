@@ -7,7 +7,6 @@ use serde_json::{Value, json};
 
 use crate::core::Core;
 use crate::req::{Req, not_found};
-use crate::util::tag_list;
 
 /// AWS's quota of tags on one resource.
 const MOST_TAGS: usize = 50;
@@ -61,6 +60,6 @@ impl Core {
 
     pub(crate) fn list_tags(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
         let tags = self.tags_mut(r.s("resourceArn"))?;
-        Ok(json!({"tags": tag_list(tags)}))
+        Ok(json!({"tags": aws_wire::tags::list_lower_case(&*tags)}))
     }
 }

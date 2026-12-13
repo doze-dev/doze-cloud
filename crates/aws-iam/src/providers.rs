@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::core::Core;
 use crate::errors::{exists, limit};
 use crate::model::Provider;
-use crate::req::{Req, page, secs, tag_list};
+use crate::req::{Req, page, secs};
 
 const MAX_CLIENT_IDS: usize = 100;
 
@@ -54,7 +54,7 @@ impl Core {
             metadata: String::new(),
             tags,
         };
-        let shown = tag_list(p.tags.iter());
+        let shown = aws_wire::tags::list(p.tags.iter());
         self.providers.insert(arn.clone(), p);
         Ok(json!({"OpenIDConnectProviderArn": arn, "Tags": shown}))
     }
@@ -63,7 +63,7 @@ impl Core {
         let p = self.provider(r.s("OpenIDConnectProviderArn"), false)?;
         Ok(json!({
             "Url": p.url, "ClientIDList": p.client_ids, "ThumbprintList": p.thumbprints,
-            "CreateDate": secs(p.created_ms), "Tags": tag_list(p.tags.iter()),
+            "CreateDate": secs(p.created_ms), "Tags": aws_wire::tags::list(p.tags.iter()),
         }))
     }
 
@@ -138,7 +138,7 @@ impl Core {
             metadata: r.s("SAMLMetadataDocument").to_owned(),
             tags: r.tags().into_iter().collect(),
         };
-        let shown = tag_list(p.tags.iter());
+        let shown = aws_wire::tags::list(p.tags.iter());
         self.providers.insert(arn.clone(), p);
         Ok(json!({"SAMLProviderArn": arn, "Tags": shown}))
     }
@@ -146,7 +146,7 @@ impl Core {
     pub(crate) fn get_saml_provider(&self, r: &Req<'_>) -> Result<Value, ApiError> {
         let p = self.provider(r.s("SAMLProviderArn"), true)?;
         Ok(
-            json!({"SAMLMetadataDocument": p.metadata, "CreateDate": secs(p.created_ms), "Tags": tag_list(p.tags.iter())}),
+            json!({"SAMLMetadataDocument": p.metadata, "CreateDate": secs(p.created_ms), "Tags": aws_wire::tags::list(p.tags.iter())}),
         )
     }
 
@@ -201,7 +201,7 @@ impl Core {
         saml: bool,
     ) -> Result<Value, ApiError> {
         let p = self.provider(r.s(arn_key), saml)?;
-        let Value::Array(items) = tag_list(p.tags.iter()) else {
+        let Value::Array(items) = aws_wire::tags::list(p.tags.iter()) else {
             return Ok(Value::Null);
         };
         page(r, items, "Tags")

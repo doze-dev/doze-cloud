@@ -255,11 +255,7 @@ impl Core {
     pub(crate) fn list_tags(&mut self, cx: &Cx<'_>) -> Result<Json, ApiError> {
         let name = cx.table_name("ResourceArn")?;
         let t = self.tables.get(&name).ok_or_else(crate::req::not_found)?;
-        let tags: Vec<Json> = t
-            .tags
-            .iter()
-            .map(|(k, v)| json!({"Key": k, "Value": v}))
-            .collect();
+        let tags: Vec<Json> = t.tags.iter().map(aws_wire::tags::entry).collect();
         Ok(json!({ "Tags": tags }))
     }
 }

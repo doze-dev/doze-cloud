@@ -15,12 +15,6 @@ use crate::send::Body;
 /// (doc) The EICAR anti-virus test file: SES rejects a message that carries it.
 const EICAR: &[u8] = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
 
-/// A time as SES's events write it (`2016-10-14T05:02:16.645Z`).
-pub(crate) fn iso(ms: i64) -> String {
-    let base = aws_core::time::format_iso8601(ms.div_euclid(1000));
-    base.replace(".000Z", &format!(".{:03}Z", ms.rem_euclid(1000)))
-}
-
 /// What became of one recipient.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Fate {
@@ -121,7 +115,7 @@ impl Core {
                 now,
                 &one,
                 json!({
-                    "timestamp": iso(now), "processingTimeMillis": 0, "recipients": [crate::address::bare(address)],
+                    "timestamp": aws_core::time::format_iso8601_ms(now), "processingTimeMillis": 0, "recipients": [crate::address::bare(address)],
                     "smtpResponse": "250 2.6.0 Message received", "reportingMTA": "a8-70.smtp-out.amazonses.com",
                     "remoteMtaIp": "127.0.0.1",
                 }),
@@ -138,7 +132,7 @@ impl Core {
                 let bounced = json!({
                     "bounceType": kind, "bounceSubType": sub,
                     "bouncedRecipients": [{"emailAddress": crate::address::bare(address), "action": "failed", "status": status, "diagnosticCode": diagnostic}],
-                    "timestamp": iso(now), "feedbackId": crate::ids::feedback_id(now),
+                    "timestamp": aws_core::time::format_iso8601_ms(now), "feedbackId": crate::ids::feedback_id(now),
                     "remoteMtaIp": "127.0.0.1", "reportingMTA": "dsn; a8-70.smtp-out.amazonses.com",
                 });
                 vec![event("Bounce", now, &one, bounced)]
@@ -175,9 +169,9 @@ impl Core {
 pub(crate) fn complaint(address: &str, now: i64) -> MailEvent {
     let detail = json!({
         "complainedRecipients": [{"emailAddress": crate::address::bare(address)}],
-        "timestamp": iso(now), "feedbackId": crate::ids::feedback_id(now),
+        "timestamp": aws_core::time::format_iso8601_ms(now), "feedbackId": crate::ids::feedback_id(now),
         "complaintSubType": Value::Null, "userAgent": "Amazon SES Mailbox Simulator",
-        "complaintFeedbackType": "abuse", "arrivalDate": iso(now),
+        "complaintFeedbackType": "abuse", "arrivalDate": aws_core::time::format_iso8601_ms(now),
     });
     event("Complaint", now, &[address.to_owned()], detail)
 }
@@ -199,15 +193,4 @@ fn carries_virus(raw: &[u8], body: &Body) -> bool {
         return s.attachments.iter().any(|a| has(&a.data));
     }
     has(raw) || crate::parse::attachment_bytes(raw).iter().any(|a| has(a))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn event_times_keep_milliseconds() {
-        assert_eq!(iso(1_476_421_336_645), "2016-10-14T05:02:16.645Z");
-        assert_eq!(iso(1_476_421_336_000), "2016-10-14T05:02:16.000Z");
-    }
 }

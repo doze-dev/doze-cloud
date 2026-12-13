@@ -152,8 +152,7 @@ async fn dead_letter(
         return;
     };
     let text = |v: &str| json!({"DataType": "String", "StringValue": v});
-    let time =
-        aws_core::time::format_iso8601(inv.scheduled_ms.div_euclid(1000)).replace(".000Z", "Z");
+    let time = aws_core::time::format_iso8601_secs(inv.scheduled_ms.div_euclid(1000));
     let mut attrs = json!({
         "ERROR_CODE": text(&why.code),
         "ERROR_MESSAGE": text(&why.message),

@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Done, Made, Rc, gone, tag_list, text};
+use super::{Done, Made, Rc, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -50,9 +50,9 @@ fn group_of(p: &Value) -> String {
 pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     if rc.ty == "AWS::Scheduler::ScheduleGroup" {
         let name = text(p, "Name").map_or_else(|| super::generated_name(rc, 64, false), Ok)?;
-        let tags: Vec<Value> = tag_list(rc, p)
+        let tags: Vec<Value> = merged_tags(rc, p)
             .into_iter()
-            .map(|(k, v)| json!({"Key": k, "Value": v}))
+            .map(aws_wire::tags::entry)
             .collect();
         let mut body = json!({"Name": name});
         if !tags.is_empty() {
@@ -80,7 +80,7 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
     if rc.ty == "AWS::Scheduler::ScheduleGroup" {
         let arn = old.attrs_map().get("Arn").cloned().unwrap_or(Value::Null);
         let before = old.props_value();
-        let (then, now) = (tag_list(rc, &before), tag_list(rc, p));
+        let (then, now) = (merged_tags(rc, &before), merged_tags(rc, p));
         let gone_keys: Vec<&String> = then
             .iter()
             .map(|(k, _)| k)
@@ -95,10 +95,7 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
             .await?;
         }
         if !now.is_empty() {
-            let tags: Vec<Value> = now
-                .iter()
-                .map(|(k, v)| json!({"Key": k, "Value": v}))
-                .collect();
+            let tags: Vec<Value> = now.iter().map(aws_wire::tags::entry).collect();
             call(rc, "TagResource", json!({"ResourceArn": arn, "Tags": tags})).await?;
         }
         return group_made(rc, &name).await;

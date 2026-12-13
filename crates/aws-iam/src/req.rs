@@ -89,11 +89,6 @@ pub(crate) fn tag_pairs(v: Option<&Value>) -> Vec<(String, String)> {
         .unwrap_or_default()
 }
 
-/// Tags as the list IAM writes.
-pub(crate) fn tag_list<'a>(tags: impl Iterator<Item = (&'a String, &'a String)>) -> Value {
-    Value::Array(tags.map(|(k, v)| json!({"Key": k, "Value": v})).collect())
-}
-
 /// IAM's paging: `MaxItems` (default 100) and `Marker` (here the offset), answered as `IsTruncated` and `Marker`.
 pub(crate) fn page(r: &Req<'_>, items: Vec<Value>, member: &str) -> Result<Value, ApiError> {
     let limit = r

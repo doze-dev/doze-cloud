@@ -5,7 +5,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{Done, Made, Rc, gone, tag_list, text};
+use super::{Done, Made, Rc, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -106,7 +106,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     if let Some(t) = text(p, "PackageType") {
         body.put("PackageType", t.into());
     }
-    let tags: Map<String, Value> = tag_list(rc, p)
+    let tags: Map<String, Value> = merged_tags(rc, p)
         .into_iter()
         .map(|(k, v)| (k, Value::String(v)))
         .collect();
@@ -200,7 +200,7 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
             .map_err(|e| rc.fail(SVC, &e))?;
     }
     settings(rc, &name, &before, p).await?;
-    let (then, now) = (tag_list(rc, &before), tag_list(rc, p));
+    let (then, now) = (merged_tags(rc, &before), merged_tags(rc, p));
     if then != now {
         let resource = arn(rc, &name);
         let removed: Vec<&String> = then

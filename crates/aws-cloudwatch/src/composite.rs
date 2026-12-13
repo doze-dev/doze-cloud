@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use aws_wire::ApiError;
 use serde_json::{Value, json};
 
-use crate::alarms::{alarm_arn, iso};
+use crate::alarms::alarm_arn;
 use crate::core::Core;
 use crate::model::Kind;
 use crate::req::{Req, validation};
@@ -72,10 +72,14 @@ impl Core {
         let arn = alarm_arn(&self.region, &self.account_hint(), child);
         let data = json!({"triggeringAlarms": [{
             "arn": arn,
-            "state": {"value": a.state, "timestamp": iso(a.transitioned_ms)},
+            "state": {"value": a.state, "timestamp": aws_core::time::format_iso8601_ms_offset(a.transitioned_ms)},
         }]})
         .to_string();
-        let reason = format!("{arn} transitioned to {} at {}", a.state, iso(now));
+        let reason = format!(
+            "{arn} transitioned to {} at {}",
+            a.state,
+            aws_core::time::format_iso8601_ms_offset(now)
+        );
         (reason, data)
     }
 

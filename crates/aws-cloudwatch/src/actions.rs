@@ -9,7 +9,7 @@
 use aws_wire::service::Caller;
 use serde_json::{Value, json};
 
-use crate::alarms::{alarm_arn, iso};
+use crate::alarms::alarm_arn;
 use crate::core::{Core, Outgoing};
 use crate::model::{Alarm, Kind};
 
@@ -33,7 +33,7 @@ impl Core {
                     "Failed",
                 ),
             };
-            let data = json!({"actionState": state, "notificationResource": o.action, "stateUpdateTimestamp": iso(o.at_ms)}).to_string();
+            let data = json!({"actionState": state, "notificationResource": o.action, "stateUpdateTimestamp": aws_core::time::format_iso8601_ms_offset(o.at_ms)}).to_string();
             let alarm_type = crate::alarms::type_of(alarm.kind);
             self.record(
                 &o.alarm,
@@ -125,11 +125,11 @@ fn lambda_event(o: &Outgoing, message: &Value, caller: &Caller) -> Value {
         "source": "aws.cloudwatch",
         "alarmArn": text("AlarmArn"),
         "accountId": caller.account_id,
-        "time": iso(o.at_ms),
+        "time": aws_core::time::format_iso8601_ms_offset(o.at_ms),
         "region": caller.region,
         "alarmData": {
             "alarmName": o.alarm,
-            "state": {"value": o.new, "reason": text("NewStateReason"), "timestamp": iso(o.at_ms)},
+            "state": {"value": o.new, "reason": text("NewStateReason"), "timestamp": aws_core::time::format_iso8601_ms_offset(o.at_ms)},
             "previousState": {"value": o.old},
             "configuration": {"description": text("AlarmDescription"), "metrics": metrics},
         },
@@ -144,10 +144,10 @@ fn notification(o: &Outgoing, a: &Alarm, caller: &Caller) -> Value {
         "AlarmDescription": serde_json::from_str::<Value>(&a.request).ok()
             .and_then(|v| v.get("AlarmDescription").cloned()).unwrap_or(Value::Null),
         "AWSAccountId": account,
-        "AlarmConfigurationUpdatedTimestamp": iso(a.config_updated_ms),
+        "AlarmConfigurationUpdatedTimestamp": aws_core::time::format_iso8601_ms_offset(a.config_updated_ms),
         "NewStateValue": o.new,
         "NewStateReason": a.reason,
-        "StateChangeTime": iso(o.at_ms),
+        "StateChangeTime": aws_core::time::format_iso8601_ms_offset(o.at_ms),
         "Region": region_name(region),
         "AlarmArn": alarm_arn(region, account, &o.alarm),
         "OldStateValue": o.old,
