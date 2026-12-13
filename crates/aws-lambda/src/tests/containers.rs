@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use aws_containers::fake::{FakeEngine, FakeImage};
+use aws_containers::fake::{FakeEngine, FakeImage, FakeRegistry};
 use serde_json::{Value, json};
 
 use super::{ACCOUNT, World, have};
@@ -230,19 +230,18 @@ async fn what_cannot_run_says_why() {
     let e = Engine::start();
     e.fake.add_image("local/fn:1", e.image());
     let w = e.world();
+    w.lambda
+        .set_images(FakeRegistry::new("123456789012.dkr.ecr."));
     let ecr = "123456789012.dkr.ecr.us-east-1.amazonaws.com/app:1";
     create(&w, "ecr", ecr, json!({})).await;
     let err = w.err("Invoke", json!({"FunctionName": "ecr"})).await;
-    assert!(
-        err.message.contains("ECR is not built in doze-cloud yet"),
-        "{}",
-        err.message
-    );
-    assert!(
-        err.message.contains(&format!("docker build -t {ecr} .")),
-        "{}",
-        err.message
-    );
+    for says in [
+        "is not in doze-cloud's ECR",
+        &format!("docker push {ecr}"),
+        &format!("docker build -t {ecr} ."),
+    ] {
+        assert!(err.message.contains(says), "{says}: {}", err.message);
+    }
     let other = if arch() == "arm64" { "x86_64" } else { "arm64" };
     create(&w, "arch", "local/fn:1", json!({"Architectures": [other]})).await;
     let err = w.err("Invoke", json!({"FunctionName": "arch"})).await;
@@ -369,4 +368,45 @@ async fn a_container_reaches_an_advertised_loopback_address_at_its_port_not_the_
     // Names off: doze's front at the advertised port, by the engine's name for this machine (which the fake reads as
     // 127.0.0.1), not the gateway's private port.
     assert_eq!(ok["Payload"]["endpoint"], "http://127.0.0.1:4599");
+}
+
+#[tokio::test]
+async fn an_image_pushed_to_ecr_is_loaded_into_the_engine_and_runs() {
+    if !have("curl") || !have("sh") {
+        return;
+    }
+    let e = Engine::start();
+    let w = e.world();
+    let ecr = FakeRegistry::new("123456789012.dkr.ecr.");
+    let uri = "123456789012.dkr.ecr.us-east-1.amazonaws.com/team/fn:1";
+    ecr.push(uri, e.image());
+    w.lambda.set_images(ecr.clone());
+    create(
+        &w,
+        "pushed",
+        uri,
+        json!({"ImageConfig": {"Command": ["app.handler"]}}),
+    )
+    .await;
+    let ok = w.invoke("pushed", &json!({"n": 7})).await;
+    assert_eq!(ok["StatusCode"], 200, "{ok}");
+    assert_eq!(ok["Payload"]["echo"], json!({"n": 7}));
+    assert!(
+        e.fake.has_image(uri),
+        "loaded into the engine as an archive"
+    );
+    assert_eq!(
+        ecr.asked(),
+        vec![format!("{uri} linux/{}", arch())],
+        "for the engine's platform"
+    );
+    assert!(
+        !e.fake
+            .requests()
+            .iter()
+            .any(|r| r.contains("/images/create")),
+        "never pulled over the network: {:?}",
+        e.fake.requests()
+    );
+    w.stop().await;
 }

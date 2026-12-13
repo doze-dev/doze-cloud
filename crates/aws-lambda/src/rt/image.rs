@@ -1,8 +1,9 @@
 //! Container-image functions: the engine and the image a function needs, and the container it runs in.
 //!
-//! - **The image.** One the engine already has under the function's exact `ImageUri` is used as it is, with no pull (a locally
-//!   built image wins). Otherwise it is pulled (public images such as `public.ecr.aws/lambda/*`). A private ECR URI the engine
-//!   does not have cannot be pulled: ECR is not built in doze-cloud yet, so the answer says to build the image under that name.
+//! - **The image.** Made ready as every service's image is (`aws_containers::ready`): one the engine already has under the
+//!   function's exact `ImageUri` is used as it is (a locally built image wins); one pushed to doze-cloud's ECR, named in any of
+//!   its forms, is handed to the engine as an archive, with no login and no route to the registry; any other is pulled (public
+//!   images such as `public.ecr.aws/lambda/*`).
 //! - **The container.** `ImageConfig` (entry point, command, working directory) and `Architectures` (the platform) as given;
 //!   the function's memory as the container's limit; Lambda's environment, with the Runtime API and `AWS_ENDPOINT_URL` at the
 //!   address the container reaches this machine by. On doze's engine `AWS_ENDPOINT_URL` is the instance's own `.doze` address
@@ -14,7 +15,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use aws_containers::{Containers, Create, Engine};
+use aws_containers::{Containers, Create, Engine, Images, Ready, Unready};
 use doze_runtime::Tasks;
 use serde_json::{Map, Value};
 
@@ -30,6 +31,8 @@ const CANNOT: &str = "This container-image function cannot run:";
 #[derive(Debug)]
 pub(crate) struct Prepared {
     pub(crate) engine: Arc<dyn Engine>,
+    /// The name the container is created from: the `ImageUri`, or the one an archive from ECR gave an image named by digest.
+    pub(crate) image: String,
     /// `host.docker.internal`, `host.containers.internal`, or `127.0.0.1` for a container on this machine's network.
     pub(crate) host: String,
     pub(crate) host_network: bool,
@@ -83,11 +86,8 @@ pub(crate) fn run_of(uri: &str, config: &Map<String, Value>) -> ImageRun {
 /// # Errors
 /// [`Refused::Unrunnable`]: no engine, an engine whose containers cannot reach this machine, an image that cannot be had, or one
 /// for another architecture than the function's.
-pub(crate) async fn prepare(
-    containers: &Containers,
-    run: &ImageRun,
-    dir: &Path,
-) -> Result<Prepared, Refused> {
+pub(crate) async fn prepare(rt: &super::Runtime, run: &ImageRun) -> Result<Prepared, Refused> {
+    let (containers, dir) = (rt.containers.as_ref(), rt.dir.as_path());
     let engine = containers
         .engine()
         .await
@@ -99,17 +99,21 @@ pub(crate) async fn prepare(
         .map_err(|why| Refused::Unrunnable(format!("{CANNOT} {name}: {why}.")))?
         .to_owned();
     let host_network = matches!(about.route, aws_containers::HostRoute::HostNetwork);
-    if let Err(e) = image_there(engine.as_ref(), run, &name).await {
-        if e.1 {
-            // The engine did not answer: it is looked for again next time.
-            containers.forget().await;
+    let image = match image_there(engine.as_ref(), rt.images.get(), run, &name, dir).await {
+        Ok(image) => image,
+        Err(e) => {
+            if e.1 {
+                // The engine did not answer: it is looked for again next time.
+                containers.forget().await;
+            }
+            return Err(Refused::Unrunnable(e.0));
         }
-        return Err(Refused::Unrunnable(e.0));
-    }
+    };
     mark(dir, &about.socket);
     let gateway = containers.gateway_for(about).await;
     Ok(Prepared {
         engine,
+        image,
         host,
         host_network,
         name,
@@ -117,21 +121,22 @@ pub(crate) async fn prepare(
     })
 }
 
-/// The image is in the engine, pulled if it was not. `Err` with what to say, and whether the engine itself failed.
+/// The image is in the engine, loaded from ECR or pulled if it was not; the name to create the container from. `Err` with what to
+/// say, and whether the engine itself failed.
 async fn image_there(
     engine: &dyn Engine,
+    images: Option<&Arc<dyn Images>>,
     run: &ImageRun,
     name: &str,
-) -> Result<(), (String, bool)> {
+    dir: &Path,
+) -> Result<String, (String, bool)> {
     let uri = &run.uri;
-    let lost = |e: aws_containers::Error| {
-        (
-            format!("{CANNOT} {name} did not answer: {e}"),
-            e.status == 0,
-        )
-    };
-    if let Some(have) = engine.image(uri).await.map_err(lost)? {
-        return match &run.platform {
+    let archive = dir
+        .join("load")
+        .join(format!("{}.tar", aws_seal::uuid_v4().unwrap_or_default()));
+    let platform = run.platform.as_deref();
+    match aws_containers::ready(engine, images, uri, platform, &archive).await {
+        Ok(Ready::Had(have)) => match platform {
             Some(p) if !same_arch(p, &have.arch) => Err((
                 format!(
                     "{CANNOT} the image {uri} in {name} is for {}/{}, and the function's Architectures name {p}. Build the image for {p} (docker build --platform {p}), or set Architectures to match the image.",
@@ -139,27 +144,36 @@ async fn image_there(
                 ),
                 false,
             )),
-            _ => Ok(()),
-        };
-    }
-    if aws_containers::reference::is_private_ecr(uri) {
-        return Err((
+            _ => Ok(uri.clone()),
+        },
+        Ok(ready) => {
+            let how = if matches!(ready, Ready::Loaded(_)) {
+                "loaded from doze-cloud's ECR"
+            } else {
+                "pulled"
+            };
+            tracing::info!("lambda: {uri} {how} into {name} (once; later invocations use it)");
+            Ok(ready.run_as(uri))
+        }
+        Err(Unready::Engine(e)) => Err((
+            format!("{CANNOT} {name} did not answer: {e}"),
+            e.status == 0,
+        )),
+        Err(Unready::NotPushed) => Err((
             format!(
-                "{CANNOT} {uri} is not in {name}, and ECR is not built in doze-cloud yet, so it cannot be pulled from here. Build the image locally under that name (docker build -t {uri} .), and it is used as it is."
+                "{CANNOT} {uri} is not in doze-cloud's ECR and {name} does not have it. Push it first (aws ecr get-login-password | docker login, then docker push {uri}), or build it locally under that name (docker build -t {uri} .)."
             ),
             false,
-        ));
+        )),
+        Err(Unready::Load(e)) => Err((
+            format!("{CANNOT} loading {uri} from doze-cloud's ECR into {name} failed: {e}"),
+            false,
+        )),
+        Err(Unready::Pull(e)) => Err((
+            format!("{CANNOT} pulling {uri} into {name} failed: {e}"),
+            e.status == 0,
+        )),
     }
-    tracing::info!("lambda: pulling {uri} into {name} (once; later invocations use it)");
-    engine
-        .pull(uri, run.platform.as_deref(), None)
-        .await
-        .map_err(|e| {
-            (
-                format!("{CANNOT} pulling {uri} into {name} failed: {e}"),
-                e.status == 0,
-            )
-        })
 }
 
 /// `linux/arm64` against an image's `arm64` (`aarch64`), `linux/amd64` against `amd64` (`x86_64`).
@@ -204,7 +218,7 @@ pub(crate) fn create(spec: &Spec, p: &Prepared, port: u16, containers: &Containe
         .collect();
     Create {
         name: Some(format!("doze-aws-{safe}-{short}")),
-        image: run.uri.clone(),
+        image: p.image.clone(),
         platform: run.platform.clone(),
         env: environment(
             spec,
@@ -308,6 +322,14 @@ pub(crate) fn sweep_leftovers(dir: &Path, containers: &Arc<Containers>, tasks: &
             Err(e) => tracing::warn!("containers: leftovers could not be listed: {e}"),
         }
     });
+}
+
+impl crate::Lambda {
+    /// Where the images of this server's registry come from (ECR): an image function's `ImageUri` in it is handed to the engine
+    /// as an archive, as an ECS task's image is.
+    pub fn set_images(&self, images: Arc<dyn Images>) {
+        drop(self.inner.rt.images.set(images));
+    }
 }
 
 #[cfg(test)]

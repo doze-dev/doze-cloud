@@ -65,6 +65,8 @@ pub(crate) struct Runtime {
     pool: Pool,
     /// The container engine of image functions, found the first time one runs.
     pub(crate) containers: Arc<aws_containers::Containers>,
+    /// The images of doze-cloud's ECR, handed to the engine as archives (`Lambda::set_images`).
+    pub(crate) images: std::sync::OnceLock<Arc<dyn aws_containers::Images>>,
     /// Invocations in flight by function, for reserved concurrency.
     inflight: Mutex<HashMap<String, usize>>,
 }
@@ -146,6 +148,7 @@ impl Runtime {
             clock,
             pool: Pool::new(config.max_processes),
             containers: Arc::new(aws_containers::Containers::new(containers)),
+            images: std::sync::OnceLock::new(),
             config,
             dir,
             inflight: Mutex::new(HashMap::new()),
@@ -256,7 +259,7 @@ impl Runtime {
     async fn spawn(&self, ask: &mut Ask, slot: &Slot) -> Result<Arc<Worker>, Refused> {
         // An image function's engine and image first (a pull can take minutes), before a place is taken.
         let prepared = match &ask.spec.image {
-            Some(run) => Some(image::prepare(&self.containers, run, &self.dir).await?),
+            Some(run) => Some(image::prepare(self, run).await?),
             None => {
                 shims::ensure(&self.dir).map_err(|e| {
                     Refused::Launch(format!("the runtime clients could not be written: {e}"))

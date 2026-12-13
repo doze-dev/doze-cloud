@@ -11,15 +11,17 @@ use crate::config::Config;
 /// Services by the name the gateway knows them by.
 type Containerised = [(&'static str, Arc<dyn Service>); 2];
 
-/// The services that run containers or keep their images: ECR and ECS (ECS hands its engine the images pushed to ECR), and ECS
-/// again, to be woken after a start.
+/// The services that run containers or keep their images: ECR and ECS (ECS, and Lambda's image functions, hand their engine the
+/// images pushed to ECR), and ECS again, to be woken after a start.
 pub(super) fn containerised(
     ctx: &impl Fn(&str) -> Arc<Ctx>,
     cfg: &Config,
+    lambda: &aws_lambda::Lambda,
 ) -> (Containerised, Arc<aws_ecs::Ecs>) {
     let ecr = Arc::new(aws_ecr::Ecr::new(ctx("ecr")));
     let ecs = Arc::new(aws_ecs::Ecs::new(ctx("ecs"), containers_settings(cfg)));
     ecs.set_images(ecr.clone());
+    lambda.set_images(ecr.clone());
     (
         [("ecr", ecr), ("ecs", ecs.clone() as Arc<dyn Service>)],
         ecs,
