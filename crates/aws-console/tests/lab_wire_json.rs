@@ -12,8 +12,8 @@ mod lab_wire;
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
-use aws_console::lab::{Effect, Fail};
 use aws_console::ring::LabDid;
+use aws_lab::{Effect, Fail};
 use lab_wire::{Answer, THROTTLED, Wire, lab_of, newest, rule, send, start, tagged};
 
 // ---- JSON: SQS ----------------------------------------------------------------------------------------------------------------
@@ -232,7 +232,7 @@ async fn a_rule_that_names_a_resource_touches_only_what_it_names() {
         assert_eq!(a.status, Some(200));
     }
     let mut spec = rule("sqs", "GetQueueAttributes", Effect::Fail(Fail::Unavailable));
-    spec.matcher.resources = vec![aws_console::lab::Pattern::new("pay*").unwrap()];
+    spec.matcher.resources = vec![aws_lab::Pattern::new("pay*").unwrap()];
     w.table.add(spec).unwrap();
     let ask = |q: &str| {
         format!(r#"{{"QueueUrl":"http://127.0.0.1:1/000000000000/{q}","AttributeNames":["All"]}}"#)

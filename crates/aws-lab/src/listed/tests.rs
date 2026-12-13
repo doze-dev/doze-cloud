@@ -118,7 +118,7 @@ fn every_error_a_model_lists_for_an_operation_is_one_a_rule_can_answer() {
             for e in common(&[model], &[name]) {
                 assert!((400..=599).contains(&e.status), "{name} {}", e.code);
                 assert!(
-                    !e.code.is_empty() && e.code.len() <= crate::lab::LONGEST_CODE,
+                    !e.code.is_empty() && e.code.len() <= crate::LONGEST_CODE,
                     "{name} {}",
                     e.code
                 );

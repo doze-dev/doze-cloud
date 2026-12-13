@@ -1,7 +1,7 @@
 //! A Fail rule's "an error I choose": the errors the model lists for the operations a rule fits, and the check of the one that was chosen.
 //!
 //! - `GET /api/v1/lab/errors?services=<names>&operations=<names>` (names separated by commas): the errors every one of the operations
-//!   lists, with the status the model gives each ([`crate::lab::listed`]). Nothing is invented: an operation whose model lists none says so.
+//!   lists, with the status the model gives each ([`aws_lab::listed`]). Nothing is invented: an operation whose model lists none says so.
 //! - [`custom`] is what `POST /api/v1/lab/rules` and `/check` do with such an effect: the code must be one the model lists for every
 //!   operation the rule fits, and its status is the model's. A code the model does not list is refused in words.
 
@@ -13,11 +13,11 @@ use super::lab_build::{models_fitting, resolve};
 use super::resources::decode;
 use super::{json, param};
 use crate::facts::Facts;
-use crate::lab::listed::{self, Listed};
-use crate::lab::rule::Fail;
-use crate::lab::{AddError, Field, LONGEST_CODE, MOST_OPERATIONS, MOST_SERVICES};
 use crate::model::{LabErrors, LabListedError};
 use crate::state::Shared;
+use aws_lab::listed::{self, Listed};
+use aws_lab::rule::Fail;
+use aws_lab::{AddError, Field, LONGEST_CODE, MOST_OPERATIONS, MOST_SERVICES};
 
 /// `SendMessage`, `SendMessage and ReceiveMessage`, `A, B and C`.
 fn said(names: &[&str]) -> String {

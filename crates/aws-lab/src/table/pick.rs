@@ -88,7 +88,7 @@ pub(super) fn record(rule: &mut Rule, ask: &Ask<'_>, wall: i64) {
             service: ask.sdk_id,
             operation: clip(ask.operation, 64),
             resource: (!ask.resource.is_empty()).then(|| clip(ask.resource, 256)),
-            sdk: Some(crate::agent::label(ask.user_agent))
+            sdk: Some(aws_core::agent::label(ask.user_agent))
                 .filter(|s| !s.is_empty())
                 .map(Into::into),
         });

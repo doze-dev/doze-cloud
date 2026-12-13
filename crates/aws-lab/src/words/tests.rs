@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use super::*;
-use crate::lab::rule::{Effect, Fail, Matcher, Share, Spec};
+use crate::rule::{Effect, Fail, Matcher, Share, Spec};
 
 fn spec(effect: Effect, share: Share) -> Spec {
     Spec {

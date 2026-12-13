@@ -12,8 +12,8 @@ mod lab_wire;
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
-use aws_console::lab::{Effect, Fail};
 use aws_console::ring::LabDid;
+use aws_lab::{Effect, Fail};
 use aws_schema::cbor::{map_header, text};
 use lab_wire::{Answer, lab_of, rule, send, start, tagged};
 
@@ -234,7 +234,7 @@ async fn a_rest_service_is_throttled_slowed_and_dropped_and_a_fail_writes_nothin
 
     // A resource pattern: only the keys it names are touched.
     let mut spec = rule("s3", "GetObject", Effect::Fail(Fail::AccessDenied));
-    spec.matcher.resources = vec![aws_console::lab::Pattern::new("*.txt").unwrap()];
+    spec.matcher.resources = vec![aws_lab::Pattern::new("*.txt").unwrap()];
     w.table.add(spec).unwrap();
     let a = s3(w.addr, "GET", "/orders/a.txt", b"").await;
     assert_eq!(a.status, Some(403));

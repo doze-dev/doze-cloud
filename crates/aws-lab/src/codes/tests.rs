@@ -5,7 +5,7 @@ use aws_schema::meta::{Protocol, ServiceMeta};
 use aws_schema::tables::Tables;
 
 use super::*;
-use crate::lab::testing::ask;
+use crate::testing::ask;
 
 /// The vendored model of every service of the build.
 fn models() -> Vec<(&'static ServiceMeta, &'static Tables)> {

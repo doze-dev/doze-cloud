@@ -1,7 +1,7 @@
 //! Which calls a rule fits: the lists of words and patterns, tidied, and the test a call must pass.
 
 use super::{AddError, Field, LONGEST_PATTERN, LONGEST_WORD};
-use crate::lab::glob;
+use crate::glob;
 
 /// A pattern of a rule's resource list ([`glob`]).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

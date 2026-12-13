@@ -7,14 +7,14 @@ use aws_wire::service::Service;
 use super::lab_custom::custom;
 use super::lab_view::answers;
 use crate::facts::Facts;
-use crate::lab::rule::Fail as Failure;
-use crate::lab::{
+use crate::model::{
+    LabCheck, LabEffect, LabFailKind, LabLimits, LabMatcher, LabProblem, LabRuleBody, LabShare,
+};
+use aws_lab::rule::Fail as Failure;
+use aws_lab::{
     AddError, Effect, LONGEST_CODE, LONGEST_DELAY_MS, LONGEST_NAME, LONGEST_PATTERN, LONGEST_RULE,
     MOST_CALLERS, MOST_ENDED, MOST_KEPT_CALLERS, MOST_OPERATIONS, MOST_REGIONS, MOST_RESOURCES,
     MOST_RULES, MOST_SERVICES, Matcher, NTH, PERCENT, SHORTEST_RULE, Share, Spec, words,
-};
-use crate::model::{
-    LabCheck, LabEffect, LabFailKind, LabLimits, LabMatcher, LabProblem, LabRuleBody, LabShare,
 };
 
 /// What the Lab is bounded by.
@@ -84,7 +84,7 @@ pub(super) fn resolve(facts: &Facts, word: &str) -> Option<Vec<String>> {
 pub(super) fn models_fitting(
     facts: &Facts,
     services: &[impl AsRef<str>],
-) -> Vec<crate::lab::listed::Model> {
+) -> Vec<aws_lab::listed::Model> {
     apis(facts)
         .filter(|a| {
             services.iter().any(|s| {

@@ -1,0 +1,29 @@
+[package]
+name = "aws-lab-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+aws-lab = { path = ".." }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Not part of the main workspace: fuzzing needs a nightly toolchain.
+[workspace]
+
+[[bin]]
+name = "lab_glob"
+path = "fuzz_targets/lab_glob.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "lab_body"
+path = "fuzz_targets/lab_body.rs"
+test = false
+doc = false

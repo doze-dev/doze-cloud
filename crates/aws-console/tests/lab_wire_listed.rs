@@ -10,8 +10,8 @@
 
 mod lab_wire;
 
-use aws_console::lab::listed::{Model, common, find};
-use aws_console::lab::{Effect, Fail};
+use aws_lab::listed::{Model, common, find};
+use aws_lab::{Effect, Fail};
 use lab_wire::{rule, send, start};
 
 const SQS: Model = (&aws_model_sqs::meta::META, &aws_model_sqs::tables::TABLES);

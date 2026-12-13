@@ -11,8 +11,8 @@ mod lab_wire;
 
 use std::net::SocketAddr;
 
-use aws_console::lab::{Effect, Fail};
 use aws_console::ring::LabDid;
+use aws_lab::{Effect, Fail};
 use lab_wire::{Answer, THROTTLED, lab_of, rule, send, start, tagged};
 
 // ---- REST JSON: Lambda ------------------------------------------------------------------------------------------------------

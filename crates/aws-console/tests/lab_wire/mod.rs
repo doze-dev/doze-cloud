@@ -14,9 +14,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aws_console::Recorder;
-use aws_console::lab::{Effect, LabTable, Matcher, Share, Spec};
 use aws_console::ring::{Call, LabDid};
 use aws_gateway::{Auth, Config, Gateway};
+use aws_lab::{Effect, LabTable, Matcher, Share, Spec};
 use doze_runtime::{Ctx, SystemClock, Tasks};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;

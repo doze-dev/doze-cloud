@@ -2,12 +2,12 @@
 
 use super::lab_build::title;
 use crate::facts::Facts;
-use crate::lab::codes::ROWS;
-use crate::lab::rule::Fail as Failure;
-use crate::lab::{Effect, EndedWhy, Matcher, Rule, Share, words};
 use crate::model::{
     LabCode, LabEffect, LabEnd, LabFailKind, LabFirst, LabKind, LabMatcher, LabRule, LabShare,
 };
+use aws_lab::codes::ROWS;
+use aws_lab::rule::Fail as Failure;
+use aws_lab::{Effect, EndedWhy, Matcher, Rule, Share, words};
 
 /// The code each service the matcher names answers a Fail rule with (every API of the build, when it names none).
 pub(super) fn answers(m: &Matcher, fail: &Failure) -> Vec<LabCode> {

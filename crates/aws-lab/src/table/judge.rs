@@ -7,9 +7,9 @@ use std::time::Duration;
 use aws_gateway::{Ask, Faults, Tag, Verdict};
 
 use super::{LabTable, choose, record};
-use crate::lab::codes;
-use crate::lab::record::EndedWhy;
-use crate::lab::rule::Effect;
+use crate::codes;
+use crate::record::EndedWhy;
+use crate::rule::Effect;
 
 impl Faults for LabTable {
     fn armed(&self) -> bool {

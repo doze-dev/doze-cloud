@@ -5,8 +5,8 @@ use std::time::Duration;
 use aws_gateway::{Faults, Verdict};
 
 use super::*;
-use crate::lab::rule::{Matcher, Share};
-use crate::lab::testing::{send, slow, table, throttle, throttle_of};
+use crate::rule::{Matcher, Share};
+use crate::testing::{send, slow, table, throttle, throttle_of};
 
 pub(super) fn distinct(n: usize) -> Spec {
     let (matcher, said) = Matcher::build(&[], &[], &[], &[], &[format!("queue-{n}")]);

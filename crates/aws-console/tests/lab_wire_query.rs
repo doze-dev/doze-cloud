@@ -12,7 +12,7 @@ mod lab_wire;
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
-use aws_console::lab::{Effect, Fail};
+use aws_lab::{Effect, Fail};
 use lab_wire::{Answer, rule, send, start};
 
 // ---- Query: SNS ---------------------------------------------------------------------------------------------------------------

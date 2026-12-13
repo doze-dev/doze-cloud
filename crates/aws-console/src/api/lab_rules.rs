@@ -6,7 +6,7 @@
 //! - `GET  /api/v1/lab/rules/{id}`: one rule, in force or over, and the calls on Live it touched.
 //! - `POST /api/v1/lab/rules/{id}/switch`, `POST /api/v1/lab/rules/{id}/remove`: switch it on or off; end it.
 //! - `POST /api/v1/lab/stop-all`, `POST /api/v1/lab/history/clear`: end every rule; forget the ones that ended.
-//! - `GET  /api/v1/lab/guide`: the words (`crate::lab::teach`).
+//! - `GET  /api/v1/lab/guide`: the words (`crate::lab_teach`).
 //!
 //! Every write is behind the same-origin proof like every write of this API, and the table is in memory: no file, flag or
 //! environment makes a rule. With the Lab off (`--lab=false`) the lists are empty, nothing can be made, and the answer says why.
@@ -23,11 +23,11 @@ use axum::routing::{get, post};
 use super::lab_build::{build, check as check_rule, limits};
 use super::lab_view::rule_view;
 use super::{error, json};
-use crate::lab::LabTable;
 use crate::model::{
     LabCleared, LabMade, LabProblem, LabRuleBody, LabRuleView, LabRules, LabStopped, LabSwitchBody,
 };
 use crate::state::Shared;
+use aws_lab::LabTable;
 
 /// The calls of a rule's page.
 const CALLS_SHOWN: usize = 100;
@@ -296,5 +296,5 @@ pub async fn clear_history(State(s): State<Shared>) -> Response {
 
 /// `GET /api/v1/lab/guide`. The words do not depend on the Lab being on: a person can read what it would do.
 pub async fn guide() -> Response {
-    json(StatusCode::OK, &crate::lab::teach::guide())
+    json(StatusCode::OK, &crate::lab_teach::guide())
 }

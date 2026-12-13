@@ -11,9 +11,9 @@
 use std::sync::Arc;
 
 use aws_console::app::console;
-use aws_console::lab::LabTable;
 use aws_console::state::{Shared, State};
 use aws_console::{LabFacts, Limits, Recorder};
+use aws_lab::LabTable;
 use axum::Router;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;

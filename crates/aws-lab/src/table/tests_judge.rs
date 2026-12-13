@@ -8,8 +8,8 @@ use aws_gateway::{Ask, Faults, Verdict};
 
 use super::tests::is_pass;
 use super::*;
-use crate::lab::rule::{Effect, Fail, MOST_KEPT_CALLERS, Matcher, Share};
-use crate::lab::testing::{ask, send, slow, table, throttle, throttle_of};
+use crate::rule::{Effect, Fail, MOST_KEPT_CALLERS, Matcher, Share};
+use crate::testing::{ask, send, slow, table, throttle, throttle_of};
 
 #[test]
 fn a_rule_acts_on_what_it_fits_and_counts_matches_and_hits() {
@@ -48,7 +48,7 @@ fn every_nth_fires_on_the_nth_matching_request() {
 #[test]
 fn a_percent_share_is_the_seeds_and_close_to_the_share() {
     let run = |seed: u64| {
-        let clock = crate::lab::testing::Manual::default();
+        let clock = crate::testing::Manual::default();
         let t = LabTable::with(Box::new(clock), seed);
         t.add(Spec {
             share: Share::Percent(30),
@@ -76,7 +76,7 @@ fn a_percent_share_is_the_seeds_and_close_to_the_share() {
 #[test]
 fn jitter_is_added_within_its_bound_and_is_the_seeds() {
     let run = |seed: u64| {
-        let clock = crate::lab::testing::Manual::default();
+        let clock = crate::testing::Manual::default();
         let t = LabTable::with(Box::new(clock), seed);
         t.add(Spec {
             effect: Effect::Slow {

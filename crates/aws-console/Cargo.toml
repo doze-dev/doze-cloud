@@ -21,6 +21,8 @@ aws-peers = { path = "../aws-peers" }
 # base64, for the payload and log of a function invoked from its page.
 aws-core = { path = "../aws-core" }
 aws-iam-policy = { path = "../aws-iam-policy" }
+# The Lab's fault engine: the console makes and shows its rules.
+aws-lab = { path = "../aws-lab" }
 # SigV4's primitives, to sign an object's presigned link (already in the binary through the gateway).
 aws-auth = { path = "../aws-auth" }
 # A model's protocol, operations and addresses, for a call written out as a command (`api/copy.rs`).
@@ -45,28 +47,10 @@ serde_json = "1"
 [dev-dependencies]
 # `have`: a test that needs a program (zip, sh) skips without it, and fails under DOZE_REQUIRE_TOOLS=1.
 aws-testkit = { path = "../aws-testkit" }
-# The models the Lab's error table is checked against (src/lab/codes/tests.rs): every shape it names is in the model of its service.
-aws-model-api-gateway = { path = "../aws-model-api-gateway" }
-aws-model-apigatewaymanagementapi = { path = "../aws-model-apigatewaymanagementapi" }
-aws-model-apigatewayv2 = { path = "../aws-model-apigatewayv2" }
-aws-model-cloudformation = { path = "../aws-model-cloudformation" }
-aws-model-cloudwatch = { path = "../aws-model-cloudwatch" }
-aws-model-cloudwatch-logs = { path = "../aws-model-cloudwatch-logs" }
-aws-model-dynamodb = { path = "../aws-model-dynamodb" }
-aws-model-dynamodb-streams = { path = "../aws-model-dynamodb-streams" }
-aws-model-eventbridge = { path = "../aws-model-eventbridge" }
-aws-model-iam = { path = "../aws-model-iam" }
-aws-model-kinesis = { path = "../aws-model-kinesis" }
-aws-model-kms = { path = "../aws-model-kms" }
-aws-model-lambda = { path = "../aws-model-lambda" }
+# The models the Lab's wire tests ask for the errors of (tests/lab_wire_listed.rs).
 aws-model-s3 = { path = "../aws-model-s3" }
-aws-model-scheduler = { path = "../aws-model-scheduler" }
-aws-model-secrets-manager = { path = "../aws-model-secrets-manager" }
-aws-model-sfn = { path = "../aws-model-sfn" }
 aws-model-sns = { path = "../aws-model-sns" }
 aws-model-sqs = { path = "../aws-model-sqs" }
-aws-model-ssm = { path = "../aws-model-ssm" }
-aws-model-sts = { path = "../aws-model-sts" }
 # TypeScript types of the JSON API, written by a test into console/apps/aws/src/api/types (a stale file fails the test).
 ts-rs = "12"
 # A real service to count operations on, and the services the Resources descriptors are tested against (tests/resources.rs).

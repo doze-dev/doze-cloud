@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use super::*;
-use crate::lab::testing::{ask, send, throttle};
+use crate::testing::{ask, send, throttle};
 
 fn words(list: &[&str]) -> Vec<String> {
     list.iter().map(|s| (*s).to_owned()).collect()

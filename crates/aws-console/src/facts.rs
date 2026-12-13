@@ -72,7 +72,7 @@ pub struct Facts {
 #[derive(Debug, Clone, Default)]
 pub struct LabFacts {
     /// The table the gateway asks about each request and the console makes rules in; `None` when the Lab is off.
-    pub table: Option<Arc<crate::lab::LabTable>>,
+    pub table: Option<Arc<aws_lab::LabTable>>,
     /// Why it is off, in a sentence (`--lab=false`, no console, a console open to other machines).
     pub off_why: Option<String>,
     /// The Lab is on and the console is served beyond this machine: anyone who can reach the console can inject faults.

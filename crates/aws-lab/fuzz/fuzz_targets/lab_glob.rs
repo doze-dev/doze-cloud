@@ -34,6 +34,6 @@ fuzz_target!(|data: &[u8]| {
     let (pattern, name) = text.split_once('\n').unwrap_or((text, ""));
     let (p, n): (Vec<char>, Vec<char>) = (pattern.chars().take(64).collect(), name.chars().take(64).collect());
     let (ps, ns): (String, String) = (p.iter().collect(), n.iter().collect());
-    assert_eq!(aws_console::lab::glob::fits(&ps, &ns), reference(&p, &n), "{ps:?} {ns:?}");
-    let _ = aws_console::lab::glob::last_name(&ns);
+    assert_eq!(aws_lab::glob::fits(&ps, &ns), reference(&p, &n), "{ps:?} {ns:?}");
+    let _ = aws_lab::glob::last_name(&ns);
 });
