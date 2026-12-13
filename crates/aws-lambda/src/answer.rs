@@ -134,8 +134,12 @@ pub(crate) fn init_document(failure: &InitFailure, id: &str) -> Bytes {
     match failure {
         InitFailure::Timeout => {
             let secs = crate::rt::INIT_BUDGET.as_secs_f64();
-            let message = format!("RequestId: {id} Error: Task timed out during init after {secs:.2} seconds");
-            Bytes::from(json!({"errorMessage": message, "errorType": "Runtime.InitTimeout"}).to_string())
+            let message = format!(
+                "RequestId: {id} Error: Task timed out during init after {secs:.2} seconds"
+            );
+            Bytes::from(
+                json!({"errorMessage": message, "errorType": "Runtime.InitTimeout"}).to_string(),
+            )
         }
         InitFailure::Exited(Some(reported)) => reported.clone(),
         InitFailure::Exited(None) => exit_document(id, None),

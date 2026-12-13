@@ -2,8 +2,7 @@
 //! protocol 2, and the core's boot sequence from `doze-module-test`; then the real aws CLI against the instance.
 //!
 //! - the published example boots, converges, and what it declares is there as the CLI sees it;
-//! - better than Go, each on the running instance: a changed argument is updated in place (Go only created what was
-//!   missing); a removed block keeps its resource; an unchanged block changes nothing; a converge the stack refuses
+//! - on the running instance: a changed argument is updated in place; a removed block keeps its resource; an unchanged block changes nothing; a converge the stack refuses
 //!   says what failed.
 //!
 //! Needs the `aws` CLI (GitHub's runners have it); without it the CLI checks are skipped unless `DOZE_ACCEPTANCE` is set.
@@ -102,7 +101,7 @@ async fn converge_updates_in_place_keeps_what_left_and_says_what_failed() {
             .to_owned()
     };
     assert_eq!(jobs(), "30");
-    // Changed in place (Go's converge created only what was missing), and `spare` taken out of the block.
+    // Changed in place, and `spare` taken out of the block.
     let changed = SMALL
         .replace("visibility = 30", "visibility = 45")
         .replace("  queue \"spare\" {}\n", "")

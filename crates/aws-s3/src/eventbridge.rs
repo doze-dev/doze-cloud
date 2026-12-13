@@ -1,8 +1,8 @@
 //! Bucket events to EventBridge. A bucket whose notification configuration has an `EventBridgeConfiguration` puts every event on the
 //! account's default bus, as source `aws.s3`: `Object Created`, `Object Deleted`, `Object Tags Added` and `Object Tags Deleted`, with
 //! the `detail` AWS documents (bucket, object, request id, requester, reason). The test event of a notification configuration goes to
-//! queues, topics and functions and not to EventBridge. Events the Go edition never raised (per-key deletes, delete markers, lifecycle
-//! expiry) are raised here too.
+//! queues, topics and functions and not to EventBridge. Per-key deletes of a multi-object delete, delete markers and lifecycle
+//! expiry raise their events too.
 //!
 //! The names and fields are from AWS's documentation of S3 events on EventBridge, as remembered; no recording of one exists.
 

@@ -1,6 +1,5 @@
-//! What the stack would refuse, or would quietly get wrong, refused before boot at its line in doze.hcl. Go's module
-//! passed it all to the running instance: a reference to a queue nobody declared, a malformed key or JSON, a missing
-//! code directory each failed the converge after boot, half the stack made.
+//! What the stack would refuse, or would quietly get wrong, refused before boot at its line in doze.hcl: a reference to a
+//! queue nobody declared, a malformed key or JSON, a missing code directory, rather than a converge that fails after boot.
 
 use std::collections::BTreeSet;
 

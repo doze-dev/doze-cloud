@@ -1,7 +1,6 @@
 //! `doze-aws export`: the template a stack on the running doze-aws was made from (`GetTemplate`), on standard output.
 //!
-//! The Go edition synthesised a template from whatever was running, through its own provisioning engine. That is not done here: a
-//! template rebuilt from live resources loses what only the author wrote (parameters, conditions, intrinsics, SAM), invents logical
+//! It does not synthesise a template from whatever is running: a template rebuilt from live resources loses what only the author wrote (parameters, conditions, intrinsics, SAM), invents logical
 //! ids, and cannot say which resources belong together. The stack's own template is exact, and it is what `apply` sent.
 
 use crate::cfn::Cfn;

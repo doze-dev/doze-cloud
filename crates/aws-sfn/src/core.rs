@@ -105,7 +105,7 @@ pub(crate) struct Core {
     pub(crate) spent: VecDeque<(String, String)>,
 }
 
-/// Every operation of the model is built (Go's support table marks all 37 F).
+/// Every operation of the model is built.
 pub(crate) const fn built(_op: Operation) -> bool {
     true
 }

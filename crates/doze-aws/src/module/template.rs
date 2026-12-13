@@ -1,6 +1,6 @@
 //! The declared resources as a CloudFormation template: the module keeps them as one stack on the instance's own
 //! CloudFormation (`converge.rs`), so what doze.hcl adds is created and what it changes is updated in place, by the same
-//! resource handlers `doze-aws apply` uses (Go's module only created what was missing). What it no longer declares
+//! resource handlers `doze-aws apply` uses. What it no longer declares
 //! leaves the stack but is kept, data and all ([`resource`]).
 //!
 //! Each block becomes one resource (a queue with `dlq = "auto"` two, a function with triggers or destinations a few),
@@ -51,7 +51,7 @@ pub(crate) fn put(props: &mut Map<String, Value>, key: &str, v: Option<Value>) {
 }
 
 /// A resource, retained when it leaves the stack: a block taken out of doze.hcl leaves its bucket, queue or table and
-/// their data where they are (as Go's module, which never deleted), and doze stops keeping it.
+/// their data where they are, and doze stops keeping it.
 pub(crate) fn resource(kind: &str, props: Map<String, Value>) -> Value {
     json!({
         "Type": kind,
@@ -470,7 +470,7 @@ pub(crate) fn rule(r: &mut Resources, x: &Rule) {
         p.insert("Targets".into(), targets.into());
     }
     let mut rule = resource("AWS::Events::Rule", p);
-    // A bus of its own is made with the rule (Go's module made it too); the default bus is always there.
+    // A bus of its own is made with the rule; the default bus is always there.
     if let Some(bus) = x.bus.as_deref().filter(|b| *b != "default") {
         let bus_id = id("Bus", bus);
         let mut b = Map::new();
@@ -490,7 +490,7 @@ fn runtime_is_provided(f: &Function) -> bool {
         .is_none_or(|r| r.starts_with("provided"))
 }
 
-/// The usage a key spec implies when none is declared, as Go's module inferred it: signing keys for RSA and ECC,
+/// The usage a key spec implies when none is declared: signing keys for RSA and ECC,
 /// MAC keys for HMAC, encryption otherwise.
 fn usage_of(k: &Key) -> Option<String> {
     if k.usage.is_some() {

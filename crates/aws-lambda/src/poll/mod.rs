@@ -240,10 +240,14 @@ pub(crate) async fn sync(inner: &Arc<Inner>, region: &str) {
             _ => Err(e),
         })
     } else {
-        std::fs::create_dir_all(inner.region_dir(region)).and_then(|()| std::fs::write(&marker, "1"))
+        std::fs::create_dir_all(inner.region_dir(region))
+            .and_then(|()| std::fs::write(&marker, "1"))
     };
     if let Err(e) = kept {
-        tracing::warn!("the event source mappings of {region} could not be marked in {}: {e}", marker.display());
+        tracing::warn!(
+            "the event source mappings of {region} could not be marked in {}: {e}",
+            marker.display()
+        );
     }
     let wanted: HashMap<String, Value> = list
         .into_iter()

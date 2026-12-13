@@ -8,8 +8,7 @@
 //! A filter with `applyOnTransformedLogs` matches and sends what the group's transformer made of each line. Delivery is one attempt; a
 //! failure is logged. Firehose, and a destination of another region, are stored and not delivered.
 //!
-//! The Go edition delivered the same way; this one also sends the control message, and does not refuse a function subscribing to its
-//! own `/aws/lambda/` group (AWS allows it; the loop it makes is the function's, as on AWS). The envelope's layout is from AWS's
+//! The control message is sent too, and a function subscribing to its own `/aws/lambda/` group is not refused (AWS allows it; the loop it makes is the function's, as on AWS). The envelope's layout is from AWS's
 //! documentation and memory; no recording exists.
 
 use std::io::Write;

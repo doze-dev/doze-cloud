@@ -1,7 +1,7 @@
 //! EventBridge Scheduler: schedules and schedule groups as a state machine behind a lazy actor per region, with `rate()`, `cron()`
 //! and `at()` read in any IANA time zone (`aws-cron`), and invocations of templated and universal targets made over the peer bus as
 //! the schedule's execution role, with the target's retry policy and dead-letter queue. State is on disk and survives an idle reap
-//! and a restart. The Go edition had no Scheduler.
+//! and a restart.
 //!
 //! **Deadline-driven, not ticked.** Every schedule's next fire is on its record; after every call the region's earliest is handed to
 //! one timer, which sleeps to it, asks the actor to fire what is due, and is handed the next. With nothing scheduled there is no

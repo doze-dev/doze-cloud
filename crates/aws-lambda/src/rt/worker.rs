@@ -370,7 +370,10 @@ impl Watch {
 fn kill_group(
     #[cfg_attr(
         not(unix),
-        expect(unused_variables, reason = "elsewhere the child is killed alone (`start_kill`): there is no group to end")
+        expect(
+            unused_variables,
+            reason = "elsewhere the child is killed alone (`start_kill`): there is no group to end"
+        )
     )]
     pid: Option<u32>,
 ) {

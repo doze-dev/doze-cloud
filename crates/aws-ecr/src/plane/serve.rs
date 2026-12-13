@@ -333,4 +333,3 @@ fn own_media_type(manifest: &str) -> Option<String> {
         .as_str()
         .map(str::to_owned)
 }
-
