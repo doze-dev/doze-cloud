@@ -3,12 +3,13 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::arn;
 use crate::core::Core;
+use crate::errors::{invalid, invalid_because, no_subscription};
 use crate::model::{Subscription, TOKEN_LIFE_MS, Topic};
-use crate::req::{Req, invalid, invalid_because, no_subscription};
 use crate::sub_attrs;
 use crate::topics::page;
 
@@ -33,7 +34,7 @@ const PROTOCOLS: &[&str] = &[
 
 impl Core {
     /// `Subscribe`.
-    pub(crate) fn subscribe(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn subscribe(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let topic = self.find_topic(r.s("TopicArn"), "TopicArn", r)?.clone();
         let protocol = r.s("Protocol");
         // Recorded 2026-11-09.
@@ -44,7 +45,7 @@ impl Core {
         }
         let endpoint = r.opt("Endpoint").unwrap_or_default();
         self.check_endpoint(protocol, endpoint, &topic)?;
-        let mut attrs = r.map("Attributes");
+        let mut attrs = r.string_map("Attributes");
         sub_attrs::check_all(&attrs, protocol, topic.fifo)?;
         sub_attrs::normalize(&mut attrs);
         let want_arn = r.flag("ReturnSubscriptionArn").unwrap_or(false);
@@ -72,7 +73,7 @@ impl Core {
         }
         let sub = self.new_subscription(&topic, protocol, endpoint, attrs, r)?;
         if matches!(protocol, "http" | "https") {
-            self.ask_to_confirm(&sub, &r.call.caller.endpoint);
+            self.ask_to_confirm(&sub, &r.caller().endpoint);
         }
         let answer = shown(&sub);
         self.subs.insert(sub.arn.clone(), sub);
@@ -86,7 +87,7 @@ impl Core {
         protocol: &str,
         endpoint: &str,
         attrs: BTreeMap<String, String>,
-        r: &Req<'_>,
+        r: &In<'_>,
     ) -> Result<Subscription, aws_seal::random::NoRandomness> {
         let owned_by_account = arn::split(endpoint, "Endpoint")
             .map(|a| a.account == topic.account)
@@ -165,7 +166,7 @@ impl Core {
     }
 
     /// `ConfirmSubscription`: the token must be one issued for a subscription of this topic and still good.
-    pub(crate) fn confirm_subscription(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn confirm_subscription(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let topic = self
             .find_topic(r.s("TopicArn"), "TopicArn", r)?
             .name
@@ -197,7 +198,7 @@ impl Core {
     }
 
     /// The key of the subscription an ARN names.
-    fn find_subscription(&self, text: &str, r: &Req<'_>) -> Result<String, ApiError> {
+    fn find_subscription(&self, text: &str, r: &In<'_>) -> Result<String, ApiError> {
         let parts = arn::split(text, "SubscriptionArn")?;
         if parts.service != "sns" || !parts.resource.contains(':') {
             // (memory)
@@ -213,7 +214,7 @@ impl Core {
     }
 
     /// `Unsubscribe`.
-    pub(crate) fn unsubscribe(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn unsubscribe(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let key = self.find_subscription(r.s("SubscriptionArn"), r)?;
         // Recorded on AWS (2026-11-15): one that still waits for its confirmation goes only with its topic.
         if self.subs.get(&key).is_some_and(|s| !s.confirmed) {
@@ -231,7 +232,7 @@ impl Core {
     }
 
     /// `GetSubscriptionAttributes`.
-    pub(crate) fn get_subscription_attributes(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_subscription_attributes(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let key = self.find_subscription(r.s("SubscriptionArn"), r)?;
         let sub = self.subs.get(&key).ok_or_else(no_subscription)?;
         let mut attrs = sub_attrs::describe(sub);
@@ -248,7 +249,7 @@ impl Core {
     }
 
     /// `SetSubscriptionAttributes`: the whole set is checked as it will be, so a scope change re-reads the filter policy.
-    pub(crate) fn set_subscription_attributes(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn set_subscription_attributes(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let key = self.find_subscription(r.s("SubscriptionArn"), r)?;
         let (name, value) = (
             r.s("AttributeName"),
@@ -274,7 +275,7 @@ impl Core {
             // Recorded on AWS (2026-11-15): clearing the policy takes its scope with it.
             next.remove("FilterPolicyScope");
         }
-        sub_attrs::check_all(&next, &sub.protocol, fifo).map_err(crate::req::as_set)?;
+        sub_attrs::check_all(&next, &sub.protocol, fifo).map_err(crate::errors::as_set)?;
         sub_attrs::normalize(&mut next);
         if let Some(s) = self.subs.get_mut(&key) {
             s.attrs = next;
@@ -283,11 +284,7 @@ impl Core {
     }
 
     /// `ListSubscriptions` and `ListSubscriptionsByTopic`.
-    pub(crate) fn list_subscriptions(
-        &self,
-        r: &Req<'_>,
-        by_topic: bool,
-    ) -> Result<Value, ApiError> {
+    pub(crate) fn list_subscriptions(&self, r: &In<'_>, by_topic: bool) -> Result<Value, ApiError> {
         let topic = if by_topic {
             Some(
                 self.find_topic(r.s("TopicArn"), "TopicArn", r)?

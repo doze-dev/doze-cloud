@@ -8,8 +8,8 @@ use aws_iam_policy::Kind;
 use aws_wire::ApiError;
 use serde_json::{Value, json};
 
+use crate::errors::{invalid, invalid_because};
 use crate::model::Topic;
-use crate::req::{invalid, invalid_because};
 
 /// The most a topic may be told to carry: 1 MiB, and the default, 256 KiB.
 pub(crate) const MAX_SIZE_CEILING: u64 = 1_048_576;

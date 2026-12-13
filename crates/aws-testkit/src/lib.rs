@@ -146,3 +146,40 @@ pub fn have(program: &str) -> bool {
     }
     found
 }
+
+/// `request` read as the input of operation `op` of the model `tables`, as the gateway leaves it, for a test of code that reads a
+/// call through `aws_wire::input::In`. The shape must fit the model; its constraints (lengths, required members) are not held to,
+/// so a test can hand a handler what only a peer could send.
+pub fn decoded(tables: &'static Tables, op: &str, request: &Value) -> Call {
+    let op = tables
+        .find_op(op)
+        .unwrap_or_else(|| panic!("no operation {op}"));
+    let body = request.to_string();
+    let mut arena = Arena::new();
+    let root = match tables.op(op).unwrap().input {
+        Some(shape) => aws_schema::json::decode_lenient(
+            tables,
+            &Patterns::new(tables),
+            shape,
+            &body,
+            &mut arena,
+        )
+        .unwrap_or_else(|v| panic!("{request} does not fit {op}: {v:?}")),
+        None => NIL,
+    };
+    Call {
+        op,
+        id: RequestId::new(),
+        caller: Caller {
+            access_key_id: "test".into(),
+            account_id: "000000000000".into(),
+            region: "us-east-1".into(),
+            endpoint: "http://localhost:4566".into(),
+            service: None,
+            session_token: None,
+        },
+        body,
+        arena,
+        root,
+    }
+}

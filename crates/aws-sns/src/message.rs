@@ -4,11 +4,12 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::Value;
 
+use crate::errors::{invalid, invalid_because};
 use crate::filter_match::Attribute;
 use crate::model::Topic;
-use crate::req::{invalid, invalid_because};
 
 /// One attribute of a message.
 #[derive(Clone, Debug)]
@@ -32,31 +33,29 @@ pub(crate) struct Message {
 
 impl Message {
     /// Reads a `Publish` request or a `PublishBatch` entry.
-    pub(crate) fn from_json(v: &Value) -> Self {
-        let text = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_owned);
+    pub(crate) fn from_input(v: &In<'_>) -> Self {
+        let text = |k: &str| v.opt(k).map(str::to_owned);
         let attrs = v
             .get("MessageAttributes")
-            .and_then(Value::as_object)
-            .map(|m| {
-                m.iter()
-                    .map(|(name, a)| {
-                        let field = |k: &str| a.get(k).and_then(Value::as_str).map(str::to_owned);
-                        (
-                            name.clone(),
-                            Attr {
-                                data_type: field("DataType").unwrap_or_default(),
-                                string_value: field("StringValue"),
-                                binary_value: field("BinaryValue"),
-                            },
-                        )
-                    })
-                    .collect()
+            .into_iter()
+            .flat_map(In::pairs)
+            .map(|(name, a)| {
+                let field = |k: &str| a.opt(k).map(str::to_owned);
+                (
+                    name.to_owned(),
+                    Attr {
+                        data_type: field("DataType").unwrap_or_default(),
+                        string_value: field("StringValue"),
+                        // The gateway decoded the blob; it travels on as the base64 it came as.
+                        binary_value: a.bytes("BinaryValue").map(aws_core::base64::encode),
+                    },
+                )
             })
-            .unwrap_or_default();
+            .collect();
         Self {
             body: text("Message").unwrap_or_default(),
             subject: text("Subject"),
-            json_structure: v.get("MessageStructure").and_then(Value::as_str) == Some("json"),
+            json_structure: v.opt("MessageStructure") == Some("json"),
             attrs,
             dedup_id: text("MessageDeduplicationId"),
             group_id: text("MessageGroupId"),
@@ -247,7 +246,9 @@ mod tests {
     }
 
     fn message(v: &Value) -> Message {
-        Message::from_json(v)
+        let tables = &aws_model_sns::tables::TABLES;
+        let call = aws_testkit::decoded(tables, "Publish", v);
+        Message::from_input(&In::of(tables, &call))
     }
 
     #[test]

@@ -10,11 +10,12 @@
 //! are doze's (memory: not recorded). There are no origination numbers locally: `ListOriginationNumbers` lists none.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::core::Core;
-use crate::req::{Req, invalid};
+use crate::errors::invalid;
 
 /// The most numbers an account may have in the sandbox (memory: the developer guide's ten).
 const MOST: usize = 10;
@@ -44,7 +45,7 @@ fn new_otp() -> Result<String, ApiError> {
 impl Core {
     /// `CreateSMSSandboxPhoneNumber`: the number is added as pending and given a new password, written to the log. Adding a pending
     /// number again sends a new password.
-    pub(crate) fn create_sandbox_number(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_sandbox_number(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let number = r.s("PhoneNumber");
         if !crate::sms::is_phone_number(number) {
             return Err(invalid("PhoneNumber"));
@@ -78,7 +79,7 @@ impl Core {
     }
 
     /// `VerifySMSSandboxPhoneNumber`.
-    pub(crate) fn verify_sandbox_number(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn verify_sandbox_number(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let number = r.s("PhoneNumber");
         let n = self
             .sandbox
@@ -95,7 +96,7 @@ impl Core {
     }
 
     /// `DeleteSMSSandboxPhoneNumber`.
-    pub(crate) fn delete_sandbox_number(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_sandbox_number(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let number = r.s("PhoneNumber");
         self.sandbox
             .remove(number)
@@ -104,7 +105,7 @@ impl Core {
     }
 
     /// `ListSMSSandboxPhoneNumbers`, in the order of the numbers.
-    pub(crate) fn list_sandbox_numbers(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_sandbox_numbers(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let all: Vec<Value> = self
             .sandbox
             .iter()

@@ -52,21 +52,23 @@ fn call_of(req: &WebRequest, id: &RequestId) -> Result<Call, ApiError> {
             "Invalid parameter: TopicArn",
         ));
     };
-    Ok(Call {
-        op: Operation::ConfirmSubscription.index(),
-        id: id.clone(),
-        caller: Caller {
-            access_key_id: Caller::ANONYMOUS.to_owned(),
-            account_id: (*account).to_owned(),
-            region: (*region).to_owned(),
-            endpoint: req.endpoint.clone(),
-            service: None,
-            session_token: None,
-        },
-        body: json!({"TopicArn": topic, "Token": get("Token")}).to_string(),
-        arena: aws_schema::arena::Arena::new(),
-        root: aws_schema::arena::NIL,
-    })
+    let caller = Caller {
+        access_key_id: Caller::ANONYMOUS.to_owned(),
+        account_id: (*account).to_owned(),
+        region: (*region).to_owned(),
+        endpoint: req.endpoint.clone(),
+        service: None,
+        session_token: None,
+    };
+    let body = json!({"TopicArn": topic, "Token": get("Token")}).to_string();
+    Call::of_json(
+        &TABLES,
+        Operation::ConfirmSubscription.index(),
+        id.clone(),
+        caller,
+        body,
+    )
+    .map_err(|_| ApiError::new(400, "InvalidParameter", "Invalid parameter: Token"))
 }
 
 impl Sns {

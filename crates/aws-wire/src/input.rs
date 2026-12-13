@@ -314,6 +314,12 @@ impl<'a> In<'a> {
             .collect()
     }
 
+    /// Map member `key` of strings, by key; a value that is no string reads as `""`.
+    #[must_use]
+    pub fn string_map(&self, key: &str) -> std::collections::BTreeMap<String, String> {
+        self.string_pairs(key).into_iter().collect()
+    }
+
     /// List member `key` of structures with a key and a value (`Tags` of `Key` and `Value`), as pairs in the order sent; a part
     /// that is not there reads as `""`.
     #[must_use]
