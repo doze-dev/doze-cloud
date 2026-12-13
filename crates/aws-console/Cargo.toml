@@ -47,7 +47,7 @@ serde_json = "1"
 [dev-dependencies]
 # `have`: a test that needs a program (zip, sh) skips without it, and fails under DOZE_REQUIRE_TOOLS=1.
 aws-testkit = { path = "../aws-testkit" }
-# The models the Lab's wire tests ask for the errors of (tests/lab_wire_listed.rs).
+# The models the Lab's wire tests ask for the errors of (tests/lab/wire_listed.rs).
 aws-model-s3 = { path = "../aws-model-s3" }
 aws-model-sns = { path = "../aws-model-sns" }
 aws-model-sqs = { path = "../aws-model-sqs" }
