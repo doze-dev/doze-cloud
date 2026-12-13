@@ -1111,3 +1111,19 @@ Before is the Go-data entry above.
 Nothing more is built or started at start: the marker is read once (one small file) only when the services resume, and an engine
 is contacted only when it lists one. The bytes are the settle paths of every service (each answer with effects now waits on a task
 the service owns) and the marker's list.
+
+## One service driver, the Lab's crate (2026-12-14, branch `cloud-skeleton`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws` on main (a50f75a4) and on `cloud-skeleton`, minutes apart: every service's actors behind one
+`aws_actor::Driver` (the twenty hand-written loops and data questions deleted), the Lab's fault engine moved from `aws-console`
+into its own crate `aws-lab`, and two statuses named.
+
+| | before | after |
+|---|---|---|
+| file | 13,328,016 B | 13,344,528 B (+16,512 B, one 16 KiB page) |
+| packages | 243 | 244 (+1: `aws-lab`, internal, code that was in `aws-console`; no new external crate) |
+| idle resident, median of 3 | 8,656 KB | 8,752 KB (samples 8,752, 8,704, 8,784) |
+| after use, once idle | 12,688 KB | 12,800 KB |
+
+No line moves. The driver is generic, so each service still gets its own copy of the loop at compile time; the copies it replaced
+were the same size, so the file holds. Nothing more is built or started at start.
