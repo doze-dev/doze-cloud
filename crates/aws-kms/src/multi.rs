@@ -81,7 +81,9 @@ fn unsupported(message: impl Into<String>) -> ApiError {
 
 /// The region of a key's ARN.
 pub(crate) fn region_of(arn: &str) -> &str {
-    arn.split(':').nth(3).unwrap_or_default()
+    aws_core::arn::Arn::parse(arn)
+        .map(|a| a.region)
+        .unwrap_or_default()
 }
 
 impl Core {

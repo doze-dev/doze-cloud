@@ -43,7 +43,7 @@ pub(crate) enum Source {
 
 impl Source {
     pub(crate) fn of(arn: &str) -> Option<Self> {
-        let service = arn.split(':').nth(2)?;
+        let service = aws_core::arn::Arn::parse(arn).map(|a| a.service)?;
         match service {
             "sqs" => Some(Self::Sqs),
             "kinesis" if arn.contains(":stream/") => Some(Self::Kinesis),
@@ -211,7 +211,10 @@ impl Core {
                 function.as_ref().is_none_or(|f| {
                     v.get("FunctionArn")
                         .and_then(Value::as_str)
-                        .is_some_and(|a| a.split(':').nth(6) == Some(f.name.as_str()))
+                        .is_some_and(|a| {
+                            aws_core::arn::Arn::parse(a).and_then(|a| a.resource_part(1))
+                                == Some(f.name.as_str())
+                        })
                 })
             })
             .collect();

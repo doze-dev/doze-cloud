@@ -153,10 +153,9 @@ struct Target {
 }
 
 fn target_words(arn: &str) -> Target {
-    let resource = arn
-        .split(':')
-        .nth(6)
-        .filter(|_| arn.split(':').nth(5) == Some("function"))
+    let resource = aws_core::arn::Arn::parse(arn)
+        .filter(|a| a.resource_part(0) == Some("function"))
+        .and_then(|a| a.resource_part(1))
         .or_else(|| arn.rsplit([':', '/']).next())
         .unwrap_or(arn);
     let (name, done) = match target_kind(arn) {

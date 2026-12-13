@@ -67,7 +67,9 @@ impl Inner {
         let target = crate::metrics::Target::of(&rs, &caller);
         let event = Event {
             // `arn:aws:lambda:<region>:<account>:function:<name>[:<qualifier>]`
-            qualifier: rs.invoked_arn.split(':').nth(7).map(str::to_owned),
+            qualifier: aws_core::arn::Arn::parse(&rs.invoked_arn)
+                .and_then(|a| a.resource_part(2))
+                .map(str::to_owned),
             name: rs.name,
             region: rs.region,
             caller,
@@ -268,15 +270,14 @@ impl Inner {
         rs: &Resolved,
     ) -> std::result::Result<(), String> {
         let peers = self.peers.as_deref().ok_or("no other service is running")?;
-        let (region, account) =
-            crate::arn::region_account(target).ok_or("the destination is not an ARN")?;
+        let arn = aws_core::arn::Arn::parse(target).ok_or("the destination is not an ARN")?;
+        let account = arn.account;
         let acting = Caller {
-            region: region.to_owned(),
+            region: arn.region.to_owned(),
             account_id: account.to_owned(),
             service: Some("lambda".to_owned()),
             ..caller.clone()
         };
-        let service = target.split(':').nth(2).unwrap_or_default();
         let call = |svc: &'static str, op: &'static str, body: Value| {
             let acting = acting.clone();
             async move {
@@ -286,7 +287,7 @@ impl Inner {
                     .map_err(|e| e.message)
             }
         };
-        match service {
+        match arn.service {
             "sqs" => {
                 let name = target.rsplit(':').next().unwrap_or_default();
                 let url = call(
@@ -355,8 +356,8 @@ impl Inner {
             url: false,
             internal: true,
         };
-        let region = crate::arn::region_account(target)
-            .map_or(caller.region.as_str(), |(r, _)| r)
+        let region = aws_core::arn::Arn::parse(target)
+            .map_or(caller.region.as_str(), |a| a.region)
             .to_owned();
         match self
             .ask(&region, crate::core::Ask::Resolve(Box::new(ask)))

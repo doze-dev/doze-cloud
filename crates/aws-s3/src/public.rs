@@ -136,18 +136,12 @@ fn fixed_for(key: &str, v: &str) -> bool {
             .strip_suffix(":*")
             .map_or_else(|| fixed(v), |id| !id.is_empty() && fixed(id)),
         // An access point ARN may leave the name open while its account is fixed.
-        "s3:dataaccesspointarn" => {
-            let parts: Vec<&str> = v.splitn(6, ':').collect();
-            match parts.as_slice() {
-                [_, _, _, region, account, resource] => {
-                    fixed(region)
-                        && fixed(account)
-                        && !account.is_empty()
-                        && resource.starts_with("accesspoint/")
-                }
-                _ => false,
-            }
-        }
+        "s3:dataaccesspointarn" => aws_core::arn::Arn::parse(v).is_some_and(|a| {
+            fixed(a.region)
+                && fixed(a.account)
+                && !a.account.is_empty()
+                && a.resource.starts_with("accesspoint/")
+        }),
         _ => fixed(v),
     }
 }

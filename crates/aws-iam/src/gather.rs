@@ -71,7 +71,9 @@ pub(crate) fn given(
 impl Core {
     /// The user, group or role an IAM ARN names.
     pub(crate) fn entity_of_arn(&self, arn: &str) -> Result<&Entity, ApiError> {
-        let resource = arn.splitn(6, ':').nth(5).unwrap_or_default();
+        let resource = aws_core::arn::Arn::parse(arn)
+            .map(|a| a.resource)
+            .unwrap_or_default();
         let (word, path) = resource.split_once('/').unwrap_or_default();
         let kind = match word {
             "user" => Kind::User,

@@ -44,7 +44,9 @@ impl Core {
     }
 
     async fn send(&self, o: &Outgoing, message: &Value, caller: &Caller) -> Result<(), String> {
-        let service = o.action.split(':').nth(2).unwrap_or_default();
+        let service = aws_core::arn::Arn::parse(&o.action)
+            .map(|a| a.service)
+            .unwrap_or_default();
         let (target, operation, body) = match service {
             "sns" => (
                 "sns",

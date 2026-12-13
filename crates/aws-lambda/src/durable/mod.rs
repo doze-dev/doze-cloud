@@ -177,7 +177,7 @@ pub(crate) fn arn(
 /// The record key an execution ARN names, if it is one.
 pub(crate) fn key_of(arn: &str) -> Option<String> {
     let (head, tail) = arn.split_once("/durable-execution/")?;
-    let function = head.split(':').nth(6)?;
+    let function = aws_core::arn::Arn::parse(head).and_then(|a| a.resource_part(1))?;
     let (_, id) = tail.split_once('/')?;
     (!function.is_empty() && !id.is_empty() && !id.contains('/')).then(|| key(function, id))
 }

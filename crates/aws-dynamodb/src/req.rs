@@ -75,19 +75,16 @@ pub(crate) fn table_name<'a>(
     region: &str,
     account: &str,
 ) -> Result<&'a str, ApiError> {
-    let Some(rest) = given.strip_prefix("arn:") else {
+    if !given.starts_with("arn:") {
         return Ok(given);
+    }
+    let Some(arn) = aws_core::arn::Arn::parse(given) else {
+        return Err(not_found());
     };
-    let mut parts = rest.splitn(5, ':');
-    let (_partition, service, r, a, resource) = (
-        parts.next(),
-        parts.next(),
-        parts.next().unwrap_or_default(),
-        parts.next().unwrap_or_default(),
-        parts.next().unwrap_or_default(),
-    );
-    match resource.strip_prefix("table/") {
-        Some(name) if service == Some("dynamodb") && r == region && a == account => {
+    match arn.resource.strip_prefix("table/") {
+        Some(name)
+            if arn.service == "dynamodb" && arn.region == region && arn.account == account =>
+        {
             Ok(name.split('/').next().unwrap_or(name))
         }
         _ => Err(not_found()),

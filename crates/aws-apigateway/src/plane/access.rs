@@ -124,7 +124,9 @@ pub(crate) async fn log(
         .nth(1)
         .unwrap_or(arn)
         .trim_end_matches(":*");
-    let region = arn.split(':').nth(3).unwrap_or(&found.region);
+    let region = aws_core::arn::Arn::parse(arn)
+        .map(|a| a.region)
+        .unwrap_or(&found.region);
     let message = line(format, found, req, answer, ms);
     let to = Dest {
         region,

@@ -28,10 +28,10 @@ struct Graph {
 
 /// `service/kind/name` of what an ARN names, when it is a resource the map draws.
 fn arn_node(arn: &str) -> Option<(&'static str, &'static str, String)> {
-    let mut p = arn.splitn(6, ':');
-    let (service, rest) = (p.nth(2)?, p.nth(2)?);
-    let name = rest.rsplit([':', '/']).next().filter(|n| !n.is_empty())?;
-    Some(match service {
+    let arn = aws_core::arn::Arn::parse(arn)?;
+    let rest = arn.resource;
+    let name = Some(arn.name()).filter(|n| !n.is_empty())?;
+    Some(match arn.service {
         "sqs" => ("sqs", "queues", name.to_owned()),
         "sns" => ("sns", "topics", name.to_owned()),
         "lambda" => ("lambda", "functions", name.to_owned()),

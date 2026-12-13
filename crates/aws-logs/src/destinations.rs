@@ -108,14 +108,13 @@ impl Core {
         if reply.is_err() {
             return;
         }
-        let parts: Vec<&str> = c.target.splitn(6, ':').collect();
-        let [_, _, _, region, account, resource] = parts.as_slice() else {
+        let Some(arn) = aws_core::arn::Arn::parse(&c.target) else {
             return;
         };
         let mut caller = call.caller.clone();
-        (*region).clone_into(&mut caller.region);
-        (*account).clone_into(&mut caller.account_id);
-        let stream = resource.strip_prefix("stream/").unwrap_or(resource);
+        arn.region.clone_into(&mut caller.region);
+        arn.account.clone_into(&mut caller.account_id);
+        let stream = arn.resource.strip_prefix("stream/").unwrap_or(arn.resource);
         let found = peers
             .call(
                 "logs",

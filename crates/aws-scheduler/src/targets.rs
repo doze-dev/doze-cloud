@@ -61,17 +61,7 @@ pub(crate) fn kind(arn: &str) -> Option<Kind<'_>> {
         }
         return Some(Kind::Universal { sdk, action });
     }
-    let mut parts = arn.splitn(6, ':');
-    let (Some("arn"), Some(_partition), Some(service), Some(_region), Some(_account), Some(_res)) = (
-        parts.next(),
-        parts.next(),
-        parts.next(),
-        parts.next(),
-        parts.next(),
-        parts.next(),
-    ) else {
-        return None;
-    };
+    let service = aws_core::arn::Arn::parse(arn)?.service;
     (!service.is_empty()).then_some(Kind::Templated { service })
 }
 

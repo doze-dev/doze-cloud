@@ -156,7 +156,7 @@ fn trusts(role: &Value, service: &str) -> bool {
     let account = role
         .get("Arn")
         .and_then(Value::as_str)
-        .and_then(|arn| arn.split(':').nth(4))
+        .and_then(|arn| aws_core::arn::Arn::parse(arn).map(|a| a.account))
         .unwrap_or_default();
     aws_iam_policy::trusts(
         &text,

@@ -48,10 +48,8 @@ impl Core {
             return Err(table_not_found(&name));
         }
         let arn = str_of(&cx.body, "StreamArn").unwrap_or_default().to_owned();
-        let parts: Vec<&str> = arn.splitn(6, ':').collect();
-        let ok = parts.len() == 6
-            && parts.get(2) == Some(&"kinesis")
-            && parts.get(5).is_some_and(|r| r.starts_with("stream/"));
+        let ok = aws_core::arn::Arn::parse(&arn)
+            .is_some_and(|a| a.service == "kinesis" && a.resource.starts_with("stream/"));
         if !ok {
             return Err(validation(format!("Invalid StreamArn: {arn}")));
         }
@@ -319,7 +317,9 @@ fn record(
     if let Some(o) = old {
         crate::req::set(&mut inner, "OldImage", item_to_json(o));
     }
-    let region = stream_arn.split(':').nth(3).unwrap_or_default();
+    let region = aws_core::arn::Arn::parse(stream_arn)
+        .map(|a| a.region)
+        .unwrap_or_default();
     let identity = if by_ttl {
         json!({"type": "Service", "principalId": "dynamodb.amazonaws.com"})
     } else {

@@ -42,6 +42,27 @@ mod tests {
             ],
             why: "an event is put on a bus from another service by aws_peers::event_bus",
         },
+        Rule {
+            pattern: "splitn(6, ':')",
+            // SNS answers a bad ARN with AWS's recorded words, which count the fields; a policy's ARN pattern is matched field by
+            // field with wildcards; an API Gateway integration URI is no resource ARN (its fifth field is a service).
+            owners: &[
+                "crates/aws-core/src/arn.rs",
+                "crates/aws-sns/src/arn.rs",
+                "crates/aws-iam-policy/",
+                "crates/aws-apigateway/src/plane/aws.rs",
+            ],
+            why: "an ARN is read by aws_core::arn::Arn",
+        },
+        Rule {
+            pattern: "split(':').nth(",
+            // An S3 event name (`s3:ObjectCreated:Put`) is split on colons too, and is no ARN.
+            owners: &[
+                "crates/aws-core/src/arn.rs",
+                "crates/aws-console/src/resources/says/s3.rs",
+            ],
+            why: "an ARN's fields are read by aws_core::arn::Arn",
+        },
     ];
 
     fn sources(dir: &Path, out: &mut Vec<PathBuf>) {

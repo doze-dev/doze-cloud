@@ -204,7 +204,7 @@ pub(crate) fn cognito(
         .flatten()
         .filter_map(Value::as_str)
         .filter_map(|arn| {
-            let region = arn.split(':').nth(3)?;
+            let region = aws_core::arn::Arn::parse(arn).map(|a| a.region)?;
             let pool = arn.rsplit('/').next()?;
             Some(format!("https://cognito-idp.{region}.amazonaws.com/{pool}"))
         })

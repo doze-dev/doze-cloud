@@ -42,8 +42,10 @@ fn call_of(req: &WebRequest, id: &RequestId) -> Result<Call, ApiError> {
         ));
     }
     let topic = get("TopicArn");
-    let parts: Vec<&str> = topic.splitn(6, ':').collect();
-    let (Some(region), Some(account)) = (parts.get(3), parts.get(4)) else {
+    let Some(aws_core::arn::Arn {
+        region, account, ..
+    }) = aws_core::arn::Arn::parse(topic)
+    else {
         return Err(ApiError::new(
             400,
             "InvalidParameter",

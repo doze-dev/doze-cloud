@@ -71,21 +71,11 @@ pub(crate) fn def_arn(region: &str, account: &str, family: &str, revision: u32) 
 /// The resource an ARN names: (`cluster`, `orders`), (`task-definition`, `web:3`), (`service`, `orders/web`), (`task`,
 /// `orders/0f1e...`). `None` for an ARN that is not ECS's.
 pub(crate) fn arn_parts(arn: &str) -> Option<(String, String, String, String)> {
-    let mut it = arn.splitn(6, ':');
-    let (Some("arn"), Some(_), Some("ecs"), Some(region), Some(account), Some(rest)) = (
-        it.next(),
-        it.next(),
-        it.next(),
-        it.next(),
-        it.next(),
-        it.next(),
-    ) else {
-        return None;
-    };
-    let (kind, name) = rest.split_once('/')?;
+    let arn = aws_core::arn::Arn::parse(arn).filter(|a| a.service == "ecs")?;
+    let (kind, name) = arn.resource.split_once('/')?;
     Some((
-        region.to_owned(),
-        account.to_owned(),
+        arn.region.to_owned(),
+        arn.account.to_owned(),
         kind.to_owned(),
         name.to_owned(),
     ))

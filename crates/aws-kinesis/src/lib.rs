@@ -128,7 +128,9 @@ impl Kinesis {
     /// only when records are appended to that stream; enable [`Signal::notified`] before reading, so none is missed.
     #[must_use]
     pub fn watch_stream(&self, stream_arn: &str) -> Signal {
-        let region = stream_arn.split(':').nth(3).unwrap_or_default();
+        let region = aws_core::arn::Arn::parse(stream_arn)
+            .map(|a| a.region)
+            .unwrap_or_default();
         let name = stream_arn
             .rsplit_once("stream/")
             .map_or(stream_arn, |(_, n)| n);

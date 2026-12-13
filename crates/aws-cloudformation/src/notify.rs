@@ -9,7 +9,10 @@ use crate::model::{Event, Stack};
 impl Stack {
     /// The account a stack belongs to (from its id).
     pub(crate) fn caller_account(&self) -> String {
-        self.id.split(':').nth(4).unwrap_or_default().to_owned()
+        aws_core::arn::Arn::parse(&self.id)
+            .map(|a| a.account)
+            .unwrap_or_default()
+            .to_owned()
     }
 }
 
@@ -51,11 +54,12 @@ impl Core {
             return;
         };
         for (arn, message) in outbox {
-            let region = arn.split(':').nth(3).unwrap_or_default().to_owned();
+            let (region, account) =
+                aws_core::arn::Arn::parse(&arn).map_or(("", ""), |a| (a.region, a.account));
             let caller = aws_wire::service::Caller {
                 access_key_id: "cloudformation".into(),
-                account_id: arn.split(':').nth(4).unwrap_or_default().to_owned(),
-                region,
+                account_id: account.to_owned(),
+                region: region.to_owned(),
                 endpoint: String::new(),
                 service: Some("cloudformation".into()),
                 session_token: None,

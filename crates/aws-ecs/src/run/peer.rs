@@ -49,8 +49,8 @@ pub(crate) async fn secrets(
 }
 
 fn region_of(arn: &str) -> Option<&str> {
-    arn.strip_prefix("arn:")
-        .and_then(|r| r.split(':').nth(2))
+    aws_core::arn::Arn::parse(arn)
+        .map(|a| a.region)
         .filter(|r| !r.is_empty())
 }
 

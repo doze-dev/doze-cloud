@@ -13,16 +13,14 @@ pub(crate) struct Parts<'a> {
 }
 
 pub(crate) fn parts(arn: &str) -> Option<Parts<'_>> {
-    let mut it = arn.splitn(7, ':');
-    let (a, p, s) = (it.next()?, it.next()?, it.next()?);
-    if a != "arn" || !p.starts_with("aws") || s != "states" {
+    let arn = aws_core::arn::Arn::parse(arn)?;
+    if !arn.partition.starts_with("aws") || arn.service != "states" {
         return None;
     }
-    let (region, account, kind) = (it.next()?, it.next()?, it.next()?);
-    let rest: Vec<&str> = it
-        .next()
-        .map(|r| r.split(':').collect())
-        .unwrap_or_default();
+    let (region, account) = (arn.region, arn.account);
+    let mut it = arn.resource_parts();
+    let kind = it.next()?;
+    let rest: Vec<&str> = it.collect();
     if region.is_empty() || account.is_empty() || rest.iter().any(|r| r.is_empty()) {
         return None;
     }

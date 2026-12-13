@@ -81,7 +81,9 @@ pub fn pattern_words(pattern: &str) -> Option<String> {
 /// send-email function`; any other service, `sends it to <name>`.
 fn target_phrase(arn: &str) -> String {
     let name = path::tail(arn);
-    let service = arn.split(':').nth(2).unwrap_or_default();
+    let service = aws_core::arn::Arn::parse(arn)
+        .map(|a| a.service)
+        .unwrap_or_default();
     match service {
         "sns" => format!("publishes it to the {name} topic"),
         "sqs" => format!("sends it to the {name} queue"),

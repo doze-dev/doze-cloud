@@ -19,12 +19,9 @@ fn no_resource(arn: &str) -> ApiError {
 
 /// The region, kind and name an ARN names.
 fn split(arn: &str) -> Option<(String, String, String)> {
-    let parts: Vec<&str> = arn.splitn(6, ':').collect();
-    let [_, _, "ses", region, _, rest] = parts.as_slice() else {
-        return None;
-    };
-    let (kind, name) = rest.split_once('/')?;
-    Some(((*region).to_owned(), kind.to_owned(), name.to_owned()))
+    let arn = aws_core::arn::Arn::parse(arn).filter(|a| a.service == "ses")?;
+    let (kind, name) = arn.resource.split_once('/')?;
+    Some((arn.region.to_owned(), kind.to_owned(), name.to_owned()))
 }
 
 impl Core {

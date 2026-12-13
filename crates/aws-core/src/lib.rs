@@ -2,6 +2,7 @@
 //! arithmetic for the wire timestamp formats (so no date crate is linked). The domain types (ARNs, account ids, regions,
 //! principals) join here in A4.
 
+pub mod arn;
 pub mod base64;
 pub mod hex;
 pub mod time;

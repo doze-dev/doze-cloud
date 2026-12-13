@@ -66,7 +66,9 @@ pub(crate) async fn invoke(
         .peers
         .as_ref()
         .ok_or("no Lambda is running to be called")?;
-    let region = function.split(':').nth(3).unwrap_or("us-east-1");
+    let region = aws_core::arn::Arn::parse(function)
+        .map(|a| a.region)
+        .unwrap_or("us-east-1");
     let caller = Caller {
         access_key_id: "apigateway".into(),
         account_id: account.to_owned(),
