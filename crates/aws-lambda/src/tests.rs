@@ -23,10 +23,12 @@ use serde_json::{Value, json};
 use crate::{Config, Lambda};
 
 mod behaviour;
+mod checkpoint;
 mod concurrency;
 #[cfg(unix)]
 mod containers;
 mod data;
+mod dropped;
 mod durable;
 mod durable_js;
 mod forced;
@@ -35,6 +37,7 @@ mod invoking;
 mod livelog;
 mod pool;
 mod reshard;
+mod retries;
 mod sources;
 mod url_auth;
 

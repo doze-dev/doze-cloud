@@ -174,6 +174,7 @@ impl Run {
         let ask = Ask::Checkpoint {
             key: format!("{}/{key}", self.uuid),
             value: Some(value.to_owned()),
+            run: self.stop.clone(),
         };
         if let Ok(Answer::Reply {
             durable: Some(saved),
