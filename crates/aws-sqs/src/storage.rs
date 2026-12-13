@@ -2,42 +2,17 @@
 //! database compacted after, so the disk gets the space back. A dead-letter queue that holds messages says so: nothing reads it
 //! unless someone redrives it, so it is the queue most likely to grow unnoticed.
 
+use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
 use aws_wire::storage::{
     Emptied, File, Names, Note, Prune, Resource, Storage, StorageError, Usage,
 };
 use doze_store::record;
-use tokio::sync::oneshot;
 
 use crate::Sqs;
-use crate::core::{Ask, Core};
+use crate::core::Core;
 use crate::model::Message;
 use crate::persist::VERSION;
-
-/// What the actor is asked about its data.
-#[derive(Debug)]
-pub(crate) enum DataAsk {
-    Usage,
-    Empty { name: String, prune: Prune },
-    Reset { dry_run: bool },
-    Compact,
-}
-
-/// Its answer.
-#[derive(Debug)]
-pub(crate) enum DataReply {
-    Usage(Vec<Resource>, File),
-    Emptied(Result<Emptied, StorageError>),
-    Compacted(Result<u64, String>),
-}
-
-/// A data question and where its answer goes.
-#[derive(Debug)]
-pub(crate) struct Asked {
-    pub(crate) region: String,
-    pub(crate) ask: DataAsk,
-    pub(crate) reply: oneshot::Sender<DataReply>,
-}
 
 /// The bytes a message takes on disk: its row as written.
 fn bytes_of(m: &Message) -> u64 {
@@ -48,7 +23,7 @@ impl Core {
     /// Answers a data question. Deletes are written and on disk before the file is compacted.
     pub(crate) async fn data(&mut self, region: &str, ask: DataAsk) -> DataReply {
         match ask {
-            DataAsk::Usage => DataReply::Usage(self.usage(region), self.file(region)),
+            DataAsk::Usage => DataReply::Usage(Ok((self.usage(region), self.file(region)))),
             DataAsk::Empty { name, prune } => DataReply::Emptied(self.empty(&name, &prune).await),
             DataAsk::Reset { dry_run } => DataReply::Emptied(Ok(self.reset(dry_run).await)),
             DataAsk::Compact => {
@@ -159,27 +134,6 @@ impl Core {
     }
 }
 
-impl Sqs {
-    async fn ask_data(&self, region: &str, ask: DataAsk) -> Option<DataReply> {
-        let actor = self.actors.actor(region).ok()?;
-        let (reply, answer) = oneshot::channel();
-        actor
-            .call(Ask::Data(Box::new(Asked {
-                region: region.to_owned(),
-                ask,
-                reply,
-            })))
-            .await
-            .ok()?;
-        answer.await.ok()
-    }
-
-    /// The regions that hold something on disk.
-    pub(crate) fn regions(&self) -> Vec<String> {
-        self.actors.keys_on_disk()
-    }
-}
-
 impl Storage for Sqs {
     fn names(&self) -> Names {
         Names {
@@ -191,19 +145,7 @@ impl Storage for Sqs {
     }
 
     fn usage(&self) -> BoxFuture<'_, Result<Usage, String>> {
-        Box::pin(async move {
-            let mut usage = Usage::default();
-            for region in self.regions() {
-                match self.ask_data(&region, DataAsk::Usage).await {
-                    Some(DataReply::Usage(resources, file)) => {
-                        usage.resources.extend(resources);
-                        usage.files.push(file);
-                    }
-                    _ => return Err(format!("SQS in {region} did not answer")),
-                }
-            }
-            Ok(usage)
-        })
+        Box::pin(self.driver.usage("SQS", crate::core::Ask::Data))
     }
 
     fn empty<'a>(
@@ -212,47 +154,17 @@ impl Storage for Sqs {
         name: &'a str,
         prune: &'a Prune,
     ) -> BoxFuture<'a, Result<Emptied, StorageError>> {
-        Box::pin(async move {
-            if !self.regions().iter().any(|r| r == region) {
-                return Err(StorageError::NotFound);
-            }
-            let ask = DataAsk::Empty {
-                name: name.to_owned(),
-                prune: prune.clone(),
-            };
-            match self.ask_data(region, ask).await {
-                Some(DataReply::Emptied(done)) => done,
-                _ => Err(StorageError::Failed(format!(
-                    "SQS in {region} did not answer"
-                ))),
-            }
-        })
+        Box::pin(
+            self.driver
+                .empty("SQS", crate::core::Ask::Data, (region, name, prune)),
+        )
     }
 
     fn reset(&self, dry_run: bool) -> BoxFuture<'_, Result<Emptied, String>> {
-        Box::pin(async move {
-            let mut total = Emptied::default();
-            for region in self.regions() {
-                match self.ask_data(&region, DataAsk::Reset { dry_run }).await {
-                    Some(DataReply::Emptied(Ok(done))) => total.add(done),
-                    _ => return Err(format!("SQS in {region} did not answer")),
-                }
-            }
-            Ok(total)
-        })
+        Box::pin(self.driver.reset("SQS", crate::core::Ask::Data, dry_run))
     }
 
     fn compact(&self) -> BoxFuture<'_, Result<u64, String>> {
-        Box::pin(async move {
-            let mut freed = 0;
-            for region in self.regions() {
-                match self.ask_data(&region, DataAsk::Compact).await {
-                    Some(DataReply::Compacted(Ok(n))) => freed += n,
-                    Some(DataReply::Compacted(Err(e))) => return Err(e),
-                    _ => return Err(format!("SQS in {region} did not answer")),
-                }
-            }
-            Ok(freed)
-        })
+        Box::pin(self.driver.compact("SQS", crate::core::Ask::Data))
     }
 }

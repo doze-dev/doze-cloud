@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::{Bus, World, temp};
 use crate::core::Core;
-use crate::storage::{DataAsk, DataReply};
+use aws_actor::{DataAsk, DataReply};
 
 fn on_disk(dir: &std::path::Path) -> World {
     let clock = std::sync::Arc::new(doze_runtime::ManualClock::at(1_700_000_000_000));
@@ -56,7 +56,8 @@ fn a_parameter_with_history_is_listed_and_its_old_versions_removed() {
         &json!({"Name": "/app/once", "Value": "x", "Type": "String"}),
     );
 
-    let DataReply::Usage(resources, _) = data_now(&mut w.core, "us-east-1", DataAsk::Usage) else {
+    let DataReply::Usage(Ok((resources, _))) = data_now(&mut w.core, "us-east-1", DataAsk::Usage)
+    else {
         panic!()
     };
     assert_eq!(resources.len(), 1, "only a parameter with history");
@@ -159,8 +160,8 @@ fn a_reset_removes_every_parameter() {
 fn data_now(
     core: &mut crate::core::Core,
     region: &str,
-    ask: crate::storage::DataAsk,
-) -> crate::storage::DataReply {
+    ask: aws_actor::DataAsk,
+) -> aws_actor::DataReply {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

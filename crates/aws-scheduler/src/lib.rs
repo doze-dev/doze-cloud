@@ -47,7 +47,7 @@ use aws_wire::ApiError;
 use aws_wire::handler::reply_json;
 use aws_wire::rest::{RestReply, RestService, Upload};
 use aws_wire::service::{BoxFuture, Call, Reply, Service, Web, WebReply, WebRequest};
-use doze_runtime::{Clock, Ctx, Deadlines, Keyed, Lazy, Tasks};
+use doze_runtime::{Clock, Ctx, Deadlines, Tasks};
 use serde_json::Value;
 
 use crate::core::{Answer, Core, Request};
@@ -72,7 +72,8 @@ pub(crate) struct Shared {
 /// The EventBridge Scheduler service. Nothing runs until the first request, or [`Scheduler::resume`].
 #[derive(Debug)]
 pub struct Scheduler {
-    actors: Keyed<Core>,
+    /// One actor per region, and what follows their answers.
+    driver: aws_actor::Driver<Core>,
     timers: Arc<Deadlines<Core>>,
     shared: Arc<Shared>,
     dir: PathBuf,
@@ -87,13 +88,14 @@ impl Scheduler {
             .ext
             .as_ref()
             .and_then(|e| Arc::clone(e).downcast::<Peers>().ok());
+        let driver = aws_actor::Driver::keyed("scheduler", Arc::clone(&ctx), HOME_REGION);
         let shared = Arc::new(Shared {
             peers,
             clock: Arc::clone(&ctx.clock),
             tasks: ctx.tasks.clone(),
             sessions: role::Sessions::default(),
             retrying: std::sync::atomic::AtomicUsize::new(0),
-            owner: aws_actor::Owner::new(ctx.tasks.clone(), "scheduler"),
+            owner: driver.owner().clone(),
         });
         let on_tick = Arc::clone(&shared);
         let timers = Deadlines::new(
@@ -106,7 +108,7 @@ impl Scheduler {
         );
         Self {
             dir: ctx.dir.clone(),
-            actors: Keyed::new("scheduler", ctx, HOME_REGION),
+            driver,
             timers,
             shared,
             patterns: Patterns::new(&TABLES),
@@ -137,14 +139,7 @@ impl Scheduler {
 
     /// Asks the region's actor and re-arms its timer, not yet waiting for what it changed to be on disk.
     async fn answer(&self, region: &str, req: Request) -> Result<Answer, ApiError> {
-        let actor: Arc<Lazy<Core>> = self
-            .actors
-            .actor(region)
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        let answer = actor
-            .call(req)
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))?;
+        let (actor, answer) = self.driver.ask(region, req).await?;
         self.timers.arm(region, &actor, answer.next_due);
         Ok(answer)
     }
@@ -157,8 +152,8 @@ impl Scheduler {
         req: Request,
     ) -> Result<(Result<Value, ApiError>, Vec<Invocation>), ApiError> {
         let mut answer = self.answer(region, req).await?;
-        if let Err(e) = self.shared.owner.saved(region, answer.durable.take()).await {
-            return Ok((Err(ApiError::internal(e.to_string())), Vec::new()));
+        if let Err(e) = self.driver.saved(region, answer.durable.take()).await {
+            return Ok((Err(e), Vec::new()));
         }
         Ok((answer.reply, std::mem::take(&mut answer.fired)))
     }
@@ -168,16 +163,9 @@ impl Scheduler {
         let region = call.caller.region.clone();
         let mut answer = self.answer(&region, Request::Call(Box::new(call))).await?;
         let (saved, fired) = (answer.durable.take(), std::mem::take(&mut answer.fired));
-        let settled = if fired.is_empty() {
-            self.shared.owner.saved(&region, saved).await
-        } else {
-            let sh = Arc::clone(&self.shared);
-            self.shared
-                .owner
-                .settle(&region, saved, async move { spawn_all(&sh, fired) })
-                .await
-        };
-        settled.map_err(|e| ApiError::internal(e.to_string()))?;
+        let sh = Arc::clone(&self.shared);
+        let then = (!fired.is_empty()).then_some(async move { spawn_all(&sh, fired) });
+        self.driver.settle(&region, saved, then).await?;
         answer.reply
     }
 

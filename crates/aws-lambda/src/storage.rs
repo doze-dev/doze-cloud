@@ -7,7 +7,6 @@ use std::time::Duration;
 
 use aws_wire::service::BoxFuture;
 use aws_wire::storage::{Emptied, File, Names, Prune, Resource, Storage, StorageError, Usage};
-use tokio::sync::oneshot;
 
 use crate::Lambda;
 use crate::core::{Answer, Ask, Core};
@@ -15,7 +14,8 @@ use crate::core::{Answer, Ask, Core};
 /// How long code just unpacked is left alone by `unused`: an operation unpacks code before the actor is asked to keep it.
 pub(crate) const GRACE_MS: u64 = 60_000;
 
-/// What the actor is asked about its data.
+/// What the actor is asked about its data: unlike other services' (`aws_actor::DataAsk`), emptying carries how long new code is
+/// left alone, and a reset answers the functions whose processes are to be ended.
 #[derive(Debug)]
 pub(crate) enum DataAsk {
     Usage,
@@ -41,12 +41,7 @@ pub(crate) enum DataReply {
 }
 
 /// A data question and where its answer goes.
-#[derive(Debug)]
-pub(crate) struct Asked {
-    pub(crate) region: String,
-    pub(crate) ask: DataAsk,
-    pub(crate) reply: oneshot::Sender<DataReply>,
-}
+pub(crate) type Asked = aws_actor::DataCall<DataAsk, DataReply>;
 
 impl Core {
     /// Answers a data question asked of the actor; the answer travels on the question's own channel.
@@ -58,7 +53,9 @@ impl Core {
                 DataReply::Emptied(self.empty(&name, &prune, grace))
             }
             DataAsk::Reset { dry_run } => DataReply::Reset(self.reset(dry_run).await),
-            DataAsk::Compact => DataReply::Compacted(self.compact().await),
+            DataAsk::Compact => {
+                DataReply::Compacted(aws_actor::store::compact(self.db.as_mut()).await)
+            }
         };
         if reply.send(answer).is_err() {
             // WHY: the person stopped waiting; what was asked was done all the same.
@@ -68,22 +65,13 @@ impl Core {
 }
 
 impl Lambda {
+    /// The answer of the actor of `region` to `ask`; `None` when it could not be had or did not answer.
     async fn ask_data(&self, region: &str, ask: DataAsk) -> Option<DataReply> {
-        let (reply, answer) = oneshot::channel();
-        let asked = Asked {
-            region: region.to_owned(),
-            ask,
-            reply,
-        };
-        self.inner
-            .ask(region, Ask::Data(Box::new(asked)))
-            .await
-            .ok()?;
-        answer.await.ok()
+        self.inner.driver.data(region, ask, Ask::Data).await
     }
 
     fn regions(&self) -> Vec<String> {
-        self.inner.actors.keys_on_disk()
+        self.inner.driver.regions()
     }
 
     /// Lets `unused` take code however new it is (a test's code was unpacked a moment ago).

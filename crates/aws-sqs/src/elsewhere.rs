@@ -16,11 +16,11 @@ impl Sqs {
             return;
         };
         let mut found = Vec::new();
-        for key in self.actors.keys_on_disk() {
+        for key in self.driver.regions() {
             if key == region {
                 continue;
             }
-            let Ok(actor) = self.actors.actor(&key) else {
+            let Ok(actor) = self.driver.actor(&key) else {
                 continue;
             };
             // A look at no messages: it answers whether the queue is there and changes nothing.

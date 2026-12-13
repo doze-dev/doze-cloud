@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use aws_peers::Peers;
 use aws_wire::service::Caller;
-use doze_runtime::{Clock, Lazy, Tasks};
+use doze_runtime::{Clock, Tasks};
 use serde_json::Value;
 use tokio::sync::oneshot;
 
@@ -92,15 +92,15 @@ pub(crate) struct Job {
 /// What a job reports to: the region's actor, and what resources are made with.
 #[derive(Debug)]
 pub(crate) struct Runner {
-    pub(crate) actor: Arc<Lazy<Core>>,
+    /// The service's actors, and what follows their answers (`aws-actor`).
+    pub(crate) driver: Arc<aws_actor::Driver<Core>>,
     pub(crate) peers: Option<Arc<Peers>>,
     pub(crate) tasks: Tasks,
     pub(crate) responses: Arc<Responses>,
     pub(crate) config: Arc<Config>,
     pub(crate) clock: Arc<dyn Clock>,
-    /// The actor's region, and what follows its answers (`aws-actor`).
+    /// The region whose actor it reports to.
     pub(crate) region: String,
-    pub(crate) owner: aws_actor::Owner,
 }
 
 impl Runner {
@@ -110,29 +110,28 @@ impl Runner {
     /// # Errors
     /// The actor could not be reached.
     pub(crate) async fn ask(self: &Arc<Self>, req: Request) -> Result<Answer, String> {
-        let mut answer = self.actor.call(req).await.map_err(|e| e.to_string())?;
+        let (_, mut answer) = self
+            .driver
+            .ask(&self.region, req)
+            .await
+            .map_err(|e| e.message)?;
         let saved = answer.durable.take();
         let (jobs, checks) = (
             std::mem::take(&mut answer.jobs),
             std::mem::take(&mut answer.checks),
         );
-        let settled = if jobs.is_empty() && checks.is_empty() {
-            self.owner.saved(&self.region, saved).await
-        } else {
-            let me = Arc::clone(self);
-            self.owner
-                .settle(&self.region, saved, async move {
-                    for job in jobs {
-                        me.start(job);
-                    }
-                    for check in checks {
-                        me.detect(check);
-                    }
-                })
-                .await
-        };
-        if let Err(e) = settled {
-            answer.reply = Err(aws_wire::ApiError::internal(e.to_string()));
+        let effects = !(jobs.is_empty() && checks.is_empty());
+        let me = Arc::clone(self);
+        let then = effects.then_some(async move {
+            for job in jobs {
+                me.start(job);
+            }
+            for check in checks {
+                me.detect(check);
+            }
+        });
+        if let Err(e) = self.driver.settle(&self.region, saved, then).await {
+            answer.reply = Err(e);
         }
         Ok(answer)
     }

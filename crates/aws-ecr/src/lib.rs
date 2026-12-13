@@ -43,7 +43,7 @@ use aws_schema::tables::Tables;
 use aws_wire::ApiError;
 use aws_wire::handler::reply_json;
 use aws_wire::service::{BoxFuture, Call, Reply, Service, Web};
-use doze_runtime::{Ctx, Keyed};
+use doze_runtime::Ctx;
 use serde_json::Value;
 
 use crate::core::Request;
@@ -69,20 +69,37 @@ impl Ecr {
     /// Registers ECR. `ctx` says where its files live and how it reads the time.
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
+        let store = Arc::new(Store::new(ctx.dir.join("registry"), Arc::clone(&ctx.clock)));
+        let driver = Arc::new_cyclic(
+            |me: &std::sync::Weak<aws_actor::Driver<crate::core::Core>>| {
+                let (me, store, at) = (me.clone(), Arc::clone(&store), Arc::clone(&ctx));
+                // A data question goes as a call goes: once on disk, the images it removed leave the content store.
+                aws_actor::Driver::keyed("ecr", Arc::clone(&ctx), HOME_REGION).send_data(Box::new(
+                    move |region, req| {
+                        let work = me.upgrade().map(|driver| Work {
+                            driver,
+                            store: Arc::clone(&store),
+                            ctx: Arc::clone(&at),
+                        });
+                        Box::pin(async move {
+                            match work {
+                                Some(work) => work.ask(&region, req).await.is_ok(),
+                                None => false,
+                            }
+                        })
+                    },
+                ))
+            },
+        );
         Self {
             tokens: Tokens::new(ctx.dir.join(TOKEN_FILE)),
             patterns: Patterns::new(&TABLES),
-            work: Work {
-                store: Arc::new(Store::new(ctx.dir.join("registry"), Arc::clone(&ctx.clock))),
-                actors: Arc::new(Keyed::new("ecr", Arc::clone(&ctx), HOME_REGION)),
-                owner: aws_actor::Owner::new(ctx.tasks.clone(), "ecr"),
-                ctx,
-            },
+            work: Work { driver, store, ctx },
         }
     }
 
     pub(crate) fn regions(&self) -> Vec<String> {
-        self.work.actors.keys_on_disk()
+        self.work.driver.regions()
     }
 
     /// Asks the region's actor, and carries out what its answer asks of the content store (`effects.rs`).

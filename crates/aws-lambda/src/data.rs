@@ -168,7 +168,7 @@ impl Core {
         let removed = doze_runtime::heavy(move || files.iter().map(|p| remove(p)).sum::<u64>())
             .await
             .map_err(|e| format!("could not remove the code: {e}"))?;
-        done.freed = removed + self.compact().await?;
+        done.freed = removed + aws_actor::store::compact(self.db.as_mut()).await?;
         Ok((done, names))
     }
 
@@ -188,17 +188,5 @@ impl Core {
         clear(&mut self.checkpoints);
         clear(&mut self.durable);
         self.live.busy.clear();
-    }
-
-    /// Compacts the file off the event loop (the store's blocking pool); answers the bytes freed.
-    pub(crate) async fn compact(&mut self) -> Result<u64, String> {
-        match self.db.as_mut() {
-            Some(db) => db
-                .compact_off_loop()
-                .await
-                .map(|c| c.freed())
-                .map_err(|e| e.to_string()),
-            None => Ok(0),
-        }
     }
 }

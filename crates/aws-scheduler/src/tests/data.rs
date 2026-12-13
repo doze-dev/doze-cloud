@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::{World, schedule};
 use crate::core::Core;
-use crate::storage::{DataAsk, DataReply};
+use aws_actor::{DataAsk, DataReply};
 
 fn saved(w: &mut World) {
     if let Some(ack) = w.core.flush().unwrap() {
@@ -28,7 +28,7 @@ fn a_reset_removes_every_schedule_and_the_default_group_comes_back() {
         w.ok("CreateSchedule", &s);
     }
     saved(&mut w);
-    let DataReply::Usage(file) = data_now(&mut w.core, "us-east-1", DataAsk::Usage) else {
+    let DataReply::Usage(Ok((_, file))) = data_now(&mut w.core, "us-east-1", DataAsk::Usage) else {
         panic!()
     };
     assert!(file.bytes > 300 * 200, "{file:?}");
@@ -61,8 +61,8 @@ fn a_reset_removes_every_schedule_and_the_default_group_comes_back() {
 fn data_now(
     core: &mut crate::core::Core,
     region: &str,
-    ask: crate::storage::DataAsk,
-) -> crate::storage::DataReply {
+    ask: aws_actor::DataAsk,
+) -> aws_actor::DataReply {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

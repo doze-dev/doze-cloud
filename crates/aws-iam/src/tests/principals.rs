@@ -66,7 +66,10 @@ async fn keys_iam_cannot_have_issued_are_answered_without_waking_it() {
     assert_eq!(reply.status, 200);
     let body: Value = serde_json::from_slice(&reply.body).unwrap();
     assert_eq!(body, json!({"Principals": []}));
-    assert!(!iam.0.actor.is_live(), "no key asked about was IAM's");
+    assert!(
+        !iam.0.driver.actor("").unwrap().is_live(),
+        "no key asked about was IAM's"
+    );
     // A key that looks issued is looked up, and one nobody issued names nobody.
     let reply = web_side
         .serve(web("AccessKeyIds=AKIANOBODY0000000000"))

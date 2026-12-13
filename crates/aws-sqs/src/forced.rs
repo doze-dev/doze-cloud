@@ -183,24 +183,16 @@ impl Forced for Sqs {
 impl Sqs {
     /// Asks the region's actor to bring the queue's in-flight messages back, saves what it changed, and wakes the receives that wait.
     async fn release(&self, caller: &Caller, queue: &str) -> Result<Step, ApiError> {
-        let actor = self
-            .actors
-            .actor(&caller.region)
-            .map_err(|e| ApiError::internal(e.to_string()))?;
         let (reply, answer) = oneshot::channel();
         let ask = Ask::Release(Box::new(Release {
             caller: caller.clone(),
             queue: queue.to_owned(),
             reply,
         }));
-        let mut asked = actor
-            .call(ask)
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        self.owner
+        let (actor, mut asked) = self.driver.ask(&caller.region, ask).await?;
+        self.driver
             .saved(&caller.region, asked.durable.take())
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))?;
+            .await?;
         self.expiry.arm(&caller.region, &actor, asked.next_due);
         // A receive that waits for a message may find these.
         self.tell(&caller.region, &asked);

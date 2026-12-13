@@ -53,7 +53,7 @@ pub(crate) enum Ask {
         now_ms: i64,
     },
     /// From `doze-aws data`: what API Gateway holds, or remove it all.
-    Data(Box<crate::storage::DataCall>),
+    Data(Box<aws_actor::DataCall>),
 }
 
 impl std::fmt::Debug for Ask {
@@ -124,7 +124,7 @@ impl doze_runtime::Service for Core {
                 now_ms,
             } => Answer::Key(self.key_gate(&value, &api, &stage, now_ms)),
             Ask::Data(asked) => {
-                let crate::storage::DataCall { region, ask, reply } = *asked;
+                let aws_actor::DataCall { region, ask, reply } = *asked;
                 if reply.send(self.data(&region, ask).await).is_err() {
                     // WHY: the person stopped waiting; what was asked was done all the same.
                 }
@@ -178,7 +178,7 @@ impl Core {
 
     /// How many definitions there are, and the bytes of their rows.
     pub(crate) fn count(&self) -> (u64, u64) {
-        use crate::storage::tally;
+        use aws_actor::store::tally;
         [
             tally(&self.rest),
             tally(&self.http),
@@ -196,7 +196,7 @@ impl Core {
 
     /// Removes every API, key, usage plan, domain name and the account settings: API Gateway as a fresh data directory has it.
     pub(crate) fn wipe(&mut self) -> Result<(), StoreError> {
-        use crate::storage::clear;
+        use aws_actor::store::clear;
         clear(&mut self.rest);
         clear(&mut self.http);
         clear(&mut self.keys);

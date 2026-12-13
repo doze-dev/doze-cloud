@@ -36,9 +36,9 @@ use aws_model_ssm::tables::TABLES;
 use aws_schema::json::Violation;
 use aws_wire::ApiError;
 use aws_wire::service::{BoxFuture, Call, Reply, Service};
-use doze_runtime::{Ctx, Keyed};
+use doze_runtime::Ctx;
 
-use crate::core::{Answer, Core};
+use crate::core::Core;
 
 /// The region whose files are kept in the service's directory itself (state written before regions were kept apart is its).
 const HOME_REGION: &str = "us-east-1";
@@ -46,10 +46,8 @@ const HOME_REGION: &str = "us-east-1";
 /// The Parameter Store service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Ssm {
-    /// One actor per region: a queue, parameter, secret or key belongs to the region that made it.
-    actors: Keyed<Core>,
-    /// What follows the actors' answers (`aws-actor`).
-    owner: aws_actor::Owner,
+    /// One actor per region, and what follows their answers.
+    driver: aws_actor::Driver<Core>,
 }
 
 impl Ssm {
@@ -57,37 +55,17 @@ impl Ssm {
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
         Self {
-            owner: aws_actor::Owner::new(ctx.tasks.clone(), "ssm"),
-            actors: Keyed::new("ssm", ctx, HOME_REGION),
+            driver: aws_actor::Driver::keyed("ssm", ctx, HOME_REGION),
         }
     }
 
-    /// Sends the call to the actor of the region it was signed for.
-    async fn call_actor(&self, call: Call) -> Result<Answer, String> {
-        let actor = self
-            .actors
-            .actor(&call.caller.region)
-            .map_err(|e| e.to_string())?;
-        actor
-            .call(crate::core::Ask::Call(Box::new(call)))
-            .await
-            .map_err(|e| e.to_string())
-    }
-
-    /// Asks the actor, and holds the answer until what it changed is on disk (a failed save reopens the actor from disk).
+    /// Asks the actor of the region the call was signed for, and holds the answer until what it changed is on disk (a failed save
+    /// reopens the actor from disk).
     async fn ask(&self, call: Call) -> Reply {
         let region = call.caller.region.clone();
-        let mut answer = match self.call_actor(call).await {
-            Ok(answer) => answer,
-            Err(e) => Answer {
-                reply: Err(ApiError::internal(e.to_string())),
-                durable: None,
-            },
-        };
-        if let Err(e) = self.owner.saved(&region, answer.durable.take()).await {
-            answer.reply = Err(ApiError::internal(e.to_string()));
-        }
-        answer.reply
+        self.driver
+            .reply(&region, crate::core::Ask::Call(Box::new(call)))
+            .await
     }
 }
 

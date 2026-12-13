@@ -47,7 +47,7 @@ pub(crate) enum Request {
     /// timer slept to, which a service that was reaped meanwhile has forgotten.
     Tick(Caller, i64),
     /// From `doze-aws data`: what the archives hold, or remove some of it.
-    Data(Box<crate::storage::DataCall>),
+    Data(Box<aws_actor::DataCall>),
 }
 
 /// What the actor answers.
@@ -147,7 +147,7 @@ impl doze_runtime::Service for Core {
                 empty()
             }
             Request::Data(call) => {
-                let crate::storage::DataCall { region, ask, reply } = *call;
+                let aws_actor::DataCall { region, ask, reply } = *call;
                 if reply.send(self.data(&region, ask).await).is_err() {
                     // WHY: the person stopped waiting; what was asked was done all the same.
                 }

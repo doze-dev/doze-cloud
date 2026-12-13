@@ -51,7 +51,7 @@ pub(crate) enum Ask {
         session_token: Option<String>,
     },
     /// From `doze-aws data`: what IAM holds, or remove it all.
-    Data(Box<crate::storage::DataCall>),
+    Data(Box<aws_actor::DataCall>),
     /// Before a web identity token's keys are fetched: whether a provider is registered for its issuer (`crate::oidc`).
     Issuer(String),
     /// From the console: the user each access key belongs to, when IAM issued it (a read: nothing is noted or written).
@@ -145,7 +145,7 @@ impl doze_runtime::Service for Core {
                 );
             }
             Ask::Data(asked) => {
-                let crate::storage::DataCall { ask, reply } = *asked;
+                let aws_actor::DataCall { ask, reply, .. } = *asked;
                 if reply.send(self.data(ask).await).is_err() {
                     // WHY: the person stopped waiting; what was asked was done all the same.
                 }
@@ -221,7 +221,7 @@ impl Core {
 
     /// How many records there are, and the bytes of their rows (the account record is not counted: it is made again).
     pub(crate) fn count(&self) -> (u64, u64) {
-        use crate::storage::tally;
+        use aws_actor::store::tally;
         [
             tally(&self.entities),
             tally(&self.policies),
@@ -236,12 +236,12 @@ impl Core {
 
     /// Removes every record.
     pub(crate) fn clear_all(&mut self) {
-        crate::storage::clear(&mut self.entities);
-        crate::storage::clear(&mut self.policies);
-        crate::storage::clear(&mut self.keys);
-        crate::storage::clear(&mut self.profiles);
-        crate::storage::clear(&mut self.providers);
-        crate::storage::clear(&mut self.account);
+        aws_actor::store::clear(&mut self.entities);
+        aws_actor::store::clear(&mut self.policies);
+        aws_actor::store::clear(&mut self.keys);
+        aws_actor::store::clear(&mut self.profiles);
+        aws_actor::store::clear(&mut self.providers);
+        aws_actor::store::clear(&mut self.account);
         self.held.clear();
     }
 

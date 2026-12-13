@@ -44,7 +44,7 @@ pub(crate) enum Request {
         name: String,
     },
     /// From `doze-aws data`: what Scheduler holds, or remove it all.
-    Data(Box<crate::storage::DataCall>),
+    Data(Box<aws_actor::DataCall>),
 }
 
 /// What the actor answers.
@@ -108,7 +108,7 @@ impl doze_runtime::Service for Core {
                 name,
             } => self.fire_checked(&account, &group, &name),
             Request::Data(asked) => {
-                let crate::storage::DataCall { region, ask, reply } = *asked;
+                let aws_actor::DataCall { region, ask, reply } = *asked;
                 if reply.send(self.data(&region, ask).await).is_err() {
                     // WHY: the person stopped waiting; what was asked was done all the same.
                 }
@@ -193,16 +193,16 @@ impl Core {
     /// How many groups and schedules there are, and the bytes of their rows.
     pub(crate) fn count(&self) -> (u64, u64) {
         let (g, s) = (
-            crate::storage::tally(&self.groups),
-            crate::storage::tally(&self.schedules),
+            aws_actor::store::tally(&self.groups),
+            aws_actor::store::tally(&self.schedules),
         );
         (g.0 + s.0, g.1 + s.1)
     }
 
     /// Removes every group and schedule: Scheduler as a fresh data directory has it.
     pub(crate) fn wipe(&mut self) -> Result<(), StoreError> {
-        crate::storage::clear(&mut self.groups);
-        crate::storage::clear(&mut self.schedules);
+        aws_actor::store::clear(&mut self.groups);
+        aws_actor::store::clear(&mut self.schedules);
         self.fired.clear();
         drop(self.flush()?);
         Ok(())

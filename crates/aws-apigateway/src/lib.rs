@@ -52,7 +52,7 @@ use aws_wire::ApiError;
 use aws_wire::handler::reply_json;
 use aws_wire::rest::{RestReply, RestService, Upload};
 use aws_wire::service::{BoxFuture, Call, Reply, Service, Web, WebReply, WebRequest};
-use doze_runtime::{Clock, Ctx, Keyed};
+use doze_runtime::{Clock, Ctx};
 
 use crate::core::{Answer, Api, Ask, Core};
 pub use crate::management::Management;
@@ -63,15 +63,14 @@ const HOME_REGION: &str = "us-east-1";
 /// What both APIs share: the actors, and what the execute-api plane needs beside them.
 #[derive(Debug)]
 pub(crate) struct Inner {
-    actors: Keyed<Core>,
+    /// One actor per region, and what follows their answers.
+    pub(crate) driver: aws_actor::Driver<Core>,
     pub(crate) dir: PathBuf,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) peers: Option<Arc<Peers>>,
     pub(crate) plane: plane::State,
     patterns_v1: Patterns,
     patterns_v2: Patterns,
-    /// What follows the actors' answers (`aws-actor`).
-    owner: aws_actor::Owner,
 }
 
 /// The REST API service (v1). It also owns the execute-api addresses, for APIs of both kinds.
@@ -94,8 +93,7 @@ pub fn services(ctx: Arc<Ctx>) -> (ApiGateway, ApiGatewayV2) {
         .as_ref()
         .and_then(|e| Arc::clone(e).downcast::<Peers>().ok());
     let inner = Arc::new(Inner {
-        actors: Keyed::new("apigateway", Arc::clone(&ctx), HOME_REGION),
-        owner: aws_actor::Owner::new(ctx.tasks.clone(), "apigateway"),
+        driver: aws_actor::Driver::keyed("apigateway", Arc::clone(&ctx), HOME_REGION),
         dir: ctx.dir.clone(),
         clock: Arc::clone(&ctx.clock),
         peers,
@@ -129,14 +127,7 @@ impl ApiGateway {
 impl Inner {
     /// Asks the actor of `region`.
     pub(crate) async fn ask(&self, region: &str, ask: Ask) -> Result<Answer, ApiError> {
-        let actor = self
-            .actors
-            .actor(region)
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        actor
-            .call(ask)
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))
+        Ok(self.driver.ask(region, ask).await?.1)
     }
 
     /// The regions that have files: the home region and every `regions/<name>` directory.
@@ -169,10 +160,7 @@ impl Inner {
         // The plane forgets what it cached of authorizers at once (harmless before the save, and never lost to a caller that goes
         // away); the reply waits for the save.
         self.plane.after_change(api, op);
-        self.owner
-            .saved(&region, durable)
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))?;
+        self.driver.saved(&region, durable).await?;
         let mut out = reply?;
         if let Some(test) = out.pending.take() {
             out.json = plane::test::run(self, *test).await;

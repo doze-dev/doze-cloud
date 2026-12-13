@@ -9,7 +9,7 @@ use serde_json::json;
 
 use super::{TRUST, World};
 use crate::core::Core;
-use crate::storage::{DataAsk, DataReply};
+use aws_actor::{DataAsk, DataReply};
 
 const START: i64 = 1_699_999_980_000;
 
@@ -42,12 +42,13 @@ fn a_reset_leaves_iam_as_a_fresh_start_and_the_file_smaller() {
     w.ok("CreateUser", &json!({"UserName": "u"}));
     w.ok("CreateAccessKey", &json!({"UserName": "u"}));
 
-    let DataReply::Usage(file) = data_now(&mut w.core, DataAsk::Usage) else {
+    let DataReply::Usage(Ok((_, file))) = data_now(&mut w.core, DataAsk::Usage) else {
         panic!()
     };
     assert!(file.bytes > 200 * 2000, "{file:?}");
 
-    let DataReply::Emptied(dry) = data_now(&mut w.core, DataAsk::Reset { dry_run: true }) else {
+    let DataReply::Emptied(Ok(dry)) = data_now(&mut w.core, DataAsk::Reset { dry_run: true })
+    else {
         panic!()
     };
     assert_eq!((dry.items, dry.freed), (202, 0));
@@ -60,7 +61,8 @@ fn a_reset_leaves_iam_as_a_fresh_start_and_the_file_smaller() {
         200
     );
 
-    let DataReply::Emptied(done) = data_now(&mut w.core, DataAsk::Reset { dry_run: false }) else {
+    let DataReply::Emptied(Ok(done)) = data_now(&mut w.core, DataAsk::Reset { dry_run: false })
+    else {
         panic!()
     };
     assert!(done.freed > 0, "the file shrank: {done:?}");
@@ -86,10 +88,7 @@ fn a_reset_leaves_iam_as_a_fresh_start_and_the_file_smaller() {
 }
 
 /// A data question, on a runtime of one thread as the server's (a compaction goes to its blocking pool).
-fn data_now(
-    core: &mut crate::core::Core,
-    ask: crate::storage::DataAsk,
-) -> crate::storage::DataReply {
+fn data_now(core: &mut crate::core::Core, ask: aws_actor::DataAsk) -> aws_actor::DataReply {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

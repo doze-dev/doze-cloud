@@ -49,7 +49,7 @@ pub(crate) enum Request {
         table: String,
     },
     /// From `doze-aws data`: what the tables hold, or remove some of it.
-    Data(Box<crate::storage::Asked>),
+    Data(Box<aws_actor::DataCall>),
     /// What work done outside the actor found (`work.rs`).
     Done(Box<Done>),
     /// The resource policy that governs an ARN (for the Streams API).
@@ -208,7 +208,7 @@ impl doze_runtime::Service for Core {
                 ..Answer::of(Err(ApiError::internal("not a call")), false)
             },
             Request::Data(asked) => {
-                let crate::storage::Asked { region, ask, reply } = *asked;
+                let aws_actor::DataCall { region, ask, reply } = *asked;
                 if reply.send(self.data(&region, ask).await).is_err() {
                     // WHY: the person stopped waiting; what was asked was done all the same.
                 }

@@ -56,9 +56,8 @@ use aws_model_eventbridge::meta::META;
 use aws_model_eventbridge::tables::TABLES;
 use aws_schema::meta::ServiceMeta;
 use aws_schema::tables::Tables;
-use aws_wire::ApiError;
 use aws_wire::service::{BoxFuture, Call, Caller, Reply, Service};
-use doze_runtime::{Ctx, Keyed};
+use doze_runtime::Ctx;
 
 use crate::core::{Core, Request};
 use crate::timers::Timers;
@@ -69,8 +68,8 @@ const HOME_REGION: &str = "us-east-1";
 /// The EventBridge service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Eventbridge {
-    /// One actor per region: a bus belongs to the region that made it.
-    actors: Keyed<Core>,
+    /// One actor per region (a bus belongs to the region that made it), and what follows their answers.
+    driver: aws_actor::Driver<Core>,
     timers: Arc<Timers>,
     /// The service's directory, which `resume` looks through.
     dir: std::path::PathBuf,
@@ -80,10 +79,11 @@ impl Eventbridge {
     /// Registers EventBridge. `ctx` says where its files live and how it reads the time.
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
+        let driver = aws_actor::Driver::keyed("eventbridge", Arc::clone(&ctx), HOME_REGION);
         Self {
             dir: ctx.dir.clone(),
-            timers: Timers::new(Arc::clone(&ctx)),
-            actors: Keyed::new("eventbridge", ctx, HOME_REGION),
+            timers: Timers::new(Arc::clone(&ctx), driver.owner().clone()),
+            driver,
         }
     }
 
@@ -105,7 +105,7 @@ impl Eventbridge {
             }
         }
         for region in regions {
-            let Ok(actor) = self.actors.actor(&region) else {
+            let Ok(actor) = self.driver.actor(&region) else {
                 continue;
             };
             let caller = Caller {
@@ -120,8 +120,8 @@ impl Eventbridge {
             if let Ok(mut answer) = actor.call(Request::Tick(caller.clone(), i64::MAX)).await {
                 // A save that failed reopens the actor from disk; the timer fires from what is there.
                 drop(
-                    self.timers
-                        .owner
+                    self.driver
+                        .owner()
                         .after(&region, answer.durable.take())
                         .await,
                 );
@@ -140,27 +140,15 @@ impl Eventbridge {
     async fn ask(&self, call: Call) -> Reply {
         let region = call.caller.region.clone();
         let caller = call.caller.clone();
-        let actor = match self.actors.actor(&region) {
-            Ok(actor) => actor,
-            Err(e) => return Err(ApiError::internal(e.to_string())),
-        };
-        let mut answer = match actor.call(Request::Call(call)).await {
-            Ok(answer) => answer,
-            Err(e) => return Err(ApiError::internal(e.to_string())),
-        };
+        let (actor, mut answer) = self.driver.ask(&region, Request::Call(call)).await?;
         let due = (answer.next_due, answer.generation);
         match answer.durable.take() {
             None => self.timers.arm(&region, &caller, &actor, due),
             // The timer is told once the change is on disk, whether or not the caller still waits; not if the save failed.
             saved => {
                 let (timers, at) = (Arc::clone(&self.timers), region.clone());
-                self.timers
-                    .owner
-                    .settle(&region, saved, async move {
-                        timers.arm(&at, &caller, &actor, due);
-                    })
-                    .await
-                    .map_err(|e| ApiError::internal(e.to_string()))?;
+                let then = async move { timers.arm(&at, &caller, &actor, due) };
+                self.driver.settle(&region, saved, Some(then)).await?;
             }
         }
         answer.reply

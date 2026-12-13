@@ -71,7 +71,7 @@ pub(crate) enum Ask {
     /// From the test endpoint, the console or `doze-aws data`.
     Local(Box<crate::local::LocalCall>),
     /// From `doze-aws data`.
-    Data(Box<crate::storage::DataCall>),
+    Data(Box<aws_actor::DataCall>),
 }
 
 /// What the actor answers: the reply, the commit it must wait for, and what to do once it is on disk.
@@ -109,7 +109,7 @@ impl doze_runtime::Service for Core {
             Ask::Local(local) => return self.local(*local).await,
             Ask::Data(data) => {
                 let data = *data;
-                let reply = self.data(data.ask).await;
+                let reply = self.data(&data.region, data.ask).await;
                 // WHY: the asker went away; the work is done either way.
                 drop(data.reply.send(reply));
                 return self.answer(Ok(Value::Null));

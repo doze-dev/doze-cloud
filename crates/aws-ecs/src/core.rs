@@ -31,7 +31,7 @@ pub(crate) enum Request {
     /// A call from the wire (or the peer bus).
     Call(Box<Call>),
     /// From `doze-aws data`.
-    Data(Box<crate::storage::DataCall>),
+    Data(Box<aws_actor::DataCall>),
     /// A task's supervisor reporting: region, task key, what changed.
     Update(String, String, Box<Change>),
     /// After a start: the tasks an earlier run left are stopped, and services start theirs again (a region). Always the first
@@ -168,7 +168,7 @@ impl doze_runtime::Service for Core {
         let mut reply = match req {
             Request::Call(call) => self.serve(&call).await,
             Request::Data(asked) => {
-                let crate::storage::DataCall { region, ask, reply } = *asked;
+                let aws_actor::DataCall { region, ask, reply } = *asked;
                 if reply.send(self.data(&region, ask).await).is_err() {
                     // WHY: the person stopped waiting; what was asked was done all the same.
                 }

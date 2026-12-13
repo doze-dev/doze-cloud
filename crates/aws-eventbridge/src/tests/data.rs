@@ -10,7 +10,7 @@ use serde_json::json;
 
 use super::{START, World};
 use crate::core::Core;
-use crate::storage::{DataAsk, DataReply};
+use aws_actor::{DataAsk, DataReply};
 
 const SHOP: &str = "arn:aws:events:us-east-1:000000000000:event-bus/shop";
 
@@ -69,7 +69,8 @@ fn an_archive_is_measured_emptied_and_its_space_given_back() {
     );
     fill(&mut w, 300);
 
-    let DataReply::Usage(resources, file) = data_now(&mut w.core, "us-east-1", DataAsk::Usage)
+    let DataReply::Usage(Ok((resources, file))) =
+        data_now(&mut w.core, "us-east-1", DataAsk::Usage)
     else {
         panic!()
     };
@@ -173,8 +174,8 @@ fn a_reset_removes_everything_and_the_default_bus_comes_back() {
 fn data_now(
     core: &mut crate::core::Core,
     region: &str,
-    ask: crate::storage::DataAsk,
-) -> crate::storage::DataReply {
+    ask: aws_actor::DataAsk,
+) -> aws_actor::DataReply {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

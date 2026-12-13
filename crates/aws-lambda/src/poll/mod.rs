@@ -182,7 +182,9 @@ impl Run {
         }) = self.inner.ask(&self.region, ask).await
         {
             drop(
-                aws_actor::Owner::new(self.inner.tasks.clone(), "lambda")
+                self.inner
+                    .driver
+                    .owner()
                     .after(&self.region, Some(saved))
                     .await,
             );

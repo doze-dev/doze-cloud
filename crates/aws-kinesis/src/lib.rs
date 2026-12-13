@@ -41,8 +41,8 @@ use aws_schema::tables::Tables;
 use aws_wire::ApiError;
 use aws_wire::rest::Download;
 use aws_wire::service::{BoxFuture, Call, Reply, Service};
+use doze_runtime::Ctx;
 pub use doze_runtime::Signal;
-use doze_runtime::{Ctx, Keyed};
 
 /// The order a sequence number sorts at, as a number: what a reader that orders records (a Lambda event source mapping) compares.
 /// `None` for text that is not a sequence number.
@@ -69,16 +69,14 @@ const HOME_REGION: &str = "us-east-1";
 /// The Kinesis service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Kinesis {
-    /// One actor per region: a stream belongs to the region that made it.
-    actors: Keyed<Core>,
+    /// One actor per region (a stream belongs to the region that made it), and what follows their answers.
+    driver: aws_actor::Driver<Core>,
     /// The streams consumers wait on, by `region/name`, each woken when records are appended to it (and are on disk)
     /// ([`Kinesis::watch_stream`]).
     signals: Arc<doze_runtime::Signals>,
     /// The open `SubscribeToShard` subscriptions.
     subs: Arc<subscribe::Subscriptions>,
     ctx: Arc<Ctx>,
-    /// What follows the actors' answers (`aws-actor`).
-    owner: aws_actor::Owner,
 }
 
 impl Kinesis {
@@ -86,10 +84,9 @@ impl Kinesis {
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
         Self {
-            actors: Keyed::new("kinesis", Arc::clone(&ctx), HOME_REGION),
+            driver: aws_actor::Driver::keyed("kinesis", Arc::clone(&ctx), HOME_REGION),
             signals: Arc::default(),
             subs: Arc::default(),
-            owner: aws_actor::Owner::new(ctx.tasks.clone(), "kinesis"),
             ctx,
         }
     }
@@ -98,16 +95,12 @@ impl Kinesis {
     async fn subscribe(&self, call: Call) -> Result<Download, ApiError> {
         let region = call.caller.region.clone();
         let account = call.caller.account_id.clone();
-        let actor = self
-            .actors
-            .actor(&region)
-            .map_err(|e| ApiError::internal(e.to_string()))?;
         let (reply, opened) = tokio::sync::oneshot::channel();
         let ask = fanout::FanoutAsk::Open(Box::new(call), reply);
-        actor
-            .call(crate::core::Ask::Fanout(Box::new(ask)))
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))?;
+        let (actor, _) = self
+            .driver
+            .ask(&region, crate::core::Ask::Fanout(Box::new(ask)))
+            .await?;
         let position = opened
             .await
             .map_err(|_| ApiError::internal("the subscription was not opened"))??;
@@ -140,28 +133,18 @@ impl Kinesis {
     /// Sends the call to the actor of the region it was signed for, and holds the answer until what it changed is on disk.
     async fn ask(&self, call: Call) -> Reply {
         let region = call.caller.region.clone();
-        let actor = match self.actors.actor(&region) {
-            Ok(actor) => actor,
-            Err(e) => return Err(ApiError::internal(e.to_string())),
-        };
-        let mut answer = match actor.call(crate::core::Ask::Call(Box::new(call))).await {
-            Ok(answer) => answer,
-            Err(e) => return Err(ApiError::internal(e.to_string())),
-        };
+        let (_, mut answer) = self
+            .driver
+            .ask(&region, crate::core::Ask::Call(Box::new(call)))
+            .await?;
         let appended = std::mem::take(&mut answer.appended);
         match answer.durable.take() {
             None => tell(&self.signals, &region, &appended),
             // Readers are woken once the records are on disk, whether or not the caller still waits; not at all if the save failed.
             saved => {
                 let (signals, at) = (Arc::clone(&self.signals), region.clone());
-                self.owner
-                    .settle(
-                        &region,
-                        saved,
-                        async move { tell(&signals, &at, &appended) },
-                    )
-                    .await
-                    .map_err(|e| ApiError::internal(e.to_string()))?;
+                let then = async move { tell(&signals, &at, &appended) };
+                self.driver.settle(&region, saved, Some(then)).await?;
             }
         }
         answer.reply

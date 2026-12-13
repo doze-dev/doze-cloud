@@ -68,7 +68,7 @@ use aws_schema::meta::ServiceMeta;
 use aws_schema::tables::Tables;
 use aws_wire::ApiError;
 use aws_wire::service::{BoxFuture, Call, Caller, Reply, Service};
-use doze_runtime::{Ctx, Keyed};
+use doze_runtime::Ctx;
 
 use crate::core::{Core, Request};
 use crate::timers::Timers;
@@ -102,8 +102,8 @@ pub(crate) struct Ext {
 /// The CloudWatch service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Cloudwatch {
-    /// One actor per region: a metric or alarm belongs to the region that made it.
-    actors: Keyed<Core>,
+    /// One actor per region (a metric or alarm belongs to the region that made it), and what follows their answers.
+    driver: aws_actor::Driver<Core>,
     timers: Arc<Timers>,
     /// The service's directory, which `resume` looks through.
     dir: std::path::PathBuf,
@@ -135,10 +135,11 @@ impl Cloudwatch {
                 settings,
             })),
         });
+        let driver = aws_actor::Driver::keyed("cloudwatch", Arc::clone(&ctx), HOME_REGION);
         Self {
             dir: ctx.dir.clone(),
-            timers: Timers::new(Arc::clone(&ctx), peers.clone()),
-            actors: Keyed::new("cloudwatch", ctx, HOME_REGION),
+            timers: Timers::new(Arc::clone(&ctx), peers.clone(), driver.owner().clone()),
+            driver,
             peers,
             taking: tokio::sync::Mutex::new(()),
         }
@@ -203,7 +204,7 @@ impl Cloudwatch {
             }
         }
         for region in regions {
-            let Ok(actor) = self.actors.actor(&region) else {
+            let Ok(actor) = self.driver.actor(&region) else {
                 continue;
             };
             let caller = Caller {
@@ -218,8 +219,8 @@ impl Cloudwatch {
                 actor.call_numbered(Request::Tick(caller.clone())).await
             {
                 if self
-                    .timers
-                    .owner
+                    .driver
+                    .owner()
                     .after(&region, answer.durable.take())
                     .await
                     .is_ok()
@@ -239,27 +240,18 @@ impl Cloudwatch {
         self.take_produced(&call).await;
         let region = call.caller.region.clone();
         let caller = call.caller.clone();
-        let actor = match self.actors.actor(&region) {
-            Ok(actor) => actor,
-            Err(e) => return Err(ApiError::internal(e.to_string())),
-        };
-        let (mut answer, number) = match actor.call_numbered(Request::Call(call)).await {
-            Ok(answer) => answer,
-            Err(e) => return Err(ApiError::internal(e.to_string())),
-        };
+        let (actor, mut answer, number) = self
+            .driver
+            .ask_numbered(&region, Request::Call(call))
+            .await?;
         let due = (answer.next_due, number);
         match answer.durable.take() {
             None => self.timers.arm(&region, &caller, &actor, due),
             // The timer is told once the change is on disk, whether or not the caller still waits; not if the save failed.
             saved => {
                 let (timers, at) = (Arc::clone(&self.timers), region.clone());
-                self.timers
-                    .owner
-                    .settle(&region, saved, async move {
-                        timers.arm(&at, &caller, &actor, due);
-                    })
-                    .await
-                    .map_err(|e| ApiError::internal(e.to_string()))?;
+                let then = async move { timers.arm(&at, &caller, &actor, due) };
+                self.driver.settle(&region, saved, Some(then)).await?;
             }
         }
         answer.reply

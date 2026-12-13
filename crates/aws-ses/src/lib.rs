@@ -56,7 +56,7 @@ use aws_wire::ApiError;
 use aws_wire::handler::reply_json;
 use aws_wire::rest::{RestReply, RestService, Upload};
 use aws_wire::service::{BoxFuture, Call, Reply, Service, Web, WebReply, WebRequest};
-use doze_runtime::{Ctx, Lazy, Tasks};
+use doze_runtime::{Ctx, Tasks};
 use serde_json::Value;
 
 use crate::core::{Answer, Ask, Core, Ext};
@@ -66,22 +66,19 @@ pub use crate::settings::{Relay, Security, Settings};
 /// What both APIs share: the actor, and where outbound work runs.
 #[derive(Debug)]
 struct Shared {
-    actor: Arc<Lazy<Core>>,
-    /// Where SES keeps its file.
-    dir: std::path::PathBuf,
+    /// The one actor, and what follows its answers.
+    driver: aws_actor::Driver<Core>,
     tasks: Tasks,
     peers: Option<Arc<Peers>>,
-    /// What follows the actor's answers (`aws-actor`).
-    owner: aws_actor::Owner,
 }
 
 impl Shared {
     /// Asks the actor; waits until what it changed is on disk, then starts what it asked to be done.
     async fn ask(&self, ask: Ask) -> Answer {
-        let mut answer = match self.actor.call(ask).await {
-            Ok(answer) => answer,
+        let mut answer = match self.driver.ask("", ask).await {
+            Ok((_, answer)) => answer,
             Err(e) => Answer {
-                reply: Err(ApiError::internal(e.to_string())),
+                reply: Err(e),
                 durable: None,
                 outbound: Vec::new(),
                 file: None,
@@ -89,19 +86,15 @@ impl Shared {
         };
         // The mail it took is sent once it is on disk, whether or not the caller still waits; none of it if the save failed.
         let (saved, outbound) = (answer.durable.take(), std::mem::take(&mut answer.outbound));
-        let settled = if outbound.is_empty() {
-            self.owner.saved("", saved).await
-        } else {
+        let then = (!outbound.is_empty()).then(|| {
             let (peers, tasks) = (self.peers.clone(), self.tasks.clone());
-            let done = relay::Done(Some(Arc::clone(&self.actor)));
-            self.owner
-                .settle("", saved, async move {
-                    deliver::spawn_all(peers.as_ref(), &tasks, &done, outbound);
-                })
-                .await
-        };
-        if let Err(e) = settled {
-            answer.reply = Err(ApiError::internal(e.to_string()));
+            let done = relay::Done(self.driver.actor("").ok());
+            async move {
+                deliver::spawn_all(peers.as_ref(), &tasks, &done, outbound);
+            }
+        });
+        if let Err(e) = self.driver.settle("", saved, then).await {
+            answer.reply = Err(e);
         }
         answer
     }
@@ -139,12 +132,25 @@ pub fn services(ctx: &Arc<Ctx>, peers: Option<Arc<Peers>>, settings: Settings) -
         clock: Arc::clone(&ctx.clock),
         ext: Some(Arc::new(ext)),
     });
-    let shared = Arc::new(Shared {
-        dir: ctx.dir.clone(),
-        actor: Arc::new(Lazy::new("ses", own)),
-        tasks: ctx.tasks.clone(),
-        peers,
-        owner: aws_actor::Owner::new(ctx.tasks.clone(), "ses"),
+    let shared = Arc::new_cyclic(|me: &std::sync::Weak<Shared>| {
+        let me = me.clone();
+        // A data question goes as a call goes: what it changed is on disk before it is answered.
+        let driver = aws_actor::Driver::one("ses", own, crate::core::FILE).send_data(Box::new(
+            move |_, req| {
+                let me = me.upgrade();
+                Box::pin(async move {
+                    match me {
+                        Some(me) => me.ask(req).await.reply.is_ok(),
+                        None => false,
+                    }
+                })
+            },
+        ));
+        Shared {
+            driver,
+            tasks: ctx.tasks.clone(),
+            peers,
+        }
     });
     (
         SesV1 {

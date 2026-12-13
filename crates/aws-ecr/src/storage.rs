@@ -3,38 +3,13 @@
 //! keeps it; a reset removes every repository and the region's content store. The content store gives the bytes back once
 //! nothing refers to them (`store.rs`).
 
+use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
 use aws_wire::storage::{Emptied, File, Names, Prune, Resource, Storage, StorageError, Usage};
-use tokio::sync::oneshot;
 
 use crate::Ecr;
 use crate::core::{Core, Effect, Request};
 use crate::images::Wanted;
-
-/// What the actor is asked about its data.
-#[derive(Debug)]
-pub(crate) enum DataAsk {
-    Usage,
-    Empty { name: String, dry_run: bool },
-    Reset { dry_run: bool },
-    Compact,
-}
-
-/// Its answer.
-#[derive(Debug)]
-pub(crate) enum DataReply {
-    Usage(Vec<Resource>, File),
-    Emptied(Result<Emptied, StorageError>),
-    Compacted(Result<u64, String>),
-}
-
-/// A data question and where its answer goes.
-#[derive(Debug)]
-pub(crate) struct DataCall {
-    pub(crate) region: String,
-    pub(crate) ask: DataAsk,
-    pub(crate) reply: oneshot::Sender<DataReply>,
-}
 
 impl Core {
     /// Answers a data question.
@@ -51,11 +26,15 @@ impl Core {
                     bytes: space.file,
                     reclaimable: space.reclaimable(),
                 };
-                DataReply::Usage(self.resources(region), file)
+                DataReply::Usage(Ok((self.resources(region), file)))
             }
-            DataAsk::Empty { name, dry_run } => DataReply::Emptied(self.empty_repo(&name, dry_run)),
+            DataAsk::Empty { name, prune } => {
+                DataReply::Emptied(self.empty_repo(&name, prune.dry_run))
+            }
             DataAsk::Reset { dry_run } => DataReply::Emptied(Ok(self.reset(dry_run))),
-            DataAsk::Compact => DataReply::Compacted(self.compact().await),
+            DataAsk::Compact => {
+                DataReply::Compacted(aws_actor::store::compact(self.db.as_mut()).await)
+            }
         }
     }
 
@@ -131,30 +110,6 @@ impl Core {
         self.effects.push(Effect::Wipe);
         done
     }
-
-    async fn compact(&mut self) -> Result<u64, String> {
-        match self.db.as_mut() {
-            Some(db) => db
-                .compact_off_loop()
-                .await
-                .map(|c| c.freed())
-                .map_err(|e| e.to_string()),
-            None => Ok(0),
-        }
-    }
-}
-
-impl Ecr {
-    async fn ask_data(&self, region: &str, ask: DataAsk) -> Option<DataReply> {
-        let (reply, answer) = oneshot::channel();
-        let call = DataCall {
-            region: region.to_owned(),
-            ask,
-            reply,
-        };
-        self.ask(region, Request::Data(Box::new(call))).await.ok()?;
-        answer.await.ok()
-    }
 }
 
 impl Storage for Ecr {
@@ -168,19 +123,7 @@ impl Storage for Ecr {
     }
 
     fn usage(&self) -> BoxFuture<'_, Result<Usage, String>> {
-        Box::pin(async move {
-            let mut usage = Usage::default();
-            for region in self.regions() {
-                match self.ask_data(&region, DataAsk::Usage).await {
-                    Some(DataReply::Usage(resources, file)) => {
-                        usage.resources.extend(resources);
-                        usage.files.push(file);
-                    }
-                    _ => return Err(format!("ECR in {region} did not answer")),
-                }
-            }
-            Ok(usage)
-        })
+        Box::pin(self.work.driver.usage("ECR", Request::Data))
     }
 
     fn empty<'a>(
@@ -200,42 +143,21 @@ impl Storage for Ecr {
                         .to_owned(),
                 ));
             }
-            let ask = DataAsk::Empty {
-                name: name.to_owned(),
-                dry_run: prune.dry_run,
-            };
-            match self.ask_data(region, ask).await {
-                Some(DataReply::Emptied(done)) => done,
-                _ => Err(StorageError::Failed(format!(
-                    "ECR in {region} did not answer"
-                ))),
-            }
+            self.work
+                .driver
+                .empty("ECR", Request::Data, (region, name, prune))
+                .await
         })
     }
 
     fn reset(&self, dry_run: bool) -> BoxFuture<'_, Result<Emptied, String>> {
-        Box::pin(async move {
-            let mut total = Emptied::default();
-            for region in self.regions() {
-                match self.ask_data(&region, DataAsk::Reset { dry_run }).await {
-                    Some(DataReply::Emptied(Ok(done))) => total.add(done),
-                    Some(DataReply::Emptied(Err(e))) => return Err(e.to_string()),
-                    _ => return Err(format!("ECR in {region} did not answer")),
-                }
-            }
-            Ok(total)
-        })
+        Box::pin(self.work.driver.reset("ECR", Request::Data, dry_run))
     }
 
     fn compact(&self) -> BoxFuture<'_, Result<u64, String>> {
         Box::pin(async move {
-            let mut freed = 0;
+            let mut freed = self.work.driver.compact("ECR", Request::Data).await?;
             for region in self.regions() {
-                match self.ask_data(&region, DataAsk::Compact).await {
-                    Some(DataReply::Compacted(Ok(n))) => freed += n,
-                    Some(DataReply::Compacted(Err(e))) => return Err(e),
-                    _ => return Err(format!("ECR in {region} did not answer")),
-                }
                 freed += self.collect(&region).await;
             }
             Ok(freed)

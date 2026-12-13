@@ -83,7 +83,7 @@ use aws_peers::{Authorizer, Mode, Need, Peers};
 use aws_schema::json::Violation;
 use aws_wire::ApiError;
 use aws_wire::service::{BoxFuture, Call, Caller, Reply, Service, Web};
-use doze_runtime::{Clock, Ctx, Lazy};
+use doze_runtime::{Clock, Ctx};
 
 use crate::accesslog::{AccessLog, Seen};
 use crate::core::{Answer, Ask, Core, Which};
@@ -91,17 +91,14 @@ use crate::core::{Answer, Ask, Core, Which};
 /// The state both services share, behind one actor; and the access log, beside it.
 #[derive(Debug)]
 struct Shared {
-    actor: Lazy<Core>,
-    /// Where IAM keeps its file.
-    dir: std::path::PathBuf,
+    /// The one actor, and what follows its answers.
+    driver: aws_actor::Driver<Core>,
     /// Kept outside the actor so it outlives the actor's idle sleeps. `None` until the first question.
     log: Mutex<Option<AccessLog>>,
     clock: Arc<dyn Clock>,
     peers: Option<Arc<Peers>>,
     /// The web identity providers' keys, for `AssumeRoleWithWebIdentity` (`oidc`).
     jwks: aws_webhook::jwks::Jwks,
-    /// What follows the actor's answers (`aws-actor`).
-    owner: aws_actor::Owner,
 }
 
 impl Shared {
@@ -112,7 +109,12 @@ impl Shared {
             oidc::verify(self, &call).await?;
         }
         let call_caller = call.caller.clone();
-        let (reply, durable, publish) = match self.actor.call(Ask::Call { which, call }).await {
+        let (reply, durable, publish) = match self
+            .driver
+            .ask("", Ask::Call { which, call })
+            .await
+            .map(|(_, a)| a)
+        {
             Ok(Answer::Call {
                 reply,
                 durable,
@@ -129,19 +131,13 @@ impl Shared {
                 None,
                 Vec::new(),
             ),
-            Err(e) => (Err(ApiError::internal(e.to_string())), None, Vec::new()),
+            Err(e) => (Err(e), None, Vec::new()),
         };
-        let settled = if publish.is_empty() {
-            self.owner.saved("", durable).await
-        } else {
-            let me = Arc::clone(self);
-            self.owner
-                .settle("", durable, async move {
-                    me.publish(&call_caller, publish).await;
-                })
-                .await
-        };
-        settled.map_err(|e| ApiError::internal(e.to_string()))?;
+        let me = Arc::clone(self);
+        let then = (!publish.is_empty()).then_some(async move {
+            me.publish(&call_caller, publish).await;
+        });
+        self.driver.settle("", durable, then).await?;
         reply
     }
 
@@ -160,12 +156,16 @@ impl Shared {
             return Ok(());
         }
         match self
-            .actor
-            .call(Ask::Authorize {
-                caller: caller.clone(),
-                needs,
-            })
+            .driver
+            .ask(
+                "",
+                Ask::Authorize {
+                    caller: caller.clone(),
+                    needs,
+                },
+            )
             .await
+            .map(|(_, a)| a)
         {
             Ok(Answer::Authorize(verdict, seen)) => {
                 self.tell_let_through(caller, &verdict, &seen);
@@ -176,7 +176,7 @@ impl Shared {
             Ok(_) => Err(ApiError::internal(
                 "IAM answered a question with something else",
             )),
-            Err(e) => Err(ApiError::internal(e.to_string())),
+            Err(e) => Err(e),
         }
     }
 
@@ -257,12 +257,16 @@ impl Shared {
         session_token: Option<&str>,
     ) -> Option<aws_auth::Credential> {
         match self
-            .actor
-            .call(Ask::Credential {
-                access_key_id: access_key_id.to_owned(),
-                session_token: session_token.map(str::to_owned),
-            })
+            .driver
+            .ask(
+                "",
+                Ask::Credential {
+                    access_key_id: access_key_id.to_owned(),
+                    session_token: session_token.map(str::to_owned),
+                },
+            )
             .await
+            .map(|(_, a)| a)
         {
             Ok(Answer::Credential(found)) => found,
             _ => None,
@@ -313,15 +317,13 @@ pub fn services(ctx: Arc<Ctx>) -> (Iam, Sts) {
         .ext
         .as_ref()
         .and_then(|e| Arc::clone(e).downcast::<Peers>().ok());
-    let tasks = ctx.tasks.clone();
+    let _tasks = ctx.tasks.clone();
     let shared = Arc::new(Shared {
         clock: Arc::clone(&ctx.clock),
-        dir: ctx.dir.clone(),
-        actor: Lazy::new("iam", ctx),
+        driver: aws_actor::Driver::one("iam", ctx, crate::core::FILE),
         log: Mutex::new(None),
         peers,
         jwks: oidc::keys(),
-        owner: aws_actor::Owner::new(tasks, "iam"),
     });
     (Iam(Arc::clone(&shared)), Sts(shared))
 }

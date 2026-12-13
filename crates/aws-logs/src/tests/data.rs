@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::{NOW, World, temp};
 use crate::core::Core;
-use crate::storage::{DataAsk, DataReply};
+use aws_actor::{DataAsk, DataReply};
 
 const DAY: i64 = 86_400_000;
 const GROUP: &str = "/aws/lambda/orders";
@@ -223,8 +223,8 @@ fn a_reset_removes_every_group_and_survives_a_restart() {
 fn data_now(
     core: &mut crate::core::Core,
     region: &str,
-    ask: crate::storage::DataAsk,
-) -> crate::storage::DataReply {
+    ask: aws_actor::DataAsk,
+) -> aws_actor::DataReply {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

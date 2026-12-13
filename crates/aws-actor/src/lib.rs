@@ -26,6 +26,13 @@
 //! | inside the actor, its own save failed | - | it rests once it has answered (`Reopen`); the next call reopens it from disk |
 //! | the server is stopping | a settle the task set no longer runs | "doze-cloud is stopping" given |
 
+mod data;
+mod driver;
+pub mod store;
+
+pub use data::{DataAsk, DataCall, DataReply};
+pub use driver::{Answered, Driver, SendData};
+
 use std::future::Future;
 use std::path::Path;
 

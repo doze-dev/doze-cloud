@@ -122,21 +122,12 @@ impl Dynamodb {
     /// Asks the region's actor for the sweep, and does what a call leaves to do after it: wakes consumers of a stream, re-arms the
     /// timer, and runs the work outside the actor.
     async fn sweep(&self, region: &str, table: &str) -> Result<Sweep, ApiError> {
-        let actor = self
-            .actors
-            .actor(region)
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        let (mut answer, number) = actor
-            .call_numbered(Request::Sweep {
-                table: table.to_owned(),
-            })
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))?;
+        let ask = Request::Sweep {
+            table: table.to_owned(),
+        };
+        let (actor, mut answer, number) = self.driver.ask_numbered(region, ask).await?;
         let durable = std::mem::take(&mut answer.durable);
-        self.owner
-            .saved(region, durable)
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))?;
+        self.driver.saved(region, durable).await?;
         self.tell_grown(&answer.grown);
         self.expiry
             .arm_ordered(region, &actor, answer.next_due, number);

@@ -106,7 +106,7 @@ pub(crate) fn built(op: Operation) -> bool {
 #[derive(Debug)]
 pub(crate) enum Ask {
     Call(Box<Call>),
-    Data(Box<crate::storage::Asked>),
+    Data(Box<aws_actor::DataCall>),
     Fanout(Box<crate::fanout::FanoutAsk>),
 }
 
@@ -134,7 +134,7 @@ impl doze_runtime::Service for Core {
         let call = match ask {
             Ask::Call(call) => *call,
             Ask::Data(asked) => {
-                let crate::storage::Asked { region, ask, reply } = *asked;
+                let aws_actor::DataCall { region, ask, reply } = *asked;
                 if reply.send(self.data(&region, ask).await).is_err() {
                     // WHY: the person stopped waiting; what was asked was done all the same.
                 }

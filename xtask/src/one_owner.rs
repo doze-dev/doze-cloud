@@ -82,6 +82,54 @@ mod tests {
             owners: &["crates/aws-core/src/regions.rs"],
             why: "the Regions of AWS are listed once, in aws_core::regions",
         },
+        Rule {
+            pattern: "Keyed::new(",
+            owners: &["crates/aws-actor/"],
+            why: "a service's actors are made by aws_actor::Driver",
+        },
+        Rule {
+            pattern: "keys_on_disk()",
+            owners: &["crates/aws-actor/"],
+            why: "the regions a service keeps on disk are listed by aws_actor::Driver::regions",
+        },
+        Rule {
+            pattern: "Owner::new(",
+            // A deadline's settle is made before the driver it belongs beside, so it holds an owner of its own (an owner keeps
+            // nothing but the service's name and tasks).
+            owners: &[
+                "crates/aws-actor/",
+                "crates/aws-dynamodb/src/lib.rs",
+                "crates/aws-lambda/src/durable/run.rs",
+            ],
+            why: "what follows an actor's answer is the driver's (aws_actor::Driver::owner)",
+        },
+        Rule {
+            pattern: "enum DataAsk",
+            // Lambda's emptying carries how long new code is left alone, and its reset names the processes to end.
+            owners: &["crates/aws-actor/", "crates/aws-lambda/src/storage.rs"],
+            why: "a data question is aws_actor::DataAsk, asked of every region by aws_actor::Driver",
+        },
+        Rule {
+            pattern: "oneshot::Sender<DataReply>",
+            owners: &["crates/aws-actor/"],
+            why: "a data question travels in aws_actor::DataCall",
+        },
+        Rule {
+            pattern: "compact_off_loop()",
+            // DynamoDB and SQS write through a disk of their own, and S3's file is always open.
+            owners: &[
+                "crates/aws-actor/src/store.rs",
+                "crates/aws-dynamodb/src/",
+                "crates/aws-sqs/src/",
+                "crates/aws-s3/src/data.rs",
+            ],
+            why: "a service's file is compacted by aws_actor::store::compact",
+        },
+        Rule {
+            pattern: "fn tally<",
+            owners: &["crates/aws-actor/src/store.rs"],
+            why: "records are counted by aws_actor::store::tally",
+        },
     ];
 
     fn sources(dir: &Path, out: &mut Vec<PathBuf>) {

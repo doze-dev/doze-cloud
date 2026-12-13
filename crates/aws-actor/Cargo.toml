@@ -12,8 +12,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+aws-wire = { path = "../aws-wire" }
 doze-runtime = { workspace = true }
 doze-store = { workspace = true }
+serde = { version = "1", default-features = false }
 tokio = { version = "1", default-features = false, features = ["sync"] }
 tracing = "0.1"
 

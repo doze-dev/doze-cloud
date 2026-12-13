@@ -99,9 +99,10 @@ impl Shared {
             return json!({"Principals": []});
         }
         let owners = match self
-            .actor
-            .call(crate::core::Ask::Owners(keys.clone()))
+            .driver
+            .ask("", crate::core::Ask::Owners(keys.clone()))
             .await
+            .map(|(_, a)| a)
         {
             Ok(crate::core::Answer::Owners(found)) => found,
             _ => Vec::new(),
@@ -180,7 +181,13 @@ impl Web for Iam {
                 if let Some(to) = self.0.console_page(&request, &id) {
                     return to;
                 }
-                return match self.0.actor.call(crate::core::Ask::Delegation(id)).await {
+                return match self
+                    .0
+                    .driver
+                    .ask("", crate::core::Ask::Delegation(id))
+                    .await
+                    .map(|(_, a)| a)
+                {
                     Ok(crate::core::Answer::Json(Some(found))) => web_reply(200, &found),
                     _ => web_reply(
                         404,

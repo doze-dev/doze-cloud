@@ -51,8 +51,12 @@ impl Web for Sts {
             let Some((id, file)) = rest.split_once("/.well-known/") else {
                 return not_found();
             };
-            let Ok(Answer::Json(Some(keys))) =
-                self.0.actor.call(Ask::IssuerKeys(id.to_owned())).await
+            let Ok(Answer::Json(Some(keys))) = self
+                .0
+                .driver
+                .ask("", Ask::IssuerKeys(id.to_owned()))
+                .await
+                .map(|(_, a)| a)
             else {
                 return not_found();
             };

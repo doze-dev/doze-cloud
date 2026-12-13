@@ -7,7 +7,7 @@ use doze_runtime::Clock;
 
 use super::*;
 use crate::persist::Persist;
-use crate::storage::{DataAsk, DataReply};
+use aws_actor::{DataAsk, DataReply};
 
 fn on_disk(dir: &std::path::Path) -> World {
     let mut w = World::new();
@@ -56,7 +56,8 @@ fn a_queue_is_measured_emptied_and_its_space_given_back() {
     fill(&mut w, &jobs, 300);
     fill(&mut w, &dlq, 2);
 
-    let DataReply::Usage(resources, file) = data_now(&mut w.core, "us-east-1", DataAsk::Usage)
+    let DataReply::Usage(Ok((resources, file))) =
+        data_now(&mut w.core, "us-east-1", DataAsk::Usage)
     else {
         panic!()
     };
@@ -147,8 +148,8 @@ fn a_reset_removes_every_queue_and_survives_a_restart() {
 fn data_now(
     core: &mut crate::core::Core,
     region: &str,
-    ask: crate::storage::DataAsk,
-) -> crate::storage::DataReply {
+    ask: aws_actor::DataAsk,
+) -> aws_actor::DataReply {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

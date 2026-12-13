@@ -36,7 +36,7 @@ pub(crate) enum Request {
     /// Evaluate the alarms that are due. The caller is whoever armed the timer: it says the account and region the alarms are in.
     Tick(Caller),
     /// From `doze-aws data`: what the namespaces hold, or remove some of it.
-    Data(Box<crate::storage::DataCall>),
+    Data(Box<aws_actor::DataCall>),
     /// What a log alarm's scheduled query found, from the task that ran it.
     LogResult(Caller, Box<crate::log_eval::LogOutcome>),
 }
@@ -187,7 +187,7 @@ impl doze_runtime::Service for Core {
                 (self.identified(caller), empty())
             }
             Request::Data(call) => {
-                let crate::storage::DataCall { region, ask, reply } = *call;
+                let aws_actor::DataCall { region, ask, reply } = *call;
                 if reply.send(self.data(&region, ask).await).is_err() {
                     // WHY: the person stopped waiting; what was asked was done all the same.
                 }
