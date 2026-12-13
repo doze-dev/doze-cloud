@@ -4,7 +4,10 @@
 //! recorded, so a test can say what was asked of the engine.
 
 mod more;
+mod registry;
 mod run;
+
+pub use self::registry::FakeRegistry;
 
 use std::collections::{BTreeMap, HashMap};
 use std::convert::Infallible;

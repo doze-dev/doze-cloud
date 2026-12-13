@@ -172,11 +172,10 @@ fn platform(def: &serde_json::Map<String, Value>, engine_arch: &str) -> String {
         .and_then(|p| p.get("cpuArchitecture"))
         .and_then(Value::as_str)
         .map(|a| if a == "ARM64" { "arm64" } else { "amd64" });
-    let arch = asked.unwrap_or(match engine_arch {
-        "aarch64" | "arm64" => "arm64",
-        _ => "amd64",
-    });
-    format!("linux/{arch}")
+    asked.map_or_else(
+        || aws_containers::engine_platform(engine_arch),
+        |arch| format!("linux/{arch}"),
+    )
 }
 
 /// What the definition does not say: the network, labels, environment, secrets.

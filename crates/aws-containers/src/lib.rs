@@ -23,6 +23,7 @@ mod handed;
 #[cfg(unix)]
 mod http;
 mod lazy;
+mod ready;
 pub mod reference;
 
 #[cfg(all(unix, feature = "fake"))]
@@ -39,6 +40,9 @@ pub use handed::Handed;
 pub use lazy::{
     Containers, OWNER_LABEL, RUN_LABEL, SCOPE_LABEL, Settings, connect_at, find_engine,
 };
+pub use ready::{Ready, Unready, engine_platform, ready};
 
 #[cfg(all(test, unix, feature = "fake"))]
 mod tests;
+#[cfg(all(test, unix, feature = "fake"))]
+mod tests_ready;

@@ -111,7 +111,7 @@ pub(crate) fn gateway(
         ("stepfunctions", states.clone()),
         ("cloudformation", Arc::new(cloudformation)),
     ];
-    let (containers, ecs) = containerised(&ctx, cfg);
+    let (containers, ecs) = containerised(&ctx, cfg, &lambda);
     services.extend(containers);
     // The data engine sees every service, served or not: what one keeps on disk is the person's whatever `--services` says today.
     let mut kept = catalogued(&services);

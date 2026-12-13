@@ -385,3 +385,13 @@ it too. Tests: `handed.rs` `a_container_reaches_the_gateway_by_name_only_on_doze
 aws-containers `only_dozes_own_engine_in_a_vm_is_given_a_doze_name`, aws-lambda
 `a_function_is_given_the_advertised_address_not_the_private_port` and
 `a_container_reaches_an_advertised_loopback_address_at_its_port_not_the_private_one`.
+
+## Images from doze-cloud's ECR (2026-12-13, branch `lambda-docs`)
+
+An image function whose `ImageUri` names doze-cloud's ECR (any form `aws_ecr::uri::parse` reads) and that the engine does not have
+is now loaded into the engine as an archive, as an ECS task's image is, instead of being refused with "ECR is not built". Found
+while checking the user's path (push to the stack's ECR, then run the image as a function), which no test covered. The order the
+two services make an image ready (the engine's own, then ECR as an archive, then a pull) is now one function,
+`aws_containers::ready`, which ECS and Lambda each word in their own terms; the platform of an archive is the function's
+`Architectures`, else the engine's. Tests: aws-containers `tests_ready.rs` (with a fake registry, `fake::FakeRegistry`), aws-lambda
+`an_image_pushed_to_ecr_is_loaded_into_the_engine_and_runs`. User docs: `docs/aws/lambda.md`.
