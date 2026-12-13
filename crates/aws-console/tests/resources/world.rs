@@ -76,7 +76,7 @@ fn services(dir: &std::path::Path, peers: &Arc<Peers>, mode: Mode) -> Named {
         ("kms", "KMS", Arc::new(aws_kms::Kms::new(ctx("kms")))),
     ];
     let mut services = services;
-    services.extend(more(&ctx));
+    services.extend(event_and_orchestration_services(&ctx));
     for (_, _, s) in &services {
         peers.register(Arc::clone(s));
     }
@@ -89,8 +89,9 @@ fn services(dir: &std::path::Path, peers: &Arc<Peers>, mode: Mode) -> Named {
     services
 }
 
-/// The services of Resources' second part.
-fn more(ctx: &dyn Fn(&str) -> Arc<doze_runtime::Ctx>) -> Named {
+/// The services that carry events and watch and drive the others: Kinesis, Logs, CloudWatch, EventBridge, Scheduler, Step
+/// Functions and CloudFormation.
+fn event_and_orchestration_services(ctx: &dyn Fn(&str) -> Arc<doze_runtime::Ctx>) -> Named {
     vec![
         (
             "kinesis",

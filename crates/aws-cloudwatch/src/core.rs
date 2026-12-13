@@ -56,6 +56,8 @@ pub(crate) struct Outgoing {
 /// database.
 #[derive(Debug)]
 pub(crate) struct Core {
+    /// Its own rest, for a save it waits for itself (`aws-actor`); none when opened outside the service (tests).
+    pub(crate) reopen: Option<aws_actor::Reopen>,
     pub(crate) series: Records<Series>,
     pub(crate) alarms: Records<Alarm>,
     pub(crate) history: Records<History>,
@@ -153,6 +155,11 @@ impl doze_runtime::Service for Core {
     async fn open(ctx: &Ctx, _name: &'static str) -> Result<Self, StoreError> {
         let mut core = Self::open_in(&ctx.dir, Arc::clone(&ctx.clock), peers_of(ctx))?;
         core.keep_ms = ms(settings_of(ctx).retention);
+        core.reopen = Some(aws_actor::Reopen::new(
+            ctx,
+            "cloudwatch",
+            crate::HOME_REGION,
+        ));
         Ok(core)
     }
 
@@ -279,6 +286,7 @@ impl Core {
         peers: Option<Arc<Peers>>,
     ) -> Self {
         Self {
+            reopen: None,
             series,
             alarms,
             history,
@@ -311,13 +319,10 @@ impl Core {
         if self.to_evaluate.is_empty() {
             return Ok(());
         }
-        let saved = self
-            .flush()
+        let flushed = self.flush();
+        aws_actor::Reopen::saved(self.reopen.as_ref(), flushed)
+            .await
             .map_err(|e| ApiError::internal(format!("could not save: {e}")))?;
-        if let Some(ack) = saved {
-            ack.await
-                .map_err(|e| ApiError::internal(format!("could not save: {e}")))?;
-        }
         self.evaluate_pending();
         Ok(())
     }

@@ -62,21 +62,24 @@ pub struct Sqs {
     arrivals: Arc<Arrivals>,
     /// One timer per region, asleep until the oldest message there passes its retention, and none while every queue is empty.
     expiry: Arc<Deadlines<Core>>,
+    /// What follows the actors' answers (`aws-actor`).
+    owner: aws_actor::Owner,
 }
 
 impl Sqs {
     /// Registers SQS. `ctx` says where its files would live, when it has any, and how it reads the time.
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
+        let owner = aws_actor::Owner::new(ctx.tasks.clone(), "sqs");
+        let ticked = owner.clone();
         let expiry = Deadlines::new(
             Arc::clone(&ctx),
             || Ask::Tick,
-            Box::new(|mut answer: Answer| {
+            Box::new(move |mut answer: Answer| {
+                let owner = ticked.clone();
                 Box::pin(async move {
-                    if let Some(saved) = answer.durable.take() {
-                        // WHY: a failed save is the writer's to report; the next call finds the same state and says so.
-                        drop(saved.await);
-                    }
+                    // A save that failed reopens the actor from disk; the next tick finds what is there.
+                    owner.after_tick(answer.durable.take()).await;
                     answer.next_due
                 })
             }),
@@ -85,6 +88,7 @@ impl Sqs {
             arrivals: Arrivals::new(Arc::clone(&ctx.clock)),
             actors: Keyed::new("sqs", ctx, HOME_REGION),
             expiry,
+            owner,
         }
     }
 
@@ -145,13 +149,26 @@ impl Sqs {
         Ok(answer)
     }
 
-    /// Asks the actor, and holds the answer until what it changed is on disk.
+    /// Asks the actor, and holds the answer until what it changed is on disk. The receives waiting on the queues it gave messages
+    /// are woken then, on a task of the service's (a sender that goes away does not leave them asleep), and not if the save failed.
     async fn ask(&self, call: Call) -> Answer {
+        let region = call.caller.region.clone();
         let mut answer = self.ask_actor(call).await;
-        if let Some(saved) = answer.durable.take()
-            && let Err(e) = saved.await
-        {
-            answer.reply = Err(ApiError::internal(format!("could not save: {e}")));
+        let (saved, arrived) = (answer.durable.take(), std::mem::take(&mut answer.arrived));
+        let settled = if arrived.is_empty() {
+            self.owner.saved(&region, saved).await
+        } else {
+            let (arrivals, at) = (Arc::clone(&self.arrivals), region.clone());
+            self.owner
+                .settle(&region, saved, async move {
+                    for name in &arrived {
+                        arrivals.tell(&arrivals::key(&at, name));
+                    }
+                })
+                .await
+        };
+        if let Err(e) = settled {
+            answer.reply = Err(ApiError::internal(e.to_string()));
         }
         answer
     }

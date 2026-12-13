@@ -128,9 +128,8 @@ impl Core {
             return Ok(done);
         }
         self.wipe();
-        if let Ok(Some(saved)) = self.flush() {
-            saved.await.map_err(|e| e.to_string())?;
-        }
+        let flushed = self.flush();
+        aws_actor::Reopen::saved(self.reopen.as_ref(), flushed).await?;
         done.freed = self.compact().await?;
         Ok(done)
     }

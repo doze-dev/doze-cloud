@@ -24,9 +24,10 @@ mod tasks;
 #[cfg(test)]
 mod tests;
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
 
-use aws_containers::{Containers, Images, Settings};
+use aws_containers::{Containers, Images};
 use aws_model_ecs::Operation;
 use aws_model_ecs::meta::META;
 use aws_model_ecs::tables::TABLES;
@@ -39,7 +40,7 @@ use aws_wire::service::{BoxFuture, Call, Reply, Service};
 use doze_runtime::{Ctx, Keyed, Lazy};
 use serde_json::Value;
 
-use crate::core::{Core, Effect, Request};
+use crate::core::{Answer, Core, Effect, Request};
 use crate::run::Runner;
 use crate::taskmodel::Change;
 
@@ -57,18 +58,21 @@ pub struct Ecs {
 #[derive(Debug)]
 pub(crate) struct Inner {
     actors: Keyed<Core>,
+    /// What follows the actors' answers (`aws-actor`).
+    owner: aws_actor::Owner,
     pub(crate) runner: Runner,
+    /// Each region's resume, run once a process before any other request reaches its actor.
+    resumed: Mutex<HashMap<String, Arc<tokio::sync::OnceCell<()>>>>,
 }
 
 impl Ecs {
-    /// Registers ECS. `ctx` says where its files live and how it reads the time; `containers` where its tasks' engine is found
-    /// (its scope is kept apart from Lambda's, so neither's sweep takes the other's containers).
+    /// Registers ECS. `ctx` says where its files live and how it reads the time; `containers` is the server's one engine handle,
+    /// shared with Lambda's image functions (one run label, one marker, one sweep).
     #[must_use]
-    pub fn new(ctx: Arc<Ctx>, mut containers: Settings) -> Self {
-        containers.scope = format!("{}-ecs", containers.scope);
+    pub fn new(ctx: Arc<Ctx>, containers: Arc<Containers>) -> Self {
         let peers = core::peers_of(&ctx);
         let runner = Runner::new(
-            Containers::new(containers),
+            containers,
             peers,
             ctx.tasks.clone(),
             ctx.dir.clone(),
@@ -76,8 +80,10 @@ impl Ecs {
         );
         Self {
             inner: Arc::new(Inner {
+                owner: aws_actor::Owner::new(ctx.tasks.clone(), "ecs"),
                 actors: Keyed::new("ecs", ctx, HOME_REGION),
                 runner,
+                resumed: Mutex::new(HashMap::new()),
             }),
             patterns: Patterns::new(&TABLES),
         }
@@ -99,22 +105,19 @@ impl Ecs {
         drop(self.inner.runner.endpoint.set((endpoint.to_owned(), port)));
     }
 
-    /// After a start: the tasks an earlier run left running are stopped (their containers went with it) and the containers it
-    /// left are removed. Nothing is opened unless a task ever used an engine here.
+    /// After a start: the tasks an earlier run left running are stopped (their containers went with it), and the networks of
+    /// clusters with nothing running are removed; the containers it left are removed by the server's one sweep, after this
+    /// (`Containers::sweep_leftovers`). Nothing is opened unless the server ever started a container. A region not resumed here is resumed by its
+    /// first request; a region resumed once is not again.
     pub async fn resume(&self) {
-        if !self.inner.runner.dir.join(run::MARKER).exists() {
+        if !self.inner.runner.containers.ever_started() {
             return;
         }
         for region in self.regions() {
-            if let Err(e) = self
-                .inner
-                .ask(&region, Request::Resume(region.clone()))
-                .await
-            {
+            if let Err(e) = self.inner.resumed(&region).await {
                 tracing::warn!("ecs: tasks of an earlier run in {region}: {}", e.message);
             }
         }
-        run::sweep(&self.inner.runner).await;
     }
 
     /// For `RunTask` and `StartTask` with no engine to run on: the answer, a failure saying what was tried and how to get one
@@ -144,29 +147,94 @@ impl Ecs {
 }
 
 impl Inner {
-    /// Asks the region's actor, waits until what it changed is on disk, then carries out its effects.
+    /// Asks the region's actor; once what it changed is on disk, carries out its effects on a task of the service's (a caller that
+    /// goes away does not stop a task it ran), and none after a save that failed. The region's resume comes first, once a process:
+    /// no request reaches its actor before it.
     pub(crate) async fn ask(
         self: &Arc<Self>,
         region: &str,
         req: Request,
     ) -> Result<Value, ApiError> {
+        self.resumed(region).await?;
+        let mut answer = self.answer(region, req).await?;
+        let (saved, effects) = (answer.durable.take(), std::mem::take(&mut answer.effects));
+        let settled = if effects.is_empty() {
+            self.owner.saved(region, saved).await
+        } else {
+            let me = Arc::clone(self);
+            self.owner
+                .settle(region, saved, me.carry_out_all(effects))
+                .await
+        };
+        settled.map_err(|e| ApiError::internal(e.to_string()))?;
+        answer.reply
+    }
+
+    /// The region's actor's answer, not yet waited for.
+    async fn answer(&self, region: &str, req: Request) -> Result<Answer, ApiError> {
         let actor: Arc<Lazy<Core>> = self
             .actors
             .actor(region)
             .map_err(|e| ApiError::internal(e.to_string()))?;
-        let answer = actor
+        actor
             .call(req)
             .await
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        if let Some(saved) = answer.durable
-            && let Err(e) = saved.await
-        {
-            return Err(ApiError::internal(format!("could not save: {e}")));
+            .map_err(|e| ApiError::internal(e.to_string()))
+    }
+
+    /// Runs the region's resume if this process has not: the tasks an earlier run left are marked stopped, and its services
+    /// reconciled. Every other request waits for it, so a task this run starts can never be taken for an earlier run's: the
+    /// record and the runner's live supervisors agree. Its effects run once it is on disk, on a task of the service's that the
+    /// resume does not wait inside (one of them may ask the actor again, which waits for the resume); the caller waits for them.
+    async fn resumed(self: &Arc<Self>, region: &str) -> Result<(), ApiError> {
+        let once = Arc::clone(
+            self.resumed
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .entry(region.to_owned())
+                .or_default(),
+        );
+        let mut done = None;
+        once.get_or_try_init(|| async {
+            let mut answer = self
+                .answer(region, Request::Resume(region.to_owned()))
+                .await?;
+            self.owner
+                .saved(region, answer.durable.take())
+                .await
+                .map_err(|e| ApiError::internal(e.to_string()))?;
+            if let Ok(stopped) = &answer.reply
+                && stopped.as_u64().is_some_and(|n| n > 0)
+            {
+                tracing::info!("ecs: {stopped} tasks of an earlier run in {region} stopped");
+            }
+            let (tx, rx) = tokio::sync::oneshot::channel();
+            let (me, effects) = (Arc::clone(self), answer.effects);
+            self.runner.tasks.spawn(async move {
+                me.carry_out_all(effects).await;
+                tx.send(()).ok();
+            });
+            done = Some(rx);
+            Ok::<(), ApiError>(())
+        })
+        .await?;
+        if let Some(rx) = done {
+            // WHY: a stop ends the task without an answer, and the request it held is answered by the stop.
+            drop(rx.await);
         }
-        for effect in answer.effects {
-            self.carry_out(effect).await;
-        }
-        answer.reply
+        Ok(())
+    }
+
+    /// Carries out an answer's effects in order. Boxed as `Send`: an effect can ask the actor again, whose effects run here.
+    fn carry_out_all(
+        self: Arc<Self>,
+        effects: Vec<Effect>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> {
+        Box::pin(async move {
+            for effect in effects {
+                self.carry_out(effect).await;
+            }
+        })
     }
 
     /// Asks for a service to be looked at again. Boxed as `Send`: the call can lead to another wait (an actor's effects run here).
@@ -221,6 +289,12 @@ impl Inner {
                 });
             }
             Effect::ClusterGone(cluster) => run::drop_network(&self.runner, &cluster).await,
+            Effect::Forget { tasks, clusters } => {
+                self.runner.stop_and_wait(&tasks).await;
+                for cluster in clusters {
+                    run::drop_network(&self.runner, &cluster).await;
+                }
+            }
             Effect::Event {
                 region,
                 account,

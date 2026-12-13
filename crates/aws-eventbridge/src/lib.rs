@@ -120,10 +120,13 @@ impl Eventbridge {
             };
             // A tick with a deadline of "never" fires nothing and answers when the first thing is due.
             if let Ok(mut answer) = actor.call(Request::Tick(caller.clone(), i64::MAX)).await {
-                if let Some(saved) = answer.durable.take() {
-                    // WHY: a failed save is the writer's to report; the next call finds the same state and says so.
-                    drop(saved.await);
-                }
+                // A save that failed reopens the actor from disk; the timer fires from what is there.
+                drop(
+                    self.timers
+                        .owner
+                        .after(&region, answer.durable.take())
+                        .await,
+                );
                 self.timers.arm(
                     &region,
                     &caller,
@@ -147,17 +150,21 @@ impl Eventbridge {
             Ok(answer) => answer,
             Err(e) => return Err(ApiError::internal(e.to_string())),
         };
-        if let Some(saved) = answer.durable.take()
-            && let Err(e) = saved.await
-        {
-            return Err(ApiError::internal(format!("could not save: {e}")));
+        let due = (answer.next_due, answer.generation);
+        match answer.durable.take() {
+            None => self.timers.arm(&region, &caller, &actor, due),
+            // The timer is told once the change is on disk, whether or not the caller still waits; not if the save failed.
+            saved => {
+                let (timers, at) = (Arc::clone(&self.timers), region.clone());
+                self.timers
+                    .owner
+                    .settle(&region, saved, async move {
+                        timers.arm(&at, &caller, &actor, due);
+                    })
+                    .await
+                    .map_err(|e| ApiError::internal(e.to_string()))?;
+            }
         }
-        self.timers.arm(
-            &region,
-            &caller,
-            &actor,
-            (answer.next_due, answer.generation),
-        );
         answer.reply
     }
 

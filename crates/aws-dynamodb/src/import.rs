@@ -18,9 +18,9 @@ use serde_json::{Value as Json, json};
 
 use crate::core::{Core, Cx};
 use crate::describe::seconds;
-use crate::extras::{Extra, Task, import_key, task_id};
 use crate::meta::{Status, Table};
 use crate::req::{array_of, set, str_of};
+use crate::side_records::{SideRecord, Task, import_key, task_id};
 use crate::work::{Failure, Work};
 
 /// The most one object may inflate to: a guard against a compressed bomb on a laptop.
@@ -113,9 +113,9 @@ impl Core {
         let shown = shown(cx, &t, &arn, &params);
         let keys = t.attribute_definitions().into_iter().collect();
         self.tables.insert(name, t);
-        self.extras.insert(
+        self.side_records.insert(
             import_key(&arn),
-            Extra::Task(Task {
+            SideRecord::Task(Task {
                 arn: arn.clone(),
                 table_arn,
                 started_ms: cx.now_ms,
@@ -142,8 +142,8 @@ impl Core {
             return Ok(None);
         };
         let fp = fingerprint(body);
-        for (_, e) in self.extras.with_prefix("import/") {
-            let Extra::Task(task) = e else { continue };
+        for (_, e) in self.side_records.with_prefix("import/") {
+            let SideRecord::Task(task) = e else { continue };
             let Some((t, f)) = &task.token else { continue };
             if t != token || task.started_ms + 8 * 60 * 60 * 1000 < now_ms {
                 continue;
@@ -169,7 +169,7 @@ impl Core {
         now_ms: i64,
     ) -> Result<(), ApiError> {
         let key = import_key(arn);
-        let Some(Extra::Task(task)) = self.extras.get(&key).cloned() else {
+        let Some(SideRecord::Task(task)) = self.side_records.get(&key).cloned() else {
             return Ok(());
         };
         let name = task
@@ -209,9 +209,9 @@ impl Core {
                 set(&mut shown, "ImportStatus", json!("CANCELLED"));
             }
         }
-        self.extras.insert(
+        self.side_records.insert(
             key,
-            Extra::Task(Task {
+            SideRecord::Task(Task {
                 shown: shown.to_string(),
                 ..task
             }),
@@ -238,8 +238,8 @@ impl Core {
 
     pub(crate) fn describe_import(&mut self, cx: &Cx<'_>) -> Result<Json, ApiError> {
         let arn = str_of(&cx.body, "ImportArn").unwrap_or_default();
-        match self.extras.get(&import_key(arn)) {
-            Some(Extra::Task(t)) => Ok(json!({
+        match self.side_records.get(&import_key(arn)) {
+            Some(SideRecord::Task(t)) => Ok(json!({
                 "ImportTableDescription": serde_json::from_str::<Json>(&t.shown).unwrap_or_default()
             })),
             _ => Err(not_found(arn)),

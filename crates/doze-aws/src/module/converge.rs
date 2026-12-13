@@ -41,43 +41,13 @@ impl Converge for Aws {
         let body = super::template::template(&cx.spec, &cx.instance.dir).to_string();
         let empty = super::declared_nothing(&cx.spec);
         let region = cx.spec.region().to_owned();
-        let data = std::path::PathBuf::from(&cx.instance.data_dir);
-        let run = move || -> std::result::Result<_, Error> {
+        let run = move || -> Result<()> {
             let cfn = cfn_of(&addr, &region)?;
-            apply(&cfn, &body, empty)?;
-            // After the stack, so what doze.hcl declares is the stack's; then what the Go module left (godata.rs).
-            let client = Client::new(&format!("http://{addr}"), &region, "test", "test")
-                .map_err(|e| Error::new(ErrorKind::Internal, e))?;
-            super::godata::replay(&data, &client).map_err(|why| {
-                Error::new(
-                    ErrorKind::Unavailable,
-                    format!(
-                        "carrying over the Go doze-aws data (kept in {}/; the next start goes on): {why}",
-                        super::godata::KEPT
-                    ),
-                )
-            })
+            apply(&cfn, &body, empty)
         };
-        let replayed = tokio::task::spawn_blocking(run)
+        tokio::task::spawn_blocking(run)
             .await
-            .map_err(|e| Error::new(ErrorKind::Internal, format!("converge: {e}")))??;
-        if let Some(r) = replayed {
-            cx.log(
-                2,
-                format!(
-                    "took over the Go doze-aws data: {} buckets, {} objects, {} queues, {} messages (Go's files kept in {}/)",
-                    r.buckets,
-                    r.objects,
-                    r.queues,
-                    r.messages,
-                    super::godata::KEPT
-                ),
-            );
-            for what in r.left {
-                cx.log(1, format!("not carried from the Go data: {what}"));
-            }
-        }
-        Ok(())
+            .map_err(|e| Error::new(ErrorKind::Internal, format!("converge: {e}")))?
     }
 }
 
@@ -122,7 +92,7 @@ fn update(cfn: &Cfn, body: &str) -> Result<()> {
             break c;
         }
         if started.elapsed() > SETTLE {
-            let _ = cfn.delete_change_set(&id);
+            cfn.delete_change_set(&id).ok();
             return Err(Error::new(
                 ErrorKind::TimedOut,
                 "the change set never settled",
@@ -131,7 +101,7 @@ fn update(cfn: &Cfn, body: &str) -> Result<()> {
         std::thread::sleep(POLL);
     };
     if changes.status == "FAILED" {
-        let _ = cfn.delete_change_set(&id);
+        cfn.delete_change_set(&id).ok();
         if changes.reason.contains("didn't contain changes")
             || changes.reason.contains("No updates")
         {

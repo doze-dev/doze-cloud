@@ -170,9 +170,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
+name = "aws-actor"
+version = "0.0.0"
+dependencies = [
+ "doze-runtime",
+ "doze-store",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "aws-apigateway"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-auth",
  "aws-core",
  "aws-gateway",
@@ -234,6 +245,7 @@ dependencies = [
 name = "aws-cloudformation"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-core",
  "aws-dynamodb",
  "aws-iam",
@@ -267,6 +279,7 @@ dependencies = [
 name = "aws-cloudwatch"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-core",
  "aws-gateway",
  "aws-logs",
@@ -332,6 +345,7 @@ dependencies = [
  "aws-sns",
  "aws-sqs",
  "aws-ssm",
+ "aws-testkit",
  "aws-wire",
  "axum",
  "doze-hostguard",
@@ -392,6 +406,7 @@ version = "0.0.0"
 name = "aws-dynamodb"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-core",
  "aws-expr",
  "aws-iam",
@@ -440,6 +455,7 @@ dependencies = [
 name = "aws-ecr"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-containers",
  "aws-core",
  "aws-model-ecr",
@@ -466,6 +482,7 @@ dependencies = [
 name = "aws-ecs"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-containers",
  "aws-core",
  "aws-model-ecs",
@@ -487,6 +504,7 @@ dependencies = [
 name = "aws-eventbridge"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-core",
  "aws-cron",
  "aws-iam-policy",
@@ -552,6 +570,7 @@ dependencies = [
 name = "aws-iam"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-auth",
  "aws-core",
  "aws-iam-policy",
@@ -591,6 +610,7 @@ dependencies = [
 name = "aws-kinesis"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-core",
  "aws-model-kinesis",
  "aws-peers",
@@ -613,6 +633,7 @@ version = "0.0.0"
 dependencies = [
  "aes-gcm",
  "aes-kw",
+ "aws-actor",
  "aws-core",
  "aws-model-kms",
  "aws-peers",
@@ -642,6 +663,7 @@ dependencies = [
 name = "aws-lambda"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-cloudwatch",
  "aws-containers",
  "aws-core",
@@ -680,6 +702,7 @@ dependencies = [
 name = "aws-logs"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-core",
  "aws-cron",
  "aws-model-cloudwatch-logs",
@@ -935,6 +958,7 @@ dependencies = [
 name = "aws-s3"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-auth",
  "aws-core",
  "aws-eventbridge",
@@ -964,6 +988,7 @@ dependencies = [
 name = "aws-scheduler"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-core",
  "aws-cron",
  "aws-iam",
@@ -1002,6 +1027,7 @@ dependencies = [
 name = "aws-secrets"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-core",
  "aws-cron",
  "aws-kms",
@@ -1023,6 +1049,7 @@ dependencies = [
 name = "aws-ses"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-core",
  "aws-model-ses",
  "aws-model-sesv2",
@@ -1047,6 +1074,7 @@ dependencies = [
 name = "aws-sfn"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-asl",
  "aws-core",
  "aws-dynamodb",
@@ -1175,6 +1203,7 @@ dependencies = [
 name = "aws-sns"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-core",
  "aws-gateway",
  "aws-iam-policy",
@@ -1201,6 +1230,7 @@ dependencies = [
 name = "aws-sqs"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-core",
  "aws-gateway",
  "aws-iam",
@@ -1224,6 +1254,7 @@ dependencies = [
 name = "aws-ssm"
 version = "0.0.0"
 dependencies = [
+ "aws-actor",
  "aws-core",
  "aws-iam-policy",
  "aws-kms",
@@ -1759,11 +1790,11 @@ dependencies = [
  "aws-sns",
  "aws-sqs",
  "aws-ssm",
+ "aws-testkit",
  "aws-webhook",
  "aws-wire",
  "clap",
  "crc32fast",
- "doze-bolt",
  "doze-fs",
  "doze-module",
  "doze-module-proto",
@@ -1783,11 +1814,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
 ]
-
-[[package]]
-name = "doze-bolt"
-version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.15.0#154c64bd10168f031801281fb9722f935e7e9e32"
 
 [[package]]
 name = "doze-engine"

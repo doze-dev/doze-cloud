@@ -1,5 +1,5 @@
 //! The file: one redb database per region with eight tables (the table records, the Contributor Insights settings, the other
-//! records of `extras.rs`, the items, the index entries, the stream records, the items of backups, the point-in-time recovery log),
+//! records of `side_records.rs`, the items, the index entries, the stream records, the items of backups, the point-in-time recovery log),
 //! written through the group-commit writer. Items are read from the file when a request needs them; nothing but the table
 //! records is kept in memory.
 
@@ -21,7 +21,8 @@ pub(crate) const FILE: &str = "dynamodb.redb";
 pub(crate) const TABLES: &str = "tables";
 /// The Contributor Insights settings, by table (and `table/index`).
 pub(crate) const INSIGHTS: &str = "insights";
-/// Backups, exports, imports, resource policies and Kinesis streaming destinations (`extras.rs`).
+/// Backups, exports, imports, resource policies and Kinesis streaming destinations (`side_records.rs`). The name on disk is
+/// older than the module's and stays, so existing data opens.
 pub(crate) const EXTRAS: &str = "extras";
 
 type Def = TableDefinition<'static, &'static [u8], &'static [u8]>;

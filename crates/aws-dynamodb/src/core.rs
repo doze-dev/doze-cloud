@@ -14,11 +14,11 @@ use doze_store::{Ack, StoreError};
 use serde_json::Value as Json;
 
 use crate::disk::{Disk, TABLES, Writes};
-use crate::extras::Extra;
 use crate::meta::Table;
 use crate::req::{body, not_found, table_name};
 pub(crate) use crate::route::{built, not_built};
 use crate::route::{endpoints, limits};
+use crate::side_records::SideRecord;
 use crate::stream::{Batch, StreamInfo};
 use crate::work::{Done, Work};
 
@@ -137,6 +137,8 @@ impl Cx<'_> {
 #[derive(Debug)]
 pub(crate) struct Core {
     pub(crate) disk: Disk,
+    /// Its own rest, for a save it waits for itself (`aws-actor`); none when opened outside the service (tests).
+    pub(crate) reopen: Option<aws_actor::Reopen>,
     pub(crate) tables: Records<Table>,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) peers: Option<Arc<Peers>>,
@@ -159,7 +161,7 @@ pub(crate) struct Core {
     /// Contributor Insights settings, by table (and `table/index`): stored, nothing computed.
     pub(crate) insights: Records<crate::insights::Insight>,
     /// Backups, export and import tasks, resource policies, Kinesis streaming destinations.
-    pub(crate) extras: Records<Extra>,
+    pub(crate) side_records: Records<SideRecord>,
     /// What the call in progress leaves to be done outside the actor.
     pub(crate) work: Vec<Work>,
     /// Orders the recovery log's entries written in one millisecond.
@@ -182,6 +184,7 @@ impl doze_runtime::Service for Core {
         {
             core.windows = ext.windows;
         }
+        core.reopen = Some(aws_actor::Reopen::new(ctx, "dynamodb", crate::HOME_REGION));
         Ok(core)
     }
 
@@ -274,15 +277,16 @@ impl Core {
             crate::insights::VERSION,
             &read,
         )?;
-        let extras = Records::load(
+        let side_records = Records::load(
             crate::disk::EXTRAS,
             "dynamodb record",
-            crate::extras::VERSION,
+            crate::side_records::VERSION,
             &read,
         )?;
         drop(read);
         Ok(Self {
             disk,
+            reopen: None,
             tables,
             clock,
             peers,
@@ -297,7 +301,7 @@ impl Core {
             // Read on the first answer, so a service opened by its timer or a restart finds what is due.
             ttl_stale: true,
             insights,
-            extras,
+            side_records,
             work: Vec::new(),
             pitr_seq: 0,
             durable: Vec::new(),
@@ -368,7 +372,7 @@ impl Core {
         Ok(vec![
             self.tables.stage()?,
             self.insights.stage()?,
-            self.extras.stage()?,
+            self.side_records.stage()?,
         ])
     }
 
@@ -388,7 +392,11 @@ impl Core {
             return Ok(());
         };
         if unseen {
-            return durable(vec![saved]).await;
+            let saved = durable(vec![saved]).await;
+            if let (Err(e), Some(reopen)) = (&saved, &self.reopen) {
+                reopen.soon(&e.message);
+            }
+            return saved;
         }
         self.durable.push(saved);
         Ok(())
@@ -417,7 +425,7 @@ impl Core {
             Operation::DescribeContributorInsights => self.describe_insights(cx),
             Operation::UpdateContributorInsights => self.update_insights(cx),
             Operation::ListContributorInsights => self.list_insights(cx),
-            _ => self.dispatch_more(op, cx),
+            _ => self.dispatch_backups_and_transfers(op, cx),
         }?;
         Ok((op, json))
     }

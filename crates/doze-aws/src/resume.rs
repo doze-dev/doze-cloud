@@ -16,6 +16,12 @@ pub(crate) struct Resumable {
     pub(crate) states: Option<Arc<aws_sfn::Sfn>>,
     pub(crate) logs: Option<Arc<aws_logs::Logs>>,
     pub(crate) ecs: Option<Arc<aws_ecs::Ecs>>,
+    /// The one container engine handle: what earlier runs left on the engines it noted is removed after the services resume
+    /// (ECS first stops the tasks those containers were).
+    pub(crate) engine: Arc<aws_containers::Containers>,
+    /// Lambda and ECS whether or not they are served: either can be reached over the bus (another service invokes a function,
+    /// CloudFormation runs a task), and each is told where the gateway is all the same.
+    pub(crate) told: (Arc<aws_lambda::Lambda>, Arc<aws_ecs::Ecs>),
 }
 
 impl Resumable {
@@ -23,12 +29,9 @@ impl Resumable {
     /// threads), the services at once, so neither the ready line nor the first calls wait for them. Lambda is told where the gateway
     /// is first (where it listens, and the address clients are told), before anything can invoke a function.
     pub(crate) fn resume(self, (bound, advertised): (&str, &str), tasks: &Tasks) {
-        if let Some(s) = &self.lambda {
-            s.set_endpoint(bound, advertised);
-        }
-        if let Some(s) = &self.ecs {
-            s.set_endpoint(bound);
-        }
+        let (lambda, ecs) = &self.told;
+        lambda.set_endpoint(bound, advertised);
+        ecs.set_endpoint(bound);
         tasks.spawn(async move {
             let Self {
                 cloudwatch,
@@ -40,6 +43,8 @@ impl Resumable {
                 states,
                 logs,
                 ecs,
+                engine,
+                told: _,
             } = self;
             tokio::join!(
                 async {
@@ -84,13 +89,14 @@ impl Resumable {
                         s.resume().await;
                     }
                 },
-                // Tasks an earlier run left are stopped and their containers removed.
+                // Tasks an earlier run left are stopped, and idle clusters' networks removed; their containers go in the sweep below.
                 async {
                     if let Some(s) = ecs {
                         s.resume().await;
                     }
                 },
             );
+            engine.sweep_leftovers().await;
         });
     }
 }

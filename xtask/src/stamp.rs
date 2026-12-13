@@ -64,8 +64,8 @@ impl TempIndex {
     }
 
     fn remove(&self) {
-        let _ = fs::remove_file(&self.0);
-        let _ = fs::remove_file(self.0.with_added_extension("lock"));
+        fs::remove_file(&self.0).ok();
+        fs::remove_file(self.0.with_added_extension("lock")).ok();
     }
 }
 
@@ -119,12 +119,12 @@ fn record(dir: &Path, hash: &str) -> Option<PathBuf> {
     let file = git_dir.join(FILE);
     let lock = File::create(git_dir.join(format!("{FILE}.lock"))).ok()?;
     // Where the filesystem has no locks the rename still keeps the file whole.
-    let _ = lock.lock();
+    lock.lock().ok();
     let stamps = fs::read_to_string(&file).unwrap_or_default();
     let new = own_name(&git_dir, FILE);
     let replaced = fs::write(&new, with(&stamps, hash)).and_then(|()| fs::rename(&new, &file));
     if replaced.is_err() {
-        let _ = fs::remove_file(&new);
+        fs::remove_file(&new).ok();
     }
     replaced.ok()?;
     Some(file)
@@ -168,7 +168,7 @@ mod tests {
         fn new(name: &str) -> Self {
             let dir =
                 std::env::temp_dir().join(format!("doze-stamp-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
+            fs::remove_dir_all(&dir).ok();
             fs::create_dir_all(&dir).unwrap();
             let repo = Self(dir);
             repo.git(&["init", "-q"]);
@@ -210,7 +210,7 @@ mod tests {
 
     impl Drop for Repo {
         fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
+            fs::remove_dir_all(&self.0).ok();
         }
     }
 
@@ -353,7 +353,7 @@ mod tests {
             assert_eq!(tree(&dir), None);
             assert_eq!(passed(&dir, None), ExitCode::SUCCESS);
         }
-        let _ = fs::remove_dir_all(&dir);
+        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

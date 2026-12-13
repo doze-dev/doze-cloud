@@ -212,12 +212,13 @@ impl Core {
         let (exec, first) = started.map_or((Exec::default(), None), |(x, ev)| (x, Some(ev)));
         let text = self.defs.share(&l.definition);
         let mut e = record(l, b, exec, now, text);
-        if let (Some(d), Some(first)) = (def, first) {
+        // There is a first event only when the definition was there to start from.
+        if let Some(first) = first {
             let step = aws_asl::Step {
                 events: vec![first],
                 ..aws_asl::Step::default()
             };
-            self.absorb(&mut e, &d, step);
+            self.absorb(&mut e, step);
         }
         self.notice(&e);
         e
@@ -278,8 +279,8 @@ impl Core {
         }
         let env = self.env_of(&e);
         let (step, _tokens) = e.exec.abort(r.opt("error"), r.opt("cause"), &env);
-        if let Some(def) = self.definition(&e.definition) {
-            self.absorb(&mut e, &def, step);
+        if self.definition(&e.definition).is_some() {
+            self.absorb(&mut e, step);
         }
         e.status = Run::Aborted;
         e.error = r.opt("error").map(str::to_owned);

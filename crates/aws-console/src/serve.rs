@@ -185,7 +185,7 @@ async fn serve_connection(
     limits: Limits,
     member: Member,
 ) {
-    let _ = stream.set_nodelay(true);
+    stream.set_nodelay(true).ok();
     let service = Tracked {
         inner: TowerToHyperService::new(router),
         conn: Arc::clone(&member.conn),
@@ -227,7 +227,7 @@ async fn refuse(mut stream: TcpStream) {
         while stream.read(&mut sink).await? > 0 {}
         io::Result::Ok(())
     };
-    let _ = tokio::time::timeout(REFUSAL_TIME, answer).await;
+    tokio::time::timeout(REFUSAL_TIME, answer).await.ok();
 }
 
 impl Running {

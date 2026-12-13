@@ -59,7 +59,7 @@ impl Core {
         e.output = None;
         e.redrive_ms = Some(now);
         e.redrive_tokens.extend(token);
-        self.absorb(&mut e, &def, step);
+        self.absorb(&mut e, step);
         self.notice(&e);
         let arn = e.arn.clone();
         self.store(e);

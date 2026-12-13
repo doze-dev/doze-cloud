@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn the_regions_with_data_are_the_ones_a_service_keeps_files_for() {
         let dir = std::env::temp_dir().join(format!("doze-regions-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
         std::fs::create_dir_all(dir.join("sqs/regions/eu-west-1")).unwrap();
         std::fs::create_dir_all(dir.join("sqs/regions/not-a-region-9")).unwrap();
         std::fs::create_dir_all(dir.join("s3/regions/ap-south-1")).unwrap();
@@ -155,7 +155,7 @@ mod tests {
         // A service's own file is the home region's.
         std::fs::write(dir.join("sqs/sqs.redb"), b"x").unwrap();
         assert!(with_data(&dir).contains("us-east-1"));
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(&dir).ok();
         assert!(with_data(&dir).is_empty());
     }
 

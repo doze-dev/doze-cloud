@@ -287,9 +287,9 @@ fn with_server<T>(
         .map_err(|e| format!("starting {}: {e}", binary.display()))?;
     let pid = child.id();
     let result = wait_until_up(port).and_then(|()| f(pid, port));
-    let _ = child.kill();
-    let _ = child.wait();
-    let _ = fs::remove_dir_all(&data);
+    child.kill().ok();
+    child.wait().ok();
+    fs::remove_dir_all(&data).ok();
     result
 }
 

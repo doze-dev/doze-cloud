@@ -197,11 +197,10 @@ impl Sqs {
             .call(ask)
             .await
             .map_err(|e| ApiError::internal(e.to_string()))?;
-        if let Some(saved) = asked.durable.take()
-            && let Err(e) = saved.await
-        {
-            return Err(ApiError::internal(format!("could not save: {e}")));
-        }
+        self.owner
+            .saved(&caller.region, asked.durable.take())
+            .await
+            .map_err(|e| ApiError::internal(e.to_string()))?;
         self.expiry.arm(&caller.region, &actor, asked.next_due);
         // A receive that waits for a message may find these.
         self.tell(&caller.region, &asked);

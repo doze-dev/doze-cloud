@@ -4,7 +4,7 @@
 //! ("Syntax errors in policy."), a trust policy that names a resource ("Has prohibited field Resource"), an identity policy that
 //! names a principal ("Policy document should not specify a principal."). The other messages are from memory and marked.
 
-use crate::document::{Document, Effect, parse};
+use crate::document::{Document, parse};
 
 /// Which kind of document is being stored.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,7 +84,6 @@ pub fn check(text: &str, kind: Kind) -> Result<Document, PolicyError> {
                 }
             }
         }
-        let _ = s.effect == Effect::Allow;
     }
     Ok(doc)
 }
@@ -92,6 +91,7 @@ pub fn check(text: &str, kind: Kind) -> Result<Document, PolicyError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::document::Effect;
 
     const TRUST: &str = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}"#;
     const READ: &str = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"s3:GetObject","Resource":"*"}]}"#;

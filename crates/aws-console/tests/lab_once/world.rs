@@ -220,12 +220,10 @@ pub(crate) fn sent(sentence: &Value) -> &str {
     sentence.as_str().unwrap_or_default()
 }
 
-/// Whether `zip` is on this machine (a test that needs to make a function says so and passes without it).
+/// Whether `zip` is on this machine (a test that needs to make a function says so and passes without it, and fails under
+/// `DOZE_REQUIRE_TOOLS=1`).
 pub(crate) fn have_zip() -> bool {
-    std::process::Command::new("sh")
-        .args(["-c", "command -v zip"])
-        .output()
-        .is_ok_and(|o| o.status.success())
+    aws_testkit::have("zip")
 }
 
 /// The base64 of a zip holding one file, made with the `zip` program.

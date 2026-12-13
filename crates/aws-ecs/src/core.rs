@@ -34,10 +34,25 @@ pub(crate) enum Request {
     Data(Box<crate::storage::DataCall>),
     /// A task's supervisor reporting: region, task key, what changed.
     Update(String, String, Box<Change>),
-    /// After a start: the tasks an earlier run left are stopped, and services start theirs again (a region).
+    /// After a start: the tasks an earlier run left are stopped, and services start theirs again (a region). Always the first
+    /// request a region's actor serves in a process (`Inner::resumed`), so every task not stopped then is an earlier run's.
     Resume(String),
     /// A service is looked at again (a region, its key): a wait before its next start has passed.
     Reconcile(String, String),
+    /// For tests: runs on the actor, against its state (fail its next write, hold its writer).
+    #[cfg(test)]
+    Test(TestHook),
+}
+
+/// What a test runs on the actor.
+#[cfg(test)]
+pub(crate) struct TestHook(pub(crate) Box<dyn FnOnce(&Core) + Send>);
+
+#[cfg(test)]
+impl std::fmt::Debug for TestHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TestHook")
+    }
 }
 
 /// What the actor asks to be done once what it changed is on disk.
@@ -55,6 +70,12 @@ pub(crate) enum Effect {
     },
     /// A cluster was deleted: its network goes.
     ClusterGone(String),
+    /// A reset: the supervisors of these tasks are stopped and waited for (their containers removed), then the networks of these
+    /// clusters go.
+    Forget {
+        tasks: Vec<String>,
+        clusters: Vec<String>,
+    },
     /// Put an `ECS Task State Change` event on the default bus.
     Event {
         region: String,
@@ -160,10 +181,16 @@ impl doze_runtime::Service for Core {
             Request::Resume(region) => {
                 let stopped = self.stop_all_at_start();
                 self.reconcile_all(&region);
+                self.forget_idle_networks();
                 Ok(Value::from(stopped))
             }
             Request::Reconcile(region, key) => {
                 self.reconcile(&region, &key);
+                Ok(Value::Null)
+            }
+            #[cfg(test)]
+            Request::Test(TestHook(hook)) => {
+                hook(self);
                 Ok(Value::Null)
             }
         };

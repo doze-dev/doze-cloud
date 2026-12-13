@@ -1,12 +1,16 @@
 //! The REST API (v1) control plane. Every operation of the model is matched here: built, or refused by name (`built`).
 
 mod apis;
+mod authorizers;
 mod docs;
-mod extras;
+mod gateway_responses;
 mod import_keys;
+mod keyed_records;
 mod keys;
 mod methods;
+mod models;
 mod paging;
+mod request_validators;
 mod stages;
 
 use aws_model_api_gateway::Operation;
@@ -19,7 +23,7 @@ use crate::req::{Req, Res};
 
 pub(crate) use apis::{new_api, valid_part};
 pub(crate) use docs::export as documentation;
-pub(crate) use extras::new_model;
+pub(crate) use models::new_model;
 pub(crate) use paging::page;
 pub(crate) use stages::snapshot;
 
@@ -44,7 +48,7 @@ pub(crate) fn built(op: Operation) -> bool {
 }
 
 /// Client certificates, VPC links and the test invocations.
-fn others(core: &mut Core, op: Operation, r: &Req) -> Option<Res> {
+fn certificates_links_and_tests(core: &mut Core, op: Operation, r: &Req) -> Option<Res> {
     let name = format!("{op:?}");
     Some(match op {
         Operation::GenerateClientCertificate => crate::certs::generate(core, r),
@@ -80,13 +84,20 @@ pub(crate) fn dispatch(core: &mut Core, op: u32, r: &Req) -> Res {
     if let Some(res) = stages::dispatch(core, op, r) {
         return res;
     }
-    if let Some(res) = extras::dispatch(core, op, r) {
-        return res;
+    for dispatch in [
+        authorizers::dispatch,
+        request_validators::dispatch,
+        models::dispatch,
+        gateway_responses::dispatch,
+    ] {
+        if let Some(res) = dispatch(core, op, r) {
+            return res;
+        }
     }
     if let Some(res) = docs::dispatch(core, op, r) {
         return res;
     }
-    if let Some(res) = others(core, op, r) {
+    if let Some(res) = certificates_links_and_tests(core, op, r) {
         return res;
     }
     keys::dispatch(core, op, r).unwrap_or_else(|| Err(refused(&format!("{op:?}"))))

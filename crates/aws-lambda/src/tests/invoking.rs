@@ -213,9 +213,10 @@ async fn a_function_is_given_the_advertised_address_not_the_private_port() {
         endpoint_given("http://127.0.0.1:4566", "http://127.0.0.1:52144").await,
         "http://127.0.0.1:4566"
     );
-    // Standalone, nothing advertised: as before, the address the calling client used.
+    // Standalone, nothing advertised: where the gateway listens, whatever address the calling client used (once that client's
+    // address was learnt, and a peer's call changed it).
     assert_eq!(
         endpoint_given("", "http://localhost:4566").await,
-        "http://localhost:4566"
+        "http://127.0.0.1:52144"
     );
 }

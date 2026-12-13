@@ -218,7 +218,7 @@ async fn run(
             .unwrap_or_default()
             .to_owned()
     };
-    let account = inner.account_of(region);
+    let account = inner.account().to_owned();
     // An `AWS_IAM` URL is called by whoever signed; a `NONE` one by anyone.
     let (access_key_id, session_token) = match (&req.signature, text("auth").as_str()) {
         (

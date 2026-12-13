@@ -2,8 +2,6 @@
 //! part as `multipart/alternative`, inline parts under `multipart/related`, attachments under `multipart/mixed`, CRLF line ends.
 //! Text is 7-bit when it can be, else quoted-printable; attachments are base64 in 76-column lines.
 
-use std::fmt::Write as _;
-
 /// One attachment, its bytes decoded.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Attachment {
@@ -117,9 +115,9 @@ fn multipart(kind: &str, parts: &[String], seed: &str, n: &mut u32) -> String {
     let boundary = format!("----=_Part_{n}_{seed}");
     let mut out = format!("Content-Type: multipart/{kind}; \r\n\tboundary=\"{boundary}\"\r\n\r\n");
     for p in parts {
-        let _ = write!(out, "--{boundary}\r\n{p}\r\n");
+        out.push_str(&format!("--{boundary}\r\n{p}\r\n"));
     }
-    let _ = write!(out, "--{boundary}--\r\n");
+    out.push_str(&format!("--{boundary}--\r\n"));
     out
 }
 
@@ -150,10 +148,10 @@ fn attachment(a: &Attachment) -> String {
     );
     if let Some(id) = &a.content_id {
         let id = id.trim_matches(|c| c == '<' || c == '>');
-        let _ = write!(out, "Content-ID: <{id}>\r\n");
+        out.push_str(&format!("Content-ID: <{id}>\r\n"));
     }
     if let Some(d) = &a.description {
-        let _ = write!(out, "Content-Description: {}\r\n", encode_words(d));
+        out.push_str(&format!("Content-Description: {}\r\n", encode_words(d)));
     }
     out.push_str("\r\n");
     let encoded = aws_core::base64::encode(&a.data);

@@ -57,12 +57,12 @@ impl Core {
         lo.extend_from_slice(&0_u32.to_be_bytes());
         let mut first = None;
         // WHY: a failed read leaves this table out of the deadline; the next call's sweep still finds its items.
-        let _ = self
-            .disk
+        self.disk
             .scan(Space::Index, &lo, &keys::prefix_end(&lo), false, |_, pk| {
                 first = Some(pk.to_vec());
                 crate::disk::Flow::Stop
-            });
+            })
+            .ok();
         let pk = first?;
         // An entry always moves with its item (`stage`); one that does not match it is left to the next call's sweep rather
         // than made a deadline the timer could never satisfy.
@@ -131,9 +131,11 @@ impl Core {
         }
         // Its recovery log, streaming destinations and resource policies go with it; its backups stay (that is what they are for).
         self.drop_log(&t.id);
-        self.extras.remove(&crate::extras::kinesis_key(name));
-        self.extras.remove(&crate::extras::restored_key(name));
-        self.extras.remove(&crate::global::global_key(name));
+        self.side_records
+            .remove(&crate::side_records::kinesis_key(name));
+        self.side_records
+            .remove(&crate::side_records::restored_key(name));
+        self.side_records.remove(&crate::global::global_key(name));
         self.drop_policies(name);
     }
 

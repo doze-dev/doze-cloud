@@ -112,7 +112,9 @@ Code tab names the engine a function runs on.
   reaches (next section).
 
 Every container carries the label `dev.doze.owner`, and doze-aws removes only its own: those an earlier run left behind are
-removed at the next start. Images are never removed.
+removed at the next start, on every engine the server started containers on (one list for the server, shared with ECS's tasks,
+kept in `containers-used` in the data directory). A server that never started a container contacts no engine. Images are never
+removed.
 
 ## Calling the other services
 
@@ -129,11 +131,17 @@ or the test keys.
 ## Invoking
 
 - `Invoke`: `RequestResponse`, `Event` (202, retried twice after a failure, then to the dead-letter queue and the `OnFailure`
-  destination) and `DryRun`; `LogType: Tail` returns the last 4 KB of the log.
+  destination) and `DryRun`; `LogType: Tail` returns the last 4 KB of the log. Each attempt of an `Event` runs the function as
+  it is then: a retry after `UpdateFunctionCode` runs the new code. An event whose function (or version, or alias) was deleted
+  before its next attempt is dropped and noted in doze-aws's log; its invoke configuration went with it, so nothing is sent to a
+  destination. AWS does not document this case.
+- A caller that goes away during an invocation (its connection closed) ends the invocation: the process is stopped, as on a
+  timeout, and its place in the function's reserved concurrency is given back. AWS lets the invocation run on.
 - `InvokeWithResponseStream` answers an event stream; a runtime that streams is sent on chunk by chunk.
 - Function URLs: `http://<id>.lambda-url.<region>.localhost:<port>/`, or `/_aws/lambda-url/<region>/<id>/` on the gateway.
 - Event source mappings poll SQS, Kinesis and DynamoDB streams: batch size and window, filters, `ReportBatchItemFailures`, retries,
-  bisect and failure destinations.
+  bisect and failure destinations. A stream's position moves only forward: a poller replaced while a batch was in flight (its
+  mapping was updated) does not save the position it reached; the poller after it reads that batch again, as AWS may.
 - S3 notifications, SNS subscriptions, EventBridge rules and Scheduler schedules invoke functions as on AWS.
 - Durable functions run with AWS's durable execution SDKs unchanged.
 

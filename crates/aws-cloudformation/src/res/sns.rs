@@ -58,11 +58,12 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             }
             Ok(Made::new(super::generated_name(rc, 128, false)))
         }
-        _ => {
+        "AWS::SNS::TopicInlinePolicy" => {
             let arn = text(p, "TopicArn").unwrap_or_default();
             set_policy(rc, &arn, p).await?;
             Ok(Made::new(arn))
         }
+        other => Err(format!("{other} is not a type doze-cloud makes")),
     }
 }
 

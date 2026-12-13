@@ -26,7 +26,9 @@ aws ecs describe-task-definition --task-definition web
 - Tags on clusters, task definitions and tasks.
 - Tasks: `RunTask` (count 1 to 10, overrides, tags, `group`, `startedBy`), `StartTask` (the container instances are
   ignored), `StopTask`, `DescribeTasks`, `ListTasks`. See "Tasks" below.
-- `doze-aws data` lists each task definition family (its revisions) and each cluster; a reset removes them.
+- `doze-aws data` lists each task definition family (its revisions) and each cluster. A reset removes everything ECS keeps
+  (definitions, clusters, tasks and services), stops every running task and waits until its containers are removed, then
+  removes the clusters' networks; its count includes the tasks and services.
 
 ## Tasks
 
@@ -109,7 +111,11 @@ aws ecs describe-services --cluster orders --services api
   (100) stay running and not `UNHEALTHY`. Then the deployment is `COMPLETED` and the service has reached a steady state.
 - **Discovery.** A service's tasks answer on the cluster's network by the service's name, so a task of another service in the
   cluster reaches `http://api:8080`. This stands in for Service Connect and Cloud Map names within a cluster.
-- **After a restart** of doze-cloud each service starts its tasks again.
+- **After a restart** of doze-cloud the tasks the earlier run left are stopped (`TerminationNotice`) and each service starts
+  its tasks again. This happens in a region before any request reaches it, so a task started after the restart is never
+  taken for one of the earlier run's. The containers the earlier run left are removed then, on every engine it used (one list
+  for the server, shared with Lambda's image functions), and the networks of clusters with nothing running; the next task makes
+  its cluster's network again.
 - Load balancers, service registries, Service Connect settings, the deployment circuit breaker, blue/green and external
   deployment controllers, placement and capacity provider strategies are kept as given and answered back; nothing acts on them.
 

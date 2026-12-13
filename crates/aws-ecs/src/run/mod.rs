@@ -35,9 +35,6 @@ use crate::Inner;
 use crate::core::Launch;
 use crate::taskmodel::Change;
 
-/// Written once a task has used the engine: a later start looks for containers an earlier run left only when it is there.
-pub(crate) const MARKER: &str = "containers-used";
-
 /// What runs tasks.
 #[derive(Debug)]
 pub(crate) struct Runner {
@@ -50,20 +47,20 @@ pub(crate) struct Runner {
     pub(crate) tasks: Tasks,
     pub(crate) dir: PathBuf,
     pub(crate) clock: Arc<dyn Clock>,
-    /// Each running supervisor's stop switch, by task key.
-    live: Mutex<HashMap<String, CancellationToken>>,
+    /// Each running supervisor, by task key: its stop switch, and what it cancels once it has ended (its containers removed).
+    live: Mutex<HashMap<String, Live>>,
 }
 
 impl Runner {
     pub(crate) fn new(
-        containers: Containers,
+        containers: Arc<Containers>,
         peers: Option<Arc<Peers>>,
         tasks: Tasks,
         dir: PathBuf,
         clock: Arc<dyn Clock>,
     ) -> Self {
         Self {
-            containers: Arc::new(containers),
+            containers,
             images: OnceLock::new(),
             peers,
             endpoint: OnceLock::new(),
@@ -74,14 +71,18 @@ impl Runner {
         }
     }
 
-    fn live(&self) -> std::sync::MutexGuard<'_, HashMap<String, CancellationToken>> {
+    fn live(&self) -> std::sync::MutexGuard<'_, HashMap<String, Live>> {
         self.live.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Starts a supervisor for a new task.
     pub(crate) fn launch(&self, inner: &Arc<Inner>, launch: Launch) {
-        let stop = CancellationToken::new();
-        self.live().insert(launch.key.clone(), stop.clone());
+        let live = Live {
+            stop: CancellationToken::new(),
+            ended: CancellationToken::new(),
+        };
+        let stop = live.stop.clone();
+        self.live().insert(launch.key.clone(), live);
         let weak: Weak<Inner> = Arc::downgrade(inner);
         self.tasks.spawn(start::supervise(weak, launch, stop));
     }
@@ -89,14 +90,43 @@ impl Runner {
     /// Asks a task's supervisor to stop it; `false` when no supervisor has it (a task of an earlier run).
     pub(crate) fn stop(&self, key: &str) -> bool {
         self.live().get(key).is_some_and(|s| {
-            s.cancel();
+            s.stop.cancel();
             true
         })
     }
 
-    pub(crate) fn done(&self, key: &str) {
-        self.live().remove(key);
+    /// Stops the supervisors of `keys` and waits until each has ended, its containers removed.
+    pub(crate) async fn stop_and_wait(&self, keys: &[String]) {
+        let ended: Vec<CancellationToken> = {
+            let live = self.live();
+            keys.iter()
+                .filter_map(|k| live.get(k))
+                .map(|s| {
+                    s.stop.cancel();
+                    s.ended.clone()
+                })
+                .collect()
+        };
+        for e in ended {
+            e.cancelled().await;
+        }
     }
+
+    /// A supervisor has ended: it is no longer live, and whoever waits for it is told.
+    pub(crate) fn done(&self, key: &str) {
+        if let Some(s) = self.live().remove(key) {
+            s.ended.cancel();
+        }
+    }
+}
+
+/// A running supervisor.
+#[derive(Debug)]
+struct Live {
+    /// Cancelled to stop the task.
+    stop: CancellationToken,
+    /// Cancelled once the supervisor has ended.
+    ended: CancellationToken,
 }
 
 /// A change for the actor, from a supervisor.
@@ -104,30 +134,6 @@ pub(crate) async fn tell(inner: &Weak<Inner>, region: &str, key: &str, change: C
     let Some(inner) = inner.upgrade() else { return };
     if let Err(e) = inner.update(region, key, change).await {
         tracing::warn!("ecs: task {key}: {}", e.message);
-    }
-}
-
-/// Removes the containers an earlier run of this server left (their tasks were stopped by `resume`), when [`MARKER`] says it ran
-/// any.
-pub(crate) async fn sweep(r: &Runner) {
-    let file = r.dir.join(MARKER);
-    let Ok(socket) = std::fs::read_to_string(&file) else {
-        return;
-    };
-    let engine = match aws_containers::connect_at(std::path::Path::new(socket.trim())).await {
-        Ok(e) => e,
-        Err(e) => {
-            tracing::debug!(
-                "ecs: leftovers not looked for, {} did not answer: {e}",
-                socket.trim()
-            );
-            return;
-        }
-    };
-    match r.containers.sweep(engine.as_ref()).await {
-        Ok(0) => {}
-        Ok(n) => tracing::info!("ecs: removed {n} task containers left by an earlier run"),
-        Err(e) => tracing::warn!("ecs: leftovers could not be listed: {e}"),
     }
 }
 
@@ -161,11 +167,12 @@ pub(crate) async fn event(
     }
 }
 
-/// Removes a deleted cluster's network, when a task has ever used an engine here (else there is none to remove).
+/// Removes a deleted cluster's network, when the server noted it started containers (else there is none to remove: one is made
+/// only by a task about to start, and a start removes those of clusters with nothing running).
 pub(crate) async fn drop_network(r: &Runner, cluster: &str) {
     let engine = match r.containers.known() {
         Some(e) => e,
-        None if r.dir.join(MARKER).exists() => match r.containers.engine().await {
+        None if r.containers.ever_started() => match r.containers.engine().await {
             Ok(e) => e,
             Err(_) => return,
         },

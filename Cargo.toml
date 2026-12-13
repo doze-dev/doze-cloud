@@ -16,7 +16,6 @@ publish = false
 # sees two copies of a crate). Crates name them with `{ workspace = true }`. They are pinned to one sdk-vX.Y.Z tag; move
 # it here, in one place, and run `cargo update -p doze-module` (which moves every crate of that source).
 [workspace.dependencies]
-doze-bolt = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.15.0" }
 doze-fs = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.15.0" }
 doze-hostguard = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.15.0" }
 doze-module = { git = "https://github.com/doze-dev/doze", tag = "sdk-v0.15.0" }
@@ -52,6 +51,9 @@ await_holding_refcell_ref = "deny"
 too_many_lines = "deny"
 cognitive_complexity = "deny"
 too_many_arguments = "deny"
+# Nothing dropped unseen: a value is used, or the code that makes it goes. `let _ = x;` to quiet a warning is not a fix.
+let_underscore_must_use = "deny"
+no_effect_underscore_binding = "deny"
 
 # The base the aws profile inherits. doze's own release profile also sets per-package levels (the HTTP stack, clap,
 # regex, at "z"); release-aws is "z" throughout, so they changed nothing for doze-aws and are not repeated here.

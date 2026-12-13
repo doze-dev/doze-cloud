@@ -14,8 +14,8 @@ use aws_wire::service::Call;
 use serde_json::{Value as Json, json};
 
 use crate::core::{Core, Cx};
-use crate::extras::{Extra, Policy, policy_key};
 use crate::req::{bad_param, str_of, table_arn, table_not_found, validation};
+use crate::side_records::{Policy, SideRecord, policy_key};
 
 /// The most a policy document may hold, whitespace counted (the model: 20 KB).
 const MAX_POLICY_BYTES: usize = 20 * 1024;
@@ -124,8 +124,8 @@ impl Core {
     }
 
     fn policy(&self, arn: &str) -> Option<&Policy> {
-        match self.extras.get(&policy_key(arn)) {
-            Some(Extra::Policy(p)) => Some(p),
+        match self.side_records.get(&policy_key(arn)) {
+            Some(SideRecord::Policy(p)) => Some(p),
             _ => None,
         }
     }
@@ -161,9 +161,9 @@ impl Core {
             .and_then(|p| p.revision.parse::<i64>().ok())
             .unwrap_or(0);
         let revision = now_ms.max(last + 1).to_string();
-        self.extras.insert(
+        self.side_records.insert(
             policy_key(arn),
-            Extra::Policy(Policy {
+            SideRecord::Policy(Policy {
                 text,
                 revision: revision.clone(),
             }),
@@ -190,7 +190,7 @@ impl Core {
                 current.as_deref(),
             ));
         }
-        self.extras.remove(&policy_key(&arn));
+        self.side_records.remove(&policy_key(&arn));
         // With no policy there, the call does nothing and says so with no revision (the model).
         Ok(current.map_or_else(|| json!({}), |r| json!({ "RevisionId": r })))
     }
@@ -199,7 +199,7 @@ impl Core {
     pub(crate) fn drop_policies(&mut self, table: &str) {
         let marker = format!(":table/{table}");
         let gone: Vec<String> = self
-            .extras
+            .side_records
             .with_prefix("policy/")
             .map(|(k, _)| k.to_owned())
             .filter(|k| {
@@ -208,7 +208,7 @@ impl Core {
             })
             .collect();
         for k in gone {
-            self.extras.remove(&k);
+            self.side_records.remove(&k);
         }
     }
 

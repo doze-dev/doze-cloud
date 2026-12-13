@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use aws_wire::ApiError;
 use serde_json::{Map, Value, json};
 
-use crate::checksum::{Algo, Done, b64};
+use crate::checksum::{Done, b64};
 use crate::core::Core;
 use crate::errors::{invalid_argument, key_too_long, precondition_failed};
 use crate::events::Kind;
@@ -255,10 +255,6 @@ pub(crate) fn add_checksum(out: &mut Map<String, Value>, c: Option<&Checksum>) {
 pub(crate) fn algo_name(c: Option<&Checksum>) -> Vec<&'static str> {
     c.map(|c| c.algo.name()).into_iter().collect()
 }
-
-/// Unused algorithms are listed here so the set stays whole when one is added.
-#[allow(dead_code)]
-const _ALL: [Algo; 5] = Algo::ALL;
 
 #[cfg(test)]
 mod tests {

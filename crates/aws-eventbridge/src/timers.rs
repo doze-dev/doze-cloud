@@ -27,6 +27,8 @@ const AT_LEAST_MS: i64 = 250;
 pub(crate) struct Timers {
     ctx: Arc<Ctx>,
     regions: Mutex<HashMap<String, Slot>>,
+    /// What follows the actors' answers (`aws-actor`).
+    pub(crate) owner: aws_actor::Owner,
 }
 
 /// One region's timer: the deadline it sleeps to, and the generation of the answer that set it.
@@ -39,6 +41,7 @@ struct Slot {
 impl Timers {
     pub(crate) fn new(ctx: Arc<Ctx>) -> Arc<Self> {
         Arc::new(Self {
+            owner: aws_actor::Owner::new(ctx.tasks.clone(), "eventbridge"),
             ctx,
             regions: Mutex::new(HashMap::new()),
         })
@@ -145,10 +148,8 @@ async fn run(
         }
         let (next, generation) = match actor.call(Request::Tick(caller.clone(), at)).await {
             Ok(mut answer) => {
-                if let Some(saved) = answer.durable.take() {
-                    // WHY: a failed save is the writer's to report; the next call finds the same state and says so.
-                    drop(saved.await);
-                }
+                // A save that failed reopens the actor from disk; the next tick fires from what is there.
+                drop(timers.owner.after(&region, answer.durable.take()).await);
                 (answer.next_due, answer.generation)
             }
             Err(_) => (None, 0),

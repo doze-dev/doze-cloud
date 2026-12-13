@@ -230,5 +230,4 @@ fn finish(stack: &mut Stack, f: crate::model::Finish) {
     ) {
         stack.previous = None;
     }
-    let _ = f.change_set;
 }

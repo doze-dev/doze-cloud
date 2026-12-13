@@ -101,7 +101,7 @@ pub(crate) fn write(dir: &Path, instance: &Instance) -> io::Result<()> {
 
 /// Removes the file.
 pub(crate) fn remove(dir: &Path) {
-    let _ = std::fs::remove_file(dir.join(FILE));
+    std::fs::remove_file(dir.join(FILE)).ok();
 }
 
 /// The file's contents, if it is there and readable.
@@ -117,7 +117,7 @@ pub(crate) fn held(dir: &Path) -> bool {
     };
     match file.try_lock_shared() {
         Ok(()) => {
-            let _ = file.unlock();
+            file.unlock().ok();
             false
         }
         Err(TryLockError::WouldBlock) => true,

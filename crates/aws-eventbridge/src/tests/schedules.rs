@@ -275,9 +275,9 @@ async fn the_timer_sleeps_to_the_next_slot_and_is_gone_when_nothing_is_scheduled
     rig.ask("PutTargets", json!({"Rule": "tick", "Targets": [target]}))
         .await;
     assert!(rig.svc.timer_armed("us-east-1"), "a schedule has a timer");
-    assert_eq!(rig.received().await, 0);
+    // Paused time runs on to the next deadline whenever the test waits on the disk, so nothing here can ask "not fired yet":
+    // where the slots fall is the fake-clock tests' above; this one asks that the timer fires, again, not in a loop, and ends.
     tokio::time::sleep(Duration::from_secs(61)).await;
-    // (While the test waits on the disk, tokio's paused clock may run on to the next deadline, so the counts are at least, not exactly.)
     let first = rig.received().await;
     assert!(first >= 1, "the first slot has fired");
     tokio::time::sleep(Duration::from_secs(60)).await;

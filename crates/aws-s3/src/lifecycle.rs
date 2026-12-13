@@ -1,8 +1,7 @@
 //! Lifecycle rules, enforced: expiration of current versions (a delete marker where the bucket is versioned), removal of noncurrent
 //! versions, removal of expired delete markers, and aborting stale multipart uploads. A rule selects objects by prefix, tag, and
-//! size, singly or together under `And`, and selects exactly those: a rule with a tag filter touches only tagged objects (the Go
-//! edition widened any rule that was not a plain prefix to the whole bucket). Transitions are stored and not acted on: there is
-//! one storage tier here.
+//! size, singly or together under `And`, and selects exactly those: a rule with a tag filter touches only tagged objects, never
+//! the whole bucket. Transitions are stored and not acted on: there is one storage tier here.
 
 use serde_json::Value;
 

@@ -310,7 +310,7 @@ mod tests {
     }
 
     #[test]
-    fn the_others() {
+    fn decode_length_random_uuid_and_format() {
         assert_eq!(run("States.Base64Decode('eA==')", json!({})), json!("x"));
         assert_eq!(
             run("States.ArrayLength(States.Array(1, 2))", json!({})),

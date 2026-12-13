@@ -132,11 +132,12 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
                 .with("Arn", made.at("EventBusArn").clone())
                 .with("Name", name.clone()))
         }
-        _ => create_more(rc, p).await,
+        _ => create_beside_bus(rc, p).await,
     }
 }
 
-async fn create_more(rc: &Rc, p: &Value) -> Done {
+/// The types made beside a bus and its rules: its policy, archives, connections and API destinations.
+async fn create_beside_bus(rc: &Rc, p: &Value) -> Done {
     match rc.ty.as_str() {
         "AWS::Events::EventBusPolicy" => {
             let id = text(p, "StatementId").unwrap_or_default();

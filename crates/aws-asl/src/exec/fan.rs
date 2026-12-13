@@ -236,7 +236,7 @@ impl Exec {
             return;
         };
         if child != 0 {
-            self.iteration_ended(id, child, state, env, step);
+            self.iteration_ended(child, state, env, step);
         }
         let kids: Vec<Frame> = self
             .frames
@@ -255,7 +255,7 @@ impl Exec {
         }
     }
 
-    fn iteration_ended(&mut self, id: u32, child: u32, state: &State, env: &Env, step: &mut Step) {
+    fn iteration_ended(&mut self, child: u32, state: &State, env: &Env, step: &mut Step) {
         let Kind::Map(m) = &state.kind else { return };
         if m.distributed {
             return;
@@ -278,7 +278,6 @@ impl Exec {
             kind,
             Some((key, json!({"name": state.name, "index": c.index}))),
         );
-        let _ = id;
     }
 
     fn fan_failed(

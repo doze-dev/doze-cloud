@@ -4,7 +4,7 @@
 //! is turned on (`NEW_AND_OLD_IMAGES`) by the first replica, as AWS turns it on. **No data is copied**: the replica's region does
 //! not get the table or its items. Real cross-region replication is not built yet.
 //!
-//! What is kept is a record of its own beside the table (`global/<table>` in the extras), so the table record keeps its shape.
+//! What is kept is a record of its own beside the table (`global/<table>` among the side records), so the table record keeps its shape.
 //! Messages here are `(memory)`: not yet recorded.
 
 use aws_wire::ApiError;
@@ -12,9 +12,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
 
 use crate::core::{Core, Cx};
-use crate::extras::Extra;
 use crate::meta::Table;
 use crate::req::{array_of, str_of, validation};
+use crate::side_records::SideRecord;
 
 /// A table's global-table settings.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -41,8 +41,8 @@ fn settings(action: &Json) -> String {
 
 impl Core {
     fn global_of(&self, table: &str) -> Global {
-        match self.extras.get(&global_key(table)) {
-            Some(Extra::Global(g)) => g.clone(),
+        match self.side_records.get(&global_key(table)) {
+            Some(SideRecord::Global(g)) => g.clone(),
             _ => Global::default(),
         }
     }
@@ -91,9 +91,9 @@ impl Core {
         }
         let key = global_key(&t.name);
         if g.replicas.is_empty() && g.witnesses.is_empty() && g.settings_mode.is_none() {
-            self.extras.remove(&key);
+            self.side_records.remove(&key);
         } else {
-            self.extras.insert(key, Extra::Global(g));
+            self.side_records.insert(key, SideRecord::Global(g));
         }
         Ok(true)
     }

@@ -42,6 +42,8 @@ serde = { version = "1", default-features = false, features = ["std", "derive"] 
 serde_json = "1"
 
 [dev-dependencies]
+# `have`: a test that needs a program (zip, sh) skips without it, and fails under DOZE_REQUIRE_TOOLS=1.
+aws-testkit = { path = "../aws-testkit" }
 # The models the Lab's error table is checked against (src/lab/codes/tests.rs): every shape it names is in the model of its service.
 aws-model-api-gateway = { path = "../aws-model-api-gateway" }
 aws-model-apigatewaymanagementapi = { path = "../aws-model-apigatewaymanagementapi" }

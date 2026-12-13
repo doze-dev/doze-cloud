@@ -270,12 +270,12 @@ impl Core {
             Operation::AddTagsToResource => self.add_tags(call),
             Operation::RemoveTagsFromResource => self.remove_tags(call),
             Operation::ListTagsForResource => self.list_tags(call),
-            _ => self.dispatch_more(op, call),
+            _ => self.dispatch_documents(op, call),
         }
     }
 
-    /// The documents and the service settings.
-    fn dispatch_more(&mut self, op: Operation, call: &Call) -> Reply {
+    /// Documents, their versions, permissions and metadata.
+    fn dispatch_documents(&mut self, op: Operation, call: &Call) -> Reply {
         match op {
             Operation::CreateDocument => self.create_document(call),
             Operation::GetDocument => self.get_document(call),
@@ -288,13 +288,20 @@ impl Core {
             Operation::DescribeDocumentPermission => self.describe_document_permission(call),
             Operation::ModifyDocumentPermission => self.modify_document_permission(call),
             Operation::UpdateDocumentMetadata => self.update_document_metadata(call),
+            Operation::ListDocumentMetadataHistory => self.list_document_metadata_history(call),
+            _ => self.dispatch_settings_and_policies(op, call),
+        }
+    }
+
+    /// The service settings and resource policies.
+    fn dispatch_settings_and_policies(&mut self, op: Operation, call: &Call) -> Reply {
+        match op {
             Operation::GetServiceSetting => self.get_service_setting(call),
             Operation::UpdateServiceSetting => self.update_service_setting(call),
             Operation::ResetServiceSetting => self.reset_service_setting(call),
             Operation::PutResourcePolicy => self.put_resource_policy(call),
             Operation::GetResourcePolicies => self.get_resource_policies(call),
             Operation::DeleteResourcePolicy => self.delete_resource_policy(call),
-            Operation::ListDocumentMetadataHistory => self.list_document_metadata_history(call),
             _ => Err(ApiError::new(
                 501,
                 "NotImplemented",

@@ -304,31 +304,17 @@ impl Core {
 
     pub(crate) fn get_template(&self, r: &Req<'_>) -> Result<Value, ApiError> {
         let processed = r.opt("TemplateStage") == Some("Processed");
-        let (body, done) = match r.opt("ChangeSetName") {
+        let (body, processed_body) = match r.opt("ChangeSetName") {
             Some(cs) => {
                 let c = self.change_set(r, cs)?;
-                (
-                    if processed {
-                        c.processed.clone()
-                    } else {
-                        c.body.clone()
-                    },
-                    true,
-                )
+                (&c.body, &c.processed)
             }
             None => {
                 let s = self.named(r)?;
-                (
-                    if processed {
-                        s.processed.clone()
-                    } else {
-                        s.body.clone()
-                    },
-                    true,
-                )
+                (&s.body, &s.processed)
             }
         };
-        let _ = done;
+        let body = if processed { processed_body } else { body }.clone();
         Ok(json!({"TemplateBody": body, "StagesAvailable": ["Original", "Processed"]}))
     }
 

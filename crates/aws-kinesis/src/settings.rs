@@ -129,8 +129,7 @@ impl Core {
     }
 
     pub(crate) fn get_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        // Recorded on AWS (2026-11-15): a stream without a policy answers an empty one, not a refusal (the Go edition's G7 was
-        // wrong).
+        // Recorded on AWS (2026-11-15): a stream without a policy answers an empty one, not a refusal.
         let policy = self.policy_stream(r)?.policy.clone();
         Ok(json!({"Policy": policy.unwrap_or_else(|| "{}".to_owned())}))
     }

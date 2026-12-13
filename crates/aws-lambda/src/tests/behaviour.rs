@@ -211,10 +211,12 @@ async fn a_container_image_function_is_kept_and_with_no_engine_its_invoke_says_w
     // A socket that is not there: the test never looks for this machine's own engines.
     let w = World::with_config(crate::Config {
         quiet: true,
-        containers: aws_containers::Settings {
-            socket: "/nonexistent/doze-test/docker.sock".into(),
-            ..aws_containers::Settings::default()
-        },
+        containers: std::sync::Arc::new(aws_containers::Containers::new(
+            aws_containers::Settings {
+                socket: "/nonexistent/doze-test/docker.sock".into(),
+                ..aws_containers::Settings::default()
+            },
+        )),
         ..crate::Config::default()
     });
     let made = w

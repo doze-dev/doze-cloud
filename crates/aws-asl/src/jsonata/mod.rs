@@ -32,14 +32,19 @@ pub const fn available() -> bool {
 }
 
 /// Why `expr` cannot be run, if it cannot.
-fn compile_error(expr: &str) -> Option<String> {
+fn compile_error(
+    #[cfg_attr(
+        not(feature = "jsonata"),
+        expect(unused_variables, reason = "read only by the JSONata engine")
+    )]
+    expr: &str,
+) -> Option<String> {
     #[cfg(feature = "jsonata")]
     {
         engine::compile_error(expr)
     }
     #[cfg(not(feature = "jsonata"))]
     {
-        let _ = expr;
         Some(
             "JSONata is not built into this doze-cloud (it was built without the jsonata feature)"
                 .to_owned(),

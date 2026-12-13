@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use super::{Rc, text};
+use super::Rc;
 use crate::tmpl::eval::Pseudo;
 
 /// The physical id a skipped resource gets.
@@ -53,7 +53,6 @@ pub(crate) fn physical(rc: &Rc, p: &Value) -> String {
     {
         return v.as_str().unwrap_or_default().to_owned();
     }
-    let _ = text;
     super::generated_name(rc, 128, false)
 }
 

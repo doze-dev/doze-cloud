@@ -12,8 +12,8 @@ use doze_store::{Store, StoreError, record};
 use redb::{ReadableDatabase, ReadableTable, TableDefinition};
 use serde::{Deserialize, Serialize};
 
-use crate::extras::{Backup, Destination, Extra, Policy, Restored, Task};
 use crate::meta::{Billing, Index, Key, Pitr, Projection, Status, Stream, Table, Ttl};
+use crate::side_records::{Backup, Destination, Policy, Restored, SideRecord, Task};
 
 /// The version of a table record before multi-attribute keys and vector indexes.
 const V1: u8 = 1;
@@ -67,7 +67,7 @@ pub(crate) struct BackupV1 {
     bytes: u64,
 }
 
-/// [`Extra`] as version 1 wrote it: the same variants in the same order, the backup's table in the older shape.
+/// [`SideRecord`] as version 1 wrote it: the same variants in the same order, the backup's table in the older shape.
 #[derive(Debug, Deserialize, Serialize)]
 pub(crate) enum ExtraV1 {
     Backup(Box<BackupV1>),
@@ -121,7 +121,7 @@ impl From<TableV1> for Table {
     }
 }
 
-impl From<ExtraV1> for Extra {
+impl From<ExtraV1> for SideRecord {
     fn from(e: ExtraV1) -> Self {
         match e {
             ExtraV1::Backup(b) => {
@@ -156,10 +156,10 @@ pub(crate) fn table(bytes: &[u8]) -> Result<Table, StoreError> {
 }
 
 /// An `extras` record of either version, in the current shape.
-pub(crate) fn extra(bytes: &[u8]) -> Result<Extra, StoreError> {
+pub(crate) fn extra(bytes: &[u8]) -> Result<SideRecord, StoreError> {
     match record::split("dynamodb record", bytes)? {
         (V1, body) => Ok(record::body::<ExtraV1>("dynamodb record", body)?.into()),
-        _ => record::decode("dynamodb record", crate::extras::VERSION, bytes),
+        _ => record::decode("dynamodb record", crate::side_records::VERSION, bytes),
     }
 }
 
@@ -184,7 +184,7 @@ pub(crate) fn upgrade(store: &Store) -> Result<(), StoreError> {
     }
     for (key, bytes) in extras {
         let e = extra(&bytes)?;
-        let fresh = record::encode("dynamodb record", crate::extras::VERSION, &e)?;
+        let fresh = record::encode("dynamodb record", crate::side_records::VERSION, &e)?;
         out.push((crate::disk::EXTRAS, key, fresh));
     }
     let txn = store.begin()?;

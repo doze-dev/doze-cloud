@@ -3,7 +3,6 @@
 use std::io::Read;
 use std::sync::Arc;
 
-use aws_wire::ApiError;
 use aws_wire::rest::Upload;
 use aws_wire::service::{WebRequest, WebStream};
 use doze_oci::MAX_MANIFEST_BYTES;
@@ -39,7 +38,7 @@ async fn answer(ecr: &Ecr, request: &WebRequest, upload: Box<dyn Upload>) -> Web
     };
     let account = match ecr
         .tokens
-        .check(header("authorization"), ecr.ctx.clock.now_ms())
+        .check(header("authorization"), ecr.work.ctx.clock.now_ms())
     {
         Ok(account) => account,
         Err(denied) => return refused(&denied, request, &target),
@@ -166,7 +165,7 @@ async fn repo(
         }
         (upload, None)
     };
-    let reg = match ecr.store.open(&region, &account).await {
+    let reg = match ecr.work.store.open(&region, &account).await {
         Ok(reg) => reg,
         Err(e) => return refusal(500, "UNKNOWN", &e),
     };
@@ -314,7 +313,12 @@ async fn after(
 
 /// The manifest's text, read back from the store it was just written to.
 async fn manifest_text(ecr: &Ecr, target: &Target, digest: &str) -> Option<String> {
-    let reg = ecr.store.open(&target.region, &target.account).await.ok()?;
+    let reg = ecr
+        .work
+        .store
+        .open(&target.region, &target.account)
+        .await
+        .ok()?;
     let digest: doze_oci::Digest = digest.parse().ok()?;
     tokio::task::spawn_blocking(move || {
         let bytes = reg.blobs().read(&digest, MAX_MANIFEST_BYTES).ok()?;
@@ -334,6 +338,3 @@ fn own_media_type(manifest: &str) -> Option<String> {
         .as_str()
         .map(str::to_owned)
 }
-
-#[allow(dead_code)]
-fn _unused(_: ApiError) {}

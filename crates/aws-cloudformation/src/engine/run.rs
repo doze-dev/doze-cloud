@@ -143,18 +143,6 @@ impl Op {
             && !status.contains("ROLLBACK")
             && !status.starts_with("DELETE"))
         .then(|| super::outputs::imports(&self.w));
-        let change_set = self.job.change_set.clone().map(|id| {
-            let ok = !status.contains("ROLLBACK") && !status.ends_with("FAILED");
-            (
-                id,
-                if ok {
-                    "EXECUTE_COMPLETE"
-                } else {
-                    "EXECUTE_FAILED"
-                }
-                .to_owned(),
-            )
-        });
         self.runner
             .report(Progress {
                 stack_id: self.job.stack_id.clone(),
@@ -169,7 +157,6 @@ impl Op {
                     outputs: outputs.clone(),
                     restore,
                     imports,
-                    change_set,
                 }),
                 ..Progress::default()
             })

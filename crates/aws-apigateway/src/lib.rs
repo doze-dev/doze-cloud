@@ -70,6 +70,8 @@ pub(crate) struct Inner {
     pub(crate) plane: plane::State,
     patterns_v1: Patterns,
     patterns_v2: Patterns,
+    /// What follows the actors' answers (`aws-actor`).
+    owner: aws_actor::Owner,
 }
 
 /// The REST API service (v1). It also owns the execute-api addresses, for APIs of both kinds.
@@ -93,6 +95,7 @@ pub fn services(ctx: Arc<Ctx>) -> (ApiGateway, ApiGatewayV2) {
         .and_then(|e| Arc::clone(e).downcast::<Peers>().ok());
     let inner = Arc::new(Inner {
         actors: Keyed::new("apigateway", Arc::clone(&ctx), HOME_REGION),
+        owner: aws_actor::Owner::new(ctx.tasks.clone(), "apigateway"),
         dir: ctx.dir.clone(),
         clock: Arc::clone(&ctx.clock),
         peers,
@@ -163,13 +166,14 @@ impl Inner {
                 "API Gateway answered a call with something else",
             ));
         };
-        if let Some(saved) = durable {
-            saved
-                .await
-                .map_err(|e| ApiError::internal(format!("could not save: {e}")))?;
-        }
-        let mut out = reply?;
+        // The plane forgets what it cached of authorizers at once (harmless before the save, and never lost to a caller that goes
+        // away); the reply waits for the save.
         self.plane.after_change(api, op);
+        self.owner
+            .saved(&region, durable)
+            .await
+            .map_err(|e| ApiError::internal(e.to_string()))?;
+        let mut out = reply?;
         if let Some(test) = out.pending.take() {
             out.json = plane::test::run(self, *test).await;
         }

@@ -142,7 +142,7 @@ fn skipped(cause: &str) -> Class {
 
 /// The class of `ty` before configuration.
 fn default_class(ty: &str) -> Class {
-    if ty.starts_with("Custom::") || crate::res::more::mapped(ty) {
+    if ty.starts_with("Custom::") || crate::res::supported_types::mapped(ty) {
         return Class::Map;
     }
     let mut parts = ty.split("::");
@@ -162,7 +162,7 @@ fn default_class(ty: &str) -> Class {
             "{ty} must be expanded by the AWS::Serverless-2016-10-31 transform; the template does not declare it"
         ));
     }
-    if let Some(near) = crate::res::more::near_miss(ty) {
+    if let Some(near) = crate::res::supported_types::near_miss(ty) {
         return Class::Unknown(Some(near));
     }
     if SERVED.contains(&family) {

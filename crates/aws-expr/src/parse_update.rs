@@ -126,7 +126,7 @@ fn overlaps(u: &Update, kind: Kind) -> Result<(), Invalid> {
 }
 
 /// Two paths that are the same, or one inside the other, may not both appear. Recorded 2026-11-15: AWS says "overlap" for one
-/// inside the other (`SET m.k = :v, m = :w`), and so for the same path; the Go edition's "conflict" for the nested case was wrong.
+/// inside the other (`SET m.k = :v, m = :w`), and so for the same path.
 fn first_overlap(paths: &[&Path], kind: Kind) -> Result<(), Invalid> {
     for (i, a) in paths.iter().enumerate() {
         for b in paths.iter().skip(i + 1) {

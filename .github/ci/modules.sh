@@ -22,5 +22,5 @@ if ! command -v aws >/dev/null; then
 fi
 aws --version
 
-step cargo test -p doze-aws --test module_boot --test module_godata --no-fail-fast -- --nocapture
+step cargo test -p doze-aws --test module_boot --no-fail-fast -- --nocapture
 echo "::endgroup::"

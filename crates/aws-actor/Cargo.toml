@@ -1,0 +1,21 @@
+[package]
+name = "aws-actor"
+version = "0.0.0"
+description = "One rule for what follows a service actor's answer: its save is waited for and its effects run on a task the service owns, and a save that failed reopens the actor from disk"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+doze-runtime = { workspace = true }
+doze-store = { workspace = true }
+tokio = { version = "1", default-features = false, features = ["sync"] }
+tracing = "0.1"
+
+[dev-dependencies]
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "sync", "time"] }

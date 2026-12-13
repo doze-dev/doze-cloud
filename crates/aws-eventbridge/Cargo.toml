@@ -16,6 +16,8 @@ aws-model-eventbridge = { path = "../aws-model-eventbridge" }
 aws-schema = { path = "../aws-schema" }
 aws-wire = { path = "../aws-wire" }
 aws-core = { path = "../aws-core" }
+# What follows an actor's answer: its save waited for, its effects run on the service's task, a failed save reopening it.
+aws-actor = { path = "../aws-actor" }
 aws-cron = { path = "../aws-cron" }
 aws-webhook = { path = "../aws-webhook" }
 tokio-util = { version = "0.7", default-features = false }

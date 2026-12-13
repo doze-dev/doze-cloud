@@ -23,18 +23,22 @@ use serde_json::{Value, json};
 use crate::{Config, Lambda};
 
 mod behaviour;
+mod checkpoint;
 mod concurrency;
 #[cfg(unix)]
 mod containers;
 mod data;
+mod dropped;
 mod durable;
 mod durable_js;
 mod forced;
 mod functions;
+mod gateway;
 mod invoking;
 mod livelog;
 mod pool;
 mod reshard;
+mod retries;
 mod sources;
 mod url_auth;
 
@@ -117,6 +121,14 @@ impl World {
         peers.register(Arc::new(aws_logs::Logs::new(ctx_in("logs"))));
         peers.register(iam);
         peers.register(Arc::new(sts));
+        let config = Config {
+            account: if config.account.is_empty() {
+                ACCOUNT.to_owned()
+            } else {
+                config.account
+            },
+            ..config
+        };
         let lambda = Lambda::with_config(ctx, config);
         lambda.connect(crate::Sources {
             sqs,
@@ -253,6 +265,8 @@ impl World {
         .with(Arc::new(self.lambda.clone()));
         let running = gateway.bind().await.expect("the gateway binds");
         self.endpoint = format!("http://{}", running.local_addr());
+        // Told where it listens, as the binary tells it.
+        self.lambda.set_endpoint(&self.endpoint, "");
         self.gateway = Some(running);
     }
 
@@ -264,14 +278,5 @@ impl World {
     }
 }
 
-/// Whether a program is on `PATH`; a test that needs one it lacks says so and passes.
-pub(crate) fn have(program: &str) -> bool {
-    let found = std::process::Command::new(program)
-        .arg("--version")
-        .output()
-        .is_ok();
-    if !found {
-        eprintln!("skipped: {program} is not installed");
-    }
-    found
-}
+/// Whether a program is on `PATH`; a test that needs one it lacks says so and passes (fails under `DOZE_REQUIRE_TOOLS=1`).
+pub(crate) use aws_testkit::have;

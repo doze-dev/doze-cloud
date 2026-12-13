@@ -8,7 +8,7 @@ use crate::model::Res;
 
 const SVC: &str = "ssm";
 
-fn body(rc: &Rc, name: &str, p: &Value) -> Value {
+fn body(name: &str, p: &Value) -> Value {
     let mut b = json!({"Name": name, "Value": text(p, "Value").unwrap_or_default(),
         "Type": text(p, "Type").unwrap_or_else(|| "String".into())});
     for k in ["Description", "AllowedPattern", "Tier", "DataType"] {
@@ -19,7 +19,6 @@ fn body(rc: &Rc, name: &str, p: &Value) -> Value {
     if let Some(v) = super::document(p, "Policies") {
         b.put("Policies", v.into());
     }
-    let _ = rc;
     b
 }
 
@@ -46,7 +45,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     {
         return Err(rc.taken(&name));
     }
-    let mut b = body(rc, &name, p);
+    let mut b = body(&name, p);
     let tags: Vec<Value> = tag_list(rc, p)
         .into_iter()
         .map(|(k, v)| json!({"Key": k, "Value": v}))
@@ -71,7 +70,7 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
         return super::ssm_doc::update(rc, old, p).await;
     }
     let name = old.physical.clone().unwrap_or_default();
-    let mut b = body(rc, &name, p);
+    let mut b = body(&name, p);
     b.put("Overwrite", true.into());
     rc.call(SVC, "PutParameter", b)
         .await

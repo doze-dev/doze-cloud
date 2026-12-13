@@ -9,8 +9,12 @@ use crate::core::{Core, Cx};
 use crate::work::Done;
 
 impl Core {
-    /// Backups and restores, exports and imports, resource policies and Kinesis streaming destinations.
-    pub(crate) fn dispatch_more(&mut self, op: Operation, cx: &Cx<'_>) -> Result<Json, ApiError> {
+    /// Backups and restores, exports and imports.
+    pub(crate) fn dispatch_backups_and_transfers(
+        &mut self,
+        op: Operation,
+        cx: &Cx<'_>,
+    ) -> Result<Json, ApiError> {
         match op {
             Operation::CreateBackup => self.create_backup(cx),
             Operation::DeleteBackup => self.delete_backup(cx),
@@ -24,6 +28,17 @@ impl Core {
             Operation::ImportTable => self.import_table(cx),
             Operation::DescribeImport => self.describe_import(cx),
             Operation::ListImports => self.list_imports(cx),
+            _ => self.dispatch_policies_and_streaming(op, cx),
+        }
+    }
+
+    /// Resource policies and Kinesis streaming destinations.
+    pub(crate) fn dispatch_policies_and_streaming(
+        &mut self,
+        op: Operation,
+        cx: &Cx<'_>,
+    ) -> Result<Json, ApiError> {
+        match op {
             Operation::PutResourcePolicy => self.put_resource_policy(cx),
             Operation::GetResourcePolicy => self.get_resource_policy(cx),
             Operation::DeleteResourcePolicy => self.delete_resource_policy(cx),

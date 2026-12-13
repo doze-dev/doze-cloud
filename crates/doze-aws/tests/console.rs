@@ -86,7 +86,10 @@ fn api(console: &str, path: &str) -> serde_json::Value {
 
 fn stop(mut child: Child) {
     // SIGTERM, as a supervisor stops it: the console and the gateway wind down and the process ends by itself.
-    let _ = Command::new("kill").arg(child.id().to_string()).status();
+    Command::new("kill")
+        .arg(child.id().to_string())
+        .status()
+        .ok();
     let deadline = Instant::now() + Duration::from_secs(10);
     while child.try_wait().unwrap().is_none() {
         assert!(Instant::now() < deadline, "doze-cloud did not stop");

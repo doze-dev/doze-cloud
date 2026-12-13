@@ -171,7 +171,7 @@ fn update(
     let id = cfn.create_change_set(name, &set, body, &params)?;
     let changes = wait_change_set(cfn, &id)?;
     if changes.status == "FAILED" {
-        let _ = cfn.delete_change_set(&id);
+        cfn.delete_change_set(&id).ok();
         if changes.reason.contains("didn't contain changes") {
             println!(
                 "\n  {} {} is up to date with {file}: nothing to change.\n",

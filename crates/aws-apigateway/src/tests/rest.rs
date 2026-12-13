@@ -15,7 +15,7 @@ async fn a_rest_api_is_built_patched_and_deployed() {
     w.mock(&api, &rid, "{\"statusCode\": 200}", "{\"pong\": true}")
         .await;
     let at = json!({"restApiId": api, "resourceId": rid, "httpMethod": "GET"});
-    // UpdateMethod, UpdateIntegration, UpdateMethodResponse and UpdateIntegrationResponse take patches (Go answered 405).
+    // UpdateMethod, UpdateIntegration, UpdateMethodResponse and UpdateIntegrationResponse take patches.
     let m = w
         .rest("UpdateMethod", json!({"restApiId": api, "resourceId": rid, "httpMethod": "GET",
             "patchOperations": [{"op": "replace", "path": "/apiKeyRequired", "value": "true"},

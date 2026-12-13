@@ -1,6 +1,6 @@
 //! Pattern constraints: compiled on first use, one slot per constraint, nothing at load.
 //! A pattern `regex-lite` cannot compile needs a hand predicate; the registry below is where they live. A pattern with neither
-//! is recorded as unenforced and never rejects (the same behaviour as the Go build, which lists them), and counted.
+//! is recorded as unenforced and never rejects, and is counted.
 //!
 //! There is one set of slots per model, however many hold a [`Patterns`] for it (the gateway, the peer bus and the service each
 //! do): a pattern is compiled once. The slots themselves are allocated when the model's first pattern is matched, so a model no

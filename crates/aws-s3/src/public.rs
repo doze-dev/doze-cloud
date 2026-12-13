@@ -8,7 +8,7 @@
 //! `aws:PrincipalOrgPaths`) count as naming a principal. A fixed value holds no wildcard (`*`, `?`) and no policy variable (`${…}`). A
 //! condition on anything else (a date, `aws:SecureTransport`, `s3:prefix`) restricts *when*, not *who*, and leaves the grant public.
 //!
-//! What AWS does not document, and is taken from the Go edition's engine (memory): a negated operator (`StringNotEquals`) and an
+//! What AWS does not document, and is from memory: a negated operator (`StringNotEquals`) and an
 //! `…IfExists` operator do not narrow (they let through callers without the key); an explicit `Deny` cancels a public grant only when it
 //! is unconditional, names everyone with `Principal`, and covers the grant's actions and resources; a `Deny` with `NotAction`,
 //! `NotResource` or `NotPrincipal` is not weighed. Where the rule is uncertain the answer is "public", the safe side for a setting whose

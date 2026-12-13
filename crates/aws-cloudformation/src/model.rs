@@ -192,8 +192,6 @@ pub(crate) struct Finish {
     /// The template, processed template and parameters the stack goes back to (an update rolled back).
     pub(crate) restore: Option<(String, String, Vec<Bound>, Option<String>)>,
     pub(crate) imports: Option<Vec<String>>,
-    /// The change set that was executed, and how it ended.
-    pub(crate) change_set: Option<(String, String)>,
 }
 
 /// The pseudo-random id AWS puts at the end of a generated name: upper-case letters and digits.

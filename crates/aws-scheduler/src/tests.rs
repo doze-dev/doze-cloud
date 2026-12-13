@@ -119,10 +119,12 @@ impl World {
     }
 
     pub(crate) fn shared(&self) -> Arc<Shared> {
+        let tasks = Tasks::new();
         Arc::new(Shared {
             peers: Some(self.peers.clone()),
             clock: self.clock.clone(),
-            tasks: Tasks::new(),
+            owner: aws_actor::Owner::new(tasks.clone(), "scheduler"),
+            tasks,
             sessions: crate::role::Sessions::default(),
             retrying: std::sync::atomic::AtomicUsize::new(0),
         })

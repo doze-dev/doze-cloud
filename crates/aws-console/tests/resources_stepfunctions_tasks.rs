@@ -37,12 +37,7 @@ while true; do
 done
 "#;
 
-fn have(program: &str) -> bool {
-    std::process::Command::new("sh")
-        .args(["-c", &format!("command -v {program}")])
-        .output()
-        .is_ok_and(|o| o.status.success())
-}
+use aws_testkit::have;
 
 /// What a Task that invokes a function gets back: the function's answer as `Payload`, and, for a function that throws, the error it
 /// named and its error document as the cause (so the execution page can say why it failed).

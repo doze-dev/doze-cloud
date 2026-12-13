@@ -56,6 +56,8 @@ const HOME_REGION: &str = "us-east-1";
 pub struct Sns {
     /// One actor per region: a topic belongs to the region that made it.
     actors: Keyed<Core>,
+    /// What follows the actors' answers (`aws-actor`).
+    owner: aws_actor::Owner,
 }
 
 impl Sns {
@@ -63,6 +65,7 @@ impl Sns {
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
         Self {
+            owner: aws_actor::Owner::new(ctx.tasks.clone(), "sns"),
             actors: Keyed::new("sns", ctx, HOME_REGION),
         }
     }
@@ -81,6 +84,7 @@ impl Sns {
 
     /// Asks the actor, and holds the answer until what it changed is on disk.
     async fn ask(&self, call: Call) -> Reply {
+        let region = call.caller.region.clone();
         let mut answer = match self.call_actor(call).await {
             Ok(answer) => answer,
             Err(e) => Answer {
@@ -88,10 +92,8 @@ impl Sns {
                 durable: None,
             },
         };
-        if let Some(saved) = answer.durable.take()
-            && let Err(e) = saved.await
-        {
-            answer.reply = Err(ApiError::internal(format!("could not save: {e}")));
+        if let Err(e) = self.owner.saved(&region, answer.durable.take()).await {
+            answer.reply = Err(ApiError::internal(e.to_string()));
         }
         answer.reply
     }

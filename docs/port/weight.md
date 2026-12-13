@@ -1080,3 +1080,34 @@ bundle is embedded compressed). Before is the `aws-ecs-svc` entry above.
 | after use, once idle | 12,160 KB | 12,672 KB |
 
 The descriptor is static data; nothing is built at start.
+
+## The Go-data take-over removed (2026-12-13, branch `cloud-cleanup`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws` on main (6461c33e) and on `cloud-cleanup`: the take-over of the Go module's data folder
+goes, and with it its bbolt reader (doze-bolt) and the client's general signed request, which only it used.
+
+| | before | after |
+|---|---|---|
+| file | 13,227,760 B | 13,194,384 B (-33,376 B, -0.3%) |
+| packages | 243 | 242 |
+| idle resident, median of 3 | 8,688 KB | 8,640 KB (samples 8,640, 8,640, 8,656) |
+| after use, once idle | 12,032 KB | 12,576 KB |
+
+The after-use figure moves from run to run by about this much; nothing that runs after use changed.
+
+## State fixes: one engine handle, Lambda holds, one rule for saves (2026-12-13, branch `cloud-cleanup`), release-aws, darwin/arm64
+
+`cargo xtask weight doze-aws`, after (ECS reset and resume, one container engine handle and marker, Lambda's invocation hold and
+per-attempt retries, Lambda told its account and address, and `aws-actor`: one rule for a failed save or a dropped caller).
+Before is the Go-data entry above.
+
+| | before | after |
+|---|---|---|
+| file | 13,211,200 B | 13,361,296 B (+150,096 B, +1.1%) |
+| packages | 243 | 244 (+1: `aws-actor`, internal, no new external crate) |
+| idle resident, median of 3 | 8,608 KB | 8,544 KB (samples 8,544, 8,576, 8,448) |
+| after use, once idle | 12,672 KB | 12,288 KB |
+
+Nothing more is built or started at start: the marker is read once (one small file) only when the services resume, and an engine
+is contacted only when it lists one. The bytes are the settle paths of every service (each answer with effects now waits on a task
+the service owns) and the marker's list.

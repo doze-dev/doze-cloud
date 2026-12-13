@@ -285,12 +285,12 @@ pub(super) async fn container(
             };
             let mut state = json!({"Running": running, "ExitCode": exit.unwrap_or(0)});
             if running
-                && let Some(h) = super::more::health(&c.create).await
+                && let Some(h) = super::health(&c.create).await
                 && let Some(o) = state.as_object_mut()
             {
                 o.insert("Health".into(), json!({"Status": h}));
             }
-            let net = super::more::network_settings(&c.create, c.n);
+            let net = super::network_settings(&c.create, c.n);
             reply(
                 StatusCode::OK,
                 json!({"Id": id, "State": state, "Config": {"Labels": c.create.get("Labels")}, "NetworkSettings": net}),

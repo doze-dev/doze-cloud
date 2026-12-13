@@ -90,8 +90,8 @@ fn default_models() -> Value {
     let empty = "{\n  \"$schema\": \"http://json-schema.org/draft-04/schema#\",\n  \"title\" : \"Empty Schema\",\n  \"type\" : \"object\"\n}";
     let error = "{\n  \"$schema\" : \"http://json-schema.org/draft-04/schema#\",\n  \"title\" : \"Error Schema\",\n  \"type\" : \"object\",\n  \"properties\" : {\n    \"message\" : { \"type\" : \"string\" }\n  }\n}";
     json!({
-        "Empty": super::extras::new_model("Empty", Some("This is a default empty schema model"), Some(empty), "application/json"),
-        "Error": super::extras::new_model("Error", Some("This is a default error schema model"), Some(error), "application/json"),
+        "Empty": super::models::new_model("Empty", Some("This is a default empty schema model"), Some(empty), "application/json"),
+        "Error": super::models::new_model("Error", Some("This is a default error schema model"), Some(error), "application/json"),
     })
 }
 

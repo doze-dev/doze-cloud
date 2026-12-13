@@ -92,7 +92,10 @@ fn api(console: &str, path: &str) -> Value {
 }
 
 fn stop(mut child: Child) {
-    let _ = Command::new("kill").arg(child.id().to_string()).status();
+    Command::new("kill")
+        .arg(child.id().to_string())
+        .status()
+        .ok();
     let deadline = Instant::now() + Duration::from_secs(10);
     while child.try_wait().unwrap().is_none() {
         assert!(Instant::now() < deadline, "doze-cloud did not stop");

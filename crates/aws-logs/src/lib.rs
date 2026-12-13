@@ -104,6 +104,8 @@ pub struct Logs {
     ctx: Arc<Ctx>,
     /// One timer per region, asleep until its next scheduled query is due, and none while it has none enabled.
     due: Arc<Deadlines<Core>>,
+    /// What follows the actors' answers (`aws-actor`).
+    owner: aws_actor::Owner,
 }
 
 impl Logs {
@@ -127,15 +129,16 @@ impl Logs {
                 queries: Arc::new(queries::Registry::default()),
             })),
         });
+        let owner = aws_actor::Owner::new(ctx.tasks.clone(), "logs");
+        let ticked = owner.clone();
         let due = Deadlines::new(
             Arc::clone(&ctx),
             || Ask::Tick,
-            Box::new(|mut answer: Answer| {
+            Box::new(move |mut answer: Answer| {
+                let owner = ticked.clone();
                 Box::pin(async move {
-                    if let Some(saved) = answer.durable.take() {
-                        // WHY: a failed save is the writer's to report; the next tick finds the same state.
-                        drop(saved.await);
-                    }
+                    // A save that failed reopens the actor from disk; the next tick finds what is there.
+                    owner.after_tick(answer.durable.take()).await;
                     answer.next_due
                 })
             }),
@@ -144,6 +147,7 @@ impl Logs {
             actors: Keyed::new("logs", Arc::clone(&ctx), HOME_REGION),
             ctx,
             due,
+            owner,
         }
     }
 
@@ -168,9 +172,7 @@ impl Logs {
                 continue;
             };
             if let Ok(mut answer) = actor.call(Ask::Tick).await {
-                if let Some(saved) = answer.durable.take() {
-                    drop(saved.await);
-                }
+                drop(self.owner.after(&region, answer.durable.take()).await);
                 self.due.arm(&region, &actor, answer.next_due);
             }
         }
@@ -188,11 +190,10 @@ impl Logs {
             Err(e) => return Err(ApiError::internal(e.to_string())),
         };
         self.due.arm(&region, &actor, answer.next_due);
-        if let Some(saved) = answer.durable.take()
-            && let Err(e) = saved.await
-        {
-            return Err(ApiError::internal(format!("could not save: {e}")));
-        }
+        self.owner
+            .saved(&region, answer.durable.take())
+            .await
+            .map_err(|e| ApiError::internal(e.to_string()))?;
         answer.reply
     }
 

@@ -20,7 +20,6 @@ mod core;
 mod describe;
 mod disk;
 mod export;
-mod extras;
 mod forced;
 mod global;
 mod import;
@@ -44,6 +43,7 @@ mod restore;
 mod route;
 mod schema;
 mod settings;
+mod side_records;
 mod sizes;
 mod stage;
 mod storage;
@@ -91,6 +91,8 @@ pub struct Dynamodb {
     clock: Arc<dyn doze_runtime::Clock>,
     /// The bus the work outside the actor goes over (S3 for exports and imports, Kinesis for streaming destinations).
     peers: Option<Arc<aws_peers::Peers>>,
+    /// What follows the actors' answers (`aws-actor`).
+    owner: aws_actor::Owner,
 }
 
 impl Dynamodb {
@@ -101,15 +103,20 @@ impl Dynamodb {
         let wake = Arc::clone(&signals);
         let peers = core::peers_of(&ctx);
         let sender = peers.clone();
+        let owner = aws_actor::Owner::new(ctx.tasks.clone(), "dynamodb");
+        let ticked = owner.clone();
         let expiry = Deadlines::new(
             Arc::clone(&ctx),
             || Request::Tick,
             Box::new(move |answer: Answer| {
                 let sender = sender.clone();
                 let wake = Arc::clone(&wake);
+                let owner = ticked.clone();
                 Box::pin(async move {
-                    // WHY: nobody waits on a tick; a failed commit fails the next call.
-                    drop(core::durable(answer.durable).await);
+                    // A tick whose save failed has no effect: the actor reopens from disk and the next tick deletes again.
+                    if !owner.after_tick(answer.durable).await {
+                        return answer.next_due;
+                    }
                     // A deletion by time to live is a REMOVE record: a consumer waiting on the stream looks again.
                     for stream in &answer.grown {
                         wake.tell(stream);
@@ -127,6 +134,7 @@ impl Dynamodb {
             signals,
             expiry,
             peers,
+            owner,
         }
     }
 
@@ -168,9 +176,10 @@ impl Dynamodb {
                 continue;
             };
             if let Ok(mut answer) = actor.call(Request::Tick).await {
-                // WHY: nobody waits on a tick; a failed commit fails the next call.
-                drop(core::durable(std::mem::take(&mut answer.durable)).await);
-                self.tell_grown(&answer.grown);
+                let durable = std::mem::take(&mut answer.durable);
+                if self.owner.after(&region, durable).await.is_ok() {
+                    self.tell_grown(&answer.grown);
+                }
                 self.expiry.arm(&region, &actor, answer.next_due);
             }
         }
@@ -281,27 +290,73 @@ impl Dynamodb {
             grown,
             ..
         } = answer;
-        // The caller hears once the call's writes are on disk; consumers of a stream it appended to are woken then too.
-        let saved = core::durable(durable).await;
-        self.tell_grown(&grown);
-        let reply = saved.and(reply);
         self.expiry.arm_ordered(&region, &actor, next_due, number);
-        self.after(&actor, work).await;
+        // The caller hears once the call's writes are on disk. Consumers of a stream it appended to are woken then, and the work it
+        // left is done, on a task of the service's (a caller that goes away does not stop them); neither after a save that failed.
+        let settled = if grown.is_empty() && work.is_empty() {
+            self.owner.saved(&region, durable).await
+        } else {
+            let (signals, peers, owner) = (
+                Arc::clone(&self.signals),
+                self.peers.clone(),
+                self.owner.clone(),
+            );
+            let at = region.clone();
+            self.owner
+                .settle(&region, durable, async move {
+                    for stream in &grown {
+                        signals.tell(stream);
+                    }
+                    carry_out(&signals, peers.as_ref(), &owner, &at, &actor, work).await;
+                })
+                .await
+        };
+        settled.map_err(|e| ApiError::internal(e.to_string()))?;
         reply
     }
 
-    /// Does what a call left to be done outside the actor, and hands the actor what it found, until nothing is left (an import's
-    /// items, once written, may have records for a Kinesis stream).
-    async fn after(&self, actor: &doze_runtime::Lazy<Core>, mut work: Vec<work::Work>) {
-        while !work.is_empty() {
-            let done = work::run(self.peers.as_ref(), std::mem::take(&mut work)).await;
-            for d in done {
-                if let Ok(answer) = actor.call(Request::Done(Box::new(d))).await {
-                    // WHY: a failed commit fails the database's later writes too, and the next call says so.
-                    drop(core::durable(answer.durable).await);
-                    self.tell_grown(&answer.grown);
-                    work.extend(answer.work);
+    /// Does what a call left to be done outside the actor (`carry_out`).
+    pub(crate) async fn after(
+        &self,
+        region: &str,
+        actor: &doze_runtime::Lazy<Core>,
+        work: Vec<work::Work>,
+    ) {
+        carry_out(
+            &self.signals,
+            self.peers.as_ref(),
+            &self.owner,
+            region,
+            actor,
+            work,
+        )
+        .await;
+    }
+}
+
+/// Does what a call left to be done outside the actor, and hands the actor what it found, until nothing is left (an import's items,
+/// once written, may have records for a Kinesis stream). What follows an answer whose save failed is dropped with it.
+async fn carry_out(
+    signals: &doze_runtime::Signals,
+    peers: Option<&Arc<aws_peers::Peers>>,
+    owner: &aws_actor::Owner,
+    region: &str,
+    actor: &doze_runtime::Lazy<Core>,
+    mut work: Vec<work::Work>,
+) {
+    while !work.is_empty() {
+        let done = work::run(peers, std::mem::take(&mut work)).await;
+        for d in done {
+            if let Ok(mut answer) = actor.call(Request::Done(Box::new(d))).await
+                && owner
+                    .after(region, std::mem::take(&mut answer.durable))
+                    .await
+                    .is_ok()
+            {
+                for stream in &answer.grown {
+                    signals.tell(stream);
                 }
+                work.extend(answer.work);
             }
         }
     }

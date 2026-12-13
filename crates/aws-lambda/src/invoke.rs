@@ -94,12 +94,7 @@ impl Inner {
     }
 
     /// The launch specification for a resolved function.
-    fn spec(
-        &self,
-        rs: &Resolved,
-        caller: &Caller,
-        creds: crate::rt::spec::Creds,
-    ) -> Result<Spec, ApiError> {
+    fn spec(&self, rs: &Resolved, creds: crate::rt::spec::Creds) -> Result<Spec, ApiError> {
         let text = |k: &str| {
             rs.config
                 .get(k)
@@ -144,7 +139,7 @@ impl Inner {
                 .and_then(Value::as_str)
                 .map_or_else(|| format!("/aws/lambda/{}", rs.name), str::to_owned),
             log_stream: String::new(),
-            endpoint: self.endpoint_for(caller),
+            endpoint: self.endpoint(),
             shims: PathBuf::new(),
             creds,
             interpreters: Default::default(),
@@ -227,7 +222,7 @@ impl Inner {
                 self.clock.now_ms(),
             )
             .await;
-        let spec = self.spec(rs, caller, creds)?;
+        let spec = self.spec(rs, creds)?;
         let (group, version, memory, json_logs) = (
             spec.log_group.clone(),
             rs.version.clone(),
@@ -366,7 +361,7 @@ impl Inner {
         let id = running.id.clone();
         if let Err(failure) = running.started().await {
             out.error = true;
-            out.payload = init_document(&failure, &id, timeout);
+            out.payload = init_document(&failure, &id);
             return (false, Some("error"));
         }
         loop {

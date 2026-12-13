@@ -1,8 +1,6 @@
 //! What an invocation is made of and answers with: the payload of a request, the documents of a function error, and the reply of a
 //! synchronous invoke.
 
-use std::time::Duration;
-
 use aws_core::base64;
 use aws_wire::ApiError;
 use aws_wire::rest::RestReply;
@@ -132,14 +130,19 @@ pub(crate) fn launch_failure(why: &str) -> RunOut {
     }
 }
 
-pub(crate) fn init_document(failure: &InitFailure, id: &str, timeout: Duration) -> Bytes {
+pub(crate) fn init_document(failure: &InitFailure, id: &str) -> Bytes {
     match failure {
-        InitFailure::Timeout => Bytes::from(json!({"errorMessage": format!("RequestId: {id} Error: Task timed out during init after 10.00 seconds"), "errorType": "Runtime.InitTimeout"}).to_string()),
-        InitFailure::Exited(Some(reported)) => reported.clone(),
-        InitFailure::Exited(None) => {
-            let _ = timeout;
-            exit_document(id, None)
+        InitFailure::Timeout => {
+            let secs = crate::rt::INIT_BUDGET.as_secs_f64();
+            let message = format!(
+                "RequestId: {id} Error: Task timed out during init after {secs:.2} seconds"
+            );
+            Bytes::from(
+                json!({"errorMessage": message, "errorType": "Runtime.InitTimeout"}).to_string(),
+            )
         }
+        InitFailure::Exited(Some(reported)) => reported.clone(),
+        InitFailure::Exited(None) => exit_document(id, None),
     }
 }
 

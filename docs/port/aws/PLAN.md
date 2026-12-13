@@ -93,7 +93,7 @@ of `opt-level = "z"` on CPU-heavy paths.
 
 ## Quality rules
 
-Inherits all nine rules in `../PLAN.md` (file sizes 300/450, small functions, no panics, no `unsafe`,
+Inherits all nine rules in `../PLAN.md` (files under 1000 lines, split by concept and never for size (raised from 300/450 on 2026-12-13), small functions, no panics, no `unsafe`,
 layering by crate, typed domain, ownership over locks, `foo.rs` + `foo/`, evidence-based phases).
 Additions for this port:
 

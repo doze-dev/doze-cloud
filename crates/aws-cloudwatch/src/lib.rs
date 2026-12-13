@@ -217,12 +217,16 @@ impl Cloudwatch {
             if let Ok((mut answer, number)) =
                 actor.call_numbered(Request::Tick(caller.clone())).await
             {
-                if let Some(saved) = answer.durable.take() {
-                    // WHY: a failed save is the writer's to report; the next call finds the same state and says so.
-                    drop(saved.await);
+                if self
+                    .timers
+                    .owner
+                    .after(&region, answer.durable.take())
+                    .await
+                    .is_ok()
+                {
+                    self.timers
+                        .launch(&region, &actor, std::mem::take(&mut answer.log_runs));
                 }
-                self.timers
-                    .launch(&region, &actor, std::mem::take(&mut answer.log_runs));
                 self.timers
                     .arm(&region, &caller, &actor, (answer.next_due, number));
             }
@@ -243,13 +247,21 @@ impl Cloudwatch {
             Ok(answer) => answer,
             Err(e) => return Err(ApiError::internal(e.to_string())),
         };
-        if let Some(saved) = answer.durable.take()
-            && let Err(e) = saved.await
-        {
-            return Err(ApiError::internal(format!("could not save: {e}")));
+        let due = (answer.next_due, number);
+        match answer.durable.take() {
+            None => self.timers.arm(&region, &caller, &actor, due),
+            // The timer is told once the change is on disk, whether or not the caller still waits; not if the save failed.
+            saved => {
+                let (timers, at) = (Arc::clone(&self.timers), region.clone());
+                self.timers
+                    .owner
+                    .settle(&region, saved, async move {
+                        timers.arm(&at, &caller, &actor, due);
+                    })
+                    .await
+                    .map_err(|e| ApiError::internal(e.to_string()))?;
+            }
         }
-        self.timers
-            .arm(&region, &caller, &actor, (answer.next_due, number));
         answer.reply
     }
 

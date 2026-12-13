@@ -39,8 +39,14 @@ pub(crate) enum Ask {
     Enabled,
     /// A function URL by its id: which function, and how to call it.
     Url(String),
-    /// Records the position a poller has reached.
-    Checkpoint { key: String, value: Option<String> },
+    /// Records the position a poller has reached, unless `run` (the poller's stop switch) was cancelled: a poller that was
+    /// replaced (its mapping changed, or went) or stopped never moves the position, which the one after it reads and moves on
+    /// from. Judged here, in the actor, so a save is either before the next poller reads the position or refused.
+    Checkpoint {
+        key: String,
+        value: Option<String>,
+        run: tokio_util::sync::CancellationToken,
+    },
     /// The position recorded.
     Position(String),
     /// Notes what a mapping's last invocation did.
@@ -120,6 +126,8 @@ pub(crate) fn built(op: Operation) -> bool {
 /// One region of Lambda. Owned by one task, so no operation needs a lock.
 #[derive(Debug)]
 pub(crate) struct Core {
+    /// Its own rest, for a save it waits for itself (`aws-actor`); none when opened outside the service (tests).
+    pub(crate) reopen: Option<aws_actor::Reopen>,
     pub(crate) functions: Records<Function>,
     pub(crate) layers: Records<Layer>,
     pub(crate) mappings: Records<Mapping>,
@@ -143,7 +151,9 @@ impl doze_runtime::Service for Core {
     async fn open(ctx: &Ctx, _name: &'static str) -> Result<Self, StoreError> {
         // WHY: on the blocking thread the open runs on; the emptying is a job of its own, so the open does not wait for it.
         crate::code::empty_left_trash(&ctx.dir);
-        Self::open_in(&ctx.dir, Arc::clone(&ctx.clock), peers_of(ctx))
+        let mut core = Self::open_in(&ctx.dir, Arc::clone(&ctx.clock), peers_of(ctx))?;
+        core.reopen = Some(aws_actor::Reopen::new(ctx, "lambda", crate::HOME_REGION));
+        Ok(core)
     }
 
     async fn handle(&mut self, ask: Ask) -> Answer {
@@ -152,7 +162,10 @@ impl doze_runtime::Service for Core {
             Ask::Resolve(r) => Answer::Resolved(self.resolve(&r).await),
             Ask::Enabled => Answer::Many(self.enabled_mappings()),
             Ask::Url(id) => Answer::Value(self.url_target(&id)),
-            Ask::Checkpoint { key, value } => self.checkpoint(&key, value),
+            Ask::Checkpoint { key, value, run } if !run.is_cancelled() => {
+                self.checkpoint(&key, value)
+            }
+            Ask::Checkpoint { .. } => Answer::Value(None),
             Ask::Position(key) => {
                 Answer::Value(self.checkpoints.get(&key).map(|s| Value::String(s.clone())))
             }
@@ -189,6 +202,7 @@ impl Core {
         )?;
         let read = db.read()?;
         let core = Self {
+            reopen: None,
             functions: Records::load(FUNCTIONS, "function", VERSION, &read)?,
             layers: Records::load(LAYERS, "layer", VERSION, &read)?,
             mappings: Records::load(MAPPINGS, "event source mapping", VERSION, &read)?,

@@ -1,8 +1,8 @@
 //! The engine, found the first time a container feature is used and kept while it answers. Nothing here touches a socket, starts
 //! a task or allocates beyond the settings until then.
 
-use std::collections::BTreeMap;
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tokio::sync::Mutex;
@@ -33,9 +33,13 @@ pub struct Settings {
     pub handed: Option<Handed>,
     /// The gateway's address as clients are told it (`--advertise`; under doze, `http://aws.shop.doze:4566`); empty standalone.
     pub advertised: String,
+    /// The file that notes the engines this server started containers on (`<data>/containers-used`); `None`: nothing is noted, and
+    /// [`Containers::sweep_leftovers`] looks nowhere.
+    pub marker: Option<PathBuf>,
 }
 
-/// The engine, once found.
+/// The engine, once found: one for the server, shared by every service that runs containers (Lambda's image functions, ECS's
+/// tasks), with one run label, one marker and one sweep.
 #[derive(Debug)]
 pub struct Containers {
     settings: Settings,
@@ -45,6 +49,8 @@ pub struct Containers {
     named: tokio::sync::OnceCell<Vec<std::net::IpAddr>>,
     /// Why the last look for an engine found none.
     failed: std::sync::Mutex<Option<String>>,
+    /// What the marker lists, and what this run started since the sweep began (`marker.rs`).
+    marked: std::sync::Mutex<crate::marker::Marked>,
 }
 
 impl Containers {
@@ -60,6 +66,7 @@ impl Containers {
             found: Mutex::new(None),
             named: tokio::sync::OnceCell::new(),
             failed: std::sync::Mutex::new(None),
+            marked: std::sync::Mutex::new(crate::marker::Marked::default()),
         }
     }
 
@@ -169,9 +176,80 @@ impl Containers {
         })
     }
 
-    /// Forgets the engine (it stopped answering), so the next call looks again.
-    pub async fn forget(&self) {
-        self.found.lock().await.take();
+    /// Forgets `engine`, which stopped answering, so the next call looks again; an engine found since (another service found it
+    /// lost first) is kept.
+    pub async fn lost(&self, engine: &Arc<dyn Engine>) {
+        let mut found = self.found.lock().await;
+        if found.as_ref().is_some_and(|f| Arc::ptr_eq(f, engine)) {
+            found.take();
+        }
+    }
+
+    /// Folds a marker an earlier version kept in a service's own directory (`lambda/containers-used`, `ecs/containers-used`: one
+    /// engine each) into this one, and removes it.
+    pub fn adopt_marker(&self, older: &Path) {
+        if let Some(file) = &self.settings.marker {
+            self.marked().adopt(file, older);
+        }
+    }
+
+    /// Notes, before a container is created on `about`'s engine, that this server starts containers there: a start after a crash
+    /// looks for what it left on that engine.
+    pub fn starting(&self, about: &About) {
+        if let Some(file) = &self.settings.marker {
+            self.marked().starting(file, &about.socket);
+        }
+    }
+
+    /// Whether this server noted it started containers (on any engine) and has not swept since: what an earlier run may have left
+    /// running. Reads one file; contacts nothing.
+    #[must_use]
+    pub fn ever_started(&self) -> bool {
+        self.settings
+            .marker
+            .as_ref()
+            .is_some_and(|f| !crate::marker::read(f).is_empty())
+    }
+
+    fn marked(&self) -> std::sync::MutexGuard<'_, crate::marker::Marked> {
+        self.marked
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Removes what earlier runs left on each engine the marker lists, once after a start; how many. An engine that does not
+    /// answer stays listed for the next start; one swept leaves the list unless this run started a container on it. No
+    /// marker: nothing is contacted.
+    pub async fn sweep_leftovers(&self) -> usize {
+        let Some(file) = &self.settings.marker else {
+            return 0;
+        };
+        let engines = self.marked().sweep_begins(file);
+        let mut swept = BTreeSet::new();
+        let mut removed = 0;
+        for socket in engines {
+            match connect_at(&socket).await {
+                Ok(engine) => match self.sweep(engine.as_ref()).await {
+                    Ok(n) => {
+                        removed += n;
+                        swept.insert(socket);
+                    }
+                    Err(e) => tracing::warn!(
+                        "containers: leftovers on {} could not be listed: {e}",
+                        socket.display()
+                    ),
+                },
+                Err(e) => tracing::debug!(
+                    "containers: leftovers not looked for, {} did not answer: {e}",
+                    socket.display()
+                ),
+            }
+        }
+        self.marked().sweep_ended(file, &swept);
+        if removed > 0 {
+            tracing::info!("containers: removed {removed} left by an earlier run");
+        }
+        removed
     }
 
     /// The socket that will be tried before one is found: the user's, else the one doze handed (empty when neither).
@@ -229,19 +307,25 @@ impl Containers {
         }
     }
 
-    /// Removes every container carrying this server's owner and scope labels that an earlier run started (what a server that
-    /// did not stop cleanly left); how many.
+    /// Removes every container of this server (its owner label, and its scope, or the scope an earlier version gave ECS's tasks:
+    /// `<scope>-ecs`) that an earlier run started (what a server that did not stop cleanly left); how many.
     ///
     /// # Errors
     /// The engine could not list them.
     pub async fn sweep(&self, engine: &dyn Engine) -> Result<usize, Error> {
         let mut removed = 0;
-        for id in engine.list(&self.owner_labels()).await? {
-            let ours_now = engine
-                .inspect(&id)
-                .await?
-                .is_some_and(|c| c.labels.get(RUN_LABEL) == Some(&self.run));
-            if ours_now {
+        let owner = BTreeMap::from([(OWNER_LABEL.to_owned(), self.owner())]);
+        let scope = &self.settings.scope;
+        let older = format!("{scope}-ecs");
+        for id in engine.list(&owner).await? {
+            let Some(c) = engine.inspect(&id).await? else {
+                continue;
+            };
+            let ours = c
+                .labels
+                .get(SCOPE_LABEL)
+                .is_some_and(|s| s == scope || *s == older);
+            if !ours || c.labels.get(RUN_LABEL) == Some(&self.run) {
                 continue;
             }
             match engine.remove(&id).await {
@@ -252,6 +336,13 @@ impl Containers {
             }
         }
         Ok(removed)
+    }
+}
+
+impl Default for Containers {
+    /// No socket named, nothing handed, nothing noted: an engine is looked for where one usually is.
+    fn default() -> Self {
+        Self::new(Settings::default())
     }
 }
 

@@ -159,10 +159,10 @@ impl Core {
             return Ok((done, names));
         }
         self.forget_all();
-        let saved = self.flush().map_err(|e| format!("could not save: {e}"))?;
-        if let Some(ack) = saved {
-            ack.await.map_err(|e| format!("could not save: {e}"))?;
-        }
+        let flushed = self.flush();
+        aws_actor::Reopen::saved(self.reopen.as_ref(), flushed)
+            .await
+            .map_err(|e| format!("could not save: {e}"))?;
         // The rows are on disk first: a crash now leaves code nothing points at, which `unused` and the next delete sweep. The code is
         // removed and the file compacted off the event loop, a job each on the blocking pool: all the code of a region can be large.
         let removed = doze_runtime::heavy(move || files.iter().map(|p| remove(p)).sum::<u64>())

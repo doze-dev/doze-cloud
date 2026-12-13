@@ -10,7 +10,7 @@ use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 use super::plan::{Given, Planned, plan};
-use super::{MARKER, peer, tell};
+use super::{peer, tell};
 use crate::Inner;
 use crate::core::Launch;
 use crate::taskmodel::{Change, CtrChange};
@@ -97,7 +97,7 @@ async fn bring_up(
             ))
         })?
     };
-    mark_used(&runner_of()?.runner.dir, engine.about().socket.as_path());
+    runner_of()?.runner.containers.starting(engine.about());
     tell(inner, &launch.region, &launch.key, Change::Pulling).await;
     let run_as = images(inner, &engine, launch).await?;
     tell(inner, &launch.region, &launch.key, Change::Pulled).await;
@@ -121,18 +121,6 @@ async fn bring_up(
     }
     tell(inner, &launch.region, &launch.key, Change::Running).await;
     Ok(engine)
-}
-
-fn mark_used(dir: &std::path::Path, socket: &std::path::Path) {
-    let file = dir.join(MARKER);
-    if file.exists() {
-        return;
-    }
-    if let Err(e) = std::fs::create_dir_all(dir)
-        .and_then(|()| std::fs::write(&file, socket.to_string_lossy().as_bytes()))
-    {
-        tracing::warn!("ecs: {}: {e}", file.display());
-    }
 }
 
 /// Each distinct image made ready; what each reference runs as.

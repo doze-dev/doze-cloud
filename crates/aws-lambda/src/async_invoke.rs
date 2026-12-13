@@ -30,10 +30,14 @@ pub(crate) use queue::{Admit, QUEUED_BYTES, QUEUED_EVENTS, Queue};
 /// AWS's defaults: two retries, six hours.
 const DEFAULT_RETRIES: i64 = 2;
 const DEFAULT_AGE_SECS: i64 = 21_600;
-/// An accepted asynchronous invocation.
+/// An accepted asynchronous invocation: the function by its name and the qualifier it was invoked with, resolved again at each
+/// attempt, so a retry runs the function as it is then (its code, its configuration, where an alias points) and a function deleted
+/// meanwhile is not run.
 #[derive(Debug)]
 pub(crate) struct Event {
-    rs: Box<Resolved>,
+    name: String,
+    qualifier: Option<String>,
+    region: String,
     caller: Caller,
     payload: Bytes,
     context: Option<String>,
@@ -60,8 +64,12 @@ impl Inner {
     ) -> bool {
         let function = format!("{}/{}", rs.region, rs.name);
         let bytes = payload.len();
+        let target = crate::metrics::Target::of(&rs, &caller);
         let event = Event {
-            rs,
+            // `arn:aws:lambda:<region>:<account>:function:<name>[:<qualifier>]`
+            qualifier: rs.invoked_arn.split(':').nth(7).map(str::to_owned),
+            name: rs.name,
+            region: rs.region,
             caller,
             payload,
             context,
@@ -76,11 +84,10 @@ impl Inner {
             Admit::Queued => true,
             Admit::Dropped(event) => {
                 tracing::warn!(
-                    function = %event.rs.name,
+                    function = %event.name,
                     "an asynchronous invocation was accepted and dropped: {QUEUED_EVENTS} events or {QUEUED_BYTES} bytes already wait"
                 );
                 // Seen where a person looks: the function's `AsyncEventsDropped` in CloudWatch, as AWS counts its own drops.
-                let target = crate::metrics::Target::of(&event.rs, &event.caller);
                 self.count_answered(&target, &crate::metrics::Outcome::Dropped);
                 false
             }
@@ -91,13 +98,7 @@ impl Inner {
     async fn run_queue(self: Arc<Self>, function: String, mut event: Event) {
         let stop = self.tasks.stopping();
         loop {
-            let Event {
-                rs,
-                caller,
-                payload,
-                context,
-            } = event;
-            self.run_async(*rs, caller, payload, context).await;
+            self.run_async(&event).await;
             if stop.is_cancelled() {
                 return;
             }
@@ -108,70 +109,80 @@ impl Inner {
         }
     }
 
-    async fn run_async(
-        self: &Arc<Self>,
-        rs: Resolved,
-        caller: Caller,
-        payload: Bytes,
-        context: Option<String>,
-    ) {
-        let settings = rs.event_invoke.clone().unwrap_or(Value::Null);
-        let retries = settings
-            .get("MaximumRetryAttempts")
-            .and_then(Value::as_i64)
-            .unwrap_or(DEFAULT_RETRIES);
-        let max_age = settings
-            .get("MaximumEventAgeInSeconds")
-            .and_then(Value::as_i64)
-            .unwrap_or(DEFAULT_AGE_SECS);
+    /// The function as it is now; `None` when it (or the version or alias invoked) is gone.
+    async fn resolve_event(&self, e: &Event) -> Option<Box<Resolved>> {
+        let ask = crate::resolve::Resolving {
+            caller: e.caller.clone(),
+            function: e.name.clone(),
+            qualifier: e.qualifier.clone(),
+            source_arn: None,
+            draw: aws_seal::random_below(1_000_000).map_or(0.0, |n| n as f64 / 1_000_000.0),
+            url: false,
+            // Its permission was asked when the event was accepted.
+            internal: true,
+        };
+        match self
+            .ask(&e.region, crate::core::Ask::Resolve(Box::new(ask)))
+            .await
+        {
+            Ok(crate::core::Answer::Resolved(Ok(rs))) => Some(rs),
+            Ok(crate::core::Answer::Resolved(Err(why))) => {
+                tracing::info!(function = %e.name, "an asynchronous invocation is dropped: {}", why.message);
+                None
+            }
+            Ok(_) | Err(_) => None,
+        }
+    }
+
+    async fn run_async(self: &Arc<Self>, e: &Event) {
         let began = self.clock.now_ms();
         let stop = self.tasks.stopping();
         let mut attempts = 0_i64;
         loop {
+            // Gone (deleted, or its version or alias deleted): its invoke configuration and dead-letter target went with it, so
+            // there is nowhere to send a record and the event ends here.
+            let Some(rs) = self.resolve_event(e).await else {
+                return;
+            };
+            let (settings, retries, max_age) = limits(&rs);
             attempts += 1;
             let input = Input {
-                payload: payload.clone(),
-                client_context: context.clone(),
+                payload: e.payload.clone(),
+                client_context: e.context.clone(),
                 trace_id: String::new(),
             };
-            let ran = self.run_function(&rs, &caller, input).await;
-            let (out, why) = match ran {
+            let (out, why) = match self.run_function(&rs, &e.caller, input).await {
                 Ok(out) if !out.error => {
-                    self.deliver(
-                        &settings,
-                        &caller,
-                        &Result {
-                            rs: &rs,
-                            out: Some(&out),
-                            payload: &payload,
-                            condition: "Success",
-                            attempts,
-                            why: None,
-                        },
-                    )
-                    .await;
+                    let done = Result {
+                        rs: &rs,
+                        out: Some(&out),
+                        payload: &e.payload,
+                        condition: "Success",
+                        attempts,
+                        why: None,
+                    };
+                    self.deliver(&settings, &e.caller, &done).await;
                     return;
                 }
                 Ok(out) => (Some(out), None),
-                Err(e) => (None, Some(e.message)),
+                Err(err) => (None, Some(err.message)),
             };
             let aged = (self.clock.now_ms() - began) / 1000 >= max_age;
             if attempts > retries || aged {
-                let condition = if aged {
-                    "EventAgeExceeded"
-                } else {
-                    "RetriesExhausted"
-                };
                 let res = Result {
                     rs: &rs,
                     out: out.as_ref(),
-                    payload: &payload,
-                    condition,
+                    payload: &e.payload,
+                    condition: if aged {
+                        "EventAgeExceeded"
+                    } else {
+                        "RetriesExhausted"
+                    },
                     attempts,
                     why,
                 };
-                self.deliver(&settings, &caller, &res).await;
-                self.dead_letter(&caller, &res).await;
+                self.deliver(&settings, &e.caller, &res).await;
+                self.dead_letter(&e.caller, &res).await;
                 return;
             }
             let wait = Duration::from_secs(u64::try_from(attempts).unwrap_or(1));
@@ -358,4 +369,18 @@ impl Inner {
             _ => Err("unexpected answer".to_owned()),
         }
     }
+}
+
+/// The function's asynchronous invocation settings as they are now: the settings, the retries, the oldest an event may be (s).
+fn limits(rs: &Resolved) -> (Value, i64, i64) {
+    let settings = rs.event_invoke.clone().unwrap_or(Value::Null);
+    let retries = settings
+        .get("MaximumRetryAttempts")
+        .and_then(Value::as_i64)
+        .unwrap_or(DEFAULT_RETRIES);
+    let max_age = settings
+        .get("MaximumEventAgeInSeconds")
+        .and_then(Value::as_i64)
+        .unwrap_or(DEFAULT_AGE_SECS);
+    (settings, retries, max_age)
 }

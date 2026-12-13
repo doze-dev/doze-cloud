@@ -5,28 +5,24 @@
 //! with no arguments or only `--describe`), or as `doze-aws module`. Anything else is doze-aws, as before; the plan
 //! starts the binary with its own flags, so an `aws-plugin` with arguments is the server.
 //!
-//! What it does, against the Go module it replaces (`doze-aws/module`): the same block, argument for argument
-//! (`spec.rs`), the same variable (`AWS_ENDPOINT_URL`), one instance for the whole local AWS. Better than Go, each
-//! tested:
+//! What it does: the `aws` block (`spec.rs`), the variable `AWS_ENDPOINT_URL`, one instance for the whole local AWS; and,
+//! each tested:
 //! - what the stack would refuse is refused before boot at its line (`check.rs`): references to blocks nobody
 //!   declared, malformed table keys and JSON, a function's missing code directory, the wrong number of targets;
 //! - converge keeps the declared resources as one CloudFormation stack on the instance (`converge.rs`): a changed
-//!   argument is updated in place, where Go only created what was missing, and a failure rolls back whole, naming
-//!   what failed; a removed block leaves its resource and data where they are, as Go did;
+//!   argument is updated in place, and a failure rolls back whole, naming what failed; a removed block leaves its
+//!   resource and data where they are;
 //! - the resources are the instance's objects, so `doze plan` shows them;
 //! - the shell client (`aws`, pointed at the instance) and `doze init`'s detection are declared.
 
 mod check;
-mod check_more;
 mod converge;
 mod engine;
-mod godata;
 mod ses;
 #[cfg(test)]
 mod ses_tests;
 mod spec;
 mod template;
-mod template_more;
 #[cfg(test)]
 mod tests;
 
@@ -50,7 +46,7 @@ const PLUGIN_SUFFIX: &str = "-plugin";
 /// The Region of a block that sets none: where the module's own clients sign and the server answers.
 pub(crate) const DEFAULT_REGION: &str = "us-east-1";
 
-/// The published example: the Go module's, less its function and state machine (they need code beside doze.hcl).
+/// The published example: a stack of the common blocks, without a function or state machine (they need code beside doze.hcl).
 const EXAMPLE: &str = r#"aws "local" {
   port = 4566
 
@@ -145,7 +141,7 @@ pub(crate) fn declared_nothing(s: &AwsSpec) -> bool {
         && s.state_machine.is_empty()
 }
 
-/// The console's listener: its web console, on the instance's own name (the Go module had none).
+/// The console's listener: its web console, on the instance's own name.
 pub(crate) const CONSOLE: &str = "console";
 /// The console's port on the instance's address: the gateway's default port + 1, where it listens by hand.
 const CONSOLE_PORT: u16 = 4567;
@@ -249,7 +245,7 @@ impl Module for Aws {
             category: "cloud".into(),
             title: "AWS".into(),
             tagline: "The whole local AWS as one service.".into(),
-            // Versionless, as Go's: the engine is this binary, and a block names no version.
+            // Versionless: the engine is this binary, and a block names no version.
             versions: vec![],
             exact_dots: 0,
             default_port: 4566,
@@ -316,25 +312,7 @@ impl Module for Aws {
     }
 
     async fn provision(&self, cx: &Cx<AwsSpec>, _tc: &Toolchain) -> Result<Provisioned> {
-        let made = help::empty_data_dir(&cx.instance.data_dir)?;
-        // A folder the Go doze-aws module left: its files are set aside before this server first starts (godata.rs).
-        match godata::set_aside(std::path::Path::new(&cx.instance.data_dir)) {
-            Ok(true) => cx.log(
-                2,
-                format!(
-                    "the Go doze-aws data is set aside in {}/, to be carried over at converge",
-                    godata::KEPT
-                ),
-            ),
-            Ok(false) => {}
-            Err(why) => {
-                return Err(Error::new(
-                    ErrorKind::Internal,
-                    format!("setting the Go doze-aws data aside: {why}"),
-                ));
-            }
-        }
-        Ok(made)
+        help::empty_data_dir(&cx.instance.data_dir)
     }
 
     async fn plan(&self, cx: &Cx<AwsSpec>, _tc: &Toolchain) -> Result<Plan> {

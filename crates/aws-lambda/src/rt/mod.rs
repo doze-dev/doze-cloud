@@ -3,6 +3,7 @@
 
 pub(crate) mod api;
 pub(crate) mod check;
+mod hold;
 pub(crate) mod image;
 pub(crate) mod logger;
 pub(crate) mod logs;
@@ -25,12 +26,13 @@ use tokio::sync::{OwnedSemaphorePermit, mpsc, oneshot};
 use tokio::time::Instant;
 
 use self::api::{Chunk, Work};
+use self::hold::{Counts, Hold};
 use self::pool::{Pool, Slot};
 use self::spec::{Creds, Interpreters, Spec};
 use self::worker::{Line, Start, Worker};
 
 /// How long a process may take to come up and ask for its first invocation (Lambda gives init 10 s of its own).
-const INIT_BUDGET: Duration = Duration::from_secs(10);
+pub(crate) const INIT_BUDGET: Duration = Duration::from_secs(10);
 /// A process whose credentials end within this long is not given another invocation.
 const CREDS_MARGIN_MS: i64 = 300_000;
 
@@ -68,7 +70,7 @@ pub(crate) struct Runtime {
     /// The images of doze-cloud's ECR, handed to the engine as archives (`Lambda::set_images`).
     pub(crate) images: std::sync::OnceLock<Arc<dyn aws_containers::Images>>,
     /// Invocations in flight by function, for reserved concurrency.
-    inflight: Mutex<HashMap<String, usize>>,
+    inflight: Counts,
 }
 
 /// The invocation, for the runner.
@@ -116,13 +118,14 @@ pub(crate) enum Refused {
 pub(crate) struct Running {
     pub(crate) id: String,
     worker: Arc<Worker>,
+    /// The place in the function's count and the claim on the process, given back however the invocation ends.
+    hold: Hold,
     permit: OwnedSemaphorePermit,
     rx: mpsc::Receiver<Chunk>,
     started: Option<oneshot::Receiver<Instant>>,
     begin: Instant,
     began_exec: Option<Instant>,
     pub(crate) timeout: Duration,
-    function: String,
     clock: Arc<dyn Clock>,
 }
 
@@ -141,17 +144,17 @@ impl Runtime {
         clock: Arc<dyn Clock>,
         config: RuntimeConfig,
         dir: PathBuf,
-        containers: aws_containers::Settings,
+        containers: Arc<aws_containers::Containers>,
     ) -> Self {
         Self {
             tasks,
             clock,
             pool: Pool::new(config.max_processes),
-            containers: Arc::new(aws_containers::Containers::new(containers)),
+            containers,
             images: std::sync::OnceLock::new(),
             config,
             dir,
-            inflight: Mutex::new(HashMap::new()),
+            inflight: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -197,12 +200,11 @@ impl Runtime {
     /// # Errors
     /// See [`Refused`].
     pub(crate) async fn begin(&self, mut ask: Ask) -> Result<Running, Refused> {
-        if !self.take_inflight(&ask.function, ask.reserved) {
+        let Some(mut hold) = Hold::take(&self.inflight, &ask.function, ask.reserved) else {
             return Err(Refused::Reserved);
-        }
+        };
         let slot = self.pool.slot(&ask.key);
         let Ok(permit) = Arc::clone(&slot.permits).acquire_owned().await else {
-            self.drop_inflight(&ask.function);
             return Err(Refused::Launch("the pool is closed".to_owned()));
         };
         let now = self.clock.now_ms();
@@ -213,14 +215,9 @@ impl Runtime {
         };
         let worker = match warm {
             Some(w) => w,
-            None => match self.spawn(&mut ask, &slot).await {
-                Ok(w) => w,
-                Err(why) => {
-                    self.drop_inflight(&ask.function);
-                    return Err(why);
-                }
-            },
+            None => self.spawn(&mut ask, &slot).await?,
         };
+        hold.claim(&worker);
         let (tx, rx) = mpsc::channel(32);
         let (started_tx, started_rx) = oneshot::channel();
         let id = aws_seal::uuid_v4().unwrap_or_default();
@@ -236,8 +233,7 @@ impl Runtime {
             sink: tx,
         };
         if !worker.send(work).await {
-            worker.kill();
-            self.drop_inflight(&ask.function);
+            // The hold ends the process and gives the count back.
             return Err(Refused::Launch(
                 "the function process went away before it was given the invocation".to_owned(),
             ));
@@ -245,13 +241,13 @@ impl Runtime {
         Ok(Running {
             id,
             worker,
+            hold,
             permit,
             rx,
             started: Some(started_rx),
             begin: Instant::now(),
             began_exec: None,
             timeout: ask.timeout,
-            function: ask.function,
             clock: Arc::clone(&self.clock),
         })
     }
@@ -290,23 +286,6 @@ impl Runtime {
         Ok(worker)
     }
 
-    fn take_inflight(&self, function: &str, reserved: Option<i64>) -> bool {
-        let mut m = self.inflight.lock().unwrap_or_else(PoisonError::into_inner);
-        let n = m.entry(function.to_owned()).or_insert(0);
-        if reserved.is_some_and(|r| i64::try_from(*n).unwrap_or(i64::MAX) >= r) {
-            return false;
-        }
-        *n += 1;
-        true
-    }
-
-    fn drop_inflight(&self, function: &str) {
-        let mut m = self.inflight.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(n) = m.get_mut(function) {
-            *n = n.saturating_sub(1);
-        }
-    }
-
     /// Invocations in flight now: of `function` (`region/name`), and of every function of its region (for `ConcurrentExecutions`).
     pub(crate) fn concurrency(&self, function: &str) -> (usize, usize) {
         let m = self.inflight.lock().unwrap_or_else(PoisonError::into_inner);
@@ -317,17 +296,6 @@ impl Runtime {
             .map(|(_, n)| *n)
             .sum();
         (m.get(function).copied().unwrap_or(0), total)
-    }
-
-    /// Removes, beside the server, the containers a server on this data directory left when it did not stop cleanly. Only when
-    /// it ever started one (`image::MARKER`): otherwise no engine is contacted.
-    pub(crate) fn sweep_leftovers(&self, tasks: &Tasks) {
-        image::sweep_leftovers(&self.dir, &self.containers, tasks);
-    }
-
-    /// The invocation finished: the count of reserved concurrency goes down.
-    pub(crate) fn done(&self, function: &str) {
-        self.drop_inflight(function);
     }
 }
 
@@ -414,7 +382,7 @@ impl Running {
             self.worker.kill();
         }
         let first = !self.worker.warm.swap(true, Ordering::AcqRel);
-        rt.done(&self.function);
+        self.hold.settle();
         drop(self.permit);
         Finished {
             lines,

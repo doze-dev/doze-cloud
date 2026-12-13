@@ -61,7 +61,7 @@ fn request(url: &str, head: &str, body: &str) -> String {
     )
     .unwrap();
     let mut out = String::new();
-    let _ = s.read_to_string(&mut out);
+    s.read_to_string(&mut out).ok();
     out
 }
 
@@ -83,7 +83,10 @@ fn api(console: &str, method: &str, path: &str, body: &Value) -> Value {
 }
 
 fn stop(mut child: Child) {
-    let _ = Command::new("kill").arg(child.id().to_string()).status();
+    Command::new("kill")
+        .arg(child.id().to_string())
+        .status()
+        .ok();
     let deadline = Instant::now() + Duration::from_secs(10);
     while child.try_wait().unwrap().is_none() {
         assert!(Instant::now() < deadline, "doze-cloud did not stop");

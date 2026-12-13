@@ -220,7 +220,7 @@ impl Core {
     }
 
     /// A tag call on a resource that is not a log group (a destination, a scheduled query): its answer, or `None` for a log group.
-    fn tag_other(
+    fn tag_non_group(
         &mut self,
         r: &Req<'_>,
         change: impl FnOnce(&mut serde_json::Map<String, Value>),
@@ -247,7 +247,7 @@ impl Core {
     pub(crate) fn tag(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
         let new = r.map("tags");
         let adding = new.clone();
-        if let Some(done) = self.tag_other(r, |m| {
+        if let Some(done) = self.tag_non_group(r, |m| {
             m.extend(adding.into_iter().map(|(k, v)| (k, Value::String(v))));
         }) {
             return done.map(|_| json!({}));
@@ -265,7 +265,8 @@ impl Core {
         let mut keys = r.strings("tagKeys");
         keys.extend(r.strings("tags"));
         let doomed = keys.clone();
-        if let Some(done) = self.tag_other(r, |m| doomed.iter().for_each(|k| drop(m.remove(k)))) {
+        if let Some(done) = self.tag_non_group(r, |m| doomed.iter().for_each(|k| drop(m.remove(k))))
+        {
             return done.map(|_| json!({}));
         }
         let g = self.tagged(r)?;
@@ -276,7 +277,7 @@ impl Core {
     }
 
     pub(crate) fn list_tags(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        if let Some(done) = self.tag_other(r, |_| {}) {
+        if let Some(done) = self.tag_non_group(r, |_| {}) {
             return done.map(|t| json!({"tags": t}));
         }
         let g = self.tagged(r)?;

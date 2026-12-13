@@ -239,7 +239,7 @@ impl Core {
         }
     }
 
-    /// The policy, key, profile and account operations.
+    /// Managed and inline policies, their attachments and permissions boundaries.
     fn run_policies(&mut self, op: Op, r: &Req<'_>) -> Result<Value, ApiError> {
         match op {
             Op::CreatePolicy => self.create_policy(r),
@@ -280,23 +280,29 @@ impl Core {
             Op::DeleteUserPermissionsBoundary => self.delete_boundary(User, r),
             Op::PutRolePermissionsBoundary => self.put_boundary(Role, r),
             Op::DeleteRolePermissionsBoundary => self.delete_boundary(Role, r),
-            _ => self.run_rest(op, r),
+            _ => self.run_credentials(op, r),
         }
     }
 
-    /// Keys, profiles, and the account and its providers.
-    fn run_rest(&mut self, op: Op, r: &Req<'_>) -> Result<Value, ApiError> {
+    /// A user's credentials: access keys and console login profiles.
+    fn run_credentials(&mut self, op: Op, r: &Req<'_>) -> Result<Value, ApiError> {
         match op {
-            Op::GetAccountAuthorizationDetails => self.account_authorization_details(r),
-            Op::SimulateCustomPolicy => self.simulate_custom(r),
-            Op::SimulatePrincipalPolicy => self.simulate_principal(r),
-            Op::GetContextKeysForCustomPolicy => self.context_keys_custom(r),
-            Op::GetContextKeysForPrincipalPolicy => self.context_keys_principal(r),
             Op::CreateAccessKey => self.create_access_key(r),
             Op::ListAccessKeys => self.list_access_keys(r),
             Op::UpdateAccessKey => self.update_access_key(r),
             Op::DeleteAccessKey => self.delete_access_key(r),
             Op::GetAccessKeyLastUsed => self.get_access_key_last_used(r),
+            Op::CreateLoginProfile => self.create_login_profile(r),
+            Op::GetLoginProfile => self.get_login_profile(r),
+            Op::UpdateLoginProfile => self.update_login_profile(r),
+            Op::DeleteLoginProfile => self.delete_login_profile(r),
+            _ => self.run_instance_profiles(op, r),
+        }
+    }
+
+    /// Instance profiles and the roles in them.
+    fn run_instance_profiles(&mut self, op: Op, r: &Req<'_>) -> Result<Value, ApiError> {
+        match op {
             Op::CreateInstanceProfile => self.create_instance_profile(r),
             Op::GetInstanceProfile => self.get_instance_profile(r),
             Op::DeleteInstanceProfile => self.delete_instance_profile(r),
@@ -307,6 +313,18 @@ impl Core {
             Op::TagInstanceProfile => self.tag_profile(r),
             Op::UntagInstanceProfile => self.untag_profile(r),
             Op::ListInstanceProfileTags => self.list_profile_tags(r),
+            _ => self.run_account_and_simulation(op, r),
+        }
+    }
+
+    /// The account: its aliases, summary, password policy and authorization details, and policy simulation.
+    fn run_account_and_simulation(&mut self, op: Op, r: &Req<'_>) -> Result<Value, ApiError> {
+        match op {
+            Op::GetAccountAuthorizationDetails => self.account_authorization_details(r),
+            Op::SimulateCustomPolicy => self.simulate_custom(r),
+            Op::SimulatePrincipalPolicy => self.simulate_principal(r),
+            Op::GetContextKeysForCustomPolicy => self.context_keys_custom(r),
+            Op::GetContextKeysForPrincipalPolicy => self.context_keys_principal(r),
             Op::CreateAccountAlias => self.create_account_alias(r),
             Op::DeleteAccountAlias => self.delete_account_alias(r),
             Op::ListAccountAliases => self.list_account_aliases(r),
@@ -314,10 +332,6 @@ impl Core {
             Op::UpdateAccountPasswordPolicy => self.update_password_policy(r),
             Op::GetAccountPasswordPolicy => self.get_password_policy(r),
             Op::DeleteAccountPasswordPolicy => self.delete_password_policy(r),
-            Op::CreateLoginProfile => self.create_login_profile(r),
-            Op::GetLoginProfile => self.get_login_profile(r),
-            Op::UpdateLoginProfile => self.update_login_profile(r),
-            Op::DeleteLoginProfile => self.delete_login_profile(r),
             _ => self.run_providers(op, r),
         }
     }
