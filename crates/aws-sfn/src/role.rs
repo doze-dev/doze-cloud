@@ -20,38 +20,18 @@ fn role_name(arn: &str) -> Option<&str> {
         .map(|(_, rest)| rest.rsplit('/').next().unwrap_or(rest))
 }
 
-/// Whether a trust policy lets Step Functions assume the role.
-pub(crate) fn trusts_states(document: &str) -> bool {
-    let decoded = aws_core::uri::decode_str(document)
-        .map_or_else(|| document.to_owned(), std::borrow::Cow::into_owned);
-    let Ok(doc) = serde_json::from_str::<Value>(&decoded) else {
-        return false;
-    };
-    let statements = match doc.get("Statement") {
-        Some(Value::Array(a)) => a.clone(),
-        Some(one @ Value::Object(_)) => vec![one.clone()],
-        _ => return false,
-    };
-    let names = |v: Option<&Value>, want: &str| match v {
-        Some(Value::String(s)) => {
-            s == want || s.starts_with("states.") && want == "states.amazonaws.com"
-        }
-        Some(Value::Array(a)) => a.iter().any(|x| {
-            x.as_str()
-                .is_some_and(|s| s == want || s.starts_with("states."))
-        }),
-        _ => false,
-    };
-    statements.iter().any(|s| {
-        s.get("Effect").and_then(Value::as_str) == Some("Allow")
-            && match s.get("Principal") {
-                Some(Value::String(p)) => p == "*",
-                Some(p) => {
-                    names(p.get("Service"), "states.amazonaws.com") || names(p.get("AWS"), "*")
-                }
-                None => false,
-            }
-    })
+/// Whether a trust policy lets Step Functions in `caller`'s Region and account assume the role: AWS accepts the global
+/// principal or the Region's (its refusal names both).
+fn trusts_states(document: &str, caller: &Caller) -> bool {
+    let regional = format!("states.{}.amazonaws.com", caller.region);
+    aws_iam_policy::trusts(
+        document,
+        &aws_iam_policy::Assumer {
+            principals: &["states.amazonaws.com", &regional],
+            account: &caller.account_id,
+            source_arn: None,
+        },
+    )
 }
 
 /// Refuses a role AWS would refuse, when IAM can say and enforces.
@@ -79,7 +59,7 @@ pub(crate) async fn check(
         Ok(v) => v
             .pointer("/Role/AssumeRolePolicyDocument")
             .and_then(Value::as_str)
-            .is_none_or(trusts_states),
+            .is_none_or(|doc| trusts_states(doc, caller)),
         Err(e) if e.code.starts_with("NoSuchEntity") => false,
         Err(_) => true,
     };

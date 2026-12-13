@@ -28,37 +28,16 @@ fn role_name(arn: &str) -> Option<&str> {
         .map(|(_, rest)| rest.rsplit('/').next().unwrap_or(rest))
 }
 
-/// Whether a trust policy document lets the Lambda service assume the role.
-pub(crate) fn trusts_lambda(document: &str) -> bool {
-    let decoded = aws_core::uri::decode_str(document)
-        .map_or_else(|| document.to_owned(), std::borrow::Cow::into_owned);
-    let Ok(doc) = serde_json::from_str::<Value>(&decoded) else {
-        return false;
-    };
-    let statements = match doc.get("Statement") {
-        Some(Value::Array(a)) => a.clone(),
-        Some(one @ Value::Object(_)) => vec![one.clone()],
-        _ => return false,
-    };
-    statements.iter().any(|s| {
-        s.get("Effect").and_then(Value::as_str) == Some("Allow")
-            && match s.get("Principal") {
-                Some(Value::String(p)) => p == "*",
-                Some(p) => {
-                    mentions(p.get("Service"), "lambda.amazonaws.com")
-                        || mentions(p.get("AWS"), "*")
-                }
-                None => false,
-            }
-    })
-}
-
-fn mentions(v: Option<&Value>, want: &str) -> bool {
-    match v {
-        Some(Value::String(s)) => s == want,
-        Some(Value::Array(a)) => a.iter().any(|x| x.as_str() == Some(want)),
-        _ => false,
-    }
+/// Whether a trust policy lets Lambda, for a function of `account`, assume the role.
+fn trusts_lambda(document: &str, account: &str) -> bool {
+    aws_iam_policy::trusts(
+        document,
+        &aws_iam_policy::Assumer {
+            principals: &["lambda.amazonaws.com"],
+            account,
+            source_arn: None,
+        },
+    )
 }
 
 /// `Some(true)` when the role exists and trusts Lambda, `Some(false)` when AWS would refuse it, `None` when IAM cannot say.
@@ -83,7 +62,7 @@ pub(crate) async fn check(peers: Option<&Peers>, caller: &Caller, role: &str) ->
             let doc = got
                 .pointer("/Role/AssumeRolePolicyDocument")
                 .and_then(Value::as_str)?;
-            Some(trusts_lambda(doc) || peers.mode() != Mode::Enforce)
+            Some(trusts_lambda(doc, &caller.account_id) || peers.mode() != Mode::Enforce)
         }
         Err(e) if e.code.starts_with("NoSuchEntity") => {
             (peers.mode() == Mode::Enforce).then_some(false)
@@ -168,12 +147,13 @@ mod tests {
     fn a_trust_policy_must_name_lambda() {
         let lambda = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}"#;
         let ec2 = lambda.replace("lambda", "ec2");
-        assert!(trusts_lambda(lambda));
-        assert!(!trusts_lambda(&ec2));
-        assert!(trusts_lambda(&aws_core::uri::encode(
-            lambda.as_bytes(),
-            false
-        )));
+        assert!(trusts_lambda(lambda, "1"));
+        assert!(!trusts_lambda(&ec2, "1"));
+        // The action matters: a role only for web identity does not let Lambda assume it.
+        assert!(!trusts_lambda(
+            &lambda.replace("sts:AssumeRole", "sts:AssumeRoleWithWebIdentity"),
+            "1"
+        ));
         assert_eq!(role_name("arn:aws:iam::1:role/service-role/r"), Some("r"));
     }
 }

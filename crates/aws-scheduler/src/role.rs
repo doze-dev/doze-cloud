@@ -104,7 +104,7 @@ async fn assume(
     let trusted = got
         .pointer("/Role/AssumeRolePolicyDocument")
         .and_then(Value::as_str)
-        .is_none_or(trusts_scheduler);
+        .is_none_or(|doc| trusts_scheduler(doc, &caller.account_id));
     if !trusted {
         // (memory) the wording of AWS's refusal is not recorded.
         return Err(format!(
@@ -142,31 +142,14 @@ async fn assume(
     })
 }
 
-/// Whether a trust policy lets EventBridge Scheduler assume the role.
-pub(crate) fn trusts_scheduler(document: &str) -> bool {
-    let decoded = aws_core::uri::decode_str(document)
-        .map_or_else(|| document.to_owned(), std::borrow::Cow::into_owned);
-    let Ok(doc) = serde_json::from_str::<Value>(&decoded) else {
-        return false;
-    };
-    let statements = match doc.get("Statement") {
-        Some(Value::Array(a)) => a.clone(),
-        Some(one @ Value::Object(_)) => vec![one.clone()],
-        _ => return false,
-    };
-    let names = |v: Option<&Value>, want: &str| match v {
-        Some(Value::String(s)) => s == want,
-        Some(Value::Array(a)) => a.iter().any(|x| x.as_str() == Some(want)),
-        _ => false,
-    };
-    statements.iter().any(|s| {
-        s.get("Effect").and_then(Value::as_str) == Some("Allow")
-            && match s.get("Principal") {
-                Some(Value::String(p)) => p == "*",
-                Some(p) => {
-                    names(p.get("Service"), "scheduler.amazonaws.com") || names(p.get("AWS"), "*")
-                }
-                None => false,
-            }
-    })
+/// Whether a trust policy lets EventBridge Scheduler, for a schedule of `account`, assume the role.
+pub(crate) fn trusts_scheduler(document: &str, account: &str) -> bool {
+    aws_iam_policy::trusts(
+        document,
+        &aws_iam_policy::Assumer {
+            principals: &["scheduler.amazonaws.com"],
+            account,
+            source_arn: None,
+        },
+    )
 }
