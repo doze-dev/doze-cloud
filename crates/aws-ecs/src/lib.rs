@@ -24,7 +24,8 @@ mod tasks;
 #[cfg(test)]
 mod tests;
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use aws_containers::{Containers, Images, Settings};
 use aws_model_ecs::Operation;
@@ -39,7 +40,7 @@ use aws_wire::service::{BoxFuture, Call, Reply, Service};
 use doze_runtime::{Ctx, Keyed, Lazy};
 use serde_json::Value;
 
-use crate::core::{Core, Effect, Request};
+use crate::core::{Answer, Core, Effect, Request};
 use crate::run::Runner;
 use crate::taskmodel::Change;
 
@@ -58,6 +59,8 @@ pub struct Ecs {
 pub(crate) struct Inner {
     actors: Keyed<Core>,
     pub(crate) runner: Runner,
+    /// Each region's resume, run once a process before any other request reaches its actor.
+    resumed: Mutex<HashMap<String, Arc<tokio::sync::OnceCell<()>>>>,
 }
 
 impl Ecs {
@@ -78,6 +81,7 @@ impl Ecs {
             inner: Arc::new(Inner {
                 actors: Keyed::new("ecs", ctx, HOME_REGION),
                 runner,
+                resumed: Mutex::new(HashMap::new()),
             }),
             patterns: Patterns::new(&TABLES),
         }
@@ -100,17 +104,14 @@ impl Ecs {
     }
 
     /// After a start: the tasks an earlier run left running are stopped (their containers went with it) and the containers it
-    /// left are removed. Nothing is opened unless a task ever used an engine here.
+    /// left are removed. Nothing is opened unless a task ever used an engine here. A region not resumed here is resumed by its
+    /// first request; a region resumed once is not again.
     pub async fn resume(&self) {
         if !self.inner.runner.dir.join(run::MARKER).exists() {
             return;
         }
         for region in self.regions() {
-            if let Err(e) = self
-                .inner
-                .ask(&region, Request::Resume(region.clone()))
-                .await
-            {
+            if let Err(e) = self.inner.resumed(&region).await {
                 tracing::warn!("ecs: tasks of an earlier run in {region}: {}", e.message);
             }
         }
@@ -144,12 +145,23 @@ impl Ecs {
 }
 
 impl Inner {
-    /// Asks the region's actor, waits until what it changed is on disk, then carries out its effects.
+    /// Asks the region's actor, waits until what it changed is on disk, then carries out its effects. The region's resume comes
+    /// first, once a process: no request reaches its actor before it.
     pub(crate) async fn ask(
         self: &Arc<Self>,
         region: &str,
         req: Request,
     ) -> Result<Value, ApiError> {
+        self.resumed(region).await?;
+        let answer = self.answer(region, req).await?;
+        for effect in answer.effects {
+            self.carry_out(effect).await;
+        }
+        answer.reply
+    }
+
+    /// The region's actor's answer, once what it changed is on disk.
+    async fn answer(&self, region: &str, req: Request) -> Result<Answer, ApiError> {
         let actor: Arc<Lazy<Core>> = self
             .actors
             .actor(region)
@@ -163,10 +175,41 @@ impl Inner {
         {
             return Err(ApiError::internal(format!("could not save: {e}")));
         }
-        for effect in answer.effects {
+        Ok(Answer {
+            durable: None,
+            ..answer
+        })
+    }
+
+    /// Runs the region's resume if this process has not: the tasks an earlier run left are marked stopped, and its services
+    /// reconciled. Every other request waits for it, so a task this run starts can never be taken for an earlier run's: the
+    /// record and the runner's live supervisors agree. Its effects run once it is done (one of them may ask the actor again).
+    async fn resumed(self: &Arc<Self>, region: &str) -> Result<(), ApiError> {
+        let once = Arc::clone(
+            self.resumed
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .entry(region.to_owned())
+                .or_default(),
+        );
+        let mut effects = Vec::new();
+        once.get_or_try_init(|| async {
+            let answer = self
+                .answer(region, Request::Resume(region.to_owned()))
+                .await?;
+            effects = answer.effects;
+            if let Ok(stopped) = &answer.reply
+                && stopped.as_u64().is_some_and(|n| n > 0)
+            {
+                tracing::info!("ecs: {stopped} tasks of an earlier run in {region} stopped");
+            }
+            Ok::<(), ApiError>(())
+        })
+        .await?;
+        for effect in effects {
             self.carry_out(effect).await;
         }
-        answer.reply
+        Ok(())
     }
 
     /// Asks for a service to be looked at again. Boxed as `Send`: the call can lead to another wait (an actor's effects run here).
@@ -221,6 +264,12 @@ impl Inner {
                 });
             }
             Effect::ClusterGone(cluster) => run::drop_network(&self.runner, &cluster).await,
+            Effect::Forget { tasks, clusters } => {
+                self.runner.stop_and_wait(&tasks).await;
+                for cluster in clusters {
+                    run::drop_network(&self.runner, &cluster).await;
+                }
+            }
             Effect::Event {
                 region,
                 account,

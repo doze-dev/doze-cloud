@@ -34,7 +34,8 @@ pub(crate) enum Request {
     Data(Box<crate::storage::DataCall>),
     /// A task's supervisor reporting: region, task key, what changed.
     Update(String, String, Box<Change>),
-    /// After a start: the tasks an earlier run left are stopped, and services start theirs again (a region).
+    /// After a start: the tasks an earlier run left are stopped, and services start theirs again (a region). Always the first
+    /// request a region's actor serves in a process (`Inner::resumed`), so every task not stopped then is an earlier run's.
     Resume(String),
     /// A service is looked at again (a region, its key): a wait before its next start has passed.
     Reconcile(String, String),
@@ -55,6 +56,12 @@ pub(crate) enum Effect {
     },
     /// A cluster was deleted: its network goes.
     ClusterGone(String),
+    /// A reset: the supervisors of these tasks are stopped and waited for (their containers removed), then the networks of these
+    /// clusters go.
+    Forget {
+        tasks: Vec<String>,
+        clusters: Vec<String>,
+    },
     /// Put an `ECS Task State Change` event on the default bus.
     Event {
         region: String,
