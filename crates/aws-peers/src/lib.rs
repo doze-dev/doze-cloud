@@ -8,6 +8,7 @@
 
 mod authz;
 pub mod envelope;
+pub mod event_bus;
 pub mod input;
 mod metrics;
 pub mod naming;

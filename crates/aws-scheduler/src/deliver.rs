@@ -248,34 +248,17 @@ impl Templated<'_> {
     }
 
     async fn to_bus(&self) -> Outcome {
-        let entry = json!({
-            "EventBusName": self.arn,
-            "Source": self.param("/EventBridgeParameters/Source"),
-            "DetailType": self.param("/EventBridgeParameters/DetailType"),
-            "Detail": self.body(),
-        });
-        let body = json!({"Entries": [entry]});
-        match self
-            .peers
-            .call_as(self.caller, "events", "PutEvents", &body)
-            .await
-        {
-            Ok(v)
-                if v.get("FailedEntryCount")
-                    .and_then(Value::as_i64)
-                    .unwrap_or(0)
-                    > 0 =>
-            {
-                let e = v.pointer("/Entries/0").cloned().unwrap_or(Value::Null);
-                let text = |k: &str| {
-                    e.get(k)
-                        .and_then(Value::as_str)
-                        .unwrap_or_default()
-                        .to_owned()
-                };
-                Failure::fatal(&text("ErrorCode"), text("ErrorMessage"))
-            }
-            Ok(_) => Outcome::Sent,
+        let text = |path: &str| self.param(path).and_then(Value::as_str).unwrap_or_default();
+        let event = aws_peers::event_bus::Event {
+            bus: Some(self.arn),
+            source: text("/EventBridgeParameters/Source"),
+            detail_type: text("/EventBridgeParameters/DetailType"),
+            detail: self.body(),
+            resources: &[],
+            time_ms: None,
+        };
+        match aws_peers::event_bus::put(self.peers, None, self.caller, &event).await {
+            Ok(()) => Outcome::Sent,
             Err(e) => Failure::of(&e),
         }
     }

@@ -319,10 +319,17 @@ impl Inner {
             .await
             .map(|_| ()),
             "events" => {
-                let entry = json!({"EventBusName": target, "Source": "lambda", "DetailType": "Lambda Function Invocation Result", "Detail": message});
-                call("events", "PutEvents", json!({"Entries": [entry]}))
+                let event = aws_peers::event_bus::Event {
+                    bus: Some(target),
+                    source: "lambda",
+                    detail_type: "Lambda Function Invocation Result",
+                    detail: message,
+                    resources: &[],
+                    time_ms: None,
+                };
+                aws_peers::event_bus::put(peers, Some("lambda"), &acting, &event)
                     .await
-                    .map(|_| ())
+                    .map_err(|e| e.message)
             }
             "lambda" => self.invoke_internal(caller, target, message).await,
             other => Err(format!("a {other} destination is not delivered locally")),

@@ -8,7 +8,7 @@
 //! stored and returned as sent, and **not delivered**: the log says so. An API destination is called with one HTTP request when its
 //! connection is Basic or API key (its endpoint `http://` or `https://`), from a task off the region's actor; OAuth connections
 //! are stored and not called.
-//! Other services put events on the default bus through [`publish`].
+//! Other services put events on a bus through `aws_peers::event_bus`.
 //!
 //! **Schedules are deadline-driven, not ticked.** After every call the service works out the earliest time a scheduled rule or a retry is
 //! due; one timer sleeps to it and ends when nothing is pending. A replay runs on the same timer, a batch per step, and can be cancelled.
@@ -45,8 +45,6 @@ mod tags;
 mod targets;
 mod timers;
 mod util;
-
-pub mod publish;
 
 #[cfg(test)]
 mod tests;

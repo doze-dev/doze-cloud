@@ -73,35 +73,26 @@ pub(crate) async fn publish(peers: &Peers, caller: &Caller, target: Target) {
             resources,
             at_ms,
         } => {
-            // WHY: a time in ms is far below 2^53.
-            #[allow(clippy::cast_precision_loss)]
-            let time = at_ms as f64 / 1000.0;
-            let entry = json!({
-                "Source": "aws.ses", "DetailType": detail_type, "Detail": detail.to_string(),
-                "Resources": resources, "EventBusName": bus, "Time": time,
-            });
-            ("events", "PutEvents", json!({"Entries": [entry]}))
+            let detail = detail.to_string();
+            let event = aws_peers::event_bus::Event {
+                bus: Some(&bus),
+                source: "aws.ses",
+                detail_type: &detail_type,
+                detail: &detail,
+                resources: &resources,
+                time_ms: Some(at_ms),
+            };
+            if let Err(e) = aws_peers::event_bus::put(peers, Some("ses"), caller, &event).await {
+                tracing::warn!("ses: an event was not put on EventBridge: {}", e.message);
+            }
+            return;
         }
         Target::Metric { body } => ("monitoring", "PutMetricData", body),
     };
-    match peers.call("ses", caller, service, op, &body).await {
-        Ok(answer)
-            if answer
-                .get("FailedEntryCount")
-                .and_then(Value::as_i64)
-                .unwrap_or(0)
-                > 0 =>
-        {
-            let why = answer
-                .pointer("/Entries/0/ErrorMessage")
-                .and_then(Value::as_str)
-                .unwrap_or("refused");
-            tracing::warn!("ses: an event was not put on EventBridge: {why}");
-        }
-        Ok(_) => {}
-        Err(e) => tracing::warn!(
+    if let Err(e) = peers.call("ses", caller, service, op, &body).await {
+        tracing::warn!(
             "ses: an event was not published to {service}: {}",
             e.message
-        ),
+        );
     }
 }

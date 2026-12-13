@@ -34,6 +34,14 @@ mod tests {
             owners: &["crates/aws-seal/src/random.rs"],
             why: "randomness is drawn through aws_seal::random, which fails rather than make an id that could collide",
         },
+        Rule {
+            pattern: "\"DetailType\": ",
+            owners: &[
+                "crates/aws-peers/src/event_bus.rs",
+                "crates/aws-eventbridge/",
+            ],
+            why: "an event is put on a bus from another service by aws_peers::event_bus",
+        },
     ];
 
     fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
