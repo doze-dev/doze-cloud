@@ -40,12 +40,10 @@ const HOME_REGION: &str = "us-east-1";
 /// The Secrets Manager service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Secrets {
-    /// One actor per region: a queue, parameter, secret or key belongs to the region that made it.
-    actors: Keyed<Core>,
+    /// The actors, their timers, and what follows their answers.
+    hands: Hands,
     /// Where rotations are run (the task set) and what they call (the peer bus).
     ctx: Arc<Ctx>,
-    /// One timer per region, asleep until the soonest scheduled rotation window opens, and none while no rotation is scheduled.
-    due: Arc<Deadlines<Core>>,
 }
 
 impl Secrets {
@@ -53,15 +51,16 @@ impl Secrets {
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
         let started = Arc::clone(&ctx);
+        let owner = aws_actor::Owner::new(ctx.tasks.clone(), "secretsmanager");
+        let ticked = owner.clone();
         let due = Deadlines::new(
             Arc::clone(&ctx),
             || Request::Tick,
             Box::new(move |mut answer: Answer| {
-                let ctx = Arc::clone(&started);
+                let (ctx, owner) = (Arc::clone(&started), ticked.clone());
                 Box::pin(async move {
-                    if let Some(saved) = answer.durable.take()
-                        && saved.await.is_err()
-                    {
+                    // A save that failed starts no rotation; the actor reopens from disk and the next tick judges again.
+                    if !owner.after_tick(answer.durable.take()).await {
                         return answer.next_due;
                     }
                     start(&ctx, std::mem::take(&mut answer.runs));
@@ -70,9 +69,12 @@ impl Secrets {
             }),
         );
         Self {
-            actors: Keyed::new("secretsmanager", Arc::clone(&ctx), HOME_REGION),
+            hands: Hands {
+                actors: Arc::new(Keyed::new("secretsmanager", Arc::clone(&ctx), HOME_REGION)),
+                due,
+                owner,
+            },
             ctx,
-            due,
         }
     }
 
@@ -94,17 +96,21 @@ impl Secrets {
             }
         }
         for region in regions {
-            let Ok(actor) = self.actors.actor(&region) else {
+            let Ok(actor) = self.hands.actors.actor(&region) else {
                 continue;
             };
             // A tick starts what came due while the process was stopped, and answers when the next window opens.
             if let Ok(mut answer) = actor.call(Request::Tick).await {
-                if let Some(saved) = answer.durable.take() {
-                    // WHY: a failed save is the writer's to report; the next call finds the same state and says so.
-                    drop(saved.await);
+                if self
+                    .hands
+                    .owner
+                    .after(&region, answer.durable.take())
+                    .await
+                    .is_ok()
+                {
+                    start(&self.ctx, std::mem::take(&mut answer.runs));
                 }
-                start(&self.ctx, std::mem::take(&mut answer.runs));
-                self.due.arm(&region, &actor, answer.next_due);
+                self.hands.due.arm(&region, &actor, answer.next_due);
             }
         }
     }
@@ -112,23 +118,30 @@ impl Secrets {
     /// Whether the region's rotation timer is running (for tests).
     #[cfg(test)]
     pub(crate) fn timer_armed(&self, region: &str) -> bool {
-        self.due.armed(region)
+        self.hands.due.armed(region)
     }
 
     /// Sends the call to the actor of the region it was signed for.
     async fn call_actor(&self, call: Call) -> Result<Answer, String> {
         let region = call.caller.region.clone();
-        let actor = self.actors.actor(&region).map_err(|e| e.to_string())?;
+        let actor = self
+            .hands
+            .actors
+            .actor(&region)
+            .map_err(|e| e.to_string())?;
         let answer = actor
             .call(Request::Call(Box::new(call)))
             .await
             .map_err(|e| e.to_string())?;
-        self.due.arm(&region, &actor, answer.next_due);
+        self.hands.due.arm(&region, &actor, answer.next_due);
         Ok(answer)
     }
 
-    /// Asks the actor, and holds the answer until what it changed is on disk.
+    /// Asks the actor, and holds the answer until what it changed is on disk. Then, on a task of the service's (a caller that
+    /// goes away does not stop it) and never after a save that failed: the rotations it starts, and what it leaves for other
+    /// regions, before the call is answered.
     async fn ask(&self, call: Call) -> Reply {
+        let region = call.caller.region.clone();
         let mut answer = match self.call_actor(call).await {
             Ok(answer) => answer,
             Err(e) => Answer {
@@ -139,20 +152,42 @@ impl Secrets {
                 pushes: Vec::new(),
             },
         };
-        if let Some(saved) = answer.durable.take()
-            && let Err(e) = saved.await
-        {
-            answer.reply = Err(ApiError::internal(format!("could not save: {e}")));
-            answer.runs.clear();
-            answer.pushes.clear();
-        }
-        start(&self.ctx, std::mem::take(&mut answer.runs));
-        for push in std::mem::take(&mut answer.pushes) {
-            self.push(push).await;
-        }
+        let saved = answer.durable.take();
+        let (runs, pushes) = (
+            std::mem::take(&mut answer.runs),
+            std::mem::take(&mut answer.pushes),
+        );
+        let settled = if runs.is_empty() && pushes.is_empty() {
+            self.hands.owner.saved(&region, saved).await
+        } else {
+            let (ctx, hands) = (Arc::clone(&self.ctx), self.hands.clone());
+            self.hands
+                .owner
+                .settle(&region, saved, async move {
+                    start(&ctx, runs);
+                    for push in pushes {
+                        hands.push(push).await;
+                    }
+                })
+                .await
+        };
+        settled.map_err(|e| ApiError::internal(e.to_string()))?;
         answer.reply
     }
+}
 
+/// What carries a change over to other regions, as a task of the service's holds it.
+#[derive(Clone, Debug)]
+struct Hands {
+    /// One actor per region: a queue, parameter, secret or key belongs to the region that made it.
+    actors: Arc<Keyed<Core>>,
+    /// One timer per region, asleep until the soonest scheduled rotation window opens, and none while no rotation is scheduled.
+    due: Arc<Deadlines<Core>>,
+    /// What follows the actors' answers (`aws-actor`).
+    owner: aws_actor::Owner,
+}
+
+impl Hands {
     /// Sends one region's actor work from another, and waits for it to be on disk.
     async fn send(&self, region: &str, request: Request) -> Reply {
         let actor = self
@@ -163,11 +198,10 @@ impl Secrets {
             .call(request)
             .await
             .map_err(|e| ApiError::internal(e.to_string()))?;
-        if let Some(saved) = answer.durable.take() {
-            saved
-                .await
-                .map_err(|e| ApiError::internal(format!("could not save: {e}")))?;
-        }
+        self.owner
+            .after(region, answer.durable.take())
+            .await
+            .map_err(|e| ApiError::internal(e.to_string()))?;
         self.due.arm(region, &actor, answer.next_due);
         answer.reply
     }

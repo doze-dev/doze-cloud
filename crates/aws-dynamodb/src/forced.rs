@@ -133,11 +133,14 @@ impl Dynamodb {
             .await
             .map_err(|e| ApiError::internal(e.to_string()))?;
         let durable = std::mem::take(&mut answer.durable);
-        crate::core::durable(durable).await?;
+        self.owner
+            .saved(region, durable)
+            .await
+            .map_err(|e| ApiError::internal(e.to_string()))?;
         self.tell_grown(&answer.grown);
         self.expiry
             .arm_ordered(region, &actor, answer.next_due, number);
-        self.after(&actor, answer.work).await;
+        self.after(region, &actor, answer.work).await;
         answer
             .swept
             .unwrap_or_else(|| Err(ApiError::internal("the sweep gave no answer")))

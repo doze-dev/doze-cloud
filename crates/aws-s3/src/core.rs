@@ -52,6 +52,8 @@ pub(crate) struct Batch {
 /// All of one region's S3. Owned by one task, so no operation needs a lock.
 #[derive(Debug)]
 pub(crate) struct Core {
+    /// Its own rest, for a save it waits for itself (`aws-actor`); none when opened outside the service (tests).
+    pub(crate) reopen: Option<aws_actor::Reopen>,
     pub(crate) buckets: Records<Bucket>,
     pub(crate) uploads: Records<Upload>,
     pub(crate) parts: Records<PartRec>,
@@ -129,13 +131,15 @@ impl doze_runtime::Service for Core {
     type Error = StoreError;
 
     async fn open(ctx: &Ctx, _name: &'static str) -> Result<Self, StoreError> {
-        Self::open_in(
+        let mut core = Self::open_in(
             &ctx.dir,
             Arc::clone(&ctx.clock),
             ctx.ext
                 .as_ref()
                 .and_then(|e| Arc::clone(e).downcast::<Peers>().ok()),
-        )
+        )?;
+        core.reopen = Some(aws_actor::Reopen::new(ctx, "s3", crate::HOME_REGION));
+        Ok(core)
     }
 
     async fn handle(&mut self, ask: Ask) -> Answer {
@@ -201,6 +205,7 @@ impl Core {
         drop(read);
         let blobs = Blobs::new(RealFs, dir);
         let core = Self {
+            reopen: None,
             buckets,
             uploads,
             parts,
@@ -306,13 +311,10 @@ impl Core {
             self.rollback();
             return result;
         }
-        let ack = self
-            .flush()
+        let flushed = self.flush();
+        aws_actor::Reopen::saved(self.reopen.as_ref(), flushed)
+            .await
             .map_err(|e| ApiError::internal(format!("could not save: {e}")))?;
-        if let Some(ack) = ack {
-            ack.await
-                .map_err(|e| ApiError::internal(format!("could not save: {e}")))?;
-        }
         for blob in doomed {
             self.blobs.remove(&blob);
         }

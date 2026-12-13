@@ -16,6 +16,8 @@ aws-model-ecs = { path = "../aws-model-ecs" }
 aws-schema = { path = "../aws-schema" }
 aws-wire = { path = "../aws-wire" }
 aws-core = { path = "../aws-core" }
+# What follows an actor's answer: its save waited for, its effects run on the service's task, a failed save reopening it.
+aws-actor = { path = "../aws-actor" }
 aws-peers = { path = "../aws-peers" }
 doze-runtime = { workspace = true }
 doze-store = { workspace = true }

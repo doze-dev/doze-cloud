@@ -104,6 +104,7 @@ fn under_enforce_the_role_decides() {
     let sh = Arc::new(crate::Shared {
         peers: Some(peers.clone()),
         clock: Arc::new(ManualClock::at(START)),
+        owner: aws_actor::Owner::new(doze_runtime::Tasks::new(), "scheduler"),
         tasks: doze_runtime::Tasks::new(),
         sessions: crate::role::Sessions::default(),
         retrying: std::sync::atomic::AtomicUsize::new(0),

@@ -126,6 +126,8 @@ pub(crate) fn built(op: Operation) -> bool {
 /// One region of Lambda. Owned by one task, so no operation needs a lock.
 #[derive(Debug)]
 pub(crate) struct Core {
+    /// Its own rest, for a save it waits for itself (`aws-actor`); none when opened outside the service (tests).
+    pub(crate) reopen: Option<aws_actor::Reopen>,
     pub(crate) functions: Records<Function>,
     pub(crate) layers: Records<Layer>,
     pub(crate) mappings: Records<Mapping>,
@@ -149,7 +151,9 @@ impl doze_runtime::Service for Core {
     async fn open(ctx: &Ctx, _name: &'static str) -> Result<Self, StoreError> {
         // WHY: on the blocking thread the open runs on; the emptying is a job of its own, so the open does not wait for it.
         crate::code::empty_left_trash(&ctx.dir);
-        Self::open_in(&ctx.dir, Arc::clone(&ctx.clock), peers_of(ctx))
+        let mut core = Self::open_in(&ctx.dir, Arc::clone(&ctx.clock), peers_of(ctx))?;
+        core.reopen = Some(aws_actor::Reopen::new(ctx, "lambda", crate::HOME_REGION));
+        Ok(core)
     }
 
     async fn handle(&mut self, ask: Ask) -> Answer {
@@ -198,6 +202,7 @@ impl Core {
         )?;
         let read = db.read()?;
         let core = Self {
+            reopen: None,
             functions: Records::load(FUNCTIONS, "function", VERSION, &read)?,
             layers: Records::load(LAYERS, "layer", VERSION, &read)?,
             mappings: Records::load(MAPPINGS, "event source mapping", VERSION, &read)?,

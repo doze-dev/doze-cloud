@@ -16,6 +16,8 @@ aws-model-lambda = { path = "../aws-model-lambda" }
 aws-schema = { path = "../aws-schema" }
 aws-wire = { path = "../aws-wire" }
 aws-core = { path = "../aws-core" }
+# What follows an actor's answer: its save waited for, its effects run on the service's task, a failed save reopening it.
+aws-actor = { path = "../aws-actor" }
 aws-peers = { path = "../aws-peers" }
 aws-seal = { path = "../aws-seal" }
 aws-iam-policy = { path = "../aws-iam-policy" }

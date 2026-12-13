@@ -49,7 +49,9 @@ const HOME_REGION: &str = "us-east-1";
 #[derive(Debug)]
 pub struct Kms {
     /// One actor per region: a queue, parameter, secret or key belongs to the region that made it.
-    actors: Keyed<Core>,
+    actors: Arc<Keyed<Core>>,
+    /// What follows the actors' answers (`aws-actor`).
+    owner: aws_actor::Owner,
     /// The keys whose first material a call is making now.
     making: making::Making,
     /// How many jobs were run off the actor (for tests).
@@ -62,7 +64,8 @@ impl Kms {
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
         Self {
-            actors: Keyed::new("kms", ctx, HOME_REGION),
+            owner: aws_actor::Owner::new(ctx.tasks.clone(), "kms"),
+            actors: Arc::new(Keyed::new("kms", ctx, HOME_REGION)),
             making: making::Making::default(),
             #[cfg(test)]
             jobs_run: std::sync::atomic::AtomicUsize::new(0),
@@ -93,11 +96,10 @@ impl Kms {
         // A call asks for one job at most; a second asking that wants another (its key changed in between) is given one more go.
         for _ in 0..3 {
             let mut answer = self.call_actor(&region, ask).await;
-            if let Some(saved) = answer.durable.take()
-                && let Err(e) = saved.await
-            {
-                return Err(ApiError::internal(format!("could not save: {e}")));
-            }
+            self.owner
+                .saved(&region, answer.durable.take())
+                .await
+                .map_err(|e| ApiError::internal(e.to_string()))?;
             drop(leading.take());
             match answer.next.take() {
                 Some(Next::Again(job, call, once)) => {
@@ -125,7 +127,9 @@ impl Kms {
                     if reply.is_ok()
                         && let Some((id, used)) = deferred.used
                     {
-                        drop(self.call_actor(&region, Ask::Used(id, used)).await);
+                        let mut noted = self.call_actor(&region, Ask::Used(id, used)).await;
+                        // WHY: the reply is the job's; a save of its use that failed only reopens the actor from disk.
+                        drop(self.owner.saved(&region, noted.durable.take()).await);
                     }
                     return reply;
                 }
@@ -142,47 +146,72 @@ impl Kms {
         ))
     }
 
-    /// Sends one region's actor work from another, and waits for it to be on disk.
-    async fn send(&self, region: &str, ask: crate::core::Ask) -> Reply {
-        let actor = self
-            .actors
-            .actor(region)
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        let mut answer = actor
-            .call(ask)
+    /// Does the work a multi-Region call leaves for other regions (`spread`), on a task of KMS's: a caller that goes away does
+    /// not leave a replica made and the set's other regions not told.
+    async fn spread(&self, fanout: multi::Fanout, reply: Reply) -> Reply {
+        let (actors, owner) = (Arc::clone(&self.actors), self.owner.clone());
+        self.owner
+            .settle("", None, async move {
+                spread(&actors, &owner, fanout, reply).await
+            })
             .await
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        if let Some(saved) = answer.durable.take() {
-            saved
-                .await
-                .map_err(|e| ApiError::internal(format!("could not save: {e}")))?;
-        }
-        answer.reply
+            .unwrap_or_else(|e| Err(ApiError::internal(e.to_string())))
     }
+}
 
-    /// Does the work a multi-Region call leaves for other regions, outside every actor (no actor waits on another): the replica
-    /// first (its answer is the call's), then the set's new shape in each region of it, then new material for the replicas.
-    async fn spread(&self, fanout: multi::Fanout, mut reply: Reply) -> Reply {
-        use crate::core::Ask;
-        if let Some((region, seed)) = fanout.create {
-            reply = Ok(self.send(&region, Ask::Replica(seed)).await?);
-        }
-        if let Some((id, set, regions)) = fanout.set {
-            for region in regions {
-                // WHY: a region that cannot take the new shape reports it on its own next call; the call itself was done.
-                drop(self.send(&region, Ask::Set(id.clone(), set.clone())).await);
-            }
-        }
-        if let Some((id, materials, regions)) = fanout.materials {
-            for region in regions {
-                drop(
-                    self.send(&region, Ask::Materials(id.clone(), materials.clone()))
-                        .await,
-                );
-            }
-        }
-        reply
+/// Sends one region's actor work from another, and waits for it to be on disk.
+async fn send(
+    actors: &Keyed<Core>,
+    owner: &aws_actor::Owner,
+    region: &str,
+    ask: crate::core::Ask,
+) -> Reply {
+    let actor = actors
+        .actor(region)
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+    let mut answer = actor
+        .call(ask)
+        .await
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+    owner
+        .after(region, answer.durable.take())
+        .await
+        .map_err(|e| ApiError::internal(e.to_string()))?;
+    answer.reply
+}
+
+/// Does the work a multi-Region call leaves for other regions, outside every actor (no actor waits on another): the replica first
+/// (its answer is the call's), then the set's new shape in each region of it, then new material for the replicas.
+async fn spread(
+    actors: &Keyed<Core>,
+    owner: &aws_actor::Owner,
+    fanout: multi::Fanout,
+    mut reply: Reply,
+) -> Reply {
+    use crate::core::Ask;
+    if let Some((region, seed)) = fanout.create {
+        reply = Ok(send(actors, owner, &region, Ask::Replica(seed)).await?);
     }
+    if let Some((id, set, regions)) = fanout.set {
+        for region in regions {
+            // WHY: a region that cannot take the new shape reports it on its own next call; the call itself was done.
+            drop(send(actors, owner, &region, Ask::Set(id.clone(), set.clone())).await);
+        }
+    }
+    if let Some((id, materials, regions)) = fanout.materials {
+        for region in regions {
+            drop(
+                send(
+                    actors,
+                    owner,
+                    &region,
+                    Ask::Materials(id.clone(), materials.clone()),
+                )
+                .await,
+            );
+        }
+    }
+    reply
 }
 
 impl Service for Kms {

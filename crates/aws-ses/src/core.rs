@@ -42,6 +42,8 @@ pub(crate) struct Ext {
 /// Every region of SES. Owned by one task, so no operation needs a lock.
 #[derive(Debug)]
 pub(crate) struct Core {
+    /// Its own rest, for a save it waits for itself (`aws-actor`); none when opened outside the service (tests).
+    pub(crate) reopen: Option<aws_actor::Reopen>,
     pub(crate) identities: Records<Identity>,
     pub(crate) templates: Records<Template>,
     pub(crate) sets: Records<ConfigSet>,
@@ -96,7 +98,9 @@ impl doze_runtime::Service for Core {
             || (None, Arc::new(Settings::default())),
             |e| (e.peers.clone(), Arc::clone(&e.settings)),
         );
-        Self::open_in(&ctx.dir, Arc::clone(&ctx.clock), peers, settings)
+        let mut core = Self::open_in(&ctx.dir, Arc::clone(&ctx.clock), peers, settings)?;
+        core.reopen = Some(aws_actor::Reopen::new(ctx, "ses", ""));
+        Ok(core)
     }
 
     async fn handle(&mut self, ask: Ask) -> Answer {
@@ -168,6 +172,7 @@ impl Core {
         in_memory: bool,
     ) -> Self {
         Self {
+            reopen: None,
             identities: Records::new(IDENTITIES, "identity", VERSION),
             templates: Records::new(TEMPLATES, "template", VERSION),
             sets: Records::new(SETS, "configuration set", VERSION),

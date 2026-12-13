@@ -18,6 +18,8 @@ aws-wire = { path = "../aws-wire" }
 aws-yaml = { path = "../aws-yaml" }
 sha2 = "0.11"
 aws-core = { path = "../aws-core" }
+# What follows an actor's answer: its save waited for, its effects run on the service's task, a failed save reopening it.
+aws-actor = { path = "../aws-actor" }
 doze-runtime = { workspace = true }
 doze-store = { workspace = true }
 serde = { version = "1", features = ["derive"] }

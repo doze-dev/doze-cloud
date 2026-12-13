@@ -20,6 +20,8 @@ aws-peers = { path = "../aws-peers" }
 aws-auth = { path = "../aws-auth" }
 tracing = "0.1"
 aws-core = { path = "../aws-core" }
+# What follows an actor's answer: its save waited for, its effects run on the service's task, a failed save reopening it.
+aws-actor = { path = "../aws-actor" }
 aws-seal = { path = "../aws-seal" }
 aws-iam-policy = { path = "../aws-iam-policy" }
 doze-runtime = { workspace = true }

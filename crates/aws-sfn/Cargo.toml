@@ -17,6 +17,8 @@ aws-model-sfn = { path = "../aws-model-sfn" }
 aws-schema = { path = "../aws-schema" }
 aws-wire = { path = "../aws-wire" }
 aws-core = { path = "../aws-core" }
+# What follows an actor's answer: its save waited for, its effects run on the service's task, a failed save reopening it.
+aws-actor = { path = "../aws-actor" }
 aws-peers = { path = "../aws-peers" }
 doze-runtime = { workspace = true }
 # The HTTP Task's client (TLS, timeouts, the process's cap on outbound requests): already in the binary for SNS, EventBridge and API

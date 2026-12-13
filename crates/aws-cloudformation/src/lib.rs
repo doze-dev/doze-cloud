@@ -157,6 +157,8 @@ impl Cloudformation {
             responses: Arc::clone(&self.responses),
             config: Arc::clone(&self.config),
             clock: Arc::clone(&self.ctx.clock),
+            region: region.to_owned(),
+            owner: aws_actor::Owner::new(self.ctx.tasks.clone(), "cloudformation"),
         }))
     }
 

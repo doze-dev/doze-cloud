@@ -97,25 +97,41 @@ pub(crate) struct Runner {
     pub(crate) responses: Arc<Responses>,
     pub(crate) config: Arc<Config>,
     pub(crate) clock: Arc<dyn Clock>,
+    /// The actor's region, and what follows its answers (`aws-actor`).
+    pub(crate) region: String,
+    pub(crate) owner: aws_actor::Owner,
 }
 
 impl Runner {
-    /// Asks the actor, waits for what it changed to be on disk, and starts the jobs the answer carries.
+    /// Asks the actor, waits for what it changed to be on disk, and starts the jobs the answer carries: on a task of the service
+    /// (a caller that goes away does not stop them), and none after a save that failed.
     ///
     /// # Errors
     /// The actor could not be reached.
     pub(crate) async fn ask(self: &Arc<Self>, req: Request) -> Result<Answer, String> {
         let mut answer = self.actor.call(req).await.map_err(|e| e.to_string())?;
-        if let Some(saved) = answer.durable.take()
-            && let Err(e) = saved.await
-        {
-            answer.reply = Err(aws_wire::ApiError::internal(format!("could not save: {e}")));
-        }
-        for job in std::mem::take(&mut answer.jobs) {
-            self.start(job);
-        }
-        for check in std::mem::take(&mut answer.checks) {
-            self.detect(check);
+        let saved = answer.durable.take();
+        let (jobs, checks) = (
+            std::mem::take(&mut answer.jobs),
+            std::mem::take(&mut answer.checks),
+        );
+        let settled = if jobs.is_empty() && checks.is_empty() {
+            self.owner.saved(&self.region, saved).await
+        } else {
+            let me = Arc::clone(self);
+            self.owner
+                .settle(&self.region, saved, async move {
+                    for job in jobs {
+                        me.start(job);
+                    }
+                    for check in checks {
+                        me.detect(check);
+                    }
+                })
+                .await
+        };
+        if let Err(e) = settled {
+            answer.reply = Err(aws_wire::ApiError::internal(e.to_string()));
         }
         Ok(answer)
     }

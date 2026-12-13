@@ -28,6 +28,8 @@ pub(crate) struct Timers {
     due: Arc<Due<Armed>>,
     /// The bus a log alarm's query is run through.
     peers: Option<Arc<Peers>>,
+    /// What follows the actors' answers (`aws-actor`).
+    pub(crate) owner: aws_actor::Owner,
 }
 
 impl Timers {
@@ -38,11 +40,14 @@ impl Timers {
                 let me = me.clone();
                 Box::pin(async move {
                     let mut answer = actor.call(Request::Tick(caller)).await.ok()?;
-                    if let Some(saved) = answer.durable.take() {
-                        // WHY: a failed save is the writer's to report; the next call finds the same state and says so.
-                        drop(saved.await);
-                    }
-                    if let Some(timers) = me.upgrade() {
+                    let timers = me.upgrade()?;
+                    // A tick whose save failed starts no query; the actor is reopened from disk, and the next tick judges what is there.
+                    if timers
+                        .owner
+                        .after(&region, answer.durable.take())
+                        .await
+                        .is_ok()
+                    {
                         timers.launch(&region, &actor, std::mem::take(&mut answer.log_runs));
                     }
                     answer.next_due
@@ -50,6 +55,7 @@ impl Timers {
             });
             Self {
                 due: Due::new(Arc::clone(&ctx), AT_LEAST, fire),
+                owner: aws_actor::Owner::new(ctx.tasks.clone(), "cloudwatch"),
                 ctx,
                 peers,
             }
@@ -92,9 +98,13 @@ impl Timers {
             .call_numbered(Request::LogResult(caller.clone(), outcome))
             .await
         {
-            if let Some(saved) = answer.durable.take() {
-                // WHY: a failed save is the writer's to report; the next call finds the same state and says so.
-                drop(saved.await);
+            if self
+                .owner
+                .after(&region, answer.durable.take())
+                .await
+                .is_err()
+            {
+                return;
             }
             self.launch(&region, &actor, std::mem::take(&mut answer.log_runs));
             self.arm(&region, &caller, &actor, (answer.next_due, number));

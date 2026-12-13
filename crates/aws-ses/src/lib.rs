@@ -71,6 +71,8 @@ struct Shared {
     dir: std::path::PathBuf,
     tasks: Tasks,
     peers: Option<Arc<Peers>>,
+    /// What follows the actor's answers (`aws-actor`).
+    owner: aws_actor::Owner,
 }
 
 impl Shared {
@@ -85,19 +87,22 @@ impl Shared {
                 file: None,
             },
         };
-        if let Some(saved) = answer.durable.take()
-            && let Err(e) = saved.await
-        {
-            answer.reply = Err(ApiError::internal(format!("could not save: {e}")));
-            answer.outbound.clear();
+        // The mail it took is sent once it is on disk, whether or not the caller still waits; none of it if the save failed.
+        let (saved, outbound) = (answer.durable.take(), std::mem::take(&mut answer.outbound));
+        let settled = if outbound.is_empty() {
+            self.owner.saved("", saved).await
+        } else {
+            let (peers, tasks) = (self.peers.clone(), self.tasks.clone());
+            let done = relay::Done(Some(Arc::clone(&self.actor)));
+            self.owner
+                .settle("", saved, async move {
+                    deliver::spawn_all(peers.as_ref(), &tasks, &done, outbound);
+                })
+                .await
+        };
+        if let Err(e) = settled {
+            answer.reply = Err(ApiError::internal(e.to_string()));
         }
-        let done = relay::Done(Some(Arc::clone(&self.actor)));
-        deliver::spawn_all(
-            self.peers.as_ref(),
-            &self.tasks,
-            &done,
-            std::mem::take(&mut answer.outbound),
-        );
         answer
     }
 
@@ -139,6 +144,7 @@ pub fn services(ctx: &Arc<Ctx>, peers: Option<Arc<Peers>>, settings: Settings) -
         actor: Arc::new(Lazy::new("ses", own)),
         tasks: ctx.tasks.clone(),
         peers,
+        owner: aws_actor::Owner::new(ctx.tasks.clone(), "ses"),
     });
     (
         SesV1 {

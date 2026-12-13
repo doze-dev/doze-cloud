@@ -211,10 +211,10 @@ impl Core {
     /// Answers the bytes the disk got back.
     pub(crate) async fn settle(&mut self) -> Result<u64, String> {
         let doomed = std::mem::take(&mut self.doomed);
-        let saved = self.flush().map_err(|e| format!("could not save: {e}"))?;
-        if let Some(ack) = saved {
-            ack.await.map_err(|e| format!("could not save: {e}"))?;
-        }
+        let flushed = self.flush();
+        aws_actor::Reopen::saved(self.reopen.as_ref(), flushed)
+            .await
+            .map_err(|e| format!("could not save: {e}"))?;
         let mut freed: u64 = doomed.iter().map(|b| self.blobs.remove_counted(b)).sum();
         freed += self
             .db

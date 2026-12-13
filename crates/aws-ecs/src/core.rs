@@ -39,6 +39,20 @@ pub(crate) enum Request {
     Resume(String),
     /// A service is looked at again (a region, its key): a wait before its next start has passed.
     Reconcile(String, String),
+    /// For tests: runs on the actor, against its state (fail its next write, hold its writer).
+    #[cfg(test)]
+    Test(TestHook),
+}
+
+/// What a test runs on the actor.
+#[cfg(test)]
+pub(crate) struct TestHook(pub(crate) Box<dyn FnOnce(&Core) + Send>);
+
+#[cfg(test)]
+impl std::fmt::Debug for TestHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TestHook")
+    }
 }
 
 /// What the actor asks to be done once what it changed is on disk.
@@ -172,6 +186,11 @@ impl doze_runtime::Service for Core {
             }
             Request::Reconcile(region, key) => {
                 self.reconcile(&region, &key);
+                Ok(Value::Null)
+            }
+            #[cfg(test)]
+            Request::Test(TestHook(hook)) => {
+                hook(self);
                 Ok(Value::Null)
             }
         };

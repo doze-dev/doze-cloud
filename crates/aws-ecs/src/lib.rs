@@ -58,6 +58,8 @@ pub struct Ecs {
 #[derive(Debug)]
 pub(crate) struct Inner {
     actors: Keyed<Core>,
+    /// What follows the actors' answers (`aws-actor`).
+    owner: aws_actor::Owner,
     pub(crate) runner: Runner,
     /// Each region's resume, run once a process before any other request reaches its actor.
     resumed: Mutex<HashMap<String, Arc<tokio::sync::OnceCell<()>>>>,
@@ -78,6 +80,7 @@ impl Ecs {
         );
         Self {
             inner: Arc::new(Inner {
+                owner: aws_actor::Owner::new(ctx.tasks.clone(), "ecs"),
                 actors: Keyed::new("ecs", ctx, HOME_REGION),
                 runner,
                 resumed: Mutex::new(HashMap::new()),
@@ -144,45 +147,45 @@ impl Ecs {
 }
 
 impl Inner {
-    /// Asks the region's actor, waits until what it changed is on disk, then carries out its effects. The region's resume comes
-    /// first, once a process: no request reaches its actor before it.
+    /// Asks the region's actor; once what it changed is on disk, carries out its effects on a task of the service's (a caller that
+    /// goes away does not stop a task it ran), and none after a save that failed. The region's resume comes first, once a process:
+    /// no request reaches its actor before it.
     pub(crate) async fn ask(
         self: &Arc<Self>,
         region: &str,
         req: Request,
     ) -> Result<Value, ApiError> {
         self.resumed(region).await?;
-        let answer = self.answer(region, req).await?;
-        for effect in answer.effects {
-            self.carry_out(effect).await;
-        }
+        let mut answer = self.answer(region, req).await?;
+        let (saved, effects) = (answer.durable.take(), std::mem::take(&mut answer.effects));
+        let settled = if effects.is_empty() {
+            self.owner.saved(region, saved).await
+        } else {
+            let me = Arc::clone(self);
+            self.owner
+                .settle(region, saved, me.carry_out_all(effects))
+                .await
+        };
+        settled.map_err(|e| ApiError::internal(e.to_string()))?;
         answer.reply
     }
 
-    /// The region's actor's answer, once what it changed is on disk.
+    /// The region's actor's answer, not yet waited for.
     async fn answer(&self, region: &str, req: Request) -> Result<Answer, ApiError> {
         let actor: Arc<Lazy<Core>> = self
             .actors
             .actor(region)
             .map_err(|e| ApiError::internal(e.to_string()))?;
-        let answer = actor
+        actor
             .call(req)
             .await
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        if let Some(saved) = answer.durable
-            && let Err(e) = saved.await
-        {
-            return Err(ApiError::internal(format!("could not save: {e}")));
-        }
-        Ok(Answer {
-            durable: None,
-            ..answer
-        })
+            .map_err(|e| ApiError::internal(e.to_string()))
     }
 
     /// Runs the region's resume if this process has not: the tasks an earlier run left are marked stopped, and its services
     /// reconciled. Every other request waits for it, so a task this run starts can never be taken for an earlier run's: the
-    /// record and the runner's live supervisors agree. Its effects run once it is done (one of them may ask the actor again).
+    /// record and the runner's live supervisors agree. Its effects run once it is on disk, on a task of the service's that the
+    /// resume does not wait inside (one of them may ask the actor again, which waits for the resume); the caller waits for them.
     async fn resumed(self: &Arc<Self>, region: &str) -> Result<(), ApiError> {
         let once = Arc::clone(
             self.resumed
@@ -191,24 +194,47 @@ impl Inner {
                 .entry(region.to_owned())
                 .or_default(),
         );
-        let mut effects = Vec::new();
+        let mut done = None;
         once.get_or_try_init(|| async {
-            let answer = self
+            let mut answer = self
                 .answer(region, Request::Resume(region.to_owned()))
                 .await?;
-            effects = answer.effects;
+            self.owner
+                .saved(region, answer.durable.take())
+                .await
+                .map_err(|e| ApiError::internal(e.to_string()))?;
             if let Ok(stopped) = &answer.reply
                 && stopped.as_u64().is_some_and(|n| n > 0)
             {
                 tracing::info!("ecs: {stopped} tasks of an earlier run in {region} stopped");
             }
+            let (tx, rx) = tokio::sync::oneshot::channel();
+            let (me, effects) = (Arc::clone(self), answer.effects);
+            self.runner.tasks.spawn(async move {
+                me.carry_out_all(effects).await;
+                tx.send(()).ok();
+            });
+            done = Some(rx);
             Ok::<(), ApiError>(())
         })
         .await?;
-        for effect in effects {
-            self.carry_out(effect).await;
+        if let Some(rx) = done {
+            // WHY: a stop ends the task without an answer, and the request it held is answered by the stop.
+            drop(rx.await);
         }
         Ok(())
+    }
+
+    /// Carries out an answer's effects in order. Boxed as `Send`: an effect can ask the actor again, whose effects run here.
+    fn carry_out_all(
+        self: Arc<Self>,
+        effects: Vec<Effect>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> {
+        Box::pin(async move {
+            for effect in effects {
+                self.carry_out(effect).await;
+            }
+        })
     }
 
     /// Asks for a service to be looked at again. Boxed as `Send`: the call can lead to another wait (an actor's effects run here).

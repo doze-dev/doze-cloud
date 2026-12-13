@@ -100,16 +100,19 @@ struct Shared {
     peers: Option<Arc<Peers>>,
     /// The web identity providers' keys, for `AssumeRoleWithWebIdentity` (`oidc`).
     jwks: aws_webhook::jwks::Jwks,
+    /// What follows the actor's answers (`aws-actor`).
+    owner: aws_actor::Owner,
 }
 
 impl Shared {
-    /// Asks the actor, and holds the answer until what it changed is on disk.
-    async fn ask(&self, which: Which, call: Call) -> Reply {
+    /// Asks the actor, and holds the answer until what it changed is on disk; then publishes what it asked to (a delegation
+    /// request's notices), on a task of IAM's, whether or not the caller still waits.
+    async fn ask(self: &Arc<Self>, which: Which, call: Call) -> Reply {
         if which == Which::Sts {
             oidc::verify(self, &call).await?;
         }
         let call_caller = call.caller.clone();
-        let (mut reply, durable) = match self.actor.call(Ask::Call { which, call }).await {
+        let (reply, durable, publish) = match self.actor.call(Ask::Call { which, call }).await {
             Ok(Answer::Call {
                 reply,
                 durable,
@@ -117,22 +120,28 @@ impl Shared {
                 publish,
             }) => {
                 self.record(seen);
-                self.publish(&call_caller, publish).await;
-                (reply, durable)
+                (reply, durable, publish)
             }
             Ok(_) => (
                 Err(ApiError::internal(
                     "IAM answered a call with something else",
                 )),
                 None,
+                Vec::new(),
             ),
-            Err(e) => (Err(ApiError::internal(e.to_string())), None),
+            Err(e) => (Err(ApiError::internal(e.to_string())), None, Vec::new()),
         };
-        if let Some(saved) = durable
-            && let Err(e) = saved.await
-        {
-            reply = Err(ApiError::internal(format!("could not save: {e}")));
-        }
+        let settled = if publish.is_empty() {
+            self.owner.saved("", durable).await
+        } else {
+            let me = Arc::clone(self);
+            self.owner
+                .settle("", durable, async move {
+                    me.publish(&call_caller, publish).await;
+                })
+                .await
+        };
+        settled.map_err(|e| ApiError::internal(e.to_string()))?;
         reply
     }
 
@@ -304,6 +313,7 @@ pub fn services(ctx: Arc<Ctx>) -> (Iam, Sts) {
         .ext
         .as_ref()
         .and_then(|e| Arc::clone(e).downcast::<Peers>().ok());
+    let tasks = ctx.tasks.clone();
     let shared = Arc::new(Shared {
         clock: Arc::clone(&ctx.clock),
         dir: ctx.dir.clone(),
@@ -311,6 +321,7 @@ pub fn services(ctx: Arc<Ctx>) -> (Iam, Sts) {
         log: Mutex::new(None),
         peers,
         jwks: oidc::keys(),
+        owner: aws_actor::Owner::new(tasks, "iam"),
     });
     (Iam(Arc::clone(&shared)), Sts(shared))
 }

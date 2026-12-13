@@ -65,6 +65,8 @@ pub(crate) struct Shared {
     pub(crate) sessions: role::Sessions,
     /// How many invocations are waiting for another try (`retry.rs` caps it).
     pub(crate) retrying: std::sync::atomic::AtomicUsize,
+    /// What follows the actors' answers (`aws-actor`).
+    pub(crate) owner: aws_actor::Owner,
 }
 
 /// The EventBridge Scheduler service. Nothing runs until the first request, or [`Scheduler::resume`].
@@ -91,6 +93,7 @@ impl Scheduler {
             tasks: ctx.tasks.clone(),
             sessions: role::Sessions::default(),
             retrying: std::sync::atomic::AtomicUsize::new(0),
+            owner: aws_actor::Owner::new(ctx.tasks.clone(), "scheduler"),
         });
         let on_tick = Arc::clone(&shared);
         let timers = Deadlines::new(
@@ -132,34 +135,50 @@ impl Scheduler {
         }
     }
 
-    /// Asks the region's actor; waits until what it changed is on disk, starts its invocations, and re-arms its timer.
+    /// Asks the region's actor and re-arms its timer, not yet waiting for what it changed to be on disk.
+    async fn answer(&self, region: &str, req: Request) -> Result<Answer, ApiError> {
+        let actor: Arc<Lazy<Core>> = self
+            .actors
+            .actor(region)
+            .map_err(|e| ApiError::internal(e.to_string()))?;
+        let answer = actor
+            .call(req)
+            .await
+            .map_err(|e| ApiError::internal(e.to_string()))?;
+        self.timers.arm(region, &actor, answer.next_due);
+        Ok(answer)
+    }
+
+    /// Asks the region's actor and waits until what it changed is on disk; the invocations it fired are the caller's to start,
+    /// and there are none if the save failed.
     async fn ask(
         &self,
         region: &str,
         req: Request,
     ) -> Result<(Result<Value, ApiError>, Vec<Invocation>), ApiError> {
-        let actor: Arc<Lazy<Core>> = self
-            .actors
-            .actor(region)
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        let mut answer = actor
-            .call(req)
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        if let Some(saved) = answer.durable.take()
-            && let Err(e) = saved.await
-        {
-            answer.reply = Err(ApiError::internal(format!("could not save: {e}")));
+        let mut answer = self.answer(region, req).await?;
+        if let Err(e) = self.shared.owner.saved(region, answer.durable.take()).await {
+            return Ok((Err(ApiError::internal(e.to_string())), Vec::new()));
         }
-        self.timers.arm(region, &actor, answer.next_due);
         Ok((answer.reply, std::mem::take(&mut answer.fired)))
     }
 
+    /// A call: its invocations start once it is on disk, on a task of the service's (a caller that goes away does not stop them).
     async fn call_inner(&self, call: Call) -> Result<Value, ApiError> {
         let region = call.caller.region.clone();
-        let (reply, fired) = self.ask(&region, Request::Call(Box::new(call))).await?;
-        spawn_all(&self.shared, fired);
-        reply
+        let mut answer = self.answer(&region, Request::Call(Box::new(call))).await?;
+        let (saved, fired) = (answer.durable.take(), std::mem::take(&mut answer.fired));
+        let settled = if fired.is_empty() {
+            self.shared.owner.saved(&region, saved).await
+        } else {
+            let sh = Arc::clone(&self.shared);
+            self.shared
+                .owner
+                .settle(&region, saved, async move { spawn_all(&sh, fired) })
+                .await
+        };
+        settled.map_err(|e| ApiError::internal(e.to_string()))?;
+        answer.reply
     }
 
     /// Whether the region's timer is running (for tests).
@@ -180,11 +199,11 @@ fn spawn_all(sh: &Arc<Shared>, fired: Vec<Invocation>) {
     }
 }
 
-/// The timer's answer: waits for the save, starts the invocations, and says when it is next due.
+/// The timer's answer: waits for the save, starts the invocations, and says when it is next due. A save that failed starts none:
+/// the actor reopens from disk (every region's, as the timer is not told which), and the next tick fires what is due there.
 async fn settle(sh: &Arc<Shared>, mut answer: Answer) -> Option<i64> {
-    if let Some(saved) = answer.durable.take() {
-        // WHY: a failed save is the writer's to report; the next call finds the same state and says so.
-        drop(saved.await);
+    if !sh.owner.after_tick(answer.durable.take()).await {
+        return answer.next_due;
     }
     spawn_all(sh, std::mem::take(&mut answer.fired));
     answer.next_due

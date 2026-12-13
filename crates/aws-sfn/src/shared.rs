@@ -41,6 +41,8 @@ pub(crate) struct Shared {
     pub(crate) config: Arc<crate::Config>,
     sync: Mutex<HashMap<String, Slot>>,
     polls: Mutex<HashMap<String, Arc<Notify>>>,
+    /// What follows the actors' answers (`aws-actor`).
+    owner: aws_actor::Owner,
 }
 
 impl Shared {
@@ -51,6 +53,7 @@ impl Shared {
             .and_then(|e| Arc::clone(e).downcast::<Peers>().ok());
         Arc::new(Self {
             timers: Timers::new(Arc::clone(&ctx)),
+            owner: aws_actor::Owner::new(ctx.tasks.clone(), "states"),
             actors: Keyed::new("states", Arc::clone(&ctx), HOME_REGION),
             ctx,
             peers,
@@ -79,17 +82,26 @@ impl Shared {
             })
             .await
             .map_err(|e| ApiError::internal(e.to_string()))?;
-        if let Some(saved) = answer.durable.take()
-            && let Err(e) = saved.await
-        {
-            return Err(ApiError::internal(format!("could not save: {e}")));
-        }
+        let saved = answer.durable.take();
         let effects = std::mem::take(&mut answer.effects);
         answer.effects.sync = effects.sync.clone();
         answer.effects.taken = effects.taken;
-        self.carry_out(caller, effects);
-        self.timers
-            .arm(self, region, caller, (answer.next_due, number));
+        let due = (answer.next_due, number);
+        let Some(saved) = saved else {
+            // Nothing to wait for: what it asks is done now, with no wait the caller could drop.
+            self.carry_out(caller, effects);
+            self.timers.arm(self, region, caller, due);
+            return Ok(answer);
+        };
+        // Done once it is on disk, on a task of the service: a caller that goes away does not stop it, a failed save drops it.
+        let (me, caller, at) = (Arc::clone(self), caller.clone(), region.to_owned());
+        self.owner
+            .settle(region, Some(saved), async move {
+                me.carry_out(&caller, effects);
+                me.timers.arm(&me, &at, &caller, due);
+            })
+            .await
+            .map_err(|e| ApiError::internal(e.to_string()))?;
         Ok(answer)
     }
 

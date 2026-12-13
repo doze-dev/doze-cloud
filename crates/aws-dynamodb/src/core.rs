@@ -137,6 +137,8 @@ impl Cx<'_> {
 #[derive(Debug)]
 pub(crate) struct Core {
     pub(crate) disk: Disk,
+    /// Its own rest, for a save it waits for itself (`aws-actor`); none when opened outside the service (tests).
+    pub(crate) reopen: Option<aws_actor::Reopen>,
     pub(crate) tables: Records<Table>,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) peers: Option<Arc<Peers>>,
@@ -182,6 +184,7 @@ impl doze_runtime::Service for Core {
         {
             core.windows = ext.windows;
         }
+        core.reopen = Some(aws_actor::Reopen::new(ctx, "dynamodb", crate::HOME_REGION));
         Ok(core)
     }
 
@@ -283,6 +286,7 @@ impl Core {
         drop(read);
         Ok(Self {
             disk,
+            reopen: None,
             tables,
             clock,
             peers,
@@ -388,7 +392,11 @@ impl Core {
             return Ok(());
         };
         if unseen {
-            return durable(vec![saved]).await;
+            let saved = durable(vec![saved]).await;
+            if let (Err(e), Some(reopen)) = (&saved, &self.reopen) {
+                reopen.soon(&e.message);
+            }
+            return saved;
         }
         self.durable.push(saved);
         Ok(())

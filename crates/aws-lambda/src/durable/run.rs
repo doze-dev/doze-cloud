@@ -28,8 +28,10 @@ pub(crate) type Waiters = Mutex<HashMap<String, Vec<oneshot::Sender<()>>>>;
 
 /// The region timers: a tick of the actor, then what it set in motion.
 pub(crate) fn timers(ctx: Arc<doze_runtime::Ctx>, inner: Weak<Inner>) -> Arc<Deadlines<Core>> {
+    let ticked = aws_actor::Owner::new(ctx.tasks.clone(), "lambda");
     let settle: Settle<Core> = Box::new(move |answer: Answer| {
         let inner = inner.upgrade();
+        let owner = ticked.clone();
         Box::pin(async move {
             let Answer::Durable(done) = answer else {
                 return None;
@@ -40,11 +42,11 @@ pub(crate) fn timers(ctx: Arc<doze_runtime::Ctx>, inner: Weak<Inner>) -> Arc<Dea
                 region,
                 ..
             } = *done;
-            if let Some(saved) = durable {
-                // WHY: a failed save is the writer's to report; the next tick finds the same state.
-                drop(saved.await);
-            }
             let next = wake.due.flatten();
+            // A tick whose save failed wakes nothing: the actor reopens from disk, and the next tick judges what is there.
+            if owner.after(&region, durable).await.is_err() {
+                return next;
+            }
             if let Some(inner) = inner {
                 inner.after(&region, Wake { due: None, ..wake });
             }
@@ -63,11 +65,10 @@ impl Inner {
         match self.ask(region, Ask::Durable(Box::new(ask))).await? {
             Answer::Durable(done) => {
                 let mut done = *done;
-                if let Some(saved) = done.durable.take() {
-                    saved
-                        .await
-                        .map_err(|e| ApiError::internal(format!("could not save: {e}")))?;
-                }
+                aws_actor::Owner::new(self.tasks.clone(), "lambda")
+                    .saved(region, done.durable.take())
+                    .await
+                    .map_err(|e| ApiError::internal(e.to_string()))?;
                 Ok(done)
             }
             _ => Err(ApiError::internal(

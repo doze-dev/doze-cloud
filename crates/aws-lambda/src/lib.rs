@@ -305,25 +305,27 @@ impl Inner {
                 "Lambda answered a call with something else",
             ));
         };
-        if let Some(saved) = durable {
-            saved
-                .await
-                .map_err(|e| ApiError::internal(format!("could not save: {e}")))?;
-        }
-        if !wake.is_empty() {
-            self.after(&region, wake);
-        }
-        for name in retire {
-            self.rt.retire(&format!("{region}/{name}"));
-        }
-        if matches!(
-            op,
-            Operation::CreateEventSourceMapping
-                | Operation::UpdateEventSourceMapping
-                | Operation::DeleteEventSourceMapping
-        ) {
-            poll::sync(self, &region).await;
-        }
+        // What the call leaves runs once it is on disk, on a task the caller cannot stop; not after a failed save (`aws-actor`).
+        let (me, at) = (Arc::clone(self), region.clone());
+        aws_actor::Owner::new(self.tasks.clone(), "lambda")
+            .settle(&region, durable, async move {
+                if !wake.is_empty() {
+                    me.after(&at, wake);
+                }
+                for name in retire {
+                    me.rt.retire(&format!("{at}/{name}"));
+                }
+                if matches!(
+                    op,
+                    Operation::CreateEventSourceMapping
+                        | Operation::UpdateEventSourceMapping
+                        | Operation::DeleteEventSourceMapping
+                ) {
+                    poll::sync(&me, &at).await;
+                }
+            })
+            .await
+            .map_err(|e| ApiError::internal(e.to_string()))?;
         let out = reply?;
         if let Some(checked) = checked {
             self.warn_if_unlaunchable(checked).await;

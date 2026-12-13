@@ -52,6 +52,13 @@ pub fn sequence_value(text: &str) -> Option<u128> {
 }
 
 /// The key a stream is watched by: streams are kept per region, by name.
+/// Wakes the readers of the shards records were appended to.
+fn tell(signals: &doze_runtime::Signals, region: &str, appended: &[(String, Vec<String>)]) {
+    for (name, shards) in appended {
+        signals.tell_parts(&key(region, name), shards.iter().map(String::as_str));
+    }
+}
+
 fn key(region: &str, name: &str) -> String {
     format!("{region}/{name}")
 }
@@ -70,6 +77,8 @@ pub struct Kinesis {
     /// The open `SubscribeToShard` subscriptions.
     subs: Arc<subscribe::Subscriptions>,
     ctx: Arc<Ctx>,
+    /// What follows the actors' answers (`aws-actor`).
+    owner: aws_actor::Owner,
 }
 
 impl Kinesis {
@@ -80,6 +89,7 @@ impl Kinesis {
             actors: Keyed::new("kinesis", Arc::clone(&ctx), HOME_REGION),
             signals: Arc::default(),
             subs: Arc::default(),
+            owner: aws_actor::Owner::new(ctx.tasks.clone(), "kinesis"),
             ctx,
         }
     }
@@ -136,14 +146,21 @@ impl Kinesis {
             Ok(answer) => answer,
             Err(e) => return Err(ApiError::internal(e.to_string())),
         };
-        if let Some(saved) = answer.durable.take()
-            && let Err(e) = saved.await
-        {
-            return Err(ApiError::internal(format!("could not save: {e}")));
-        }
-        for (name, shards) in &answer.appended {
-            self.signals
-                .tell_parts(&key(&region, name), shards.iter().map(String::as_str));
+        let appended = std::mem::take(&mut answer.appended);
+        match answer.durable.take() {
+            None => tell(&self.signals, &region, &appended),
+            // Readers are woken once the records are on disk, whether or not the caller still waits; not at all if the save failed.
+            saved => {
+                let (signals, at) = (Arc::clone(&self.signals), region.clone());
+                self.owner
+                    .settle(
+                        &region,
+                        saved,
+                        async move { tell(&signals, &at, &appended) },
+                    )
+                    .await
+                    .map_err(|e| ApiError::internal(e.to_string()))?;
+            }
         }
         answer.reply
     }

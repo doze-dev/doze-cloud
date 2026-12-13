@@ -197,7 +197,7 @@ impl Core {
 
 impl Secrets {
     async fn ask_data(&self, region: &str, ask: DataAsk) -> Option<DataReply> {
-        let actor = self.actors.actor(region).ok()?;
+        let actor = self.hands.actors.actor(region).ok()?;
         let (reply, answer) = oneshot::channel();
         let call = DataCall {
             region: region.to_owned(),
@@ -209,7 +209,7 @@ impl Secrets {
     }
 
     fn regions(&self) -> Vec<String> {
-        self.actors.keys_on_disk()
+        self.hands.actors.keys_on_disk()
     }
 }
 
