@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::{Bus, START, World, temp};
 use crate::core::Core;
-use crate::storage::{DataAsk, DataReply};
+use aws_actor::{DataAsk, DataReply};
 
 fn on_disk(dir: &std::path::Path) -> World {
     let clock = std::sync::Arc::new(doze_runtime::ManualClock::at(START));
@@ -58,7 +58,8 @@ fn a_secret_with_versions_is_listed_and_its_unlabelled_versions_removed() {
     }
     w.ok("CreateSecret", &json!({"Name": "one", "SecretString": "x"}));
 
-    let DataReply::Usage(resources, _) = data_now(&mut w.core, "us-east-1", DataAsk::Usage) else {
+    let DataReply::Usage(Ok((resources, _))) = data_now(&mut w.core, "us-east-1", DataAsk::Usage)
+    else {
         panic!()
     };
     assert_eq!(resources.len(), 1, "only a secret with versions");
@@ -126,8 +127,8 @@ fn a_reset_removes_every_secret_and_the_name_is_free() {
 fn data_now(
     core: &mut crate::core::Core,
     region: &str,
-    ask: crate::storage::DataAsk,
-) -> crate::storage::DataReply {
+    ask: aws_actor::DataAsk,
+) -> aws_actor::DataReply {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

@@ -60,7 +60,7 @@ pub(crate) enum Ask {
     /// A key's last use, noted once an answer made off the loop succeeded.
     Used(String, Used),
     /// From `doze-aws data`: what KMS holds, or remove it all.
-    Data(Box<crate::storage::DataCall>),
+    Data(Box<aws_actor::DataCall>),
     /// From the region of a multi-Region primary: make this replica.
     Replica(Box<Seed>),
     /// From another region of a multi-Region key: the set's new shape.
@@ -162,7 +162,7 @@ impl doze_runtime::Service for Core {
                 return Answer::of(aws_wire::handler::empty());
             }
             Ask::Data(asked) => {
-                let crate::storage::DataCall { region, ask, reply } = *asked;
+                let aws_actor::DataCall { region, ask, reply } = *asked;
                 if reply.send(self.data(&region, ask).await).is_err() {
                     // WHY: the person stopped waiting; what was asked was done all the same.
                 }
@@ -279,9 +279,9 @@ impl Core {
     /// How many keys and aliases there are, and the bytes of their rows.
     pub(crate) fn count(&self) -> (u64, u64) {
         let (k, a, s) = (
-            crate::storage::tally(&self.keys),
-            crate::storage::tally(&self.aliases),
-            crate::storage::tally(&self.sets),
+            aws_actor::store::tally(&self.keys),
+            aws_actor::store::tally(&self.aliases),
+            aws_actor::store::tally(&self.sets),
         );
         // A multi-Region set is part of its key: its bytes count, not as an item of its own.
         (k.0 + a.0, k.1 + a.1 + s.1)
@@ -289,10 +289,10 @@ impl Core {
 
     /// Removes every key, alias and the sealing key, and makes a new sealing key: KMS as a fresh data directory has it.
     pub(crate) fn wipe(&mut self) -> Result<(), StoreError> {
-        crate::storage::clear(&mut self.keys);
-        crate::storage::clear(&mut self.aliases);
-        crate::storage::clear(&mut self.meta);
-        crate::storage::clear(&mut self.sets);
+        aws_actor::store::clear(&mut self.keys);
+        aws_actor::store::clear(&mut self.aliases);
+        aws_actor::store::clear(&mut self.meta);
+        aws_actor::store::clear(&mut self.sets);
         self.used.clear();
         drop(self.flush()?);
         let key = aws_seal::new_key().ok_or_else(|| StoreError::Corrupt("no randomness".into()))?;

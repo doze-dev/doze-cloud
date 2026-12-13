@@ -16,8 +16,8 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use aws_console::lab::LabTable;
 use aws_console::{Facts, Flag, LabFacts, LocalData, Recorder, Running, ServiceFacts, Settings};
+use aws_lab::LabTable;
 use tokio::net::TcpListener;
 
 use crate::config::{Config, Source};

@@ -72,7 +72,7 @@ use aws_wire::ApiError;
 use aws_wire::rest::{RestReply, RestService, Upload};
 use aws_wire::service::{BoxFuture, Call, Reply, Service, Web, WebReply, WebRequest};
 use doze_fs::fs::RealFs;
-use doze_runtime::{Clock, Ctx, Keyed, Tasks};
+use doze_runtime::{Clock, Ctx, Tasks};
 
 use crate::blob::Blobs;
 /// Whether `name` is a bucket name S3 accepts: the rule `CreateBucket` holds a name to, for a caller (doze.hcl's check) that wants
@@ -95,7 +95,8 @@ pub struct S3 {
 
 #[derive(Debug)]
 pub(crate) struct Inner {
-    actors: Keyed<Core>,
+    /// One actor per region.
+    driver: aws_actor::Driver<Core>,
     dir: PathBuf,
     pub(crate) janitor: Janitor,
     tasks: Tasks,
@@ -120,7 +121,7 @@ impl S3 {
             tasks: ctx.tasks.clone(),
             clock: Arc::clone(&ctx.clock),
             janitor: Janitor::default(),
-            actors: Keyed::new("s3", ctx, HOME_REGION),
+            driver: aws_actor::Driver::keyed("s3", ctx, HOME_REGION),
         });
         for region in janitor::armed_regions(&inner.dir) {
             inner.arm(&region);
@@ -173,14 +174,7 @@ impl Inner {
 
     /// Asks the actor of the region the call was signed for.
     async fn ask(&self, region: &str, ask: Ask) -> Answer {
-        let actor = self
-            .actors
-            .actor(region)
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        actor
-            .call(ask)
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))?
+        self.driver.ask(region, ask).await?.1
     }
 
     /// The blobs of a region, for writing a body before the actor is asked to keep it.

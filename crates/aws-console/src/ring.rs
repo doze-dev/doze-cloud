@@ -146,7 +146,7 @@ impl Recorder {
             member: call.member,
             resource: cut(call.resource, MOST_RESOURCE),
             via: None,
-            sdk: crate::agent::label(call.user_agent).into(),
+            sdk: aws_core::agent::label(call.user_agent).into(),
             extra: (!call.message.is_empty()
                 || !call.function_error.is_empty()
                 || !call.did.detail.is_empty()

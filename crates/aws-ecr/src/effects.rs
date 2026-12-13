@@ -4,8 +4,9 @@
 
 use std::sync::Arc;
 
+use aws_actor::Driver;
 use aws_wire::ApiError;
-use doze_runtime::{Ctx, Keyed, Lazy};
+use doze_runtime::Ctx;
 use serde_json::Value;
 
 use crate::core::{Answer, Core, Effect, Pushed, Request};
@@ -15,23 +16,16 @@ use crate::store::Store;
 /// The actors and the content stores, as a task carrying out effects holds them.
 #[derive(Clone, Debug)]
 pub(crate) struct Work {
-    pub(crate) actors: Arc<Keyed<Core>>,
+    /// One actor per region, and what follows their answers.
+    pub(crate) driver: Arc<Driver<Core>>,
     pub(crate) store: Arc<Store>,
     pub(crate) ctx: Arc<Ctx>,
-    pub(crate) owner: aws_actor::Owner,
 }
 
 impl Work {
     /// The region's actor's answer, not yet waited for.
     async fn answer(&self, region: &str, req: Request) -> Result<Answer, ApiError> {
-        let actor: Arc<Lazy<Core>> = self
-            .actors
-            .actor(region)
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        actor
-            .call(req)
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))
+        Ok(self.driver.ask(region, req).await?.1)
     }
 
     /// Asks the region's actor; once what it changed is on disk, carries out what the answer asks of the content store, on a task
@@ -40,14 +34,12 @@ impl Work {
         let mut answer = self.answer(region, req).await?;
         let saved = answer.durable.take();
         if answer.effects.is_empty() {
-            self.owner
-                .saved(region, saved)
-                .await
-                .map_err(|e| ApiError::internal(e.to_string()))?;
+            self.driver.saved(region, saved).await?;
             return answer.reply;
         }
         let (me, at) = (self.clone(), region.to_owned());
-        self.owner
+        self.driver
+            .owner()
             .settle(region, saved, async move {
                 me.carry_out(&at, answer.reply, answer.effects).await
             })
@@ -73,7 +65,8 @@ impl Work {
                 match self.push(region, &p).await {
                     Ok(()) => {
                         let mut recorded = self.answer(region, Request::Pushed(p.clone())).await?;
-                        self.owner
+                        self.driver
+                            .owner()
                             .after(region, recorded.durable.take())
                             .await
                             .map_err(|e| ApiError::internal(e.to_string()))?;
@@ -147,13 +140,9 @@ impl Work {
         region: &str,
     ) -> impl std::future::Future<Output = Result<crate::store::Live, ApiError>> + Send + 'static
     {
-        let actor = self.actors.actor(region);
+        let (driver, region) = (Arc::clone(&self.driver), region.to_owned());
         async move {
-            let actor = actor.map_err(|e| ApiError::internal(e.to_string()))?;
-            let answer = actor
-                .call(Request::Live)
-                .await
-                .map_err(|e| ApiError::internal(e.to_string()))?;
+            let (_, answer) = driver.ask(&region, Request::Live).await?;
             let rows = answer.reply?.as_array().cloned().unwrap_or_default();
             Ok(rows
                 .iter()

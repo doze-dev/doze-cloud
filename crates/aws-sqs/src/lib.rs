@@ -38,7 +38,7 @@ use aws_schema::meta::ServiceMeta;
 use aws_schema::tables::Tables;
 use aws_wire::ApiError;
 use aws_wire::service::{BoxFuture, Call, Reply, Service, Web};
-use doze_runtime::{Ctx, Deadlines, Keyed};
+use doze_runtime::{Ctx, Deadlines};
 
 use crate::arrivals::Arrivals;
 pub use crate::arrivals::Watch;
@@ -56,22 +56,20 @@ const HOME_REGION: &str = "us-east-1";
 /// The SQS service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Sqs {
-    /// One actor per region: a queue, parameter, secret or key belongs to the region that made it.
-    actors: Keyed<Core>,
+    /// One actor per region (a queue belongs to the region that made it), and what follows their answers.
+    driver: aws_actor::Driver<Core>,
     /// The queues receives wait on, each woken by what could give it a message.
     arrivals: Arc<Arrivals>,
     /// One timer per region, asleep until the oldest message there passes its retention, and none while every queue is empty.
     expiry: Arc<Deadlines<Core>>,
-    /// What follows the actors' answers (`aws-actor`).
-    owner: aws_actor::Owner,
 }
 
 impl Sqs {
     /// Registers SQS. `ctx` says where its files would live, when it has any, and how it reads the time.
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
-        let owner = aws_actor::Owner::new(ctx.tasks.clone(), "sqs");
-        let ticked = owner.clone();
+        let driver = aws_actor::Driver::keyed("sqs", Arc::clone(&ctx), HOME_REGION);
+        let ticked = driver.owner().clone();
         let expiry = Deadlines::new(
             Arc::clone(&ctx),
             || Ask::Tick,
@@ -86,9 +84,8 @@ impl Sqs {
         );
         Self {
             arrivals: Arrivals::new(Arc::clone(&ctx.clock)),
-            actors: Keyed::new("sqs", ctx, HOME_REGION),
+            driver,
             expiry,
-            owner,
         }
     }
 
@@ -137,55 +134,27 @@ impl Sqs {
         }
     }
 
-    /// Sends the call to the actor of the region it was signed for, and tells the region's timer when a message next expires.
-    async fn call_actor(&self, call: Call) -> Result<Answer, String> {
-        let region = call.caller.region.clone();
-        let actor = self.actors.actor(&region).map_err(|e| e.to_string())?;
-        let answer = actor
-            .call(Ask::Call(Box::new(call)))
-            .await
-            .map_err(|e| e.to_string())?;
-        self.expiry.arm(&region, &actor, answer.next_due);
-        Ok(answer)
-    }
-
-    /// Asks the actor, and holds the answer until what it changed is on disk. The receives waiting on the queues it gave messages
-    /// are woken then, on a task of the service's (a sender that goes away does not leave them asleep), and not if the save failed.
+    /// Sends the call to the actor of the region it was signed for, tells the region's timer when a message next expires, and holds
+    /// the answer until what it changed is on disk. The receives waiting on the queues it gave messages are woken then, on a task of
+    /// the service's (a sender that goes away does not leave them asleep), and not if the save failed.
     async fn ask(&self, call: Call) -> Answer {
         let region = call.caller.region.clone();
-        let mut answer = self.ask_actor(call).await;
-        let (saved, arrived) = (answer.durable.take(), std::mem::take(&mut answer.arrived));
-        let settled = if arrived.is_empty() {
-            self.owner.saved(&region, saved).await
-        } else {
-            let (arrivals, at) = (Arc::clone(&self.arrivals), region.clone());
-            self.owner
-                .settle(&region, saved, async move {
-                    for name in &arrived {
-                        arrivals.tell(&arrivals::key(&at, name));
-                    }
-                })
-                .await
+        let (actor, mut answer) = match self.driver.ask(&region, Ask::Call(Box::new(call))).await {
+            Ok(asked) => asked,
+            Err(e) => return Answer::failed(e),
         };
-        if let Err(e) = settled {
-            answer.reply = Err(ApiError::internal(e.to_string()));
+        self.expiry.arm(&region, &actor, answer.next_due);
+        let (saved, arrived) = (answer.durable.take(), std::mem::take(&mut answer.arrived));
+        let (arrivals, at) = (Arc::clone(&self.arrivals), region.clone());
+        let then = (!arrived.is_empty()).then_some(async move {
+            for name in &arrived {
+                arrivals.tell(&arrivals::key(&at, name));
+            }
+        });
+        if let Err(e) = self.driver.settle(&region, saved, then).await {
+            answer.reply = Err(e);
         }
         answer
-    }
-
-    async fn ask_actor(&self, call: Call) -> Answer {
-        match self.call_actor(call).await {
-            Ok(answer) => answer,
-            Err(e) => Answer {
-                reply: Err(ApiError::internal(e.to_string())),
-                poll: None,
-                durable: None,
-                next_due: None,
-                missed: None,
-                empty: None,
-                arrived: Vec::new(),
-            },
-        }
     }
 
     /// A long poll on the queue `queue` names: asks again when something has arrived there, or when its first hidden message

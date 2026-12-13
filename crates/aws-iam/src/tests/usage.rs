@@ -330,7 +330,7 @@ async fn the_root_is_answered_without_waking_iam_and_the_log_and_generator_are_s
         .await
         .unwrap();
     assert!(
-        !iam.0.actor.is_live(),
+        !iam.0.driver.actor("").unwrap().is_live(),
         "a key IAM did not issue does not wake it"
     );
 

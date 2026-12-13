@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use aws_peers::Peers;
 use aws_wire::ApiError;
 use aws_wire::service::Caller;
-use doze_runtime::{Ctx, Keyed};
+use doze_runtime::Ctx;
 use serde_json::Value;
 use tokio::sync::{Notify, oneshot};
 
@@ -34,15 +34,14 @@ enum Slot {
 #[derive(Debug)]
 pub(crate) struct Shared {
     pub(crate) ctx: Arc<Ctx>,
-    pub(crate) actors: Keyed<Core>,
+    /// One actor per region, and what follows their answers.
+    pub(crate) driver: aws_actor::Driver<Core>,
     pub(crate) timers: Arc<Timers>,
     pub(crate) peers: Option<Arc<Peers>>,
     pub(crate) sessions: RoleSessions,
     pub(crate) config: Arc<crate::Config>,
     sync: Mutex<HashMap<String, Slot>>,
     polls: Mutex<HashMap<String, Arc<Notify>>>,
-    /// What follows the actors' answers (`aws-actor`).
-    owner: aws_actor::Owner,
 }
 
 impl Shared {
@@ -53,8 +52,7 @@ impl Shared {
             .and_then(|e| Arc::clone(e).downcast::<Peers>().ok());
         Arc::new(Self {
             timers: Timers::new(Arc::clone(&ctx)),
-            owner: aws_actor::Owner::new(ctx.tasks.clone(), "states"),
-            actors: Keyed::new("states", Arc::clone(&ctx), HOME_REGION),
+            driver: aws_actor::Driver::keyed("states", Arc::clone(&ctx), HOME_REGION),
             ctx,
             peers,
             sessions: RoleSessions::default(),
@@ -71,17 +69,11 @@ impl Shared {
         caller: &Caller,
         req: Request,
     ) -> Result<Answer, ApiError> {
-        let actor = self
-            .actors
-            .actor(region)
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        let (mut answer, number) = actor
-            .call_numbered(Asked {
-                config: Arc::clone(&self.config),
-                req,
-            })
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))?;
+        let asked = Asked {
+            config: Arc::clone(&self.config),
+            req,
+        };
+        let (_, mut answer, number) = self.driver.ask_numbered(region, asked).await?;
         let saved = answer.durable.take();
         let effects = std::mem::take(&mut answer.effects);
         answer.effects.sync = effects.sync.clone();
@@ -95,13 +87,11 @@ impl Shared {
         };
         // Done once it is on disk, on a task of the service: a caller that goes away does not stop it, a failed save drops it.
         let (me, caller, at) = (Arc::clone(self), caller.clone(), region.to_owned());
-        self.owner
-            .settle(region, Some(saved), async move {
-                me.carry_out(&caller, effects);
-                me.timers.arm(&me, &at, &caller, due);
-            })
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))?;
+        let then = async move {
+            me.carry_out(&caller, effects);
+            me.timers.arm(&me, &at, &caller, due);
+        };
+        self.driver.settle(region, Some(saved), Some(then)).await?;
         Ok(answer)
     }
 

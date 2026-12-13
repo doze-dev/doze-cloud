@@ -42,7 +42,7 @@ pub struct Call {
     pub resource: Box<str>,
     /// A call one service made to another on the bus, not a request from the wire: who made it and why.
     pub via: Option<Box<Via>>,
-    /// The client that sent it, from its `User-Agent` ([`crate::agent::label`]: `boto3 1.34.69`); empty for a call between
+    /// The client that sent it, from its `User-Agent` ([`aws_core::agent::label`]: `boto3 1.34.69`); empty for a call between
     /// services and for a request that named no client.
     pub sdk: Box<str>,
     /// What an error answer or a failed function says, held only by the calls that have any (a success holds nothing of it, so the

@@ -55,7 +55,7 @@ pub(crate) enum Request {
     /// After a restart: call again what was being called, and say when the next thing is due.
     Resume(Caller),
     /// From `doze-aws data`: what the machines hold, or remove some of it.
-    Data(Box<crate::storage::DataCall>),
+    Data(Box<aws_actor::DataCall>),
 }
 
 /// What the actor answers.
@@ -145,7 +145,7 @@ impl doze_runtime::Service for Core {
                 aws_wire::handler::empty()
             }
             Request::Data(call) => {
-                let crate::storage::DataCall { region, ask, reply } = *call;
+                let aws_actor::DataCall { region, ask, reply } = *call;
                 if reply.send(self.data(&region, ask).await).is_err() {
                     // WHY: the person stopped waiting; what was asked was done all the same.
                 }

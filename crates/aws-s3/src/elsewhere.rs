@@ -20,7 +20,7 @@ impl Inner {
             return error;
         };
         let mut found = Vec::new();
-        for key in self.actors.keys_on_disk() {
+        for key in self.driver.regions() {
             if key != region && self.ask(&key, Ask::Configs(name.clone())).await.is_ok() {
                 found.push(key);
             }

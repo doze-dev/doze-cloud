@@ -30,7 +30,7 @@ pub const MOST_WIRE_TEXT: usize = MOST_REQUEST_ID
     + MOST_REGION
     + MOST_CODE
     + MOST_RESOURCE
-    + crate::agent::MOST
+    + aws_core::agent::MOST
     + MOST_MESSAGE
     + MOST_FUNCTION_ERROR
     + MOST_POLICY

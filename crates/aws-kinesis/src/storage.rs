@@ -7,44 +7,19 @@
 //! records passed their retention: an iterator it holds stays valid and reads on from the first record put after; `TRIM_HORIZON`
 //! starts at the first record kept; `AT_SEQUENCE_NUMBER` of a removed record reads on from the next record kept.
 
+use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
 use aws_wire::storage::{
     Emptied, File, Names, Note, Prune, Resource, Storage, StorageError, Usage,
 };
 use doze_store::{Db, StoreError};
-use tokio::sync::oneshot;
 
 use crate::Kinesis;
-use crate::core::{Ask, Core, RECORDS};
+use crate::core::{Core, RECORDS};
 use crate::model::{Stream, ms_seq, row_key};
 
 /// The retention a stream has unless someone raises it.
 const DEFAULT_HOURS: i64 = 24;
-
-/// What the actor is asked about its data.
-#[derive(Debug)]
-pub(crate) enum DataAsk {
-    Usage,
-    Empty { name: String, prune: Prune },
-    Reset { dry_run: bool },
-    Compact,
-}
-
-/// Its answer.
-#[derive(Debug)]
-pub(crate) enum DataReply {
-    Usage(Result<(Vec<Resource>, File), String>),
-    Emptied(Result<Emptied, StorageError>),
-    Compacted(Result<u64, String>),
-}
-
-/// A data question and where its answer goes.
-#[derive(Debug)]
-pub(crate) struct Asked {
-    pub(crate) region: String,
-    pub(crate) ask: DataAsk,
-    pub(crate) reply: oneshot::Sender<DataReply>,
-}
 
 /// The rows of a stream: every key starts with its number.
 fn bounds(no: u32) -> (String, String) {
@@ -76,7 +51,9 @@ impl Core {
             DataAsk::Reset { dry_run } => {
                 DataReply::Emptied(self.reset(dry_run).await.map_err(StorageError::Failed))
             }
-            DataAsk::Compact => DataReply::Compacted(self.compact_file().await),
+            DataAsk::Compact => {
+                DataReply::Compacted(aws_actor::store::compact(self.db.as_mut()).await)
+            }
         }
     }
 
@@ -213,37 +190,7 @@ impl Core {
     async fn write_and_compact(&mut self) -> Result<u64, String> {
         // WHY: the writer finishes what it was handed before compaction pauses it, so the deletes are on disk first.
         drop(self.flush().map_err(|e| e.to_string())?);
-        self.compact_file().await
-    }
-
-    /// Compacts on a blocking thread ([`doze_store::Db::compact_off_loop`]): the region's calls wait, the rest of the server does not.
-    async fn compact_file(&mut self) -> Result<u64, String> {
-        match self.db.as_mut() {
-            Some(db) => db
-                .compact_off_loop()
-                .await
-                .map(|c| c.freed())
-                .map_err(|e| e.to_string()),
-            None => Ok(0),
-        }
-    }
-}
-
-impl Kinesis {
-    async fn ask_data(&self, region: &str, ask: DataAsk) -> Option<DataReply> {
-        let actor = self.actors.actor(region).ok()?;
-        let (reply, answer) = oneshot::channel();
-        let asked = Asked {
-            region: region.to_owned(),
-            ask,
-            reply,
-        };
-        actor.call(Ask::Data(Box::new(asked))).await.ok()?;
-        answer.await.ok()
-    }
-
-    fn regions(&self) -> Vec<String> {
-        self.actors.keys_on_disk()
+        aws_actor::store::compact(self.db.as_mut()).await
     }
 }
 
@@ -258,22 +205,7 @@ impl Storage for Kinesis {
     }
 
     fn usage(&self) -> BoxFuture<'_, Result<Usage, String>> {
-        Box::pin(async move {
-            let mut usage = Usage::default();
-            for region in self.regions() {
-                match self.ask_data(&region, DataAsk::Usage).await {
-                    Some(DataReply::Usage(Ok((resources, file)))) => {
-                        usage.resources.extend(resources);
-                        usage.files.push(file);
-                    }
-                    Some(DataReply::Usage(Err(e))) => {
-                        return Err(format!("Kinesis in {region}: {e}"));
-                    }
-                    _ => return Err(format!("Kinesis in {region} did not answer")),
-                }
-            }
-            Ok(usage)
-        })
+        Box::pin(self.driver.usage("Kinesis", crate::core::Ask::Data))
     }
 
     fn empty<'a>(
@@ -282,50 +214,20 @@ impl Storage for Kinesis {
         name: &'a str,
         prune: &'a Prune,
     ) -> BoxFuture<'a, Result<Emptied, StorageError>> {
-        Box::pin(async move {
-            if !self.regions().iter().any(|r| r == region) {
-                return Err(StorageError::NotFound);
-            }
-            let ask = DataAsk::Empty {
-                name: name.to_owned(),
-                prune: prune.clone(),
-            };
-            match self.ask_data(region, ask).await {
-                Some(DataReply::Emptied(done)) => done,
-                _ => Err(StorageError::Failed(format!(
-                    "Kinesis in {region} did not answer"
-                ))),
-            }
-        })
+        Box::pin(
+            self.driver
+                .empty("Kinesis", crate::core::Ask::Data, (region, name, prune)),
+        )
     }
 
     fn reset(&self, dry_run: bool) -> BoxFuture<'_, Result<Emptied, String>> {
-        Box::pin(async move {
-            let mut total = Emptied::default();
-            for region in self.regions() {
-                match self.ask_data(&region, DataAsk::Reset { dry_run }).await {
-                    Some(DataReply::Emptied(Ok(done))) => total.add(done),
-                    Some(DataReply::Emptied(Err(e))) => {
-                        return Err(format!("Kinesis in {region}: {e}"));
-                    }
-                    _ => return Err(format!("Kinesis in {region} did not answer")),
-                }
-            }
-            Ok(total)
-        })
+        Box::pin(
+            self.driver
+                .reset("Kinesis", crate::core::Ask::Data, dry_run),
+        )
     }
 
     fn compact(&self) -> BoxFuture<'_, Result<u64, String>> {
-        Box::pin(async move {
-            let mut freed = 0;
-            for region in self.regions() {
-                match self.ask_data(&region, DataAsk::Compact).await {
-                    Some(DataReply::Compacted(Ok(n))) => freed += n,
-                    Some(DataReply::Compacted(Err(e))) => return Err(e),
-                    _ => return Err(format!("Kinesis in {region} did not answer")),
-                }
-            }
-            Ok(freed)
-        })
+        Box::pin(self.driver.compact("Kinesis", crate::core::Ask::Data))
     }
 }

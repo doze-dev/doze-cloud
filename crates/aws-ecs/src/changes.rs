@@ -7,6 +7,7 @@ use serde_json::Value;
 use crate::cluster_status::ClusterStatus;
 use crate::core::{Core, Effect};
 use crate::req::{Req, invalid};
+use crate::stop_code::StopCode;
 use crate::taskmodel::{Change, task_arn};
 
 impl Core {
@@ -61,7 +62,7 @@ impl Core {
             if let Some(t) = self.tasks.get_mut(k) {
                 t.apply(
                     Change::Stopped {
-                        code: "TerminationNotice".into(),
+                        code: StopCode::TerminationNotice,
                         reason: "doze-cloud stopped, and its task containers with it".into(),
                     },
                     now,

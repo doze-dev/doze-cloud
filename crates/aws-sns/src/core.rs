@@ -61,7 +61,7 @@ pub(crate) enum Ask {
     /// A call from the wire (or the peer bus).
     Call(Box<Call>),
     /// From `doze-aws data`: what SNS holds, or remove it all.
-    Data(Box<crate::storage::DataCall>),
+    Data(Box<aws_actor::DataCall>),
     /// From `/_doze/sns/DozeSmsSandbox`: the sandbox's numbers with their passwords.
     Sandbox(tokio::sync::oneshot::Sender<Value>),
 }
@@ -71,6 +71,16 @@ pub(crate) enum Ask {
 pub(crate) struct Answer {
     pub(crate) reply: Reply,
     pub(crate) durable: Option<Ack>,
+}
+
+impl aws_actor::Answered for Answer {
+    fn saved(&mut self) -> Option<Ack> {
+        self.durable.take()
+    }
+
+    fn reply(self) -> Reply {
+        self.reply
+    }
 }
 
 /// The operations this service runs: every one of the model.
@@ -102,10 +112,9 @@ impl doze_runtime::Service for Core {
                 };
             }
             Ask::Data(asked) => {
-                let crate::storage::DataCall { region, ask, reply } = *asked;
-                if reply.send(self.data(&region, ask).await).is_err() {
-                    // WHY: the person stopped waiting; what was asked was done all the same.
-                }
+                let aws_actor::DataCall { region, ask, reply } = *asked;
+                // WHY: the person stopped waiting; what was asked was done all the same.
+                drop(reply.send(self.data(&region, ask).await));
                 return Answer {
                     reply: aws_wire::handler::empty(),
                     durable: None,
@@ -151,7 +160,7 @@ fn denied(refusal: ApiError) -> ApiError {
 impl Core {
     /// How many definitions there are, and the bytes of their rows.
     pub(crate) fn count(&self) -> (u64, u64) {
-        use crate::storage::tally;
+        use aws_actor::store::tally;
         [
             tally(&self.topics),
             tally(&self.subs),
@@ -166,7 +175,7 @@ impl Core {
 
     /// Removes every topic, subscription, application, endpoint and the SMS settings: SNS as a fresh data directory has it.
     pub(crate) fn wipe(&mut self) -> Result<(), StoreError> {
-        use crate::storage::clear;
+        use aws_actor::store::clear;
         clear(&mut self.topics);
         clear(&mut self.subs);
         clear(&mut self.apps);

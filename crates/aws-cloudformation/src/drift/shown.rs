@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 use aws_wire::ApiError;
 
 use super::resource_drift_status::ResourceDriftStatus;
+use super::stack_drift_status::StackDriftStatus;
 use super::{Detection, ResourceDrift};
 use crate::describe::secs;
 use crate::errors::validation;
@@ -97,7 +98,7 @@ pub(crate) fn stack_info<'a>(all: impl Iterator<Item = &'a Detection>, s: &Stack
         Some(d) => {
             json!({"StackDriftStatus": d.stack_status, "LastCheckTimestamp": secs(d.started_ms)})
         }
-        None => json!({"StackDriftStatus": "NOT_CHECKED"}),
+        None => json!({"StackDriftStatus": StackDriftStatus::NotChecked}),
     }
 }
 
@@ -107,7 +108,7 @@ pub(crate) fn resource_info(d: Option<&ResourceDrift>, res: &Res) -> Value {
         Some(d) => {
             json!({"StackResourceDriftStatus": d.status, "LastCheckTimestamp": secs(d.at_ms)})
         }
-        None => json!({"StackResourceDriftStatus": "NOT_CHECKED"}),
+        None => json!({"StackResourceDriftStatus": ResourceDriftStatus::NotChecked}),
     }
 }
 

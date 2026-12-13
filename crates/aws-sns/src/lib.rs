@@ -42,11 +42,10 @@ use std::sync::Arc;
 use aws_model_sns::Operation;
 use aws_model_sns::meta::META;
 use aws_model_sns::tables::TABLES;
-use aws_wire::ApiError;
 use aws_wire::service::{BoxFuture, Call, Reply, Service, Web, WebReply, WebRequest};
-use doze_runtime::{Ctx, Keyed};
+use doze_runtime::Ctx;
 
-use crate::core::{Answer, Core};
+use crate::core::Core;
 
 /// The region whose files are kept in the service's directory itself.
 const HOME_REGION: &str = "us-east-1";
@@ -54,10 +53,8 @@ const HOME_REGION: &str = "us-east-1";
 /// The SNS service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Sns {
-    /// One actor per region: a topic belongs to the region that made it.
-    actors: Keyed<Core>,
-    /// What follows the actors' answers (`aws-actor`).
-    owner: aws_actor::Owner,
+    /// One actor per region (a topic belongs to the region that made it), and what follows their answers.
+    driver: aws_actor::Driver<Core>,
 }
 
 impl Sns {
@@ -65,37 +62,16 @@ impl Sns {
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
         Self {
-            owner: aws_actor::Owner::new(ctx.tasks.clone(), "sns"),
-            actors: Keyed::new("sns", ctx, HOME_REGION),
+            driver: aws_actor::Driver::keyed("sns", ctx, HOME_REGION),
         }
     }
 
-    /// Sends the call to the actor of the region it was signed for.
-    async fn call_actor(&self, call: Call) -> Result<Answer, String> {
-        let actor = self
-            .actors
-            .actor(&call.caller.region)
-            .map_err(|e| e.to_string())?;
-        actor
-            .call(crate::core::Ask::Call(Box::new(call)))
-            .await
-            .map_err(|e| e.to_string())
-    }
-
-    /// Asks the actor, and holds the answer until what it changed is on disk.
+    /// Asks the actor of the region the call was signed for, and holds the answer until what it changed is on disk.
     async fn ask(&self, call: Call) -> Reply {
         let region = call.caller.region.clone();
-        let mut answer = match self.call_actor(call).await {
-            Ok(answer) => answer,
-            Err(e) => Answer {
-                reply: Err(ApiError::internal(e)),
-                durable: None,
-            },
-        };
-        if let Err(e) = self.owner.saved(&region, answer.durable.take()).await {
-            answer.reply = Err(ApiError::internal(e.to_string()));
-        }
-        answer.reply
+        self.driver
+            .reply(&region, crate::core::Ask::Call(Box::new(call)))
+            .await
     }
 }
 
@@ -157,7 +133,7 @@ impl Sns {
         let form = aws_wire::query::parse_form(&request.query);
         let region = form.get("Region").map_or(HOME_REGION, String::as_str);
         let (tx, rx) = tokio::sync::oneshot::channel();
-        let asked = match self.actors.actor(region) {
+        let asked = match self.driver.actor(region) {
             Ok(actor) => actor.call(crate::core::Ask::Sandbox(tx)).await.is_ok(),
             Err(_) => false,
         };

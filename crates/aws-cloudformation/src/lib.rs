@@ -34,6 +34,7 @@ mod j;
 mod model;
 mod nested;
 mod notify;
+mod operation_status;
 mod prepare;
 mod progress;
 mod req;
@@ -62,7 +63,7 @@ use aws_peers::Peers;
 use aws_schema::json::Violation;
 use aws_wire::ApiError;
 use aws_wire::service::{BoxFuture, Call, Reply, Service, Web, WebReply, WebRequest};
-use doze_runtime::{Ctx, Keyed};
+use doze_runtime::Ctx;
 
 use crate::core::{Answer, Core, Request};
 use crate::engine::Runner;
@@ -102,7 +103,8 @@ pub(crate) struct Ext {
 /// The CloudFormation service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Cloudformation {
-    actors: Keyed<Core>,
+    /// One actor per region, and what follows their answers.
+    driver: Arc<aws_actor::Driver<Core>>,
     ctx: Arc<Ctx>,
     peers: Option<Arc<Peers>>,
     config: Arc<Config>,
@@ -144,7 +146,11 @@ impl Cloudformation {
             ext,
         });
         Self {
-            actors: Keyed::new("cloudformation", Arc::clone(&inner), HOME_REGION),
+            driver: Arc::new(aws_actor::Driver::keyed(
+                "cloudformation",
+                Arc::clone(&inner),
+                HOME_REGION,
+            )),
             ctx: inner,
             peers,
             config,
@@ -152,26 +158,24 @@ impl Cloudformation {
         }
     }
 
-    fn runner(&self, region: &str) -> Result<Arc<Runner>, String> {
-        let actor = self.actors.actor(region).map_err(|e| e.to_string())?;
-        Ok(Arc::new(Runner {
-            actor,
+    fn runner(&self, region: &str) -> Arc<Runner> {
+        Arc::new(Runner {
+            driver: Arc::clone(&self.driver),
             peers: self.peers.clone(),
             tasks: self.ctx.tasks.clone(),
             responses: Arc::clone(&self.responses),
             config: Arc::clone(&self.config),
             clock: Arc::clone(&self.ctx.clock),
             region: region.to_owned(),
-            owner: aws_actor::Owner::new(self.ctx.tasks.clone(), "cloudformation"),
-        }))
+        })
     }
 
     async fn ask(&self, call: Call) -> Reply {
-        let runner = match self.runner(&call.caller.region) {
-            Ok(r) => r,
-            Err(e) => return Err(ApiError::internal(e)),
-        };
-        match runner.ask(Request::Call(call)).await {
+        match self
+            .runner(&call.caller.region)
+            .ask(Request::Call(call))
+            .await
+        {
             Ok(Answer { reply, .. }) => reply,
             Err(e) => Err(ApiError::internal(e)),
         }

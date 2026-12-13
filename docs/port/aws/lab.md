@@ -172,7 +172,7 @@ here: the page (part 1, another agent), the recipes (made by the page), the forc
 
 **The files.** `crates/aws-gateway/src/fault.rs` and `fault/apply.rs` (the trait `Faults { armed, judge }`, `Ask`, `Verdict`, `Done`, the hook
 `apply`, the dropped-connection mark); the four paths call `fault::apply` after `observe::input`/`decode` (`pipeline.rs`, `query.rs`,
-`cbor.rs`, `rest.rs`) and `server.rs` turns the mark into an error from the service function. `crates/aws-console/src/lab/` is the table:
+`cbor.rs`, `rest.rs`) and `server.rs` turns the mark into an error from the service function. `crates/aws-lab` is the table:
 `rule.rs` (every bound, `AddError`), `glob.rs`, `codes.rs` (the error table with its sources), `table.rs` (`LabTable`: bounds, lazy expiry,
 precedence, seeded shares), `record.rs`, `words.rs` (the sentences), `teach.rs` and `teach/settings.rs` (the lessons). The API is
 `api/lab_rules.rs` and `api/lab_build.rs`; the models are `model/lab_rules.rs`. `doze-aws/src/lab.rs` is the `--lab` decision and
@@ -216,7 +216,7 @@ about 1 microsecond of each other; `armed` is 0.2 ns, `judge` 2 ns with no rule,
 `cargo xtask weight doze-aws` (with the Live work and the rebuilt bundle): 12,088,352 bytes against 20,000,000, 305 packages against 310,
 7,872 KB idle against 16,384 (darwin/arm64, `release-aws`).
 
-**SDK defaults the lessons name** (read on 2026-11-25 from the official docs and sources; the sources are in `lab/teach/settings.rs`): botocore
+**SDK defaults the lessons name** (read on 2026-11-25 from the official docs and sources; the sources are in `aws-console/src/lab_teach/settings.rs`): botocore
 standard mode by default with 3 attempts (4 for DynamoDB), legacy 5; connect and read timeouts 60 s; JavaScript v3 3 attempts, standard, a request
 timeout of 0 (none); Java 2.x standard from 2.58.0 with 3 attempts (4 for DynamoDB), legacy 4 (9) before it; Go v2 `retry.Standard` with 3 attempts
 and a 20 s backoff cap, timeouts from the call's context. The retry classification lists are botocore's, read from its source.
@@ -270,7 +270,7 @@ Three things the first build left out, decided by the owner. Each decision is a 
 the rules and their tests are `docs/port/behaviours/aws-lab.md` (AWS-LAB-21 to 23).
 
 1. **"Fail with an error I choose."** A seventh kind in the rule dialog (and a seventh card), `fail.error: custom`. The error is picked from what AWS's model
-   lists for the operation (`crates/aws-console/src/lab/listed.rs`: `aws_schema::tables`, the operation's error list, with the model's status); a rule that
+   lists for the operation (`crates/aws-lab/src/listed.rs`: `aws_schema::tables`, the operation's error list, with the model's status); a rule that
    fits several operations is offered the errors every one of them lists; it must name a service and an operation. The server enforces it
    (`api/lab_custom.rs`, called by `/rules` and `/rules/check`): a code the model does not list is refused in words and no rule is made; the status is the
    model's (a form that sends another is refused). The rule keeps the model's shape (`Fail::Custom::shape`), so every protocol words it as the model does.

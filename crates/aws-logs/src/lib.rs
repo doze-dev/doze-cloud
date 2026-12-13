@@ -61,7 +61,7 @@ use aws_schema::tables::Tables;
 use aws_wire::ApiError;
 use aws_wire::rest::Download;
 use aws_wire::service::{BoxFuture, Call, Reply, Service};
-use doze_runtime::{Ctx, Deadlines, Keyed};
+use doze_runtime::{Ctx, Deadlines};
 
 use crate::core::{Answer, Ask, Core};
 
@@ -99,13 +99,11 @@ pub(crate) struct Ext {
 /// The CloudWatch Logs service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Logs {
-    /// One actor per region: a log group belongs to the region that made it.
-    actors: Keyed<Core>,
+    /// One actor per region (a log group belongs to the region that made it), and what follows their answers.
+    driver: aws_actor::Driver<Core>,
     ctx: Arc<Ctx>,
     /// One timer per region, asleep until its next scheduled query is due, and none while it has none enabled.
     due: Arc<Deadlines<Core>>,
-    /// What follows the actors' answers (`aws-actor`).
-    owner: aws_actor::Owner,
 }
 
 impl Logs {
@@ -129,8 +127,8 @@ impl Logs {
                 queries: Arc::new(queries::Registry::default()),
             })),
         });
-        let owner = aws_actor::Owner::new(ctx.tasks.clone(), "logs");
-        let ticked = owner.clone();
+        let driver = aws_actor::Driver::keyed("logs", Arc::clone(&ctx), HOME_REGION);
+        let ticked = driver.owner().clone();
         let due = Deadlines::new(
             Arc::clone(&ctx),
             || Ask::Tick,
@@ -143,12 +141,7 @@ impl Logs {
                 })
             }),
         );
-        Self {
-            actors: Keyed::new("logs", Arc::clone(&ctx), HOME_REGION),
-            ctx,
-            due,
-            owner,
-        }
+        Self { driver, ctx, due }
     }
 
     /// Starts the scheduled-query timers of the regions that have Logs state on disk. Run once when the process starts: nothing else
@@ -168,11 +161,16 @@ impl Logs {
             }
         }
         for region in regions {
-            let Ok(actor) = self.actors.actor(&region) else {
+            let Ok(actor) = self.driver.actor(&region) else {
                 continue;
             };
             if let Ok(mut answer) = actor.call(Ask::Tick).await {
-                drop(self.owner.after(&region, answer.durable.take()).await);
+                drop(
+                    self.driver
+                        .owner()
+                        .after(&region, answer.durable.take())
+                        .await,
+                );
                 self.due.arm(&region, &actor, answer.next_due);
             }
         }
@@ -181,28 +179,15 @@ impl Logs {
     /// Sends the call to the actor of the region it was signed for, and holds the answer until what it changed is on disk.
     async fn ask(&self, call: Call) -> Reply {
         let region = call.caller.region.clone();
-        let actor = match self.actors.actor(&region) {
-            Ok(actor) => actor,
-            Err(e) => return Err(ApiError::internal(e.to_string())),
-        };
-        let mut answer = match actor.call(Ask::Call(Box::new(call))).await {
-            Ok(answer) => answer,
-            Err(e) => return Err(ApiError::internal(e.to_string())),
-        };
+        let (actor, mut answer) = self.driver.ask(&region, Ask::Call(Box::new(call))).await?;
         self.due.arm(&region, &actor, answer.next_due);
-        self.owner
-            .saved(&region, answer.durable.take())
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))?;
+        self.driver.saved(&region, answer.durable.take()).await?;
         answer.reply
     }
 
     /// Opens a Live Tail session in the call's region and streams it.
     async fn tail(&self, call: Call) -> Result<Download, ApiError> {
-        let actor = self
-            .actors
-            .actor(&call.caller.region)
-            .map_err(|e| ApiError::internal(e.to_string()))?;
+        let actor = self.driver.actor(&call.caller.region)?;
         let (events, received) = tokio::sync::mpsc::channel(64);
         let (reply, opened) = tokio::sync::oneshot::channel();
         let ask = tail::TailAsk {

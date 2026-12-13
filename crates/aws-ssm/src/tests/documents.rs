@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::persistence::Run;
 use super::{World, temp};
-use crate::storage::{DataAsk, DataReply};
+use aws_actor::{DataAsk, DataReply};
 
 const SHELL: &str = r#"{"schemaVersion":"2.2","description":"Say hi","parameters":{"Message":{"type":"String","default":"hi"}},"mainSteps":[{"action":"aws:runShellScript","name":"say","inputs":{"runCommand":["echo {{Message}}"]}}]}"#;
 
@@ -330,7 +330,8 @@ fn data_sees_document_versions_and_a_reset_removes_documents_and_settings() {
         "UpdateServiceSetting",
         &json!({"SettingId": "/ssm/opsinsights/opscenter", "SettingValue": "Enabled"}),
     );
-    let DataReply::Usage(resources, _) = data_now(&mut w.core, "us-east-1", DataAsk::Usage) else {
+    let DataReply::Usage(Ok((resources, _))) = data_now(&mut w.core, "us-east-1", DataAsk::Usage)
+    else {
         panic!("no usage");
     };
     let doc = resources
@@ -374,8 +375,8 @@ fn data_sees_document_versions_and_a_reset_removes_documents_and_settings() {
 fn data_now(
     core: &mut crate::core::Core,
     region: &str,
-    ask: crate::storage::DataAsk,
-) -> crate::storage::DataReply {
+    ask: aws_actor::DataAsk,
+) -> aws_actor::DataReply {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

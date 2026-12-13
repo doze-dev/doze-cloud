@@ -8,7 +8,7 @@ use serde_json::json;
 
 use super::{START, World, temp};
 use crate::core::Core;
-use crate::storage::{DataAsk, DataReply};
+use aws_actor::{DataAsk, DataReply};
 
 #[test]
 fn a_reset_removes_every_topic_and_the_file_shrinks() {
@@ -24,7 +24,7 @@ fn a_reset_removes_every_topic_and_the_file_shrinks() {
             &json!({"Name": format!("t{n}"), "Tags": [{"Key": "pad", "Value": policy[..250]}]}),
         );
     }
-    let DataReply::Usage(file) = data_now(&mut w.core, "us-east-1", DataAsk::Usage) else {
+    let DataReply::Usage(Ok((_, file))) = data_now(&mut w.core, "us-east-1", DataAsk::Usage) else {
         panic!()
     };
     assert!(file.bytes > 300 * 250, "{file:?}");
@@ -50,8 +50,8 @@ fn a_reset_removes_every_topic_and_the_file_shrinks() {
 fn data_now(
     core: &mut crate::core::Core,
     region: &str,
-    ask: crate::storage::DataAsk,
-) -> crate::storage::DataReply {
+    ask: aws_actor::DataAsk,
+) -> aws_actor::DataReply {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

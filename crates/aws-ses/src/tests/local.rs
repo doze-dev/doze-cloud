@@ -280,22 +280,26 @@ fn the_http_routes_read_the_question() {
 
 #[test]
 fn doze_aws_data_sees_and_empties_the_sent_mail() {
-    use crate::storage::{DataAsk, DataReply};
+    use aws_actor::{DataAsk, DataReply};
+    use aws_wire::storage::Prune;
     let mut w = World::new();
     w.verify("shop.example");
     w.send("o@shop.example", &["a@example.com"], "old");
     w.clock.advance(60_000);
     w.send("o@shop.example", &["a@example.com"], "new");
-    let DataReply::Usage(resources, _) = w.rt.block_on(w.core.data(DataAsk::Usage)) else {
+    let DataReply::Usage(Ok((resources, _))) = w.rt.block_on(w.core.data("", DataAsk::Usage))
+    else {
         panic!("usage")
     };
     assert_eq!((resources.len(), resources[0].items), (1, 2));
     let empty = DataAsk::Empty {
-        region: "us-east-1".into(),
-        before_ms: Some(super::START + 1),
-        dry_run: false,
+        name: "sent mail".into(),
+        prune: Prune {
+            before_ms: Some(super::START + 1),
+            ..Prune::default()
+        },
     };
-    let DataReply::Emptied(Ok(done)) = w.rt.block_on(w.core.data(empty)) else {
+    let DataReply::Emptied(Ok(done)) = w.rt.block_on(w.core.data("us-east-1", empty)) else {
         panic!("empty")
     };
     assert_eq!(done.items, 1);
@@ -304,7 +308,7 @@ fn doze_aws_data_sees_and_empties_the_sent_mail() {
         ["new"]
     );
     let DataReply::Emptied(Ok(all)) =
-        w.rt.block_on(w.core.data(DataAsk::Reset { dry_run: false }))
+        w.rt.block_on(w.core.data("", DataAsk::Reset { dry_run: false }))
     else {
         panic!("reset")
     };

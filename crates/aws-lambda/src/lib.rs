@@ -67,7 +67,7 @@ use aws_wire::ApiError;
 use aws_wire::handler::reply_json;
 use aws_wire::rest::{RestReply, RestService, Upload};
 use aws_wire::service::{BoxFuture, Call, Reply, Service, Web};
-use doze_runtime::{Clock, Ctx, Keyed, Tasks};
+use doze_runtime::{Clock, Ctx, Tasks};
 
 use crate::core::{Answer, Ask, Core};
 use crate::req::Req;
@@ -129,7 +129,8 @@ pub struct Lambda {
 
 #[derive(Debug)]
 pub(crate) struct Inner {
-    actors: Keyed<Core>,
+    /// One actor per region, and what follows their answers.
+    pub(crate) driver: aws_actor::Driver<Core>,
     dir: PathBuf,
     pub(crate) tasks: Tasks,
     pub(crate) clock: Arc<dyn Clock>,
@@ -173,7 +174,7 @@ impl Lambda {
         let inner = Arc::new_cyclic(|me| Inner {
             timers: durable::run::timers(Arc::clone(&ctx), me.clone()),
             waiters: durable::run::Waiters::default(),
-            actors: Keyed::new("lambda", Arc::clone(&ctx), HOME_REGION),
+            driver: aws_actor::Driver::keyed("lambda", Arc::clone(&ctx), HOME_REGION),
             dir: ctx.dir.clone(),
             tasks: ctx.tasks.clone(),
             clock: Arc::clone(&ctx.clock),
@@ -227,14 +228,7 @@ impl Lambda {
 impl Inner {
     /// Asks the actor of `region`.
     pub(crate) async fn ask(&self, region: &str, ask: Ask) -> Result<Answer, ApiError> {
-        let actor = self
-            .actors
-            .actor(region)
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        actor
-            .call(ask)
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))
+        Ok(self.driver.ask(region, ask).await?.1)
     }
 
     /// The address a function process reaches the gateway at (`AWS_ENDPOINT_URL`): the advertised one when there is one, else
@@ -311,25 +305,23 @@ impl Inner {
         };
         // What the call leaves runs once it is on disk, on a task the caller cannot stop; not after a failed save (`aws-actor`).
         let (me, at) = (Arc::clone(self), region.clone());
-        aws_actor::Owner::new(self.tasks.clone(), "lambda")
-            .settle(&region, durable, async move {
-                if !wake.is_empty() {
-                    me.after(&at, wake);
-                }
-                for name in retire {
-                    me.rt.retire(&format!("{at}/{name}"));
-                }
-                if matches!(
-                    op,
-                    Operation::CreateEventSourceMapping
-                        | Operation::UpdateEventSourceMapping
-                        | Operation::DeleteEventSourceMapping
-                ) {
-                    poll::sync(&me, &at).await;
-                }
-            })
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))?;
+        let then = async move {
+            if !wake.is_empty() {
+                me.after(&at, wake);
+            }
+            for name in retire {
+                me.rt.retire(&format!("{at}/{name}"));
+            }
+            if matches!(
+                op,
+                Operation::CreateEventSourceMapping
+                    | Operation::UpdateEventSourceMapping
+                    | Operation::DeleteEventSourceMapping
+            ) {
+                poll::sync(&me, &at).await;
+            }
+        };
+        self.driver.settle(&region, durable, Some(then)).await?;
         let out = reply?;
         if let Some(checked) = checked {
             self.warn_if_unlaunchable(checked).await;

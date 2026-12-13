@@ -39,9 +39,9 @@ struct Slot {
 }
 
 impl Timers {
-    pub(crate) fn new(ctx: Arc<Ctx>) -> Arc<Self> {
+    pub(crate) fn new(ctx: Arc<Ctx>, owner: aws_actor::Owner) -> Arc<Self> {
         Arc::new(Self {
-            owner: aws_actor::Owner::new(ctx.tasks.clone(), "eventbridge"),
+            owner,
             ctx,
             regions: Mutex::new(HashMap::new()),
         })

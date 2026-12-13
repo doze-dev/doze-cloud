@@ -2,57 +2,31 @@
 //! which can be emptied (all of it, or what was sent before a time); identities, templates and the rest are a few KB of
 //! definitions that a reset removes with the rest.
 
+use aws_actor::store::clear;
+use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
 use aws_wire::storage::{Emptied, File, Names, Prune, Resource, Storage, StorageError, Usage};
-use tokio::sync::oneshot;
 
-use crate::core::{Ask, Core, FILE};
+use crate::core::{Ask, Core};
 use crate::mail::Filter;
-
-/// What the actor is asked about its data.
-#[derive(Debug)]
-pub(crate) enum DataAsk {
-    Usage,
-    Empty {
-        region: String,
-        before_ms: Option<i64>,
-        dry_run: bool,
-    },
-    Reset {
-        dry_run: bool,
-    },
-    Compact,
-}
-
-/// Its answer.
-#[derive(Debug)]
-pub(crate) enum DataReply {
-    Usage(Vec<Resource>, File),
-    Emptied(Result<Emptied, String>),
-    Compacted(Result<u64, String>),
-}
-
-/// A data question and where its answer goes.
-#[derive(Debug)]
-pub(crate) struct DataCall {
-    pub(crate) ask: DataAsk,
-    pub(crate) reply: oneshot::Sender<DataReply>,
-}
 
 /// The name each region's sent mail goes by.
 const SENT: &str = "sent mail";
 
 impl Core {
-    pub(crate) async fn data(&mut self, ask: DataAsk) -> DataReply {
+    /// Answers a data question about `region`'s sent mail (usage, a reset and compaction are of the one file).
+    pub(crate) async fn data(&mut self, region: &str, ask: DataAsk) -> DataReply {
         match ask {
-            DataAsk::Usage => DataReply::Usage(self.resources(), self.file()),
-            DataAsk::Empty {
-                region,
-                before_ms,
-                dry_run,
-            } => DataReply::Emptied(Ok(self.empty_sent(&region, before_ms, dry_run))),
-            DataAsk::Reset { dry_run } => DataReply::Emptied(self.reset(dry_run).await),
-            DataAsk::Compact => DataReply::Compacted(self.compact().await),
+            DataAsk::Usage => DataReply::Usage(Ok((self.resources(), self.file()))),
+            DataAsk::Empty { prune, .. } => {
+                DataReply::Emptied(Ok(self.empty_sent(region, prune.before_ms, prune.dry_run)))
+            }
+            DataAsk::Reset { dry_run } => {
+                DataReply::Emptied(self.reset(dry_run).await.map_err(StorageError::Failed))
+            }
+            DataAsk::Compact => {
+                DataReply::Compacted(aws_actor::store::compact(self.db.as_mut()).await)
+            }
         }
     }
 
@@ -130,7 +104,7 @@ impl Core {
         self.wipe();
         let flushed = self.flush();
         aws_actor::Reopen::saved(self.reopen.as_ref(), flushed).await?;
-        done.freed = self.compact().await?;
+        done.freed = aws_actor::store::compact(self.db.as_mut()).await?;
         Ok(done)
     }
 
@@ -148,42 +122,7 @@ impl Core {
             self.forget_one(&id);
         }
     }
-
-    async fn compact(&mut self) -> Result<u64, String> {
-        match self.db.as_mut() {
-            Some(db) => db
-                .compact_off_loop()
-                .await
-                .map(|c| c.freed())
-                .map_err(|e| e.to_string()),
-            None => Ok(0),
-        }
-    }
 }
-
-fn clear<T: serde::Serialize + serde::de::DeserializeOwned>(
-    records: &mut doze_store::records::Records<T>,
-) {
-    let keys: Vec<String> = records.iter().map(|(k, _)| k.to_owned()).collect();
-    for key in keys {
-        records.remove(&key);
-    }
-}
-
-impl crate::Shared {
-    async fn ask_data(&self, ask: DataAsk) -> Option<DataReply> {
-        let (reply, answer) = oneshot::channel();
-        let answered = self.ask(Ask::Data(Box::new(DataCall { ask, reply }))).await;
-        answered.reply.ok()?;
-        answer.await.ok()
-    }
-
-    /// Whether SES has a file: a question about its data never makes one.
-    fn on_disk(&self) -> bool {
-        self.dir.join(FILE).exists()
-    }
-}
-
 impl Storage for crate::SesV1 {
     fn names(&self) -> Names {
         Names {
@@ -195,18 +134,7 @@ impl Storage for crate::SesV1 {
     }
 
     fn usage(&self) -> BoxFuture<'_, Result<Usage, String>> {
-        Box::pin(async move {
-            if !self.shared.on_disk() {
-                return Ok(Usage::default());
-            }
-            match self.shared.ask_data(DataAsk::Usage).await {
-                Some(DataReply::Usage(resources, file)) => Ok(Usage {
-                    resources,
-                    files: vec![file],
-                }),
-                _ => Err("SES did not answer".to_owned()),
-            }
-        })
+        Box::pin(self.shared.driver.usage("SES", Ask::Data))
     }
 
     fn empty<'a>(
@@ -216,43 +144,21 @@ impl Storage for crate::SesV1 {
         prune: &'a Prune,
     ) -> BoxFuture<'a, Result<Emptied, StorageError>> {
         Box::pin(async move {
-            if name != SENT || !self.shared.on_disk() {
+            if name != SENT {
                 return Err(StorageError::NotFound);
             }
-            let ask = DataAsk::Empty {
-                region: region.to_owned(),
-                before_ms: prune.before_ms,
-                dry_run: prune.dry_run,
-            };
-            match self.shared.ask_data(ask).await {
-                Some(DataReply::Emptied(Ok(done))) => Ok(done),
-                Some(DataReply::Emptied(Err(e))) => Err(StorageError::Failed(e)),
-                _ => Err(StorageError::Failed("SES did not answer".to_owned())),
-            }
+            self.shared
+                .driver
+                .empty("SES", Ask::Data, (region, name, prune))
+                .await
         })
     }
 
     fn reset(&self, dry_run: bool) -> BoxFuture<'_, Result<Emptied, String>> {
-        Box::pin(async move {
-            if !self.shared.on_disk() {
-                return Ok(Emptied::default());
-            }
-            match self.shared.ask_data(DataAsk::Reset { dry_run }).await {
-                Some(DataReply::Emptied(r)) => r,
-                _ => Err("SES did not answer".to_owned()),
-            }
-        })
+        Box::pin(self.shared.driver.reset("SES", Ask::Data, dry_run))
     }
 
     fn compact(&self) -> BoxFuture<'_, Result<u64, String>> {
-        Box::pin(async move {
-            if !self.shared.on_disk() {
-                return Ok(0);
-            }
-            match self.shared.ask_data(DataAsk::Compact).await {
-                Some(DataReply::Compacted(r)) => r,
-                _ => Err("SES did not answer".to_owned()),
-            }
-        })
+        Box::pin(self.shared.driver.compact("SES", Ask::Data))
     }
 }

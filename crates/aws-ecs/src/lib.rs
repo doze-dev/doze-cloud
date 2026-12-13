@@ -19,6 +19,7 @@ mod rollout_state;
 mod run;
 mod service_status;
 mod services;
+mod stop_code;
 mod storage;
 mod svcmodel;
 mod tags;
@@ -44,11 +45,12 @@ use aws_schema::tables::Tables;
 use aws_wire::ApiError;
 use aws_wire::handler::reply_json;
 use aws_wire::service::{BoxFuture, Call, Reply, Service};
-use doze_runtime::{Ctx, Keyed, Lazy};
+use doze_runtime::Ctx;
 use serde_json::Value;
 
 use crate::core::{Answer, Core, Effect, Request};
 use crate::run::Runner;
+use crate::stop_code::StopCode;
 use crate::taskmodel::Change;
 
 /// The region whose files are kept in the service's directory itself.
@@ -64,9 +66,8 @@ pub struct Ecs {
 /// What a task's supervisor reaches back to.
 #[derive(Debug)]
 pub(crate) struct Inner {
-    actors: Keyed<Core>,
-    /// What follows the actors' answers (`aws-actor`).
-    owner: aws_actor::Owner,
+    /// One actor per region, and what follows their answers.
+    driver: aws_actor::Driver<Core>,
     pub(crate) runner: Runner,
     /// Each region's resume, run once a process before any other request reaches its actor.
     resumed: Mutex<HashMap<String, Arc<tokio::sync::OnceCell<()>>>>,
@@ -86,11 +87,25 @@ impl Ecs {
             Arc::clone(&ctx.clock),
         );
         Self {
-            inner: Arc::new(Inner {
-                owner: aws_actor::Owner::new(ctx.tasks.clone(), "ecs"),
-                actors: Keyed::new("ecs", ctx, HOME_REGION),
-                runner,
-                resumed: Mutex::new(HashMap::new()),
+            inner: Arc::new_cyclic(|me: &std::sync::Weak<Inner>| {
+                let me = me.clone();
+                // A data question goes as a call goes: after the region's resume, its effects carried out once it is on disk.
+                let driver = aws_actor::Driver::keyed("ecs", ctx, HOME_REGION).send_data(Box::new(
+                    move |region, req| {
+                        let me = me.upgrade();
+                        Box::pin(async move {
+                            match me {
+                                Some(me) => me.ask(&region, req).await.is_ok(),
+                                None => false,
+                            }
+                        })
+                    },
+                ));
+                Inner {
+                    driver,
+                    runner,
+                    resumed: Mutex::new(HashMap::new()),
+                }
             }),
             patterns: Patterns::new(&TABLES),
         }
@@ -145,7 +160,7 @@ impl Ecs {
     }
 
     pub(crate) fn regions(&self) -> Vec<String> {
-        self.inner.actors.keys_on_disk()
+        self.inner.driver.regions()
     }
 
     pub(crate) async fn ask(&self, region: &str, req: Request) -> Result<Value, ApiError> {
@@ -165,28 +180,18 @@ impl Inner {
         self.resumed(region).await?;
         let mut answer = self.answer(region, req).await?;
         let (saved, effects) = (answer.durable.take(), std::mem::take(&mut answer.effects));
-        let settled = if effects.is_empty() {
-            self.owner.saved(region, saved).await
+        let then = if effects.is_empty() {
+            None
         } else {
-            let me = Arc::clone(self);
-            self.owner
-                .settle(region, saved, me.carry_out_all(effects))
-                .await
+            Some(Arc::clone(self).carry_out_all(effects))
         };
-        settled.map_err(|e| ApiError::internal(e.to_string()))?;
+        self.driver.settle(region, saved, then).await?;
         answer.reply
     }
 
     /// The region's actor's answer, not yet waited for.
     async fn answer(&self, region: &str, req: Request) -> Result<Answer, ApiError> {
-        let actor: Arc<Lazy<Core>> = self
-            .actors
-            .actor(region)
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        actor
-            .call(req)
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))
+        Ok(self.driver.ask(region, req).await?.1)
     }
 
     /// Runs the region's resume if this process has not: the tasks an earlier run left are marked stopped, and its services
@@ -206,10 +211,7 @@ impl Inner {
             let mut answer = self
                 .answer(region, Request::Resume(region.to_owned()))
                 .await?;
-            self.owner
-                .saved(region, answer.durable.take())
-                .await
-                .map_err(|e| ApiError::internal(e.to_string()))?;
+            self.driver.saved(region, answer.durable.take()).await?;
             if let Ok(stopped) = &answer.reply
                 && stopped.as_u64().is_some_and(|n| n > 0)
             {
@@ -276,7 +278,7 @@ impl Inner {
             Effect::Stop { region, key } => {
                 if !self.runner.stop(&key) {
                     let change = Change::Stopped {
-                        code: "UserInitiated".into(),
+                        code: StopCode::UserInitiated,
                         reason: "Task stopped by user".into(),
                     };
                     Box::pin(self.update(&region, &key, change)).await.ok();

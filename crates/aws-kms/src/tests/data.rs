@@ -10,7 +10,7 @@ use serde_json::json;
 use super::{START, World, temp};
 use crate::Kms;
 use crate::core::Core;
-use crate::storage::{DataAsk, DataReply};
+use aws_actor::{DataAsk, DataReply};
 
 fn reopen(w: &mut World, dir: &std::path::Path) {
     w.core.db.take().unwrap().close();
@@ -59,7 +59,7 @@ fn a_reset_leaves_kms_as_a_fresh_start_and_the_file_smaller() {
     ssm_encrypts(&mut w);
     assert!(aliases(&mut w).contains(&"alias/aws/ssm".to_owned()));
 
-    let DataReply::Usage(file) = data_now(&mut w.core, "us-east-1", DataAsk::Usage) else {
+    let DataReply::Usage(Ok((_, file))) = data_now(&mut w.core, "us-east-1", DataAsk::Usage) else {
         panic!()
     };
     assert!(file.bytes > 300 * 300, "{file:?}");
@@ -100,8 +100,8 @@ fn a_reset_leaves_kms_as_a_fresh_start_and_the_file_smaller() {
 fn data_now(
     core: &mut crate::core::Core,
     region: &str,
-    ask: crate::storage::DataAsk,
-) -> crate::storage::DataReply {
+    ask: aws_actor::DataAsk,
+) -> aws_actor::DataReply {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

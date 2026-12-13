@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::World;
 use crate::keys::Space;
-use crate::storage::{DataAsk, DataReply};
+use aws_actor::{DataAsk, DataReply};
 
 fn data(w: &mut World, ask: DataAsk) -> DataReply {
     let core = w.core.as_mut().unwrap();

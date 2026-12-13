@@ -35,7 +35,7 @@ pub(crate) enum Ask {
     /// The page a website request for a key of a bucket gets.
     Website(String, String),
     /// From `doze-aws data`: what the buckets hold, or remove some of it.
-    Data(Box<crate::storage::Asked>),
+    Data(Box<aws_actor::DataCall>),
 }
 
 /// A stretch of a blob to send.

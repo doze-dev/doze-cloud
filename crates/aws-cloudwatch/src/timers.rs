@@ -33,7 +33,11 @@ pub(crate) struct Timers {
 }
 
 impl Timers {
-    pub(crate) fn new(ctx: Arc<Ctx>, peers: Option<Arc<Peers>>) -> Arc<Self> {
+    pub(crate) fn new(
+        ctx: Arc<Ctx>,
+        peers: Option<Arc<Peers>>,
+        owner: aws_actor::Owner,
+    ) -> Arc<Self> {
         Arc::new_cyclic(|me: &Weak<Self>| {
             let me = me.clone();
             let fire: Fire<Armed> = Box::new(move |region, (caller, actor), _at| {
@@ -55,7 +59,7 @@ impl Timers {
             });
             Self {
                 due: Due::new(Arc::clone(&ctx), AT_LEAST, fire),
-                owner: aws_actor::Owner::new(ctx.tasks.clone(), "cloudwatch"),
+                owner,
                 ctx,
                 peers,
             }

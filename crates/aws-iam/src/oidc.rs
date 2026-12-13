@@ -122,9 +122,10 @@ pub(crate) async fn verify(shared: &Shared, call: &Call) -> Result<(), ApiError>
         .and_then(Value::as_str)
         .unwrap_or_default();
     let known = shared
-        .actor
-        .call(Ask::Issuer(provider_url(iss).to_owned()))
-        .await;
+        .driver
+        .ask("", Ask::Issuer(provider_url(iss).to_owned()))
+        .await
+        .map(|(_, a)| a);
     if !matches!(known, Ok(Answer::Issuer(true))) {
         return Ok(());
     }

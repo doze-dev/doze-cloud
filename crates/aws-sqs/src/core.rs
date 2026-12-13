@@ -77,13 +77,28 @@ pub(crate) struct Answer {
     pub(crate) arrived: Vec<String>,
 }
 
+impl Answer {
+    /// The answer to a call the actor was never asked: the reason, and nothing else.
+    pub(crate) fn failed(e: aws_wire::ApiError) -> Self {
+        Self {
+            reply: Err(e),
+            poll: None,
+            durable: None,
+            next_due: None,
+            missed: None,
+            empty: None,
+            arrived: Vec::new(),
+        }
+    }
+}
+
 /// What the actor is asked: a call, or (from the timer) to remove the messages whose retention has passed.
 #[derive(Debug)]
 pub(crate) enum Ask {
     Call(Box<Call>),
     Tick,
     /// From `doze-aws data`: what the queues hold, or remove some of it.
-    Data(Box<crate::storage::Asked>),
+    Data(Box<aws_actor::DataCall>),
     /// From the local look (`/_doze/sqs/<region>/<queue>/peek`): a queue's visible messages, read without receiving them.
     Peek {
         name: String,
@@ -123,7 +138,7 @@ impl doze_runtime::Service for Core {
                 return self.answer(empty());
             }
             Ask::Data(asked) => {
-                let crate::storage::Asked { region, ask, reply } = *asked;
+                let aws_actor::DataCall { region, ask, reply } = *asked;
                 if reply.send(self.data(&region, ask).await).is_err() {
                     // WHY: the person stopped waiting; what was asked was done all the same.
                 }

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::{World, temp};
 use crate::core::Core;
-use crate::storage::{DataAsk, DataReply};
+use aws_actor::{DataAsk, DataReply};
 
 const HOUR: i64 = 3_600_000;
 

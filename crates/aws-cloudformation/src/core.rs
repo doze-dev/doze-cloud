@@ -43,7 +43,7 @@ pub(crate) enum Request {
     /// A job asks for a nested stack.
     Child(Box<crate::nested::Ask>),
     /// From `doze-aws data`: what the stacks hold, or remove some of it.
-    Data(Box<crate::storage::DataCall>),
+    Data(Box<aws_actor::DataCall>),
     /// What a drift detection found.
     Drift(Box<crate::drift::Found>),
 }
@@ -164,7 +164,7 @@ impl doze_runtime::Service for Core {
                 empty()
             }
             Request::Data(asked) => {
-                let crate::storage::DataCall { region, ask, reply } = *asked;
+                let aws_actor::DataCall { region, ask, reply } = *asked;
                 if reply.send(self.data(&region, ask).await).is_err() {
                     // WHY: the person stopped waiting; what was asked was done all the same.
                 }

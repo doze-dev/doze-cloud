@@ -18,7 +18,6 @@
 //! `files`, `origin`, `headers`, `limits` and the connection loop of `serve` are doze-kafka's console code made product-neutral;
 //! they belong in a crate both consoles share (see the note in each).
 
-pub mod agent;
 pub mod api;
 pub mod app;
 pub mod conns;
@@ -27,8 +26,8 @@ pub mod files;
 pub mod guard;
 pub mod headers;
 pub mod iam;
-pub mod lab;
 pub mod lab_once;
+pub mod lab_teach;
 pub mod limits;
 pub mod model;
 pub mod origin;

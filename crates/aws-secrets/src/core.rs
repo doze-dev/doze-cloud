@@ -49,7 +49,7 @@ pub(crate) enum Request {
     Call(Box<Call>),
     Tick,
     /// From `doze-aws data`: what the secrets hold, or remove some of it.
-    Data(Box<crate::storage::DataCall>),
+    Data(Box<aws_actor::DataCall>),
     /// From a primary's region: take this secret as its replica.
     Mirror(Box<Mirror>),
     /// From a primary's region: remove this replica.
@@ -119,7 +119,7 @@ impl doze_runtime::Service for Core {
                 return self.region_work(request).await;
             }
             Request::Data(asked) => {
-                let crate::storage::DataCall { region, ask, reply } = *asked;
+                let aws_actor::DataCall { region, ask, reply } = *asked;
                 if reply.send(self.data(&region, ask).await).is_err() {
                     // WHY: the person stopped waiting; what was asked was done all the same.
                 }

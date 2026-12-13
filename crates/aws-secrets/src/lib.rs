@@ -24,13 +24,14 @@ mod token;
 
 use std::sync::Arc;
 
+use aws_actor::Driver;
 use aws_model_secrets_manager::Operation;
 use aws_model_secrets_manager::meta::META;
 use aws_model_secrets_manager::tables::TABLES;
 use aws_schema::json::Violation;
 use aws_wire::ApiError;
 use aws_wire::service::{BoxFuture, Call, Reply, Service};
-use doze_runtime::{Ctx, Deadlines, Keyed};
+use doze_runtime::{Ctx, Deadlines};
 
 use crate::core::{Answer, Core, Request};
 
@@ -51,8 +52,12 @@ impl Secrets {
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
         let started = Arc::clone(&ctx);
-        let owner = aws_actor::Owner::new(ctx.tasks.clone(), "secretsmanager");
-        let ticked = owner.clone();
+        let driver = Arc::new(Driver::keyed(
+            "secretsmanager",
+            Arc::clone(&ctx),
+            HOME_REGION,
+        ));
+        let ticked = driver.owner().clone();
         let due = Deadlines::new(
             Arc::clone(&ctx),
             || Request::Tick,
@@ -69,11 +74,7 @@ impl Secrets {
             }),
         );
         Self {
-            hands: Hands {
-                actors: Arc::new(Keyed::new("secretsmanager", Arc::clone(&ctx), HOME_REGION)),
-                due,
-                owner,
-            },
+            hands: Hands { driver, due },
             ctx,
         }
     }
@@ -96,14 +97,15 @@ impl Secrets {
             }
         }
         for region in regions {
-            let Ok(actor) = self.hands.actors.actor(&region) else {
+            let Ok(actor) = self.hands.driver.actor(&region) else {
                 continue;
             };
             // A tick starts what came due while the process was stopped, and answers when the next window opens.
             if let Ok(mut answer) = actor.call(Request::Tick).await {
                 if self
                     .hands
-                    .owner
+                    .driver
+                    .owner()
                     .after(&region, answer.durable.take())
                     .await
                     .is_ok()
@@ -121,57 +123,31 @@ impl Secrets {
         self.hands.due.armed(region)
     }
 
-    /// Sends the call to the actor of the region it was signed for.
-    async fn call_actor(&self, call: Call) -> Result<Answer, String> {
-        let region = call.caller.region.clone();
-        let actor = self
-            .hands
-            .actors
-            .actor(&region)
-            .map_err(|e| e.to_string())?;
-        let answer = actor
-            .call(Request::Call(Box::new(call)))
-            .await
-            .map_err(|e| e.to_string())?;
-        self.hands.due.arm(&region, &actor, answer.next_due);
-        Ok(answer)
-    }
-
     /// Asks the actor, and holds the answer until what it changed is on disk. Then, on a task of the service's (a caller that
     /// goes away does not stop it) and never after a save that failed: the rotations it starts, and what it leaves for other
     /// regions, before the call is answered.
     async fn ask(&self, call: Call) -> Reply {
         let region = call.caller.region.clone();
-        let mut answer = match self.call_actor(call).await {
-            Ok(answer) => answer,
-            Err(e) => Answer {
-                reply: Err(ApiError::internal(e.to_string())),
-                durable: None,
-                runs: Vec::new(),
-                next_due: None,
-                pushes: Vec::new(),
-            },
-        };
+        let (actor, mut answer) = self
+            .hands
+            .driver
+            .ask(&region, Request::Call(Box::new(call)))
+            .await?;
+        self.hands.due.arm(&region, &actor, answer.next_due);
         let saved = answer.durable.take();
         let (runs, pushes) = (
             std::mem::take(&mut answer.runs),
             std::mem::take(&mut answer.pushes),
         );
-        let settled = if runs.is_empty() && pushes.is_empty() {
-            self.hands.owner.saved(&region, saved).await
-        } else {
-            let (ctx, hands) = (Arc::clone(&self.ctx), self.hands.clone());
-            self.hands
-                .owner
-                .settle(&region, saved, async move {
-                    start(&ctx, runs);
-                    for push in pushes {
-                        hands.push(push).await;
-                    }
-                })
-                .await
-        };
-        settled.map_err(|e| ApiError::internal(e.to_string()))?;
+        let effects = !(runs.is_empty() && pushes.is_empty());
+        let (ctx, hands) = (Arc::clone(&self.ctx), self.hands.clone());
+        let then = effects.then_some(async move {
+            start(&ctx, runs);
+            for push in pushes {
+                hands.push(push).await;
+            }
+        });
+        self.hands.driver.settle(&region, saved, then).await?;
         answer.reply
     }
 }
@@ -179,26 +155,18 @@ impl Secrets {
 /// What carries a change over to other regions, as a task of the service's holds it.
 #[derive(Clone, Debug)]
 struct Hands {
-    /// One actor per region: a queue, parameter, secret or key belongs to the region that made it.
-    actors: Arc<Keyed<Core>>,
+    /// One actor per region (a secret belongs to the region that made it), and what follows their answers.
+    driver: Arc<Driver<Core>>,
     /// One timer per region, asleep until the soonest scheduled rotation window opens, and none while no rotation is scheduled.
     due: Arc<Deadlines<Core>>,
-    /// What follows the actors' answers (`aws-actor`).
-    owner: aws_actor::Owner,
 }
 
 impl Hands {
     /// Sends one region's actor work from another, and waits for it to be on disk.
     async fn send(&self, region: &str, request: Request) -> Reply {
-        let actor = self
-            .actors
-            .actor(region)
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        let mut answer = actor
-            .call(request)
-            .await
-            .map_err(|e| ApiError::internal(e.to_string()))?;
-        self.owner
+        let (actor, mut answer) = self.driver.ask(region, request).await?;
+        self.driver
+            .owner()
             .after(region, answer.durable.take())
             .await
             .map_err(|e| ApiError::internal(e.to_string()))?;

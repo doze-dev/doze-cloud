@@ -52,7 +52,7 @@ pub(crate) enum Ask {
     /// A call from the wire (or the peer bus).
     Call(Box<Call>),
     /// From `doze-aws data`: what the parameters hold, or remove some of it.
-    Data(Box<crate::storage::DataCall>),
+    Data(Box<aws_actor::DataCall>),
 }
 
 /// What the actor answers: the reply, and the commit it must wait for.
@@ -60,6 +60,16 @@ pub(crate) enum Ask {
 pub(crate) struct Answer {
     pub(crate) reply: Reply,
     pub(crate) durable: Option<Ack>,
+}
+
+impl aws_actor::Answered for Answer {
+    fn saved(&mut self) -> Option<Ack> {
+        self.durable.take()
+    }
+
+    fn reply(self) -> Reply {
+        self.reply
+    }
 }
 
 /// The operations this service runs. Every other is refused by name before its request is read.
@@ -113,7 +123,7 @@ impl doze_runtime::Service for Core {
         let call = match ask {
             Ask::Call(call) => *call,
             Ask::Data(asked) => {
-                let crate::storage::DataCall { region, ask, reply } = *asked;
+                let aws_actor::DataCall { region, ask, reply } = *asked;
                 if reply.send(self.data(&region, ask).await).is_err() {
                     // WHY: the person stopped waiting; what was asked was done all the same.
                 }

@@ -219,7 +219,7 @@ impl Held {
 
     /// How many records there are and their bytes (the preferences are not counted: the account's own).
     pub(crate) fn count(&self) -> [(u64, u64); 8] {
-        use crate::storage::tally;
+        use aws_actor::store::tally;
         [
             tally(&self.mfa),
             tally(&self.certs),
@@ -233,7 +233,7 @@ impl Held {
     }
 
     pub(crate) fn clear(&mut self) {
-        use crate::storage::clear;
+        use aws_actor::store::clear;
         clear(&mut self.mfa);
         clear(&mut self.certs);
         clear(&mut self.creds);

@@ -72,7 +72,7 @@ pub(crate) enum Request {
     /// Every image's `[account, repository, digest]`: what a collection of the content store must keep.
     Live,
     /// From `doze-aws data`.
-    Data(Box<crate::storage::DataCall>),
+    Data(Box<aws_actor::DataCall>),
 }
 
 /// What the content store must do after a call.
@@ -172,7 +172,7 @@ impl doze_runtime::Service for Core {
         let mut reply = match req {
             Request::Call(call) => self.serve(&call).await,
             Request::Data(asked) => {
-                let crate::storage::DataCall { region, ask, reply } = *asked;
+                let aws_actor::DataCall { region, ask, reply } = *asked;
                 if reply.send(self.data(&region, ask).await).is_err() {
                     // WHY: the person stopped waiting; what was asked was done all the same.
                 }

@@ -128,10 +128,10 @@ impl Sqs {
             Err(refusal) => return refusal,
         };
         // Only a region that holds something is woken: a look never makes a region's files.
-        if !self.regions().iter().any(|r| r == region) {
+        if !self.driver.regions().iter().any(|r| r == region) {
             return to_json(Err(crate::core::no_such_queue()));
         }
-        let Ok(actor) = self.actors.actor(region) else {
+        let Ok(actor) = self.driver.actor(region) else {
             return refused(500, "InternalFailure", "SQS could not start.");
         };
         let ask = Ask::Peek {

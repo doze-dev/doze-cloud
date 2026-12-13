@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::health_status::HealthStatus;
+use crate::stop_code::StopCode;
 use crate::task_status::TaskStatus;
 
 /// How long a stopped task stays described.
@@ -34,8 +35,7 @@ pub(crate) struct Task {
     pub(crate) started_ms: Option<i64>,
     pub(crate) stopping_ms: Option<i64>,
     pub(crate) stopped_ms: Option<i64>,
-    /// `TaskFailedToStart`, `EssentialContainerExited`, `UserInitiated`, `ServiceSchedulerInitiated`.
-    pub(crate) stop_code: Option<String>,
+    pub(crate) stop_code: Option<StopCode>,
     pub(crate) stopped_reason: Option<String>,
     pub(crate) containers: Vec<Ctr>,
     /// `overrides` as given, JSON text.
@@ -83,9 +83,9 @@ pub(crate) enum Change {
     /// Every container that is to run has started.
     Running,
     /// It is being stopped.
-    Stopping { code: String, reason: String },
+    Stopping { code: StopCode, reason: String },
     /// It has stopped (its containers are removed).
-    Stopped { code: String, reason: String },
+    Stopped { code: StopCode, reason: String },
     /// A container changed.
     Container(Box<CtrChange>),
     /// The task's health, from its essential containers'.

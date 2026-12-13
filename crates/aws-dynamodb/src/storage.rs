@@ -7,41 +7,16 @@
 //! An item carries no time it was written (a `PutItem` today and one a year ago look alike on disk), so a table is emptied whole
 //! only: an older-than prune is refused rather than guessed at.
 
+use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
 use aws_wire::storage::{
     Emptied, File, Names, Note, Prune, Resource, Storage, StorageError, Usage,
 };
-use tokio::sync::oneshot;
 
 use crate::Dynamodb;
-use crate::core::{Core, Request};
+use crate::core::Core;
 use crate::keys::{self, Space};
 use crate::meta::Table;
-
-/// What the actor is asked about its data.
-#[derive(Debug)]
-pub(crate) enum DataAsk {
-    Usage,
-    Empty { name: String, prune: Prune },
-    Reset { dry_run: bool },
-    Compact,
-}
-
-/// Its answer.
-#[derive(Debug)]
-pub(crate) enum DataReply {
-    Usage(Result<(Vec<Resource>, File), String>),
-    Emptied(Result<Emptied, StorageError>),
-    Compacted(Result<u64, String>),
-}
-
-/// A data question and where its answer goes.
-#[derive(Debug)]
-pub(crate) struct Asked {
-    pub(crate) region: String,
-    pub(crate) ask: DataAsk,
-    pub(crate) reply: oneshot::Sender<DataReply>,
-}
 
 /// Above every stream row's key (16 bytes of stream id and 8 of sequence number).
 const STREAM_END: [u8; 25] = [0xFF; 25];
@@ -340,30 +315,6 @@ impl Core {
     }
 }
 
-impl Dynamodb {
-    async fn ask_data(&self, region: &str, ask: DataAsk) -> Option<DataReply> {
-        let actor = self.actors.actor(region).ok()?;
-        let (reply, answer) = oneshot::channel();
-        let asked = Asked {
-            region: region.to_owned(),
-            ask,
-            reply,
-        };
-        let (done, number) = actor
-            .call_numbered(Request::Data(Box::new(asked)))
-            .await
-            .ok()?;
-        // An emptied table may have held the item the time-to-live timer was sleeping to.
-        self.expiry
-            .arm_ordered(region, &actor, done.next_due, number);
-        answer.await.ok()
-    }
-
-    fn regions(&self) -> Vec<String> {
-        self.actors.keys_on_disk()
-    }
-}
-
 impl Storage for Dynamodb {
     fn names(&self) -> Names {
         Names {
@@ -375,22 +326,7 @@ impl Storage for Dynamodb {
     }
 
     fn usage(&self) -> BoxFuture<'_, Result<Usage, String>> {
-        Box::pin(async move {
-            let mut usage = Usage::default();
-            for region in self.regions() {
-                match self.ask_data(&region, DataAsk::Usage).await {
-                    Some(DataReply::Usage(Ok((resources, file)))) => {
-                        usage.resources.extend(resources);
-                        usage.files.push(file);
-                    }
-                    Some(DataReply::Usage(Err(e))) => {
-                        return Err(format!("DynamoDB in {region}: {e}"));
-                    }
-                    _ => return Err(format!("DynamoDB in {region} did not answer")),
-                }
-            }
-            Ok(usage)
-        })
+        Box::pin(self.driver.usage("DynamoDB", crate::core::Request::Data))
     }
 
     fn empty<'a>(
@@ -399,50 +335,21 @@ impl Storage for Dynamodb {
         name: &'a str,
         prune: &'a Prune,
     ) -> BoxFuture<'a, Result<Emptied, StorageError>> {
-        Box::pin(async move {
-            if !self.regions().iter().any(|r| r == region) {
-                return Err(StorageError::NotFound);
-            }
-            let ask = DataAsk::Empty {
-                name: name.to_owned(),
-                prune: prune.clone(),
-            };
-            match self.ask_data(region, ask).await {
-                Some(DataReply::Emptied(done)) => done,
-                _ => Err(StorageError::Failed(format!(
-                    "DynamoDB in {region} did not answer"
-                ))),
-            }
-        })
+        Box::pin(self.driver.empty(
+            "DynamoDB",
+            crate::core::Request::Data,
+            (region, name, prune),
+        ))
     }
 
     fn reset(&self, dry_run: bool) -> BoxFuture<'_, Result<Emptied, String>> {
-        Box::pin(async move {
-            let mut total = Emptied::default();
-            for region in self.regions() {
-                match self.ask_data(&region, DataAsk::Reset { dry_run }).await {
-                    Some(DataReply::Emptied(Ok(done))) => total.add(done),
-                    Some(DataReply::Emptied(Err(e))) => {
-                        return Err(format!("DynamoDB in {region}: {e}"));
-                    }
-                    _ => return Err(format!("DynamoDB in {region} did not answer")),
-                }
-            }
-            Ok(total)
-        })
+        Box::pin(
+            self.driver
+                .reset("DynamoDB", crate::core::Request::Data, dry_run),
+        )
     }
 
     fn compact(&self) -> BoxFuture<'_, Result<u64, String>> {
-        Box::pin(async move {
-            let mut freed = 0;
-            for region in self.regions() {
-                match self.ask_data(&region, DataAsk::Compact).await {
-                    Some(DataReply::Compacted(Ok(n))) => freed += n,
-                    Some(DataReply::Compacted(Err(e))) => return Err(e),
-                    _ => return Err(format!("DynamoDB in {region} did not answer")),
-                }
-            }
-            Ok(freed)
-        })
+        Box::pin(self.driver.compact("DynamoDB", crate::core::Request::Data))
     }
 }

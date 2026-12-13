@@ -17,6 +17,7 @@ use crate::deployment_status::DeploymentStatus;
 use crate::health_status::HealthStatus;
 use crate::rollout_state::RolloutState;
 use crate::service_status::ServiceStatus;
+use crate::stop_code::StopCode;
 use crate::svcmodel::{Service, service_key};
 use crate::task_status::TaskStatus;
 use crate::taskmodel::Task;
@@ -123,7 +124,7 @@ impl Core {
             self.stop(
                 region,
                 k,
-                "ServiceSchedulerInitiated",
+                StopCode::ServiceSchedulerInitiated,
                 "Scaling activity initiated by (deployment)",
             );
             stopped.push(k.rsplit('/').next().unwrap_or(k).to_owned());
@@ -268,7 +269,7 @@ impl Core {
         let ran = t
             .started_ms
             .map_or(0, |at| t.stopped_ms.unwrap_or(now) - at);
-        if t.stop_code.as_deref() == Some("ServiceSchedulerInitiated") || ran >= QUICK_MS {
+        if t.stop_code == Some(StopCode::ServiceSchedulerInitiated) || ran >= QUICK_MS {
             s.failures = 0;
             return None;
         }

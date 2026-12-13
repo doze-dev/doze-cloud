@@ -9,7 +9,8 @@ use serde_json::json;
 
 use super::{NOW, World, temp};
 use crate::core::Core;
-use crate::storage::{ALARM_HISTORY, DataAsk, DataReply};
+use crate::storage::ALARM_HISTORY;
+use aws_actor::{DataAsk, DataReply};
 
 fn on_disk(dir: &std::path::Path) -> World {
     let clock = Arc::new(ManualClock::at(NOW));
@@ -155,7 +156,8 @@ fn a_reset_removes_everything_and_survives_a_restart() {
 }
 
 fn usage(w: &mut World) -> (Vec<aws_wire::storage::Resource>, aws_wire::storage::File) {
-    let DataReply::Usage(resources, file) = data_now(&mut w.core, "us-east-1", DataAsk::Usage)
+    let DataReply::Usage(Ok((resources, file))) =
+        data_now(&mut w.core, "us-east-1", DataAsk::Usage)
     else {
         panic!()
     };
@@ -166,8 +168,8 @@ fn usage(w: &mut World) -> (Vec<aws_wire::storage::Resource>, aws_wire::storage:
 fn data_now(
     core: &mut crate::core::Core,
     region: &str,
-    ask: crate::storage::DataAsk,
-) -> crate::storage::DataReply {
+    ask: aws_actor::DataAsk,
+) -> aws_actor::DataReply {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

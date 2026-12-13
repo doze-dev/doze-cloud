@@ -64,7 +64,7 @@ use aws_model_dynamodb::tables::TABLES;
 use aws_schema::json::Violation;
 use aws_wire::ApiError;
 use aws_wire::service::{BoxFuture, Call, Reply, Service};
-use doze_runtime::{Ctx, Deadlines, Keyed};
+use doze_runtime::{Ctx, Deadlines};
 
 use crate::core::{Answer, Core, Request};
 
@@ -80,8 +80,8 @@ const HOME_REGION: &str = "us-east-1";
 /// The DynamoDB service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Dynamodb {
-    /// One actor per region: a table belongs to the region that made it.
-    actors: Keyed<Core>,
+    /// One actor per region (a table belongs to the region that made it), and what follows their answers.
+    driver: Arc<aws_actor::Driver<Core>>,
     /// The streams consumers wait on, each woken when a call appended to it.
     signals: Arc<doze_runtime::Signals>,
     /// One timer per region, asleep until the first item with a time to live expires, and none while no such item exists.
@@ -91,8 +91,6 @@ pub struct Dynamodb {
     clock: Arc<dyn doze_runtime::Clock>,
     /// The bus the work outside the actor goes over (S3 for exports and imports, Kinesis for streaming destinations).
     peers: Option<Arc<aws_peers::Peers>>,
-    /// What follows the actors' answers (`aws-actor`).
-    owner: aws_actor::Owner,
 }
 
 impl Dynamodb {
@@ -103,8 +101,7 @@ impl Dynamodb {
         let wake = Arc::clone(&signals);
         let peers = core::peers_of(&ctx);
         let sender = peers.clone();
-        let owner = aws_actor::Owner::new(ctx.tasks.clone(), "dynamodb");
-        let ticked = owner.clone();
+        let ticked = aws_actor::Owner::new(ctx.tasks.clone(), "dynamodb");
         let expiry = Deadlines::new(
             Arc::clone(&ctx),
             || Request::Tick,
@@ -127,14 +124,31 @@ impl Dynamodb {
                 })
             }),
         );
+        let driver = Arc::new_cyclic(|me: &std::sync::Weak<aws_actor::Driver<Core>>| {
+            let (me, rearm) = (me.clone(), Arc::clone(&expiry));
+            let driver = aws_actor::Driver::keyed("dynamodb", Arc::clone(&ctx), HOME_REGION);
+            driver.send_data(Box::new(move |region, req| {
+                let (me, rearm) = (me.clone(), Arc::clone(&rearm));
+                Box::pin(async move {
+                    let Some(driver) = me.upgrade() else {
+                        return false;
+                    };
+                    let Ok((actor, done, number)) = driver.ask_numbered(&region, req).await else {
+                        return false;
+                    };
+                    // An emptied table may have held the item the time-to-live timer was sleeping to.
+                    rearm.arm_ordered(&region, &actor, done.next_due, number);
+                    true
+                })
+            }))
+        });
         Self {
             dir: ctx.dir.clone(),
             clock: Arc::clone(&ctx.clock),
-            actors: Keyed::new("dynamodb", ctx, HOME_REGION),
+            driver,
             signals,
             expiry,
             peers,
-            owner,
         }
     }
 
@@ -172,12 +186,12 @@ impl Dynamodb {
             }
         }
         for region in regions {
-            let Ok(actor) = self.actors.actor(&region) else {
+            let Ok(actor) = self.driver.actor(&region) else {
                 continue;
             };
             if let Ok(mut answer) = actor.call(Request::Tick).await {
                 let durable = std::mem::take(&mut answer.durable);
-                if self.owner.after(&region, durable).await.is_ok() {
+                if self.driver.owner().after(&region, durable).await.is_ok() {
                     self.tell_grown(&answer.grown);
                 }
                 self.expiry.arm(&region, &actor, answer.next_due);
@@ -208,15 +222,12 @@ impl Dynamodb {
         account: &str,
         table: Option<&str>,
     ) -> Result<Vec<StreamInfo>, String> {
-        let actor = self.actors.actor(region).map_err(|e| e.to_string())?;
-        let answer = actor
-            .call(Request::Streams {
-                account: account.to_owned(),
-                region: region.to_owned(),
-                table: table.map(str::to_owned),
-            })
-            .await
-            .map_err(|e| e.to_string())?;
+        let ask = Request::Streams {
+            account: account.to_owned(),
+            region: region.to_owned(),
+            table: table.map(str::to_owned),
+        };
+        let (_, answer) = self.driver.ask(region, ask).await.map_err(|e| e.message)?;
         answer
             .streams
             .unwrap_or_else(|| Err("no answer".to_owned()))
@@ -224,12 +235,12 @@ impl Dynamodb {
 
     /// The resource policy that governs `arn` (a table's stream: its own policy), for IAM to weigh with a Streams API request.
     pub async fn policy_of(&self, region: &str, arn: &str) -> Option<String> {
-        let actor = self.actors.actor(region).ok()?;
-        actor
-            .call(Request::Policy(arn.to_owned()))
+        let (_, answer) = self
+            .driver
+            .ask(region, Request::Policy(arn.to_owned()))
             .await
-            .ok()
-            .and_then(|a| a.policy)
+            .ok()?;
+        answer.policy
     }
 
     /// Watches the stream `stream_arn` names: a consumer reads its records and, when there are none, waits for
@@ -260,28 +271,21 @@ impl Dynamodb {
         after: u64,
         limit: usize,
     ) -> Result<Batch, String> {
-        let actor = self.actors.actor(region).map_err(|e| e.to_string())?;
-        let answer = actor
-            .call(Request::Stream {
-                stream_arn: stream_arn.to_owned(),
-                after,
-                limit,
-            })
-            .await
-            .map_err(|e| e.to_string())?;
+        let ask = Request::Stream {
+            stream_arn: stream_arn.to_owned(),
+            after,
+            limit,
+        };
+        let (_, answer) = self.driver.ask(region, ask).await.map_err(|e| e.message)?;
         answer.stream.unwrap_or_else(|| Err("no answer".to_owned()))
     }
 
     async fn ask(&self, call: Call) -> Reply {
         let region = call.caller.region.clone();
-        let actor = match self.actors.actor(&region) {
-            Ok(actor) => actor,
-            Err(e) => return Err(ApiError::internal(e.to_string())),
-        };
-        let (answer, number) = match actor.call_numbered(Request::Call(Box::new(call))).await {
-            Ok(a) => a,
-            Err(e) => return Err(ApiError::internal(e.to_string())),
-        };
+        let (actor, answer, number) = self
+            .driver
+            .ask_numbered(&region, Request::Call(Box::new(call)))
+            .await?;
         let Answer {
             reply,
             next_due,
@@ -293,25 +297,20 @@ impl Dynamodb {
         self.expiry.arm_ordered(&region, &actor, next_due, number);
         // The caller hears once the call's writes are on disk. Consumers of a stream it appended to are woken then, and the work it
         // left is done, on a task of the service's (a caller that goes away does not stop them); neither after a save that failed.
-        let settled = if grown.is_empty() && work.is_empty() {
-            self.owner.saved(&region, durable).await
-        } else {
-            let (signals, peers, owner) = (
-                Arc::clone(&self.signals),
-                self.peers.clone(),
-                self.owner.clone(),
-            );
-            let at = region.clone();
-            self.owner
-                .settle(&region, durable, async move {
-                    for stream in &grown {
-                        signals.tell(stream);
-                    }
-                    carry_out(&signals, peers.as_ref(), &owner, &at, &actor, work).await;
-                })
-                .await
-        };
-        settled.map_err(|e| ApiError::internal(e.to_string()))?;
+        let effects = !(grown.is_empty() && work.is_empty());
+        let (signals, peers, owner) = (
+            Arc::clone(&self.signals),
+            self.peers.clone(),
+            self.driver.owner().clone(),
+        );
+        let at = region.clone();
+        let then = effects.then_some(async move {
+            for stream in &grown {
+                signals.tell(stream);
+            }
+            carry_out(&signals, peers.as_ref(), &owner, &at, &actor, work).await;
+        });
+        self.driver.settle(&region, durable, then).await?;
         reply
     }
 
@@ -325,7 +324,7 @@ impl Dynamodb {
         carry_out(
             &self.signals,
             self.peers.as_ref(),
-            &self.owner,
+            self.driver.owner(),
             region,
             actor,
             work,

@@ -7,46 +7,21 @@
 //! Emptying keeps the group with everything set on it (retention, key, protection, tags, metric and subscription filters) and its
 //! streams, with no events in them, as AWS leaves a stream whose events have expired; a stream's sequence token goes on moving.
 
+use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
 use aws_wire::storage::{
     Emptied, File, Names, Note, Prune, Resource, Storage, StorageError, Usage,
 };
 use doze_store::{Db, StoreError};
-use tokio::sync::oneshot;
 
 use crate::Logs;
-use crate::core::{Ask, Core, EVENTS};
+use crate::core::{Core, EVENTS};
 use crate::events::EVENT_OVERHEAD;
 use crate::model::{Event, Group, event_key, stream_key};
 
 /// How far back the note on a group with no retention suggests keeping events, when no local bound is set.
 const SUGGEST_MS: i64 = 7 * DAY_MS;
 const DAY_MS: i64 = 86_400_000;
-
-/// What the actor is asked about its data.
-#[derive(Debug)]
-pub(crate) enum DataAsk {
-    Usage,
-    Empty { name: String, prune: Prune },
-    Reset { dry_run: bool },
-    Compact,
-}
-
-/// Its answer.
-#[derive(Debug)]
-pub(crate) enum DataReply {
-    Usage(Result<(Vec<Resource>, File), String>),
-    Emptied(Result<Emptied, StorageError>),
-    Compacted(Result<u64, String>),
-}
-
-/// A data question and where its answer goes.
-#[derive(Debug)]
-pub(crate) struct Asked {
-    pub(crate) region: String,
-    pub(crate) ask: DataAsk,
-    pub(crate) reply: oneshot::Sender<DataReply>,
-}
 
 /// What a stream's rows hold, all of them and those stamped before a time.
 #[derive(Clone, Copy, Debug, Default)]
@@ -94,7 +69,9 @@ impl Core {
             DataAsk::Reset { dry_run } => {
                 DataReply::Emptied(self.reset(dry_run).await.map_err(StorageError::Failed))
             }
-            DataAsk::Compact => DataReply::Compacted(self.compact_file().await),
+            DataAsk::Compact => {
+                DataReply::Compacted(aws_actor::store::compact(self.db.as_mut()).await)
+            }
         }
     }
 
@@ -303,36 +280,7 @@ impl Core {
     async fn write_and_compact(&mut self) -> Result<u64, String> {
         // WHY: the writer finishes what it was handed before compaction pauses it, so the deletes are on disk first.
         drop(self.flush().map_err(|e| e.to_string())?);
-        self.compact_file().await
-    }
-
-    async fn compact_file(&mut self) -> Result<u64, String> {
-        match self.db.as_mut() {
-            Some(db) => db
-                .compact_off_loop()
-                .await
-                .map(|c| c.freed())
-                .map_err(|e| e.to_string()),
-            None => Ok(0),
-        }
-    }
-}
-
-impl Logs {
-    async fn ask_data(&self, region: &str, ask: DataAsk) -> Option<DataReply> {
-        let actor = self.actors.actor(region).ok()?;
-        let (reply, answer) = oneshot::channel();
-        let asked = Asked {
-            region: region.to_owned(),
-            ask,
-            reply,
-        };
-        actor.call(Ask::Data(Box::new(asked))).await.ok()?;
-        answer.await.ok()
-    }
-
-    fn regions(&self) -> Vec<String> {
-        self.actors.keys_on_disk()
+        aws_actor::store::compact(self.db.as_mut()).await
     }
 }
 
@@ -347,22 +295,7 @@ impl Storage for Logs {
     }
 
     fn usage(&self) -> BoxFuture<'_, Result<Usage, String>> {
-        Box::pin(async move {
-            let mut usage = Usage::default();
-            for region in self.regions() {
-                match self.ask_data(&region, DataAsk::Usage).await {
-                    Some(DataReply::Usage(Ok((resources, file)))) => {
-                        usage.resources.extend(resources);
-                        usage.files.push(file);
-                    }
-                    Some(DataReply::Usage(Err(e))) => {
-                        return Err(format!("CloudWatch Logs in {region}: {e}"));
-                    }
-                    _ => return Err(format!("CloudWatch Logs in {region} did not answer")),
-                }
-            }
-            Ok(usage)
-        })
+        Box::pin(self.driver.usage("CloudWatch Logs", crate::core::Ask::Data))
     }
 
     fn empty<'a>(
@@ -371,50 +304,24 @@ impl Storage for Logs {
         name: &'a str,
         prune: &'a Prune,
     ) -> BoxFuture<'a, Result<Emptied, StorageError>> {
-        Box::pin(async move {
-            if !self.regions().iter().any(|r| r == region) {
-                return Err(StorageError::NotFound);
-            }
-            let ask = DataAsk::Empty {
-                name: name.to_owned(),
-                prune: prune.clone(),
-            };
-            match self.ask_data(region, ask).await {
-                Some(DataReply::Emptied(done)) => done,
-                _ => Err(StorageError::Failed(format!(
-                    "CloudWatch Logs in {region} did not answer"
-                ))),
-            }
-        })
+        Box::pin(self.driver.empty(
+            "CloudWatch Logs",
+            crate::core::Ask::Data,
+            (region, name, prune),
+        ))
     }
 
     fn reset(&self, dry_run: bool) -> BoxFuture<'_, Result<Emptied, String>> {
-        Box::pin(async move {
-            let mut total = Emptied::default();
-            for region in self.regions() {
-                match self.ask_data(&region, DataAsk::Reset { dry_run }).await {
-                    Some(DataReply::Emptied(Ok(done))) => total.add(done),
-                    Some(DataReply::Emptied(Err(e))) => {
-                        return Err(format!("CloudWatch Logs in {region}: {e}"));
-                    }
-                    _ => return Err(format!("CloudWatch Logs in {region} did not answer")),
-                }
-            }
-            Ok(total)
-        })
+        Box::pin(
+            self.driver
+                .reset("CloudWatch Logs", crate::core::Ask::Data, dry_run),
+        )
     }
 
     fn compact(&self) -> BoxFuture<'_, Result<u64, String>> {
-        Box::pin(async move {
-            let mut freed = 0;
-            for region in self.regions() {
-                match self.ask_data(&region, DataAsk::Compact).await {
-                    Some(DataReply::Compacted(Ok(n))) => freed += n,
-                    Some(DataReply::Compacted(Err(e))) => return Err(e),
-                    _ => return Err(format!("CloudWatch Logs in {region} did not answer")),
-                }
-            }
-            Ok(freed)
-        })
+        Box::pin(
+            self.driver
+                .compact("CloudWatch Logs", crate::core::Ask::Data),
+        )
     }
 }

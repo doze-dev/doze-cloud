@@ -130,16 +130,7 @@ impl Core {
 
     /// The database file and what compacting it would give back.
     pub(crate) fn file(&self, region: &str) -> File {
-        let space = self
-            .db
-            .as_ref()
-            .and_then(|db| db.space().ok())
-            .unwrap_or_default();
-        File {
-            region: region.to_owned(),
-            bytes: space.file,
-            reclaimable: space.reclaimable(),
-        }
+        aws_actor::store::file_of(self.db.as_ref(), region)
     }
 }
 

@@ -65,10 +65,7 @@ impl Inner {
         match self.ask(region, Ask::Durable(Box::new(ask))).await? {
             Answer::Durable(done) => {
                 let mut done = *done;
-                aws_actor::Owner::new(self.tasks.clone(), "lambda")
-                    .saved(region, done.durable.take())
-                    .await
-                    .map_err(|e| ApiError::internal(e.to_string()))?;
+                self.driver.saved(region, done.durable.take()).await?;
                 Ok(done)
             }
             _ => Err(ApiError::internal(
@@ -80,7 +77,7 @@ impl Inner {
     /// Starts what the durable executions on disk were doing when the process stopped, and their timers. Run once at start: nothing
     /// else would wake a region nobody calls after a restart.
     pub(crate) async fn resume_durable(self: &Arc<Self>) {
-        for region in self.actors.keys_on_disk() {
+        for region in self.driver.regions() {
             if let Ok(done) = self.durable(&region, DurableAsk::Tick).await {
                 self.after(&region, done.wake);
             }
@@ -90,7 +87,7 @@ impl Inner {
     /// Arms the region's timer, tells the waiters of what ended, and starts the invocations and chained invokes asked for.
     pub(crate) fn after(self: &Arc<Self>, region: &str, wake: Wake) {
         if let Some(due) = wake.due
-            && let Ok(actor) = self.actors.actor(region)
+            && let Ok(actor) = self.driver.actor(region)
         {
             self.timers.arm(region, &actor, due);
         }
