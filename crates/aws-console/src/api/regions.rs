@@ -6,19 +6,19 @@ use axum::response::Response;
 
 use super::json;
 use crate::model::{RegionRow, RegionsView};
-use crate::regions::{REGIONS, with_data};
+use crate::regions::with_data;
 use crate::state::Shared;
 
 /// `GET /api/v1/regions`.
 pub async fn regions(State(s): State<Shared>) -> Response {
     let held = with_data(std::path::Path::new(&s.facts.data_dir));
     let default = s.facts.region.clone();
-    let mut rows: Vec<RegionRow> = REGIONS
-        .iter()
-        .map(|(code, name)| RegionRow {
-            code: (*code).to_owned(),
-            name: (*name).to_owned(),
-            has_data: held.contains(*code) || *code == default,
+    // The commercial partition's: GovCloud and China are partitions of their own, with accounts of their own.
+    let mut rows: Vec<RegionRow> = aws_core::regions::of_partition(aws_core::regions::AWS)
+        .map(|r| RegionRow {
+            code: r.code.to_owned(),
+            name: r.name.to_owned(),
+            has_data: held.contains(r.code) || r.code == default,
         })
         .collect();
     // The default first, then what holds something, then the rest, each by code.

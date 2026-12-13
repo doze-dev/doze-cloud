@@ -5,6 +5,7 @@
 pub mod arn;
 pub mod base64;
 pub mod hex;
+pub mod regions;
 pub mod time;
 pub mod uri;
 pub mod wire_name;

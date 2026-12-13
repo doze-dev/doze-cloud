@@ -379,8 +379,8 @@ fn functions(s: &AwsSpec, names: &Names, dir: &str, f: &mut Found) {
 
 /// The Region must be one AWS has: a typo would otherwise be a stack that boots and that no client finds.
 fn region(s: &AwsSpec, f: &mut Found) {
-    let known = aws_s3::known_regions();
-    if !known.contains(&s.region()) {
+    if aws_core::regions::find(s.region()).is_none() {
+        let known: Vec<&str> = aws_core::regions::ALL.iter().map(|r| r.code).collect();
         f.at(
             vec![key("region")],
             format!("{:?} is not an AWS Region", s.region()),

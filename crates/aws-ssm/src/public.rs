@@ -100,38 +100,6 @@ const WINDOWS: &[&str] = &[
 ];
 
 pub(crate) const INFRA: &str = "/aws/service/global-infrastructure/";
-/// Region codes and their long names (memory).
-const REGIONS: &[(&str, &str)] = &[
-    ("af-south-1", "Africa (Cape Town)"),
-    ("ap-east-1", "Asia Pacific (Hong Kong)"),
-    ("ap-northeast-1", "Asia Pacific (Tokyo)"),
-    ("ap-northeast-2", "Asia Pacific (Seoul)"),
-    ("ap-northeast-3", "Asia Pacific (Osaka)"),
-    ("ap-south-1", "Asia Pacific (Mumbai)"),
-    ("ap-south-2", "Asia Pacific (Hyderabad)"),
-    ("ap-southeast-1", "Asia Pacific (Singapore)"),
-    ("ap-southeast-2", "Asia Pacific (Sydney)"),
-    ("ap-southeast-3", "Asia Pacific (Jakarta)"),
-    ("ap-southeast-4", "Asia Pacific (Melbourne)"),
-    ("ca-central-1", "Canada (Central)"),
-    ("ca-west-1", "Canada West (Calgary)"),
-    ("eu-central-1", "Europe (Frankfurt)"),
-    ("eu-central-2", "Europe (Zurich)"),
-    ("eu-north-1", "Europe (Stockholm)"),
-    ("eu-south-1", "Europe (Milan)"),
-    ("eu-south-2", "Europe (Spain)"),
-    ("eu-west-1", "Europe (Ireland)"),
-    ("eu-west-2", "Europe (London)"),
-    ("eu-west-3", "Europe (Paris)"),
-    ("il-central-1", "Israel (Tel Aviv)"),
-    ("me-central-1", "Middle East (UAE)"),
-    ("me-south-1", "Middle East (Bahrain)"),
-    ("sa-east-1", "South America (Sao Paulo)"),
-    ("us-east-1", "US East (N. Virginia)"),
-    ("us-east-2", "US East (Ohio)"),
-    ("us-west-1", "US West (N. California)"),
-    ("us-west-2", "US West (Oregon)"),
-];
 /// Service codes and their long names (memory): the services doze-aws runs, and the compute ones a template names beside them.
 const SERVICES: &[(&str, &str)] = &[
     ("apigateway", "Amazon API Gateway"),
@@ -248,12 +216,12 @@ fn ecs(region: &str, path: &str, os: &str, arch: &str, out: &mut Vec<Public>) {
 }
 
 fn infrastructure(out: &mut Vec<Public>) {
-    for (code, long) in REGIONS {
-        let base = format!("{INFRA}regions/{code}");
-        out.push(text(format!("{base}/longName"), *long));
-        out.push(text(format!("{base}/partition"), "aws"));
+    for r in aws_core::regions::of_partition(aws_core::regions::AWS) {
+        let base = format!("{INFRA}regions/{}", r.code);
+        out.push(text(format!("{base}/longName"), r.name));
+        out.push(text(format!("{base}/partition"), r.partition));
         out.push(text(format!("{base}/domain"), "amazonaws.com"));
-        out.push(text(base, *code));
+        out.push(text(base, r.code));
     }
     for (code, long) in SERVICES {
         let base = format!("{INFRA}services/{code}");
@@ -334,13 +302,14 @@ mod tests {
 
     #[test]
     fn a_path_lists_one_level_or_all() {
+        let count = aws_core::regions::of_partition(aws_core::regions::AWS).count();
         let regions = under(
             "us-east-1",
             "/aws/service/global-infrastructure/regions",
             false,
             None,
         );
-        assert_eq!(regions.len(), REGIONS.len());
+        assert_eq!(regions.len(), count);
         assert_eq!(
             regions[0].name,
             "/aws/service/global-infrastructure/regions/af-south-1"
@@ -351,13 +320,13 @@ mod tests {
             true,
             None,
         );
-        assert_eq!(deep.len(), REGIONS.len() * 4);
+        assert_eq!(deep.len(), count * 4);
         let after = under(
             "us-east-1",
             "/aws/service/global-infrastructure/regions",
             false,
             Some(&regions[0].name),
         );
-        assert_eq!(after.len(), REGIONS.len() - 1);
+        assert_eq!(after.len(), count - 1);
     }
 }

@@ -77,6 +77,11 @@ mod tests {
             ],
             why: "a tag is written by aws_wire::tags",
         },
+        Rule {
+            pattern: "\"ap-northeast-3\"",
+            owners: &["crates/aws-core/src/regions.rs"],
+            why: "the Regions of AWS are listed once, in aws_core::regions",
+        },
     ];
 
     fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
