@@ -55,7 +55,7 @@ mod zipread;
 pub(crate) use util::{int, region_of, set};
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, OnceLock};
 
 use aws_model_lambda::Operation;
 use aws_model_lambda::meta::META;
@@ -79,6 +79,16 @@ pub use crate::rt::spec::Interpreters;
 /// The region whose files are kept in the service's directory itself.
 const HOME_REGION: &str = "us-east-1";
 
+/// Where functions reach the gateway before it is told ([`Lambda::set_endpoint`]): its default address.
+const DEFAULT_ENDPOINT: &str = "http://127.0.0.1:4566";
+
+/// Where the gateway listens, and the address clients are told (`--advertise`; empty when nothing is).
+#[derive(Debug)]
+struct Gateway {
+    bound: String,
+    advertised: String,
+}
+
 /// What Lambda is set up with.
 #[derive(Clone, Debug, Default)]
 pub struct Config {
@@ -91,6 +101,8 @@ pub struct Config {
     pub durable_wait_scale: Option<f64>,
     /// The engine container-image functions run on: the server's one, shared with ECS (one run label, one marker, one sweep).
     pub containers: Arc<aws_containers::Containers>,
+    /// The account the server serves (`--account`): a function URL's request carries none, and is for it.
+    pub account: String,
 }
 
 /// The streams and queues that tell a poller they have something, which Lambda is handed because the bus does not carry them.
@@ -127,14 +139,8 @@ pub(crate) struct Inner {
     pub(crate) roles: role::Sessions,
     pub(crate) config: Config,
     pub(crate) sources: OnceLock<Sources>,
-    /// The address functions reach the gateway at, while nothing was advertised: the last client's `Host`, else the bound one.
-    endpoint: Mutex<String>,
-    /// The address clients are told (`--advertise`; under doze `http://cloud.shop.doze:4566`): when set, functions are told it.
-    advertised: OnceLock<String>,
-    /// The address the gateway is bound to (the client's `Host` does not change it): what a container reaches, by the engine's
-    /// name for this machine.
-    bound: Mutex<String>,
-    account: Mutex<String>,
+    /// Where the gateway is, told once it listens ([`Lambda::set_endpoint`]); the default address before.
+    gateway: OnceLock<Gateway>,
     /// What code run in place looked like when last looked at, and when: it is looked at again after a second.
     pub(crate) pollers: poll::Pollers,
     patterns: Patterns,
@@ -181,10 +187,7 @@ impl Lambda {
             roles: role::Sessions::default(),
             config,
             sources: OnceLock::new(),
-            endpoint: Mutex::new("http://127.0.0.1:4566".to_owned()),
-            advertised: OnceLock::new(),
-            bound: Mutex::new("http://127.0.0.1:4566".to_owned()),
-            account: Mutex::new("000000000000".to_owned()),
+            gateway: OnceLock::new(),
             pollers: poll::Pollers::default(),
             patterns: Patterns::new(&TABLES),
             code_grace_ms: std::sync::atomic::AtomicU64::new(storage::GRACE_MS),
@@ -203,12 +206,11 @@ impl Lambda {
     /// address is the one functions get, whoever called: under doze it is the instance's name, which works wherever the name
     /// does and stays the same when doze-cloud restarts on another private port, as the URLs services hand back then do too.
     pub fn set_endpoint(&self, bound: &str, advertised: &str) {
-        for held in [&self.inner.endpoint, &self.inner.bound] {
-            bound.clone_into(&mut held.lock().unwrap_or_else(PoisonError::into_inner));
-        }
-        if !advertised.is_empty() {
-            drop(self.inner.advertised.set(advertised.to_owned()));
-        }
+        // WHY: told once, when the gateway listens; a second call changes nothing.
+        drop(self.inner.gateway.set(Gateway {
+            bound: bound.to_owned(),
+            advertised: advertised.to_owned(),
+        }));
     }
 
     /// Starts the pollers of the mappings that were enabled when the process last stopped.
@@ -231,22 +233,22 @@ impl Inner {
             .map_err(|e| ApiError::internal(e.to_string()))
     }
 
-    pub(crate) fn endpoint_for(&self, _caller: &aws_wire::service::Caller) -> String {
-        if let Some(a) = self.advertised.get() {
-            return a.clone();
+    /// The address a function process reaches the gateway at (`AWS_ENDPOINT_URL`): the advertised one when there is one, else
+    /// the one it is bound to. Whoever called, by whatever address: it is the server's, not learnt from traffic. A container
+    /// reaches the gateway by its engine's rule from these (`rt::image`, `aws_containers::Containers::gateway_for`).
+    pub(crate) fn endpoint(&self) -> String {
+        match self.gateway.get() {
+            Some(g) if !g.advertised.is_empty() => g.advertised.clone(),
+            Some(g) => g.bound.clone(),
+            None => DEFAULT_ENDPOINT.to_owned(),
         }
-        self.endpoint
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
     }
 
     /// The address the gateway is bound to.
     pub(crate) fn bound(&self) -> String {
-        self.bound
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.gateway
+            .get()
+            .map_or_else(|| DEFAULT_ENDPOINT.to_owned(), |g| g.bound.clone())
     }
 
     /// The directory the files of `region` are in.
@@ -258,30 +260,18 @@ impl Inner {
         }
     }
 
-    /// Learns where the gateway is from a request that reached it (a client's `Host` is the address functions can use too).
-    fn note_endpoint(&self, call: &Call) {
-        if call.caller.endpoint.starts_with("http") {
-            call.caller
-                .endpoint
-                .clone_into(&mut self.endpoint.lock().unwrap_or_else(PoisonError::into_inner));
+    /// The account the server serves: a function URL's request carries none.
+    pub(crate) fn account(&self) -> &str {
+        if self.config.account.is_empty() {
+            "000000000000"
+        } else {
+            &self.config.account
         }
-        call.caller
-            .account_id
-            .clone_into(&mut self.account.lock().unwrap_or_else(PoisonError::into_inner));
-    }
-
-    /// The account the requests seen so far were for (a function URL request carries none).
-    pub(crate) fn account_of(&self, _region: &str) -> String {
-        self.account
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
     }
 
     /// Runs a call: the operations that run a function are done beside the actor, the others in it, with the code or the role they
     /// need looked at first.
     pub(crate) async fn run(self: &Arc<Self>, call: Call) -> Result<RestReply, ApiError> {
-        self.note_endpoint(&call);
         match Operation::from_index(call.op) {
             Some(Operation::Invoke) => self.invoke(call).await,
             Some(Operation::InvokeWithResponseStream) => self.invoke_stream(call).await,

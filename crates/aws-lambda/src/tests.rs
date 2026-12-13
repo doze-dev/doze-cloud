@@ -33,6 +33,7 @@ mod durable;
 mod durable_js;
 mod forced;
 mod functions;
+mod gateway;
 mod invoking;
 mod livelog;
 mod pool;
@@ -120,6 +121,14 @@ impl World {
         peers.register(Arc::new(aws_logs::Logs::new(ctx_in("logs"))));
         peers.register(iam);
         peers.register(Arc::new(sts));
+        let config = Config {
+            account: if config.account.is_empty() {
+                ACCOUNT.to_owned()
+            } else {
+                config.account
+            },
+            ..config
+        };
         let lambda = Lambda::with_config(ctx, config);
         lambda.connect(crate::Sources {
             sqs,
@@ -256,6 +265,8 @@ impl World {
         .with(Arc::new(self.lambda.clone()));
         let running = gateway.bind().await.expect("the gateway binds");
         self.endpoint = format!("http://{}", running.local_addr());
+        // Told where it listens, as the binary tells it.
+        self.lambda.set_endpoint(&self.endpoint, "");
         self.gateway = Some(running);
     }
 

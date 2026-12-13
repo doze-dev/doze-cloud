@@ -198,7 +198,7 @@ impl Inner {
             input: String::from_utf8_lossy(&payload).into_owned(),
             sync: kind != "Event",
             account: call.caller.account_id.clone(),
-            endpoint: self.endpoint_for(&call.caller),
+            endpoint: self.endpoint(),
             scale: self.config.durable_wait_scale.unwrap_or(1.0),
             config: config.clone(),
         };

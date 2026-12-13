@@ -139,6 +139,7 @@ pub(crate) fn gateway(
         logs: on.keep("logs", &logs),
         ecs: on.keep("ecs", &ecs),
         engine,
+        told: (Arc::clone(&lambda), Arc::clone(&ecs)),
     };
     (gateway, resumable, data, on.apis.into_inner())
 }
@@ -380,6 +381,7 @@ fn lambda_config(cfg: &Config, engine: &Arc<aws_containers::Containers>) -> aws_
         },
         quiet: cfg.switch("lambda-quiet"),
         containers: Arc::clone(engine),
+        account: cfg.text("account"),
         // Not AWS behaviour: every durable execution wait and step retry delay multiplied by it (as `DOZE_SFN_WAIT_SCALE` is for
         // Step Functions).
         durable_wait_scale: env("DOZE_LAMBDA_DURABLE_WAIT_SCALE")
