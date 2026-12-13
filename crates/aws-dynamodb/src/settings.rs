@@ -112,7 +112,7 @@ impl Core {
                 &t.id,
                 &keys::prefix_end(&t.id),
                 false,
-                |k, v| {
+                |_, v| {
                     if let Ok(item) = crate::stage::decode_item(v)
                         && let Some(Value::N(n)) = item.get(&t.ttl.attribute)
                         && let Some(secs) = n.floor_i64()
@@ -124,7 +124,6 @@ impl Core {
                         key.extend_from_slice(&pk);
                         entries.push((key, pk));
                     }
-                    let _ = k;
                     crate::disk::Flow::Continue
                 },
             )

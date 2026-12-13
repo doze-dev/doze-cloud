@@ -197,12 +197,11 @@ fn a_queue_that_does_not_let_the_topic_send_gets_nothing_when_policies_are_enfor
         json!({}),
     );
     let allowed = w.queue("allowed", &topic, json!({}));
-    for (name, arn) in [
-        ("bare", "arn:aws:sqs:us-east-1:000000000000:bare".to_owned()),
-        ("other", other),
-        ("allowed", allowed),
+    for arn in [
+        "arn:aws:sqs:us-east-1:000000000000:bare".to_owned(),
+        other,
+        allowed,
     ] {
-        let _ = name;
         w.subscribe_queue(&topic, &arn, &json!({"RawMessageDelivery": "true"}));
     }
     // Soft: it would be refused, and goes through (the log says so).

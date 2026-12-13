@@ -45,7 +45,7 @@ async fn sse(w: &World, path: &str, enough: impl Fn(&str) -> bool, ms: u64) -> (
     let status = res.status().as_u16();
     let mut body = res.into_body();
     let mut text = String::new();
-    let _ = tokio::time::timeout(Duration::from_millis(ms), async {
+    tokio::time::timeout(Duration::from_millis(ms), async {
         while let Some(Ok(frame)) = body.frame().await {
             if let Some(data) = frame.data_ref() {
                 text.push_str(&String::from_utf8_lossy(data));
@@ -55,7 +55,8 @@ async fn sse(w: &World, path: &str, enough: impl Fn(&str) -> bool, ms: u64) -> (
             }
         }
     })
-    .await;
+    .await
+    .ok();
     (status, text)
 }
 

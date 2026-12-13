@@ -188,11 +188,11 @@ fn score_module(target: &Target, module: &str) -> Result<Score, String> {
     };
     let text = pytest(module, &endpoint);
     if let Some(mut child) = server {
-        let _ = child.kill();
-        let _ = child.wait();
+        child.kill().ok();
+        child.wait().ok();
     }
     if let Some(dir) = data {
-        let _ = fs::remove_dir_all(dir);
+        fs::remove_dir_all(dir).ok();
     }
     text.map(|t| score(&t))
 }
@@ -220,7 +220,7 @@ fn start(template: &str) -> Result<(String, Child, PathBuf), String> {
     let deadline = Instant::now() + Duration::from_secs(20);
     while TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_err() {
         if Instant::now() > deadline {
-            let _ = child.kill();
+            child.kill().ok();
             return Err("server did not start".to_string());
         }
         sleep(Duration::from_millis(100));

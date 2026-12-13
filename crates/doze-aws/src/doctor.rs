@@ -189,7 +189,7 @@ fn data_check(cfg: &Config, running: Option<&Instance>) -> Check {
     let probe = probe_dir.join(format!(".doze-aws-probe-{}", std::process::id()));
     match std::fs::write(&probe, b"") {
         Ok(()) => {
-            let _ = std::fs::remove_file(&probe);
+            std::fs::remove_file(&probe).ok();
             let state = if dir.exists() {
                 "writable"
             } else {

@@ -41,8 +41,8 @@ pub(crate) struct Page {
     pub(crate) entries: Vec<Entry>,
     /// The last key or prefix returned, when more follow.
     pub(crate) next: Option<String>,
-    /// The rows read to make it.
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// The rows read to make it: the tests hold a listing to a bounded walk with it.
+    #[cfg(test)]
     pub(crate) scanned: usize,
 }
 
@@ -146,6 +146,7 @@ impl Core {
         Ok(Page {
             entries: p.entries,
             next,
+            #[cfg(test)]
             scanned: p.scanned,
         })
     }
@@ -177,6 +178,7 @@ impl Core {
             Page {
                 entries: Vec::new(),
                 next: None,
+                #[cfg(test)]
                 scanned: 0,
             }
         } else {

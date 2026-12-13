@@ -51,7 +51,7 @@ fn asked(spy: &Arc<Spy>, w: &mut World, calls: &[(&str, Value)]) -> Vec<Need> {
     let peers: &Arc<Peers> = &w.peers;
     peers.set_authorizer(spy.clone());
     for (op, request) in calls {
-        let _ = w.handled(op, request);
+        w.handled(op, request).ok();
     }
     let out = spy.asked.lock().unwrap().clone();
     spy.asked.lock().unwrap().clear();

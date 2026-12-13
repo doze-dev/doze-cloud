@@ -202,6 +202,6 @@ fn mutated_statements_never_panic() {
             }
         }
         let text: String = chars.into_iter().collect();
-        let _ = parse(&text);
+        parse(&text).ok();
     }
 }

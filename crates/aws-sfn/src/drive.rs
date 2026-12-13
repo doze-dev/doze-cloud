@@ -2,9 +2,7 @@
 //! kept as history, its task calls handed out as jobs (or done here, for activities and child executions, which need no I/O), and
 //! its end recorded. Nothing here waits.
 
-use std::sync::Arc;
-
-use aws_asl::{Definition, Dispatch, End, Env, Outcome, Step};
+use aws_asl::{Dispatch, End, Env, Outcome, Step};
 use aws_wire::service::Caller;
 use serde_json::json;
 
@@ -96,12 +94,12 @@ impl Core {
                 ..
             } => e.exec.deliver(&def, frame, seq, outcome, &env),
         };
-        self.absorb(&mut e, &def, step);
+        self.absorb(&mut e, step);
         self.store(e);
     }
 
     /// Keeps a step's events, hands out its calls, and records its end.
-    pub(crate) fn absorb(&mut self, e: &mut Execution, def: &Arc<Definition>, step: Step) {
+    pub(crate) fn absorb(&mut self, e: &mut Execution, step: Step) {
         self.keep_events(e, &step.events);
         for d in step.dispatches {
             self.route(e, d);
@@ -120,7 +118,6 @@ impl Core {
             self.keep_events(e, &abort.events);
             self.end(e, End::Failed(failure));
         }
-        let _ = def;
     }
 
     fn keep_events(&mut self, e: &mut Execution, events: &[aws_asl::Event]) {

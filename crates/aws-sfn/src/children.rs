@@ -189,8 +189,8 @@ impl Core {
             };
             let env = self.env_of(&e);
             let (step, _) = e.exec.abort(None, None, &env);
-            if let Some(def) = self.definition(&e.definition) {
-                self.absorb(&mut e, &def, step);
+            if self.definition(&e.definition).is_some() {
+                self.absorb(&mut e, step);
             }
             e.status = Run::Aborted;
             e.stop_ms = Some(self.now_ms());

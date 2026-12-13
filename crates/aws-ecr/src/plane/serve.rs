@@ -3,7 +3,6 @@
 use std::io::Read;
 use std::sync::Arc;
 
-use aws_wire::ApiError;
 use aws_wire::rest::Upload;
 use aws_wire::service::{WebRequest, WebStream};
 use doze_oci::MAX_MANIFEST_BYTES;
@@ -335,5 +334,3 @@ fn own_media_type(manifest: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-#[allow(dead_code)]
-fn _unused(_: ApiError) {}

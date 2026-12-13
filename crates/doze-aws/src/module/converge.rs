@@ -92,7 +92,7 @@ fn update(cfn: &Cfn, body: &str) -> Result<()> {
             break c;
         }
         if started.elapsed() > SETTLE {
-            let _ = cfn.delete_change_set(&id);
+            cfn.delete_change_set(&id).ok();
             return Err(Error::new(
                 ErrorKind::TimedOut,
                 "the change set never settled",
@@ -101,7 +101,7 @@ fn update(cfn: &Cfn, body: &str) -> Result<()> {
         std::thread::sleep(POLL);
     };
     if changes.status == "FAILED" {
-        let _ = cfn.delete_change_set(&id);
+        cfn.delete_change_set(&id).ok();
         if changes.reason.contains("didn't contain changes")
             || changes.reason.contains("No updates")
         {

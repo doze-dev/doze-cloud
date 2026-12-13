@@ -2,13 +2,12 @@ use serde_json::json;
 
 use super::{NOW, World};
 
-fn window(w: &mut World) -> serde_json::Value {
-    let _ = w;
+fn window() -> serde_json::Value {
     json!({"StartTime": (NOW - 300_000) as f64 / 1000.0, "EndTime": (NOW + 300_000) as f64 / 1000.0, "Period": 60})
 }
 
 fn stats(w: &mut World, name: &str, dims: serde_json::Value) -> serde_json::Value {
-    let mut req = window(w);
+    let mut req = window();
     req["Namespace"] = json!("T");
     req["MetricName"] = json!(name);
     req["Dimensions"] = dims;
@@ -90,7 +89,7 @@ fn periods_fold_and_a_percentile_comes_from_the_values() {
             f64::from(v),
         );
     }
-    let mut req = window(&mut w);
+    let mut req = window();
     req["Namespace"] = json!("T");
     req["MetricName"] = json!("m");
     req["Statistics"] = json!(["Sum"]);
@@ -136,7 +135,7 @@ fn the_refusals_are_worded_as_aws_worded_them() {
         "The parameters MetricData.member.1.Value and MetricData.member.1.StatisticValues are mutually exclusive and you have specified both."
     );
 
-    let mut req = window(&mut w);
+    let mut req = window();
     req["Namespace"] = json!("T");
     req["MetricName"] = json!("m");
     req["Statistics"] = json!(["Sum"]);
@@ -156,7 +155,7 @@ fn the_refusals_are_worded_as_aws_worded_them() {
         msg,
         "The parameter StartTime must be less than the parameter EndTime."
     );
-    let mut none = window(&mut w);
+    let mut none = window();
     none["Namespace"] = json!("T");
     none["MetricName"] = json!("m");
     let (code, msg) = w.err("GetMetricStatistics", &none);

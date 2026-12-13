@@ -8,8 +8,6 @@
 //! no operations, no shapes. It is one static string, a line a service, read only on this path: it costs no memory until a
 //! request for a service this build does not run comes.
 
-use std::fmt::Write as _;
-
 use http::request::Parts;
 use http::{HeaderValue, Response, StatusCode, header};
 use hyper::body::Incoming;
@@ -326,23 +324,20 @@ fn cbor(message: &str) -> Vec<u8> {
 fn xml(wire: Wire, known: &Known, id: &RequestId, message: &str) -> String {
     let mut text = String::new();
     escape(&mut text, message);
-    let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     let error = format!("<Code>NotImplemented</Code><Message>{text}</Message>");
     let id = id.as_str();
-    let _ = match wire {
-        Wire::Ec2 => write!(
-            out,
+    let body = match wire {
+        Wire::Ec2 => format!(
             "<Response><Errors><Error>{error}</Error></Errors><RequestID>{id}</RequestID></Response>"
         ),
         Wire::RestXml if known.signing == "s3" => {
-            write!(out, "<Error>{error}<RequestId>{id}</RequestId></Error>")
+            format!("<Error>{error}<RequestId>{id}</RequestId></Error>")
         }
-        _ => write!(
-            out,
+        _ => format!(
             "<ErrorResponse><Error><Type>Receiver</Type>{error}</Error><RequestId>{id}</RequestId></ErrorResponse>"
         ),
     };
-    out
+    format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{body}")
 }
 
 fn escape(out: &mut String, s: &str) {

@@ -57,12 +57,12 @@ impl Core {
         lo.extend_from_slice(&0_u32.to_be_bytes());
         let mut first = None;
         // WHY: a failed read leaves this table out of the deadline; the next call's sweep still finds its items.
-        let _ = self
-            .disk
+        self.disk
             .scan(Space::Index, &lo, &keys::prefix_end(&lo), false, |_, pk| {
                 first = Some(pk.to_vec());
                 crate::disk::Flow::Stop
-            });
+            })
+            .ok();
         let pk = first?;
         // An entry always moves with its item (`stage`); one that does not match it is left to the next call's sweep rather
         // than made a deadline the timer could never satisfy.

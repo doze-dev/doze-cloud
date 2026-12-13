@@ -233,11 +233,17 @@ pub(crate) async fn sync(inner: &Arc<Inner>, region: &str) {
         return;
     };
     let marker = inner.region_dir(region).join(ARMED);
-    if list.is_empty() {
-        drop(std::fs::remove_file(&marker));
+    // The marker is what a restart resumes the pollers by: a failure to keep it is said.
+    let kept = if list.is_empty() {
+        std::fs::remove_file(&marker).or_else(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => Ok(()),
+            _ => Err(e),
+        })
     } else {
-        drop(std::fs::create_dir_all(inner.region_dir(region)));
-        drop(std::fs::write(&marker, "1"));
+        std::fs::create_dir_all(inner.region_dir(region)).and_then(|()| std::fs::write(&marker, "1"))
+    };
+    if let Err(e) = kept {
+        tracing::warn!("the event source mappings of {region} could not be marked in {}: {e}", marker.display());
     }
     let wanted: HashMap<String, Value> = list
         .into_iter()

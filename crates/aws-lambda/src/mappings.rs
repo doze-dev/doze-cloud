@@ -93,7 +93,7 @@ impl Core {
             ));
         };
         let f = r.function()?;
-        let function = self.find(r, &f)?;
+        self.find(r, &f)?;
         let target = self.arn(r, &f.name, f.qualifier.as_deref());
         let mut cfg: Map<String, Value> = Map::new();
         for k in SETTABLE {
@@ -117,7 +117,6 @@ impl Core {
                 .or_insert(json!(false));
             cfg.entry("TumblingWindowInSeconds").or_insert(json!(0));
         }
-        let _ = function;
         let enabled = r.flag("Enabled").unwrap_or(true);
         let id = uuid()?;
         let m = Mapping {

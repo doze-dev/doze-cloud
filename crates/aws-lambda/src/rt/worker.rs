@@ -367,7 +367,13 @@ impl Watch {
 }
 
 /// Kills the process group `pid` leads (a group outlives its leader while a member is alive, so its id is not reused before).
-fn kill_group(pid: Option<u32>) {
+fn kill_group(
+    #[cfg_attr(
+        not(unix),
+        expect(unused_variables, reason = "elsewhere the child is killed alone (`start_kill`): there is no group to end")
+    )]
+    pid: Option<u32>,
+) {
     #[cfg(unix)]
     if let Some(pid) = pid
         .and_then(|p| i32::try_from(p).ok())
@@ -380,7 +386,4 @@ fn kill_group(pid: Option<u32>) {
             tracing::debug!("the function's process group could not be killed: {e}");
         }
     }
-    // Elsewhere the child is killed alone (`start_kill`); there is no group to end.
-    #[cfg(not(unix))]
-    let _ = pid;
 }

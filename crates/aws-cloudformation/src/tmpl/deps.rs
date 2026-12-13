@@ -121,7 +121,7 @@ pub(crate) fn check_references(t: &Value) -> Result<(), ApiError> {
         ),
     ] {
         let mut unresolved = Vec::new();
-        for (logical, item) in &items {
+        for item in items.values() {
             let mut found = BTreeSet::new();
             names(item, None, &mut found);
             for n in &found {
@@ -144,7 +144,6 @@ pub(crate) fn check_references(t: &Value) -> Result<(), ApiError> {
                         )));
                     }
                 }
-                let _ = logical;
             }
         }
         if !unresolved.is_empty() {

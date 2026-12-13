@@ -26,7 +26,7 @@ pub(crate) fn plugin() -> PathBuf {
             "aws-plugin"
         };
         let link = dir.join(exe);
-        let _ = std::fs::remove_file(&link);
+        std::fs::remove_file(&link).ok();
         let built = env!("CARGO_BIN_EXE_doze-aws");
         if std::fs::hard_link(built, &link).is_err() {
             std::fs::copy(built, &link).unwrap();

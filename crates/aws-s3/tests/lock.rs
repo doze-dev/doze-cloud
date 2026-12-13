@@ -194,8 +194,7 @@ async fn the_bucket_default_reaches_new_objects_and_explicit_headers_override_it
         "<VersioningConfiguration><Status>Enabled</Status></VersioningConfiguration>",
     )
     .await;
-    let id = lab.put("/plain/a", &[]).await;
-    let _ = id;
+    lab.put("/plain/a", &[]).await;
     for refused in [
         lab.call("GET", "/plain/a?retention", &[], "").await,
         lab.retain("/plain/a", &[], "GOVERNANCE", SOON).await,

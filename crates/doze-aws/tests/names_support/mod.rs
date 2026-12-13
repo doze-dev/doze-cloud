@@ -41,11 +41,14 @@ impl Drop for Server {
     fn drop(&mut self) {
         #[cfg(unix)]
         {
-            let _ = Command::new("kill").arg(self.0.id().to_string()).status();
+            Command::new("kill")
+                .arg(self.0.id().to_string())
+                .status()
+                .ok();
         }
         #[cfg(not(unix))]
         let _ = self.0.kill();
-        let _ = self.0.wait();
+        self.0.wait().ok();
     }
 }
 
@@ -156,7 +159,9 @@ pub(crate) async fn exchange<S: AsyncRead + AsyncWrite + Unpin>(
     s.write_all(req.as_bytes()).await.unwrap();
     s.write_all(body).await.unwrap();
     let mut raw = Vec::new();
-    let _ = tokio::time::timeout(Duration::from_secs(30), s.read_to_end(&mut raw)).await;
+    tokio::time::timeout(Duration::from_secs(30), s.read_to_end(&mut raw))
+        .await
+        .ok();
     let text = String::from_utf8_lossy(&raw).into_owned();
     let (head, rest) = text.split_once("\r\n\r\n").unwrap_or((&text, ""));
     let status = head

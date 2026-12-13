@@ -366,7 +366,7 @@ impl Inner {
         let id = running.id.clone();
         if let Err(failure) = running.started().await {
             out.error = true;
-            out.payload = init_document(&failure, &id, timeout);
+            out.payload = init_document(&failure, &id);
             return (false, Some("error"));
         }
         loop {

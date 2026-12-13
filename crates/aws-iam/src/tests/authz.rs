@@ -279,20 +279,14 @@ fn the_credential_behind_a_key_is_its_secret_while_the_key_is_active_and_a_sessi
     let mut w = World::new();
     w.ok("CreateUser", &json!({"UserName": "gina"}));
     let made = w.ok("CreateAccessKey", &json!({"UserName": "gina"}));
-    let (id, secret) = (
-        made["AccessKey"]["AccessKeyId"]
-            .as_str()
-            .unwrap()
-            .to_owned(),
-        made["AccessKey"]["SecretAccessKey"]
-            .as_str()
-            .unwrap()
-            .to_owned(),
-    );
+    let id = made["AccessKey"]["AccessKeyId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(made["AccessKey"]["SecretAccessKey"].is_string());
     let found = w.core.credential(&id, None).unwrap();
     assert!(found.session_token.is_none() && found.expires_at.is_none());
     assert_eq!(format!("{:?}", found.secret), "Secret(<redacted>)");
-    let _ = secret;
     assert!(w.core.credential("AKIANOSUCHKEY", None).is_none());
     w.ok(
         "UpdateAccessKey",

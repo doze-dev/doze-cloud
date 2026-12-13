@@ -125,8 +125,8 @@ impl Core {
         let (frame, task, input) = (call.frame, call.token.clone(), call.input.clone());
         let env = self.env_of(&e);
         let step = e.exec.activity_started(frame, r.opt("workerName"), &env);
-        if let Some(def) = self.definition(&e.definition) {
-            self.absorb(&mut e, &def, step);
+        if self.definition(&e.definition).is_some() {
+            self.absorb(&mut e, step);
         }
         self.store(e);
         self.queue.push_back(Work::Run(key));

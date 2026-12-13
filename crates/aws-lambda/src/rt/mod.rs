@@ -30,7 +30,7 @@ use self::spec::{Creds, Interpreters, Spec};
 use self::worker::{Line, Start, Worker};
 
 /// How long a process may take to come up and ask for its first invocation (Lambda gives init 10 s of its own).
-const INIT_BUDGET: Duration = Duration::from_secs(10);
+pub(crate) const INIT_BUDGET: Duration = Duration::from_secs(10);
 /// A process whose credentials end within this long is not given another invocation.
 const CREDS_MARGIN_MS: i64 = 300_000;
 
