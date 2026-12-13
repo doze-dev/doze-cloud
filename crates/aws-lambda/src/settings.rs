@@ -317,7 +317,7 @@ impl Core {
     }
 
     /// A setting accepted and stored as sent: runtime management and recursion.
-    pub(crate) fn put_extra(&mut self, r: &Req, key: &str) -> Result<Out, ApiError> {
+    pub(crate) fn put_stored_setting(&mut self, r: &Req, key: &str) -> Result<Out, ApiError> {
         let f = r.function()?;
         self.find(r, &f)?;
         let arn = self.arn(r, &f.name, None);

@@ -27,11 +27,17 @@ impl Core {
             Operation::DeleteFunction => self.delete_function(&r),
             Operation::PublishVersion => self.publish_version(&r),
             Operation::ListVersionsByFunction => self.list_versions(&r),
-            other => self.dispatch_more(other, &r, staged),
+            other => self.dispatch_access(other, &r, staged),
         }
     }
 
-    fn dispatch_more(&mut self, op: Operation, r: &Req, staged: &Staged) -> Result<Out, ApiError> {
+    /// Aliases, resource policies and function URLs: how a function is reached and who may call it.
+    fn dispatch_access(
+        &mut self,
+        op: Operation,
+        r: &Req,
+        staged: &Staged,
+    ) -> Result<Out, ApiError> {
         match op {
             Operation::CreateAlias => self.create_alias(r),
             Operation::GetAlias => self.get_alias(r),
@@ -49,7 +55,6 @@ impl Core {
             Operation::UpdateFunctionUrlConfig => self.update_url(r),
             Operation::DeleteFunctionUrlConfig => self.delete_url(r),
             Operation::ListFunctionUrlConfigs => self.list_urls(r),
-            Operation::PublishLayerVersion => self.publish_layer(r, staged),
             other => self.dispatch_layers(other, r, staged),
         }
     }
@@ -61,6 +66,7 @@ impl Core {
         staged: &Staged,
     ) -> Result<Out, ApiError> {
         match op {
+            Operation::PublishLayerVersion => self.publish_layer(r, staged),
             Operation::GetLayerVersion => self.get_layer_version(r),
             Operation::GetLayerVersionByArn => self.get_layer_version_by_arn(r),
             Operation::ListLayers => self.list_layers(r),
@@ -104,9 +110,11 @@ impl Core {
 
     fn dispatch_stored(&mut self, op: Operation, r: &Req) -> Result<Out, ApiError> {
         match op {
-            Operation::PutRuntimeManagementConfig => self.put_extra(r, "RuntimeManagementConfig"),
+            Operation::PutRuntimeManagementConfig => {
+                self.put_stored_setting(r, "RuntimeManagementConfig")
+            }
             Operation::GetRuntimeManagementConfig => self.get_runtime_management(r),
-            Operation::PutFunctionRecursionConfig => self.put_extra(r, "RecursiveLoop"),
+            Operation::PutFunctionRecursionConfig => self.put_stored_setting(r, "RecursiveLoop"),
             Operation::GetFunctionRecursionConfig => self.get_recursion(r),
             Operation::CreateCodeSigningConfig => self.create_signing(r),
             Operation::GetCodeSigningConfig => self.get_signing(r),
