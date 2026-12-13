@@ -3,7 +3,7 @@
 use aws_model_kinesis::Operation;
 use aws_model_kinesis::tables::TABLES;
 use aws_peers::Need;
-use aws_peers::input::In;
+use aws_wire::input::In;
 use aws_wire::service::Call;
 
 use crate::model::stream_arn;
@@ -17,7 +17,7 @@ pub(crate) fn needs(call: &Call) -> Vec<Need> {
     };
     // Read from the input the gateway decoded, not by parsing the body again (a 5 MB PutRecords batch).
     let body = In::of(&TABLES, call);
-    let text = |key: &str| body.text(key);
+    let text = |key: &str| body.opt(key);
     let (region, account) = (&call.caller.region, &call.caller.account_id);
     let action = format!("kinesis:{op:?}");
     let resource = match op {

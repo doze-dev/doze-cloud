@@ -4,7 +4,7 @@
 use aws_model_lambda::Operation;
 use aws_model_lambda::tables::TABLES;
 use aws_peers::Need;
-use aws_peers::input::In;
+use aws_wire::input::In;
 use aws_wire::service::Call;
 use serde_json::{Map, Value};
 
@@ -33,7 +33,7 @@ fn slim(call: &Call) -> Req {
     let input = In::of(&TABLES, call);
     let mut body = Map::new();
     for key in TEXT {
-        if let Some(text) = input.text(key) {
+        if let Some(text) = input.opt(key) {
             body.insert((*key).to_owned(), Value::String(text.to_owned()));
         }
     }

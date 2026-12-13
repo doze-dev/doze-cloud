@@ -5,7 +5,7 @@
 use aws_model_kms::Operation;
 use aws_model_kms::tables::TABLES;
 use aws_peers::Need;
-use aws_peers::input::In;
+use aws_wire::input::In;
 use aws_wire::service::Call;
 
 use crate::core::Core;

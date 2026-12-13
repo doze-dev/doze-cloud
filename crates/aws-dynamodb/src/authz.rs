@@ -5,14 +5,14 @@
 use aws_model_dynamodb::Operation;
 use aws_model_dynamodb::tables::TABLES;
 use aws_peers::Need;
-use aws_peers::input::In;
+use aws_wire::input::In;
 use aws_wire::service::Call;
 
 use crate::req::table_arn;
 
 /// The text of member `key` of `v`.
 fn str_of<'a>(v: &In<'a>, key: &str) -> Option<&'a str> {
-    v.text(key)
+    v.opt(key)
 }
 
 /// Every thing `call` asks to do.

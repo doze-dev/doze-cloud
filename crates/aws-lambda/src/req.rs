@@ -1,7 +1,7 @@
 //! A request as the handlers read it: the JSON the gateway built from path, query, headers and body, and who is calling.
 
 use aws_model_lambda::tables::TABLES;
-use aws_peers::input::In;
+use aws_wire::input::In;
 use aws_wire::service::{Call, Caller};
 use bytes::Bytes;
 use serde_json::{Map, Value};

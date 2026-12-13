@@ -3,7 +3,7 @@
 use aws_model_sqs::Operation;
 use aws_model_sqs::tables::TABLES;
 use aws_peers::Need;
-use aws_peers::input::In;
+use aws_wire::input::In;
 use aws_wire::service::Call;
 
 use crate::core::Core;
@@ -18,7 +18,7 @@ impl Core {
         };
         // Read from the input the gateway decoded, not by parsing the body again (a 256 KiB message, a batch of ten).
         let body = In::of(&TABLES, call);
-        let text = |key: &str| body.text(key);
+        let text = |key: &str| body.opt(key);
         let (region, account) = (&call.caller.region, &call.caller.account_id);
         let action = format!("sqs:{}", action_of(op));
         let on = |name: &str| {

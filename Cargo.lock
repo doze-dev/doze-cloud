@@ -1332,6 +1332,7 @@ dependencies = [
  "aws-model-iam",
  "aws-model-lambda",
  "aws-model-s3",
+ "aws-model-sfn",
  "aws-model-sqs",
  "aws-schema",
  "aws-seal",

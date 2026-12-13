@@ -3,7 +3,7 @@
 use aws_model_cloudwatch_logs::Operation;
 use aws_model_cloudwatch_logs::tables::TABLES;
 use aws_peers::Need;
-use aws_peers::input::In;
+use aws_wire::input::In;
 use aws_wire::service::Call;
 
 use crate::model::group_arn;
