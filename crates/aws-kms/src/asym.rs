@@ -21,7 +21,7 @@ pub(crate) fn generate(spec: Spec) -> Option<Vec<u8>> {
     }
     for _ in 0..16 {
         let mut bytes = vec![0_u8; spec.material_len()];
-        getrandom_fill(&mut bytes)?;
+        aws_seal::random::fill(&mut bytes).ok()?;
         // The top of a P-521 scalar has only one significant bit.
         if spec == Spec::EccP521
             && let Some(first) = bytes.first_mut()
@@ -37,14 +37,6 @@ pub(crate) fn generate(spec: Spec) -> Option<Vec<u8>> {
         }
     }
     None
-}
-
-fn getrandom_fill(bytes: &mut [u8]) -> Option<()> {
-    for chunk in bytes.chunks_mut(32) {
-        let r = aws_seal::random_bytes::<32>()?;
-        chunk.copy_from_slice(r.get(..chunk.len())?);
-    }
-    Some(())
 }
 
 macro_rules! ecdsa {

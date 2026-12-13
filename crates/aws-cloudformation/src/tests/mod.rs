@@ -15,6 +15,7 @@ mod drift;
 mod events_hooks;
 mod signals;
 mod stacks;
+mod stored_status;
 mod templates;
 
 use std::sync::Arc;

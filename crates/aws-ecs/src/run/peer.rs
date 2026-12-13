@@ -49,8 +49,8 @@ pub(crate) async fn secrets(
 }
 
 fn region_of(arn: &str) -> Option<&str> {
-    arn.strip_prefix("arn:")
-        .and_then(|r| r.split(':').nth(2))
+    aws_core::arn::Arn::parse(arn)
+        .map(|a| a.region)
         .filter(|r| !r.is_empty())
 }
 
@@ -141,20 +141,17 @@ pub(crate) async fn credentials(
     let (Some(peers), Some(role)) = (peers.filter(|p| p.mode() != Mode::Off), role) else {
         return test;
     };
-    let ask = json!({"RoleArn": role, "RoleSessionName": task.chars().take(64).collect::<String>(), "DurationSeconds": 43_200});
-    match peers
-        .call("ecs", &acting(caller, None), "sts", "AssumeRole", &ask)
-        .await
+    // A task's role session lasts the 12 hours a role may allow at most.
+    const TASK_SECONDS: u32 = 43_200;
+    match aws_peers::role_sessions::assume(
+        peers,
+        ("ecs", &acting(caller, None)),
+        (role, task),
+        TASK_SECONDS,
+    )
+    .await
     {
-        Ok(got) => {
-            let t = |k: &str| {
-                got.pointer(&format!("/Credentials/{k}"))
-                    .and_then(Value::as_str)
-                    .unwrap_or_default()
-                    .to_owned()
-            };
-            (t("AccessKeyId"), t("SecretAccessKey"), t("SessionToken"))
-        }
+        Ok(s) => (s.access_key_id, s.secret_access_key, s.session_token),
         Err(e) => {
             tracing::warn!(
                 "ecs: could not assume {role} for task {task}: {}",

@@ -5,8 +5,11 @@ use aws_wire::ApiError;
 use serde_json::{Map, Value, json};
 
 use crate::core::{Core, Effect, Launch};
+use crate::health_status::HealthStatus;
 use crate::model::{cluster_arn, def_arn};
 use crate::req::{Req, client, invalid, page, secs, tags_json, with_token};
+use crate::task_def_status::TaskDefStatus;
+use crate::task_status::TaskStatus;
 use crate::taskmodel::{Ctr, KEEP_STOPPED_MS, Task, task_arn, task_key};
 
 /// The most tasks one `RunTask` starts.
@@ -37,11 +40,11 @@ impl Core {
         let overrides: Value = serde_json::from_str(&t.overrides).unwrap_or_else(|_| json!({}));
         out.insert("overrides".into(), overrides);
         for (k, v) in [
-            ("lastStatus", &t.last_status),
-            ("desiredStatus", &t.desired_status),
-            ("group", &t.group),
-            ("launchType", &t.launch_type),
-            ("healthStatus", &t.health),
+            ("lastStatus", t.last_status.as_str()),
+            ("desiredStatus", t.desired_status.as_str()),
+            ("group", t.group.as_str()),
+            ("launchType", t.launch_type.as_str()),
+            ("healthStatus", t.health.as_str()),
         ] {
             out.insert(k.into(), json!(v));
         }
@@ -97,11 +100,11 @@ impl Core {
         let cluster = self.cluster(r)?.name.clone();
         let d = self
             .find_def(r.account(), r.s("taskDefinition"))
-            .filter(|d| d.status != "DELETE_IN_PROGRESS")
+            .filter(|d| d.status != TaskDefStatus::DeleteInProgress)
             // (memory)
             .ok_or_else(|| client("Unable to find task definition."))?
             .clone();
-        if d.status != "ACTIVE" {
+        if d.status != TaskDefStatus::Active {
             // (memory)
             return Err(client(format!(
                 "TaskDefinition is inactive: {}:{}",
@@ -121,7 +124,7 @@ impl Core {
             .saturating_mul(per.max(1));
         let mut out = Vec::new();
         for _ in 0..count {
-            let t = self.new_task(r, &cluster, &d, &body, &launch_type);
+            let t = self.new_task(r, &cluster, &d, &body, &launch_type)?;
             out.push(Self::task_view(r.region(), &t, true));
             self.launch(r, t, &body);
         }
@@ -136,9 +139,9 @@ impl Core {
         d: &crate::model::TaskDef,
         body: &Map<String, Value>,
         launch_type: &str,
-    ) -> Task {
+    ) -> Result<Task, aws_seal::random::NoRandomness> {
         let overrides = r.v.get("overrides").cloned().unwrap_or_else(|| json!({}));
-        let mut t = self.task_from(r.account(), cluster, d, body, launch_type);
+        let mut t = self.task_from(r.account(), cluster, d, body, launch_type)?;
         for k in ["cpu", "memory"] {
             if let Some(v) = overrides.get(k).and_then(Value::as_str) {
                 let slot = if k == "cpu" {
@@ -160,7 +163,7 @@ impl Core {
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
         t.access_key.clone_from(&r.call.caller.access_key_id);
-        t
+        Ok(t)
     }
 
     /// A new task of definition `d`, as it is before anything a request adds.
@@ -171,31 +174,32 @@ impl Core {
         d: &crate::model::TaskDef,
         body: &Map<String, Value>,
         launch_type: &str,
-    ) -> Task {
+    ) -> Result<Task, aws_seal::random::NoRandomness> {
         let text = |k: &str| body.get(k).and_then(Value::as_str).map(str::to_owned);
         let containers = body
             .get("containerDefinitions")
             .and_then(Value::as_array)
-            .map(|a| a.iter().map(new_ctr).collect())
+            .map(|a| a.iter().map(new_ctr).collect::<Result<Vec<_>, _>>())
+            .transpose()?
             .unwrap_or_default();
-        Task {
+        Ok(Task {
             account: account.to_owned(),
             cluster: cluster.to_owned(),
-            id: new_id(),
+            id: new_id()?,
             family: d.family.clone(),
             revision: d.revision,
             group: format!("family:{}", d.family),
             launch_type: launch_type.to_owned(),
-            last_status: "PROVISIONING".into(),
-            desired_status: "RUNNING".into(),
-            health: "UNKNOWN".into(),
+            last_status: TaskStatus::Provisioning,
+            desired_status: TaskStatus::Running,
+            health: HealthStatus::Unknown,
             created_ms: self.now_ms(),
             containers,
             overrides: "{}".into(),
             cpu: text("cpu"),
             memory: text("memory"),
             ..Task::default()
-        }
+        })
     }
 
     /// Keeps a new task and hands it to the runner.
@@ -243,11 +247,11 @@ impl Core {
         let Some(t) = self
             .tasks
             .get_mut(key)
-            .filter(|t| !t.is_stopped() && t.desired_status != "STOPPED")
+            .filter(|t| !t.is_stopped() && t.desired_status != TaskStatus::Stopped)
         else {
             return;
         };
-        t.desired_status = "STOPPED".into();
+        t.desired_status = TaskStatus::Stopped;
         t.stopping_ms = Some(now);
         t.stop_code = Some(code.to_owned());
         t.stopped_reason = Some(reason.to_owned());
@@ -278,7 +282,7 @@ impl Core {
         if r.opt("containerInstance").is_some() {
             return Ok(json!({"taskArns": []}));
         }
-        let want = r.opt("desiredStatus").unwrap_or("RUNNING");
+        let want = r.opt("desiredStatus").and_then(TaskStatus::parse);
         let family = r.opt("family");
         let started_by = r.opt("startedBy");
         let service = r.opt("serviceName").map(crate::clusters::name_of_service);
@@ -288,9 +292,11 @@ impl Core {
             .tasks
             .with_prefix(&prefix)
             .filter(|(_, t)| match want {
-                "STOPPED" => t.desired_status == "STOPPED",
-                "PENDING" => t.desired_status == "RUNNING" && t.last_status != "RUNNING",
-                _ => t.desired_status == "RUNNING",
+                Some(TaskStatus::Stopped) => t.desired_status == TaskStatus::Stopped,
+                Some(TaskStatus::Pending) => {
+                    t.desired_status == TaskStatus::Running && t.last_status != TaskStatus::Running
+                }
+                _ => t.desired_status == TaskStatus::Running,
             })
             .filter(|(_, t)| family.is_none_or(|f| t.family == f))
             .filter(|(_, t)| started_by.is_none_or(|s| t.started_by.as_deref() == Some(s)))
@@ -328,29 +334,27 @@ impl Core {
     }
 }
 
-fn new_ctr(c: &Value) -> Ctr {
+fn new_ctr(c: &Value) -> Result<Ctr, aws_seal::random::NoRandomness> {
     let text = |k: &str| {
         c.get(k)
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned()
     };
-    Ctr {
+    Ok(Ctr {
         name: text("name"),
         image: text("image"),
-        uid: aws_seal::uuid_v4().unwrap_or_default(),
-        last_status: "PENDING".into(),
-        health: "UNKNOWN".into(),
+        uid: aws_seal::random::uuid_v4()?,
+        last_status: TaskStatus::Pending,
+        health: HealthStatus::Unknown,
         essential: crate::defcheck::essential(c),
         ..Ctr::default()
-    }
+    })
 }
 
 /// A task id: 32 hex digits.
-pub(crate) fn new_id() -> String {
-    aws_seal::random_bytes::<16>()
-        .map(|b| b.iter().map(|x| format!("{x:02x}")).collect())
-        .unwrap_or_default()
+pub(crate) fn new_id() -> Result<String, aws_seal::random::NoRandomness> {
+    aws_seal::random::hex(16)
 }
 
 /// The launch type a task runs as: the one asked for, which the definition must allow; else `FARGATE` when the definition requires

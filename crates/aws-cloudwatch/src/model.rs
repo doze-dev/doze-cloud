@@ -153,7 +153,8 @@ struct Rng(u64);
 
 impl Rng {
     fn new() -> Self {
-        let seed = aws_seal::random_bytes::<8>().map_or(0x9E37_79B9_7F4A_7C15, u64::from_le_bytes);
+        // WHY: a sample needs spread, not secrecy or uniqueness: a fixed seed serves when there is no randomness.
+        let seed = aws_seal::random::bytes::<8>().map_or(0x9E37_79B9_7F4A_7C15, u64::from_le_bytes);
         Self(seed | 1)
     }
 

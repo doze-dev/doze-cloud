@@ -9,14 +9,17 @@ use serde_json::json;
 use super::worker::Line;
 
 /// `2026/11/13/[$LATEST]5f0c…`: the day, the version and a fresh id, as Lambda names the stream of a new execution environment.
-pub(crate) fn stream_name(version: &str, now_ms: i64) -> String {
+pub(crate) fn stream_name(
+    version: &str,
+    now_ms: i64,
+) -> Result<String, aws_seal::random::NoRandomness> {
     let day = format_iso8601(now_ms.div_euclid(1000))
         .chars()
         .take(10)
         .collect::<String>()
         .replace('-', "/");
-    let id = aws_seal::uuid_v4().unwrap_or_default().replace('-', "");
-    format!("{day}/[{version}]{id}")
+    let id = aws_seal::random::uuid_v4()?.replace('-', "");
+    Ok(format!("{day}/[{version}]{id}"))
 }
 
 /// What one invocation reports.
@@ -36,7 +39,7 @@ pub(crate) fn start_event(start_ms: i64, id: &str, version: &str, json: bool) ->
     if json {
         (
             start_ms,
-            json!({"time": iso(start_ms), "type": "platform.start", "record": {"requestId": id, "version": version}})
+            json!({"time": aws_core::time::format_iso8601_ms(start_ms), "type": "platform.start", "record": {"requestId": id, "version": version}})
                 .to_string(),
         )
     } else {
@@ -78,7 +81,7 @@ pub(crate) fn events(
             json!({"requestId": r.id, "metrics": metrics, "status": r.status.unwrap_or("success")});
         out.push((
             end_ms,
-            json!({"time": iso(end_ms), "type": "platform.report", "record": record}).to_string(),
+            json!({"time": aws_core::time::format_iso8601_ms(end_ms), "type": "platform.report", "record": record}).to_string(),
         ));
         return out;
     }
@@ -96,18 +99,6 @@ pub(crate) fn events(
     report.push('\n');
     out.push((end_ms, report));
     out
-}
-
-fn iso(ms: i64) -> String {
-    format!(
-        "{}.{:03}Z",
-        format_iso8601(ms.div_euclid(1000))
-            .trim_end_matches('Z')
-            .split('.')
-            .next()
-            .unwrap_or_default(),
-        ms.rem_euclid(1000)
-    )
 }
 
 #[cfg(test)]
@@ -139,7 +130,7 @@ mod tests {
 
     #[test]
     fn the_stream_is_named_for_the_day_and_the_version() {
-        let s = stream_name("$LATEST", 1_700_000_000_000);
+        let s = stream_name("$LATEST", 1_700_000_000_000).unwrap_or_default();
         assert!(s.starts_with("2023/11/14/[$LATEST]"), "{s}");
         assert_eq!(s.len(), "2023/11/14/[$LATEST]".len() + 32);
     }

@@ -123,7 +123,7 @@ impl Core {
         };
         call.taken = true;
         let (frame, task, input) = (call.frame, call.token.clone(), call.input.clone());
-        let env = self.env_of(&e);
+        let env = self.env_of(&e)?;
         let step = e.exec.activity_started(frame, r.opt("workerName"), &env);
         if self.definition(&e.definition).is_some() {
             self.absorb(&mut e, step);

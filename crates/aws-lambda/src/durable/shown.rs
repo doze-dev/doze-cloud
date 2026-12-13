@@ -2,7 +2,6 @@
 //! default) and as the invocation payload carries them (ISO-8601 strings: the SDK's `normalizeOperation` says the event carries them
 //! so).
 
-use aws_core::time::format_iso8601;
 use serde_json::{Map, Value, json};
 
 use super::{Execution, Op};
@@ -19,8 +18,7 @@ impl Ts {
         match self {
             Self::Epoch => json!(ms as f64 / 1000.0),
             Self::Iso => {
-                let iso = format_iso8601(ms.div_euclid(1000));
-                json!(iso.replace(".000Z", &format!(".{:03}Z", ms.rem_euclid(1000))))
+                json!(aws_core::time::format_iso8601_ms(ms))
             }
         }
     }

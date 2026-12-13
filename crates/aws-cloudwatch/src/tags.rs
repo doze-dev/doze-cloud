@@ -63,9 +63,7 @@ impl Core {
 
     pub(crate) fn list_tags(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
         let tags = self.tags_of(r.s("ResourceARN"))?;
-        Ok(
-            json!({"Tags": tags.iter().map(|(k, v)| json!({"Key": k, "Value": v})).collect::<Vec<_>>()}),
-        )
+        Ok(json!({"Tags": tags.iter().map(aws_wire::tags::entry).collect::<Vec<_>>()}))
     }
 }
 

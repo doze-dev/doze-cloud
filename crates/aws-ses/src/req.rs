@@ -95,15 +95,6 @@ pub(crate) fn tags_of(v: Option<&Value>, key: &str) -> BTreeMap<String, String> 
         .unwrap_or_default()
 }
 
-/// A tag map as v2's list.
-pub(crate) fn tag_list(tags: &BTreeMap<String, String>) -> Value {
-    Value::Array(
-        tags.iter()
-            .map(|(k, v)| serde_json::json!({"Key": k, "Value": v}))
-            .collect(),
-    )
-}
-
 /// A time in ms as the wire's seconds.
 pub(crate) fn secs(ms: i64) -> Value {
     // WHY: a time in ms is far below 2^53, so the conversion loses nothing.

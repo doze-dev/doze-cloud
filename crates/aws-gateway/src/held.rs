@@ -143,7 +143,7 @@ impl Held {
             .as_mut()
             .ok_or_else(|| ApiError::internal("no held store"))?;
         let (out, changed) = answer(book, &ask)?;
-        settle(book, changed).await?;
+        settle(&mut guard, changed).await?;
         Ok(out)
     }
 
@@ -167,7 +167,7 @@ impl Held {
         let input = input_of(call).ok()?;
         let ask = ask(entry, call, &input);
         Some(match tags::answer(book, &ask)? {
-            Ok((out, changed)) => settle(book, changed).await.map(|()| out),
+            Ok((out, changed)) => settle(&mut guard, changed).await.map(|()| out),
             Err(e) => Err(e),
         })
     }
@@ -260,22 +260,67 @@ fn ask<'a>(entry: &'a Entry, call: &'a Call, input: &'a Value) -> Ask<'a> {
     }
 }
 
-/// Writes what a call changed, and waits until it is on disk: nothing is answered before it is kept.
-async fn settle(book: &mut Book, changed: bool) -> Result<(), ApiError> {
+/// Writes what a call changed, and waits until it is on disk: nothing is answered before it is kept. A failed write closes the
+/// book, as a failed save rests an actor (`aws-actor`): what it holds in memory is no longer what is on disk, so the next call
+/// opens it again from disk, without the change that failed.
+async fn settle(slot: &mut Option<Book>, changed: bool) -> Result<(), ApiError> {
     if !changed {
         return Ok(());
     }
-    let failed = |e: &dyn std::fmt::Display| {
-        ApiError::internal(format!("the held store could not be written: {e}"))
+    let Some(book) = slot.as_mut() else {
+        return Err(ApiError::internal("no held store"));
     };
-    if let Some(ack) = book.commit().map_err(|e| failed(&e))? {
-        ack.await.map_err(|e| failed(&e))?;
-    }
-    Ok(())
+    let written = match book.commit() {
+        Ok(Some(ack)) => ack.await.map_err(|e| e.to_string()),
+        Ok(None) => Ok(()),
+        Err(e) => Err(e.to_string()),
+    };
+    written.map_err(|e| {
+        *slot = None;
+        ApiError::internal(format!("the held store could not be written: {e}"))
+    })
 }
 
 fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    fn held(n: i64) -> book::Held {
+        book::Held {
+            fields: "{}".to_owned(),
+            created_ms: n,
+            updated_ms: n,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_write_closes_the_book_and_the_next_call_reads_it_from_disk() {
+        let dir = std::env::temp_dir().join(format!("doze-held-{}", std::process::id()));
+        drop(std::fs::remove_dir_all(&dir));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut slot = Some(Book::open(&dir).unwrap());
+        slot.as_mut().unwrap().put("kept".to_owned(), held(1));
+        settle(&mut slot, true).await.unwrap();
+        let book = slot.as_mut().unwrap();
+        book.fail_next_write();
+        book.put("lost".to_owned(), held(2));
+        assert!(settle(&mut slot, true).await.is_err());
+        assert!(slot.is_none(), "the book that failed to write is closed");
+        // Opened again, it holds what is on disk: the change that failed is not there, and it takes writes again.
+        let mut book = Book::open(&dir).unwrap();
+        assert!(book.get("kept").is_some() && book.get("lost").is_none());
+        book.put("again".to_owned(), held(3));
+        let mut slot = Some(book);
+        settle(&mut slot, true).await.unwrap();
+        drop(slot);
+        assert!(Book::open(&dir).unwrap().get("again").is_some());
+        drop(std::fs::remove_dir_all(&dir));
+    }
 }

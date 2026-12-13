@@ -50,22 +50,24 @@ impl Core {
         if let Err(e) = crate::executions::check_input(&input) {
             return Outcome::Failed(Failure::new(error_name(&e.code), e.message));
         }
-        let name = d
-            .input
-            .get("Name")
-            .and_then(Value::as_str)
-            .map_or_else(crate::util::uuid, str::to_owned);
+        let no_randomness =
+            |e: aws_seal::random::NoRandomness| Outcome::Failed(Failure::runtime(e.to_string()));
+        let name = match d.input.get("Name").and_then(Value::as_str) {
+            Some(name) => name.to_owned(),
+            None => match crate::util::uuid() {
+                Ok(id) => id,
+                Err(e) => return no_randomness(e),
+            },
+        };
         let Some(p) = crate::arn::parts(&parent.arn) else {
             return Outcome::Failed(Failure::runtime("The execution's ARN cannot be read"));
         };
         let arn = if launch.express {
-            crate::arn::express(
-                p.region,
-                p.account,
-                &launch.machine_name,
-                &name,
-                &crate::util::uuid(),
-            )
+            let id = match crate::util::uuid() {
+                Ok(id) => id,
+                Err(e) => return no_randomness(e),
+            };
+            crate::arn::express(p.region, p.account, &launch.machine_name, &name, &id)
         } else {
             crate::arn::execution(p.region, p.account, &launch.machine_name, &name)
         };
@@ -187,7 +189,7 @@ impl Core {
             let Some(mut e) = self.executions.get(&k).cloned() else {
                 continue;
             };
-            let env = self.env_of(&e);
+            let env = self.ending_env(&e);
             let (step, _) = e.exec.abort(None, None, &env);
             if self.definition(&e.definition).is_some() {
                 self.absorb(&mut e, step);

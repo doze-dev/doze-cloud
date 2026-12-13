@@ -30,8 +30,9 @@ fn md5_base64(bytes: &[u8]) -> String {
 pub(crate) async fn write(peers: &Arc<Peers>, job: &Job) -> Result<Written, Failure> {
     let dir = format!("{}AWSDynamoDB/{}", job.base, job.id);
     put(peers, job, &format!("{dir}/_started"), Vec::new()).await?;
-    let name = aws_seal::alphanumeric(26)
-        .unwrap_or_else(|| job.id.clone())
+    // WHY: the export's own id, unique already, names its data file when there is no randomness to draw a name from.
+    let name = aws_seal::random::alphanumeric(26)
+        .unwrap_or_else(|_| job.id.clone())
         .to_ascii_lowercase();
     let ext = if job.ion { "ion.gz" } else { "json.gz" };
     let data_key = if job.incremental {

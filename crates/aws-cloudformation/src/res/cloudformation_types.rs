@@ -11,13 +11,15 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     match rc.ty.as_str() {
         "AWS::CloudFormation::Stack" => crate::nested::create(rc, p).await,
         t if crate::custom::is_custom(t) => crate::custom::create(rc, p).await,
-        "AWS::CDK::Metadata" => Ok(Made::new(aws_seal::uuid_v4().unwrap_or_default())),
+        "AWS::CDK::Metadata" => Ok(Made::new(
+            aws_seal::random::uuid_v4().map_err(|e| e.to_string())?,
+        )),
         "AWS::CloudFormation::WaitConditionHandle" => Ok(Made::new(crate::signal::handle_url(
             &rc.caller.endpoint,
             &rc.caller.region,
             &rc.stack_id,
             &rc.logical,
-        ))),
+        )?)),
         // Made with its creation policy in `engine::launch`; without one, from its properties.
         "AWS::CloudFormation::WaitCondition" => super::wait::create(rc, p, None).await,
         other => Err(format!("{other} is not a type doze-cloud makes")),

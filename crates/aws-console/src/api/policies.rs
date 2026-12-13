@@ -10,7 +10,7 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use serde_json::{Value, json};
 
-use super::resources::refused;
+use super::resources::{decode, refused};
 use super::{at, error, json, param};
 use crate::model::{HeldPolicies, HeldPolicy};
 use crate::resources::bus::Bus;
@@ -18,30 +18,6 @@ use crate::state::Shared;
 
 /// The most policies of one kind read (one call each).
 const MOST: usize = 20;
-
-/// `text` with its `%XX` escapes decoded (IAM answers a policy document URL-encoded), and `+` left as it is.
-fn decode(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while let Some(&b) = bytes.get(i) {
-        let hex = bytes
-            .get(i + 1..i + 3)
-            .and_then(|h| std::str::from_utf8(h).ok())
-            .and_then(|h| u8::from_str_radix(h, 16).ok());
-        match (b, hex) {
-            (b'%', Some(v)) => {
-                out.push(v);
-                i += 3;
-            }
-            _ => {
-                out.push(b);
-                i += 1;
-            }
-        }
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
 
 fn names<'a>(v: &'a Value, key: &str) -> impl Iterator<Item = &'a str> {
     at(v, key)

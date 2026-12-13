@@ -43,7 +43,7 @@ pub(crate) enum Source {
 
 impl Source {
     pub(crate) fn of(arn: &str) -> Option<Self> {
-        let service = arn.split(':').nth(2)?;
+        let service = aws_core::arn::Arn::parse(arn).map(|a| a.service)?;
         match service {
             "sqs" => Some(Self::Sqs),
             "kinesis" if arn.contains(":stream/") => Some(Self::Kinesis),
@@ -211,7 +211,10 @@ impl Core {
                 function.as_ref().is_none_or(|f| {
                     v.get("FunctionArn")
                         .and_then(Value::as_str)
-                        .is_some_and(|a| a.split(':').nth(6) == Some(f.name.as_str()))
+                        .is_some_and(|a| {
+                            aws_core::arn::Arn::parse(a).and_then(|a| a.resource_part(1))
+                                == Some(f.name.as_str())
+                        })
                 })
             })
             .collect();
@@ -314,28 +317,17 @@ async fn session_for(
     caller: &aws_wire::service::Caller,
     role: &str,
 ) -> Option<aws_wire::service::Caller> {
-    let acting = aws_wire::service::Caller {
-        service: Some("lambda".to_owned()),
-        ..caller.clone()
-    };
-    let ask =
-        json!({"RoleArn": role, "RoleSessionName": "awslambda_mapping", "DurationSeconds": 900});
-    let got = peers
-        .call("lambda", &acting, "sts", "AssumeRole", &ask)
-        .await
-        .ok()?;
-    let text = |k: &str| {
-        got.pointer(&format!("/Credentials/{k}"))
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned()
-    };
-    Some(aws_wire::service::Caller {
-        access_key_id: text("AccessKeyId"),
-        session_token: Some(text("SessionToken")),
-        service: None,
-        ..caller.clone()
-    })
+    // STS's shortest session: it is made for one check.
+    const CHECK_SECONDS: u32 = 900;
+    aws_peers::role_sessions::assume(
+        peers,
+        ("lambda", caller),
+        (role, "awslambda_mapping"),
+        CHECK_SECONDS,
+    )
+    .await
+    .ok()
+    .map(|s| s.caller(caller))
 }
 
 /// Whether the function's execution role may read the source, asked of IAM as the role (a session made for it). A refusal is AWS's

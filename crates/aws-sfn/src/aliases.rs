@@ -16,10 +16,8 @@ pub(crate) fn pick(routes: &[(u64, u32)], seed: i64) -> u64 {
         return routes.first().map_or(0, |(v, _)| *v);
     }
     let mut roll = u32::try_from(seed.rem_euclid(i64::from(total))).unwrap_or(0);
-    let mut x = crate::util::uuid()
-        .bytes()
-        .fold(0u32, |a, b| a.wrapping_mul(31).wrapping_add(u32::from(b)));
-    x %= total;
+    // WHY: a pick between versions, not an id: with no randomness the seed alone decides it.
+    let x = aws_seal::random::below(total as usize).map_or(0, |n| u32::try_from(n).unwrap_or(0));
     roll = (roll + x) % total;
     for (v, w) in routes {
         if roll < *w {

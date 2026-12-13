@@ -69,7 +69,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             None => {
                 let mut b = body(p, &[]);
                 if b.get("name").is_none() {
-                    b.put("name", super::generated_name(rc, 128, false).into());
+                    b.put("name", super::generated_name(rc, 128, false)?.into());
                 }
                 call(rc, "CreateApi", b).await?
             }
@@ -131,7 +131,7 @@ pub(super) async fn delete(rc: &Rc, res: &Res) -> Result<(), String> {
     };
     match rc.call(SVC, &op, body).await {
         Ok(_) => Ok(()),
-        Err(e) if gone(&e) || e.message.starts_with("no service ") => Ok(()),
+        Err(e) if gone(&e) || aws_peers::not_running(&e).is_some() => Ok(()),
         Err(e) => Err(rc.fail(SVC, &e)),
     }
 }

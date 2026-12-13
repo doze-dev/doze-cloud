@@ -5,7 +5,7 @@
 use serde_json::{Value, json};
 
 use super::logs::camel;
-use super::{Done, Made, Rc, document, gone, tag_list, text};
+use super::{Done, Made, Rc, document, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -17,9 +17,9 @@ async fn call(rc: &Rc, op: &str, body: Value) -> Result<Value, String> {
 
 fn tags(rc: &Rc, p: &Value) -> Value {
     Value::Array(
-        tag_list(rc, p)
+        merged_tags(rc, p)
             .into_iter()
-            .map(|(k, v)| json!({"key": k, "value": v}))
+            .map(aws_wire::tags::entry_lower_case)
             .collect(),
     )
 }
@@ -92,8 +92,8 @@ fn config(p: &Value) -> Value {
 pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     match rc.ty.as_str() {
         "AWS::StepFunctions::StateMachine" => {
-            let name =
-                text(p, "StateMachineName").unwrap_or_else(|| super::generated_name(rc, 80, false));
+            let name = text(p, "StateMachineName")
+                .map_or_else(|| super::generated_name(rc, 80, false), Ok)?;
             let mut body = config(p);
             for (k, v) in [
                 ("name", json!(name)),
@@ -146,7 +146,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             Ok(Made::new(&arn).with("Arn", arn.clone()))
         }
         "AWS::StepFunctions::StateMachineAlias" => {
-            let made = call(rc, "CreateStateMachineAlias", alias_body(rc, p)).await?;
+            let made = call(rc, "CreateStateMachineAlias", alias_body(rc, p)?).await?;
             let arn = made
                 .at("stateMachineAliasArn")
                 .as_str()
@@ -159,7 +159,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
 }
 
 /// An alias's routing: `RoutingConfiguration` as given, or all traffic to `DeploymentPreference`'s version (the shift is instant).
-fn alias_body(rc: &Rc, p: &Value) -> Value {
+fn alias_body(rc: &Rc, p: &Value) -> Result<Value, String> {
     let routing = match (p.get("RoutingConfiguration"), p.get("DeploymentPreference")) {
         (Some(r), _) => camel(r),
         (None, Some(d)) => {
@@ -167,8 +167,10 @@ fn alias_body(rc: &Rc, p: &Value) -> Value {
         }
         (None, None) => json!([]),
     };
-    let name = text(p, "Name").unwrap_or_else(|| super::generated_name(rc, 80, false));
-    json!({"name": name, "description": text(p, "Description"), "routingConfiguration": routing})
+    let name = text(p, "Name").map_or_else(|| super::generated_name(rc, 80, false), Ok)?;
+    Ok(
+        json!({"name": name, "description": text(p, "Description"), "routingConfiguration": routing}),
+    )
 }
 
 pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
@@ -182,7 +184,7 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
             call(rc, "UpdateStateMachine", body).await?;
         }
         "AWS::StepFunctions::StateMachineAlias" => {
-            let mut body = alias_body(rc, p);
+            let mut body = alias_body(rc, p)?;
             if let Some(o) = body.as_object_mut() {
                 o.remove("name");
             }
@@ -215,7 +217,7 @@ pub(super) async fn delete(rc: &Rc, res: &Res) -> Result<(), String> {
     };
     match rc.call(SVC, op, body).await {
         Ok(_) => Ok(()),
-        Err(e) if gone(&e) || e.message.starts_with("no service ") => Ok(()),
+        Err(e) if gone(&e) || aws_peers::not_running(&e).is_some() => Ok(()),
         Err(e) => Err(rc.fail(SVC, &e)),
     }
 }

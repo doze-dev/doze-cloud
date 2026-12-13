@@ -136,7 +136,7 @@ impl Core {
                 format!("A delegation request with RequestorWorkflowId {workflow} already exists."),
             ));
         }
-        let uuid = aws_seal::uuid_v4().ok_or_else(|| ApiError::internal("no randomness"))?;
+        let uuid = aws_seal::random::uuid_v4()?;
         let id = format!("dr-{}", uuid.replace('-', ""));
         let now = self.now_ms();
         let d = Delegation {

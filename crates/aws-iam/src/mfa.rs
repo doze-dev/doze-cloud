@@ -14,7 +14,7 @@ use crate::entity::arn_of;
 use crate::errors::{exists, limit, no_such};
 use crate::held::Mfa;
 use crate::model::Kind;
-use crate::req::{Req, page, secs, tag_list};
+use crate::req::{Req, page, secs};
 use crate::totp;
 
 /// How many MFA devices one user may have (memory: AWS raised it to eight in 2022).
@@ -80,9 +80,7 @@ impl Core {
         }
         let tags: BTreeMap<String, String> = r.tags().into_iter().collect();
         // Recorded 2026-11-19: AWS's seed is 40 bytes (64 base32 characters).
-        let seed = aws_seal::random_bytes::<40>()
-            .ok_or_else(|| ApiError::internal("no randomness"))?
-            .to_vec();
+        let seed = aws_seal::random::bytes::<40>()?.to_vec();
         let mut shown = Map::new();
         shown.insert("SerialNumber".into(), json!(serial));
         // A blob on the wire: the base32 text, base64-encoded.
@@ -91,7 +89,7 @@ impl Core {
             json!(aws_core::base64::encode(totp::base32(&seed).as_bytes())),
         );
         if !tags.is_empty() {
-            shown.insert("Tags".into(), tag_list(tags.iter()));
+            shown.insert("Tags".into(), aws_wire::tags::list(tags.iter()));
         }
         let device = Mfa {
             serial: serial.clone(),
@@ -282,7 +280,7 @@ impl Core {
             .mfa
             .get(serial)
             .ok_or_else(|| no_such("MFA device", serial))?;
-        let Value::Array(items) = tag_list(d.tags.iter()) else {
+        let Value::Array(items) = aws_wire::tags::list(d.tags.iter()) else {
             return Ok(Value::Null);
         };
         page(r, items, "Tags")

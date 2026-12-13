@@ -66,7 +66,7 @@ async fn outcome(shared: &Shared, starter: &Caller, job: &Job) -> Outcome {
         .and_then(|c| c.get("RoleArn"))
         .and_then(Value::as_str)
         .unwrap_or(&job.role_arn);
-    let caller = shared.sessions.caller(&peers, &base, role, now).await;
+    let caller = crate::role::caller(&shared.sessions, &peers, &base, role, now).await;
     let got = call(&peers, &caller, job).await;
     match (got, &job.token) {
         (Ok(v), Some(_)) => Outcome::Submitted(v),
@@ -140,7 +140,7 @@ fn not_local(resource: &str, why: &str) -> Outcome {
 /// The failure a service's error becomes: `<Prefix>.<Code>`, with `Exception` added as AWS's SDK names it (memory), or the
 /// not-local failure when the service is not running.
 pub(crate) fn failure(prefix: &str, resource: &str, e: &ApiError) -> Failure {
-    if e.message.starts_with("no service ") {
+    if aws_peers::not_running(e).is_some() {
         return not_local_failure(resource, &e.message);
     }
     if e.code == "AccessDeniedException" || e.code == "AccessDenied" {
@@ -157,7 +157,7 @@ pub(crate) fn failure(prefix: &str, resource: &str, e: &ApiError) -> Failure {
 /// What AWS's optimized integrations add to a service's answer (memory: the members, not the values).
 pub(crate) fn with_metadata(mut v: Value, status: u16) -> Value {
     if let Some(m) = v.as_object_mut() {
-        let id = crate::util::uuid();
+        let id = aws_wire::RequestId::new().to_string();
         m.insert(
             "SdkHttpMetadata".into(),
             json!({"AllHttpHeaders": {"x-amzn-RequestId": [id]}, "HttpHeaders": {"x-amzn-RequestId": id}, "HttpStatusCode": status}),

@@ -50,7 +50,7 @@ impl Core {
                 "The execution's definition cannot be read",
             ));
         };
-        let env = self.env_of(&e);
+        let env = self.env_of(&e)?;
         let step = e.exec.redrive(&def, &env);
         e.status = Run::Running;
         e.stop_ms = None;

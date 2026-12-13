@@ -29,18 +29,8 @@ fn sequence_number(n: u64) -> String {
     format!("1{:019}", n.saturating_mul(1000))
 }
 
-fn id() -> String {
-    aws_seal::uuid_v4().unwrap_or_default()
-}
-
-/// `2026-11-12T10:00:00.123Z`: the time of a notification, to the millisecond.
-pub(crate) fn timestamp(ms: i64) -> String {
-    let whole = aws_core::time::format_iso8601(ms.div_euclid(1000));
-    format!(
-        "{}.{:03}Z",
-        whole.trim_end_matches(".000Z"),
-        ms.rem_euclid(1000)
-    )
+fn id() -> Result<String, aws_seal::random::NoRandomness> {
+    aws_seal::random::uuid_v4()
 }
 
 /// Whether a `TargetArn` names a topic (and not an application endpoint).
@@ -97,7 +87,7 @@ impl Core {
                 "Endpoint is disabled",
             ));
         }
-        Ok(json!({"MessageId": id()}))
+        Ok(json!({"MessageId": id()?}))
     }
 
     /// Checks, records and delivers one message to topic `key`.
@@ -111,7 +101,7 @@ impl Core {
         if !subs.is_empty() {
             let topic = self.topics.get(key).map(crate::model::Topic::light);
             if let Some(topic) = topic {
-                let when = timestamp(self.now_ms());
+                let when = aws_core::time::format_iso8601_ms(self.now_ms());
                 let published = Published {
                     topic: &topic,
                     message_id: &accepted.message_id,
@@ -136,7 +126,7 @@ impl Core {
         let topic = self.topics.get_mut(key).ok_or_else(crate::req::no_topic)?;
         message::check(topic, m)?;
         let mut accepted = Accepted {
-            message_id: id(),
+            message_id: id()?,
             sequence: None,
         };
         let mut dedup_id = None;
@@ -239,7 +229,7 @@ fn publish_to_phone(number: &str, m: &Message) -> Result<Value, ApiError> {
             format!("{number} is not valid to publish to"),
         ));
     }
-    Ok(json!({"MessageId": id()}))
+    Ok(json!({"MessageId": id()?}))
 }
 
 /// The refusals for the shape of a batch (the first three recorded 2026-11-09, the others from memory).

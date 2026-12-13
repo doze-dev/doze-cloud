@@ -4,13 +4,15 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::cluster_status::ClusterStatus;
+use crate::task_def_status::TaskDefStatus;
+
 /// A cluster. Keyed `<account>/<name>`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Cluster {
     pub(crate) account: String,
     pub(crate) name: String,
-    /// `ACTIVE`, or `INACTIVE` once deleted (still described, as AWS keeps it a while).
-    pub(crate) status: String,
+    pub(crate) status: ClusterStatus,
     pub(crate) created_ms: i64,
     pub(crate) tags: Vec<(String, String)>,
     /// `containerInsights` and the like, as given.
@@ -30,8 +32,7 @@ pub(crate) struct TaskDef {
     pub(crate) account: String,
     pub(crate) family: String,
     pub(crate) revision: u32,
-    /// `ACTIVE`, `INACTIVE` (deregistered) or `DELETE_IN_PROGRESS` (deleted; AWS removes it later).
-    pub(crate) status: String,
+    pub(crate) status: TaskDefStatus,
     pub(crate) registered_ms: i64,
     pub(crate) deregistered_ms: Option<i64>,
     pub(crate) registered_by: String,
@@ -70,21 +71,11 @@ pub(crate) fn def_arn(region: &str, account: &str, family: &str, revision: u32) 
 /// The resource an ARN names: (`cluster`, `orders`), (`task-definition`, `web:3`), (`service`, `orders/web`), (`task`,
 /// `orders/0f1e...`). `None` for an ARN that is not ECS's.
 pub(crate) fn arn_parts(arn: &str) -> Option<(String, String, String, String)> {
-    let mut it = arn.splitn(6, ':');
-    let (Some("arn"), Some(_), Some("ecs"), Some(region), Some(account), Some(rest)) = (
-        it.next(),
-        it.next(),
-        it.next(),
-        it.next(),
-        it.next(),
-        it.next(),
-    ) else {
-        return None;
-    };
-    let (kind, name) = rest.split_once('/')?;
+    let arn = aws_core::arn::Arn::parse(arn).filter(|a| a.service == "ecs")?;
+    let (kind, name) = arn.resource.split_once('/')?;
     Some((
-        region.to_owned(),
-        account.to_owned(),
+        arn.region.to_owned(),
+        arn.account.to_owned(),
         kind.to_owned(),
         name.to_owned(),
     ))

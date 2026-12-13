@@ -387,11 +387,8 @@ fn peers_of(ctx: &Ctx) -> Option<Arc<Peers>> {
 }
 
 /// A fresh stream id (`^[a-z0-9]{20}-[a-z0-9]{3}$`).
-pub(crate) fn new_stream_id() -> String {
-    let word = |n: usize| {
-        aws_seal::alphanumeric(n)
-            .unwrap_or_default()
-            .to_ascii_lowercase()
-    };
-    format!("{}-{}", word(20), word(3))
+pub(crate) fn new_stream_id() -> Result<String, aws_seal::random::NoRandomness> {
+    const LOWER: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789";
+    let word = |n: usize| aws_seal::random::text(LOWER, n);
+    Ok(format!("{}-{}", word(20)?, word(3)?))
 }

@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use aws_wire::ApiError;
 
-use super::sam::{resource, tag_list};
+use super::sam::{resource, sam_tags};
 use super::sam_events::{Out, pick, rule_event};
 use crate::errors::validation;
 use crate::j::J;
@@ -40,7 +40,7 @@ fn machine(name: &str, p: &Value) -> Result<Value, ApiError> {
             m.put(to, v.clone());
         }
     }
-    let tags = tag_list(p, false);
+    let tags = sam_tags(p, false);
     if !tags.is_empty() {
         m.put("Tags", Value::Array(tags));
     }

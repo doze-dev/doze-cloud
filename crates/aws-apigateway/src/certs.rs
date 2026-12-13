@@ -75,15 +75,12 @@ fn time(secs: i64) -> Vec<u8> {
 }
 
 /// A positive serial number of 16 random bytes.
-fn serial() -> Vec<u8> {
-    let mut b = [0u8; 16];
-    if getrandom::fill(&mut b).is_err() {
-        b = [1; 16];
-    }
+fn serial() -> Option<Vec<u8>> {
+    let mut b = aws_seal::random::bytes::<16>().ok()?;
     if let Some(first) = b.first_mut() {
         *first = (*first & 0x7f) | 0x01;
     }
-    tlv(0x02, &b)
+    Some(tlv(0x02, &b))
 }
 
 fn pem(der: &[u8]) -> String {
@@ -103,7 +100,7 @@ fn pem(der: &[u8]) -> String {
 pub(crate) fn make(now_secs: i64) -> Option<(String, String)> {
     use rsa::pkcs8::{EncodePrivateKey, EncodePublicKey};
     use rsa::sha2::Sha256;
-    let key = rsa::PrivateKey::new(&mut getrandom::SysRng, 2048).ok()?;
+    let key = rsa::PrivateKey::new(&mut aws_seal::random::SysRng, 2048).ok()?;
     let spki = key
         .to_public_key()
         .to_public_key_der()
@@ -113,7 +110,7 @@ pub(crate) fn make(now_secs: i64) -> Option<(String, String)> {
     let subject = name("ApiGateway");
     let tbs = seq(&[
         tlv(0xa0, &tlv(0x02, &[0x02])),
-        serial(),
+        serial()?,
         sha256_rsa(),
         subject.clone(),
         seq(&[time(now_secs), time(now_secs + VALID_SECS)]),
@@ -145,7 +142,7 @@ pub(crate) fn generate(core: &mut Core, r: &Req) -> Res {
             "the client certificate could not be made",
         ));
     };
-    let id = new_id(6);
+    let id = new_id(6)?;
     let mut c = Map::new();
     c.insert("clientCertificateId".into(), json!(id));
     copy(&mut c, &r.body, &["description", "tags"]);

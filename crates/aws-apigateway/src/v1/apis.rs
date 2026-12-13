@@ -37,9 +37,12 @@ pub(crate) fn api_view(doc: &Value) -> Map<String, Value> {
 }
 
 /// A new, empty REST API document from a `CreateRestApi`-shaped request (also the base of an import).
-pub(crate) fn new_api(r: &Req, name: &str) -> (String, Value) {
-    let id = new_id(10);
-    let root = new_id(10);
+pub(crate) fn new_api(
+    r: &Req,
+    name: &str,
+) -> Result<(String, Value), aws_seal::random::NoRandomness> {
+    let id = new_id(10)?;
+    let root = new_id(10)?;
     let mut a = Map::new();
     a.insert("id".into(), json!(id));
     a.insert("name".into(), json!(name));
@@ -78,25 +81,25 @@ pub(crate) fn new_api(r: &Req, name: &str) -> (String, Value) {
         json!(r.opt("securityPolicy").unwrap_or("TLS_1_0")),
     );
     a.insert("apiStatus".into(), json!("AVAILABLE"));
-    let models = default_models();
+    let models = default_models()?;
     // The account is kept for the execute-api plane, whose requests are unsigned and name none.
     let doc = json!({"api": a, "resources": {root.clone(): {"id": root, "path": "/"}}, "models": models,
         "account": r.account(), "region": r.region()});
-    (id, doc)
+    Ok((id, doc))
 }
 
 /// The two models every new REST API starts with, `Empty` and `Error` (the texts are `(memory)`).
-fn default_models() -> Value {
+fn default_models() -> Result<Value, aws_seal::random::NoRandomness> {
     let empty = "{\n  \"$schema\": \"http://json-schema.org/draft-04/schema#\",\n  \"title\" : \"Empty Schema\",\n  \"type\" : \"object\"\n}";
     let error = "{\n  \"$schema\" : \"http://json-schema.org/draft-04/schema#\",\n  \"title\" : \"Error Schema\",\n  \"type\" : \"object\",\n  \"properties\" : {\n    \"message\" : { \"type\" : \"string\" }\n  }\n}";
-    json!({
-        "Empty": super::models::new_model("Empty", Some("This is a default empty schema model"), Some(empty), "application/json"),
-        "Error": super::models::new_model("Error", Some("This is a default error schema model"), Some(error), "application/json"),
-    })
+    Ok(json!({
+        "Empty": super::models::new_model("Empty", Some("This is a default empty schema model"), Some(empty), "application/json")?,
+        "Error": super::models::new_model("Error", Some("This is a default error schema model"), Some(error), "application/json")?,
+    }))
 }
 
 fn create(core: &mut Core, r: &Req) -> Res {
-    let (id, mut doc) = new_api(r, r.s("name"));
+    let (id, mut doc) = new_api(r, r.s("name"))?;
     if let Some(from) = r.opt("cloneFrom") {
         let source = core
             .rest
@@ -218,7 +221,7 @@ fn create_resource(core: &mut Core, r: &Req) -> Res {
         )));
     }
     check_siblings(doc, parent_id, part, None)?;
-    let id = new_id(6);
+    let id = new_id(6)?;
     let path = join(&parent_path, part);
     let resource = json!({"id": id, "parentId": parent_id, "pathPart": part, "path": path});
     if let Some(rs) = child(doc, "resources") {

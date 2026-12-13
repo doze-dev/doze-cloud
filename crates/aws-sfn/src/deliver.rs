@@ -25,21 +25,18 @@ pub(crate) async fn send(
             account_id: account,
             ..caller.clone()
         };
-        #[allow(clippy::cast_precision_loss)]
-        let entry = json!({
-            "Source": "aws.states", "DetailType": "Step Functions Execution Status Change",
-            "Detail": detail.to_string(), "Resources": [resource],
-        });
-        if let Err(e) = peers
-            .call(
-                "states",
-                &as_account,
-                "events",
-                "PutEvents",
-                &json!({"Entries": [entry]}),
-            )
-            .await
-            && !e.message.starts_with("no service events")
+        let detail = detail.to_string();
+        let resources = [resource];
+        let event = aws_peers::event_bus::Event {
+            bus: None,
+            source: "aws.states",
+            detail_type: "Step Functions Execution Status Change",
+            detail: &detail,
+            resources: &resources,
+            time_ms: None,
+        };
+        if let Err(e) = aws_peers::event_bus::put(&peers, Some("states"), &as_account, &event).await
+            && aws_peers::not_running(&e) != Some("events")
         {
             tracing::debug!(
                 "step functions: the status event was not put on the default bus: {}",
@@ -72,7 +69,7 @@ async fn write(peers: &Peers, caller: &Caller, w: LogWrite) {
     if let Err(e) = &made
         && !e.code.contains("AlreadyExists")
     {
-        if !e.message.starts_with("no service logs") {
+        if aws_peers::not_running(e) != Some("logs") {
             tracing::warn!("step functions: cannot log to {group}: {}", e.message);
         }
         return;

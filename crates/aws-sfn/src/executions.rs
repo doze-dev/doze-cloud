@@ -131,11 +131,13 @@ impl Core {
         }
         let input = r.opt("input").unwrap_or("{}").to_owned();
         check_input(&input)?;
-        let name = r.opt("name").map_or_else(crate::util::uuid, str::to_owned);
+        let name = r
+            .opt("name")
+            .map_or_else(crate::util::uuid, |n| Ok(n.to_owned()))?;
         if !valid_name(&name) {
             return Err(invalid_name(&name));
         }
-        let arn = self.execution_arn(&l, &name, r.region(), r.account());
+        let arn = self.execution_arn(&l, &name, r.region(), r.account())?;
         if self.has_execution(&arn) {
             if let Some(found) = self.executions.get(&arn)
                 && found.status == Run::Running
@@ -177,12 +179,24 @@ impl Core {
         }
     }
 
-    fn execution_arn(&self, l: &Launch, name: &str, region: &str, account: &str) -> String {
-        if l.express {
-            arn::express(region, account, &l.machine_name, name, &crate::util::uuid())
+    fn execution_arn(
+        &self,
+        l: &Launch,
+        name: &str,
+        region: &str,
+        account: &str,
+    ) -> Result<String, aws_seal::random::NoRandomness> {
+        Ok(if l.express {
+            arn::express(
+                region,
+                account,
+                &l.machine_name,
+                name,
+                &crate::util::uuid()?,
+            )
         } else {
             arn::execution(region, account, &l.machine_name, name)
-        }
+        })
     }
 
     /// A new execution with its `ExecutionStarted` event kept.
@@ -277,7 +291,7 @@ impl Core {
         if e.status != Run::Running {
             return Ok(json!({"stopDate": secs(e.stop_ms.unwrap_or(e.start_ms))}));
         }
-        let env = self.env_of(&e);
+        let env = self.ending_env(&e);
         let (step, _tokens) = e.exec.abort(r.opt("error"), r.opt("cause"), &env);
         if self.definition(&e.definition).is_some() {
             self.absorb(&mut e, step);

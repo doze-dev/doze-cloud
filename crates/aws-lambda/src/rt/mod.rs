@@ -220,7 +220,8 @@ impl Runtime {
         hold.claim(&worker);
         let (tx, rx) = mpsc::channel(32);
         let (started_tx, started_rx) = oneshot::channel();
-        let id = aws_seal::uuid_v4().unwrap_or_default();
+        // The invocation's request id.
+        let id = aws_wire::RequestId::new().to_string();
         let deadline_ms = now + i64::try_from(ask.timeout.as_millis()).unwrap_or(i64::MAX);
         let work = Work {
             id: id.clone(),
@@ -265,7 +266,8 @@ impl Runtime {
         };
         ask.spec.shims = shims::dir(&self.dir);
         ask.spec.interpreters = self.config.interpreters.clone();
-        ask.spec.log_stream = logs::stream_name(&ask.spec.version, self.clock.now_ms());
+        ask.spec.log_stream = logs::stream_name(&ask.spec.version, self.clock.now_ms())
+            .map_err(|e| Refused::Launch(e.to_string()))?;
         let place = self.pool.place().await.ok_or(Refused::Full)?;
         let start = Start {
             tasks: &self.tasks,

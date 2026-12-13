@@ -95,17 +95,20 @@ fn problem(core: &Core, n: usize, r: &Row) -> Option<String> {
         .and_then(|p| why(format!("Invalid usage plan id specified: {p}")))
 }
 
-fn store(core: &mut Core, r: &Row, now: f64) -> String {
+fn store(core: &mut Core, r: &Row, now: f64) -> Result<String, aws_seal::random::NoRandomness> {
     let existing = core
         .keys
         .iter()
         .find(|(_, k)| text(&k.0, "value") == Some(r.key.as_str()))
         .map(|(id, k)| (id.to_owned(), k.0.clone()));
-    let (id, mut k) = existing.unwrap_or_else(|| {
-        let id = new_id(10);
-        let k = json!({"id": id, "value": r.key, "createdDate": now, "stageKeys": []});
-        (id, k)
-    });
+    let (id, mut k) = match existing {
+        Some(found) => found,
+        None => {
+            let id = new_id(10)?;
+            let k = json!({"id": id, "value": r.key, "createdDate": now, "stageKeys": []});
+            (id, k)
+        }
+    };
     put(&mut k, "name", json!(r.name));
     put(&mut k, "description", json!(r.description));
     put(&mut k, "enabled", json!(r.enabled));
@@ -121,7 +124,7 @@ fn store(core: &mut Core, r: &Row, now: f64) -> String {
             keys.push(json!(id));
         }
     }
-    id
+    Ok(id)
 }
 
 /// `ImportApiKeys`.
@@ -165,8 +168,8 @@ pub(super) fn import(core: &mut Core, r: &Req) -> Res {
         .map(|(_, x)| x)
         .collect::<Vec<_>>()
         .into_iter()
-        .map(|x| json!(store(core, x, now)))
-        .collect();
+        .map(|x| store(core, x, now).map(|id| json!(id)))
+        .collect::<Result<_, _>>()?;
     // Recorded 2026-11-19: `warnings` is there when empty too.
     let mut out = Map::new();
     out.insert("ids".into(), Value::Array(ids));

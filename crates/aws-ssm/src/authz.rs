@@ -82,8 +82,8 @@ impl Core {
     fn parameter_need(&self, action: &str, call: &Call, name: &str) -> Need {
         let selected = crate::name::selector(name).name;
         // An ARN names its own account; a bare name is the caller's. A public parameter belongs to no account.
-        let owner = match name.strip_prefix("arn:") {
-            Some(rest) => rest.split(':').nth(3).unwrap_or(&call.caller.account_id),
+        let owner = match aws_core::arn::Arn::parse(name) {
+            Some(arn) => arn.account,
             None if crate::public::is_public(selected) => "",
             None => call.caller.account_id.as_str(),
         };

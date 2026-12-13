@@ -30,21 +30,16 @@ pub(crate) struct Invocation {
 }
 
 impl Invocation {
-    fn of(s: &Schedule, region: &str, at: i64) -> Self {
-        let id: String = aws_wire::RequestId::new()
-            .to_string()
-            .chars()
-            .filter(char::is_ascii_hexdigit)
-            .take(16)
-            .collect();
-        Self {
+    fn of(s: &Schedule, region: &str, at: i64) -> Result<Self, aws_seal::random::NoRandomness> {
+        let id = aws_seal::random::hex(8)?;
+        Ok(Self {
             schedule_arn: s.arn.clone(),
             account: s.account.clone(),
             region: region.to_owned(),
             target: serde_json::from_str(&s.target).unwrap_or(Value::Null),
             scheduled_ms: at,
             execution_id: id,
-        }
+        })
     }
 }
 
@@ -94,7 +89,14 @@ impl Core {
             return;
         };
         let at = s.next_ms.unwrap_or(now);
-        self.fired.push(Invocation::of(s, &self.region, at));
+        match Invocation::of(s, &self.region, at) {
+            Ok(fired) => self.fired.push(fired),
+            Err(e) => {
+                // The schedule stays due: the next tick tries again.
+                tracing::warn!("scheduler: {k} did not fire: {e}");
+                return;
+            }
+        }
         let next = crate::plan::next(s, now.max(at));
         self.settle(k, next);
     }
@@ -133,7 +135,7 @@ impl Core {
         let Some(s) = self.schedules.get(&k) else {
             return Err(ApiError::internal("the schedule went away"));
         };
-        self.fired.push(Invocation::of(s, &self.region, now));
+        self.fired.push(Invocation::of(s, &self.region, now)?);
         if aws_cron::parse_scheduler(&s.expression).is_ok_and(|e| e.is_once()) {
             self.settle(&k, None);
         }

@@ -76,7 +76,14 @@ impl Core {
                 .as_deref()
                 .and_then(|s| aws_cron::parse(s).ok())
                 .and_then(|s| s.next_after(rule.anchor_ms, now.max(at)));
-            let event = scheduled_event(rule, caller, at);
+            let event = match scheduled_event(rule, caller, at) {
+                Ok(e) => e,
+                Err(e) => {
+                    // The rule stays due: the next tick tries again.
+                    tracing::warn!("eventbridge: rule {k} did not fire: {e}");
+                    continue;
+                }
+            };
             // The delivery is made for the rule's account, whoever armed the timer.
             let who = Caller {
                 account_id: rule.account.clone(),
@@ -127,9 +134,13 @@ fn is_live(r: &Rule) -> bool {
 }
 
 /// The event a schedule puts on the default bus: `Scheduled Event` from `aws.events`, naming the rule, with the time it was due.
-fn scheduled_event(rule: &Rule, caller: &Caller, at: i64) -> Event {
-    Event {
-        id: aws_wire::RequestId::new().to_string(),
+fn scheduled_event(
+    rule: &Rule,
+    caller: &Caller,
+    at: i64,
+) -> Result<Event, aws_seal::random::NoRandomness> {
+    Ok(Event {
+        id: aws_seal::random::uuid_v4()?,
         source: "aws.events".to_owned(),
         detail_type: "Scheduled Event".to_owned(),
         account: rule.account.clone(),
@@ -138,5 +149,5 @@ fn scheduled_event(rule: &Rule, caller: &Caller, at: i64) -> Event {
         resources: vec![rule.arn.clone()],
         detail: json!({}),
         replay_name: None,
-    }
+    })
 }

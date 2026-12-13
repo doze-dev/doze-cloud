@@ -61,7 +61,7 @@ fn ensure_resource(doc: &mut Value, root: &str, path: &str) -> Result<String, Ap
         parent = match found {
             Some(id) => id,
             None => {
-                let id = new_id(6);
+                let id = new_id(6)?;
                 if let Some(m) = child(doc, "resources") {
                     m.insert(
                         id.clone(),

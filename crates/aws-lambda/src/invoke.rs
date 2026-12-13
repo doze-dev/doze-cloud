@@ -72,7 +72,7 @@ impl Inner {
         url: bool,
     ) -> Result<Box<Resolved>, ApiError> {
         let f = r.function()?;
-        let draw = aws_seal::random_below(1_000_000).map_or(0.0, |n| n as f64 / 1_000_000.0);
+        let draw = aws_seal::random::below(1_000_000)? as f64 / 1_000_000.0;
         let ask = Resolving {
             caller: call.caller.clone(),
             function: f.name.clone(),
@@ -188,15 +188,32 @@ impl Inner {
     /// # Errors
     /// Reserved concurrency is used up, or the function cannot run here (an image).
     pub(crate) async fn run_function(
-        &self,
+        self: &Arc<Self>,
         rs: &Resolved,
         caller: &Caller,
         input: Input,
     ) -> Result<RunOut, ApiError> {
         match self.start(rs, caller, input).await? {
-            Ok(started) => Ok(self.drive(started, None).await),
+            Ok(started) => self.run_to_end(started).await,
             Err(failed) => Ok(failed),
         }
+    }
+
+    /// Drives a started invocation on the service's own task and waits for its answer. A caller that hangs up stops waiting and
+    /// nothing else: as in AWS, the function runs to its end, its log and metrics are written, and its place in the count and
+    /// its process are given back when it finishes. Only a stop of the service ends it early.
+    async fn run_to_end(self: &Arc<Self>, started: Started) -> Result<RunOut, ApiError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let me = Arc::clone(self);
+        let stop = self.tasks.stopping();
+        self.tasks.spawn(async move {
+            tokio::select! {
+                out = me.drive(started, None) => drop(tx.send(out)),
+                () = stop.cancelled() => {}
+            }
+        });
+        rx.await
+            .map_err(|_| ApiError::internal("Lambda stopped while the function ran"))
     }
 
     /// Hands the invocation to a process. `Ok(Err(_))` is an invocation that failed before it began (the process could not be
@@ -212,16 +229,14 @@ impl Inner {
             .get("Role")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        let creds = self
-            .roles
-            .credentials(
-                self.peers.as_deref(),
-                caller,
-                role,
-                &rs.name,
-                self.clock.now_ms(),
-            )
-            .await;
+        let creds = crate::role::credentials(
+            &self.roles,
+            self.peers.as_deref(),
+            caller,
+            (role, &rs.name),
+            self.clock.now_ms(),
+        )
+        .await;
         let spec = self.spec(rs, creds)?;
         let (group, version, memory, json_logs) = (
             spec.log_group.clone(),

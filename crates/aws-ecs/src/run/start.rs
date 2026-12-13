@@ -13,6 +13,7 @@ use super::plan::{Given, Planned, plan};
 use super::{peer, tell};
 use crate::Inner;
 use crate::core::Launch;
+use crate::task_status::TaskStatus;
 use crate::taskmodel::{Change, CtrChange};
 
 /// Labels a task's containers carry besides the server's.
@@ -326,7 +327,7 @@ async fn start_one(
     let change = CtrChange {
         name: p.name.clone(),
         runtime_id: Some(id.clone()),
-        last_status: Some("RUNNING".into()),
+        last_status: Some(TaskStatus::Running),
         bindings: Some(seen.ports.clone()),
         address: seen.address.clone(),
         ..CtrChange::default()

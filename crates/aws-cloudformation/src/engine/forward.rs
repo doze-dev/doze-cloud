@@ -8,9 +8,11 @@ use tokio::task::JoinSet;
 
 use super::launch::{self, Launch, Step};
 use super::run::Op;
+use crate::detailed_status::DetailedStatus;
 use crate::model::{Draft, Progress, Res};
 use crate::res::policy::{self, Class};
 use crate::res::{self, Made};
+use crate::status::Status;
 use crate::tmpl::eval::Fault;
 
 /// How many resources are worked on at once.
@@ -99,10 +101,10 @@ impl Op {
             let mut d = Draft::stack(
                 &self.job.stack_name,
                 &self.job.stack_id,
-                "CREATE_IN_PROGRESS",
+                Status::CreateInProgress,
                 Some("Eventual consistency check initiated"),
             );
-            d.detailed = Some("CONFIGURATION_COMPLETE".into());
+            d.detailed = Some(DetailedStatus::ConfigurationComplete);
             held.insert(0, d);
         }
         self.runner.events(&self.job.stack_id, held).await;
@@ -124,7 +126,7 @@ impl Op {
             .w
             .resources
             .get(name)
-            .filter(|r| r.physical.is_some() && !r.status.starts_with("DELETE"));
+            .filter(|r| r.physical.is_some() && !r.status.is_delete());
         let Some(old) = current else {
             return Plan::Start(Box::new(Launch {
                 logical: name.to_owned(),
@@ -198,11 +200,28 @@ impl Op {
         self.w.scope().eval(c).ok().flatten()
     }
 
-    fn verb(&self, l: &Launch) -> &'static str {
-        match l.step {
-            Step::Create => "CREATE",
-            Step::Import => "IMPORT",
-            Step::Update | Step::Replace => "UPDATE",
+    fn verb(&self, l: &Launch) -> Verb {
+        let (begun, done, failed) = match l.step {
+            Step::Create => (
+                Status::CreateInProgress,
+                Status::CreateComplete,
+                Status::CreateFailed,
+            ),
+            Step::Import => (
+                Status::ImportInProgress,
+                Status::ImportComplete,
+                Status::ImportFailed,
+            ),
+            Step::Update | Step::Replace => (
+                Status::UpdateInProgress,
+                Status::UpdateComplete,
+                Status::UpdateFailed,
+            ),
+        };
+        Verb {
+            begun,
+            done,
+            failed,
         }
     }
 
@@ -229,14 +248,14 @@ impl Op {
             logical: l.logical.clone(),
             physical: physical.clone(),
             ty: l.ty.clone(),
-            status: format!("{verb}_IN_PROGRESS"),
+            status: verb.begun,
             reason,
             props: Some(l.props.to_string()),
             detailed: None,
         };
         let mut res = l.old.clone().unwrap_or_default();
         res.ty = l.ty.clone();
-        res.status = format!("{verb}_IN_PROGRESS");
+        res.status = verb.begun;
         res.reason = None;
         let mut events = vec![draft.clone()];
         if launch::takes_signals(&l) {
@@ -274,7 +293,7 @@ impl Op {
         let res = Res {
             ty: l.ty.clone(),
             physical: Some(made.physical.clone()),
-            status: format!("{verb}_COMPLETE"),
+            status: verb.done,
             reason: note.clone(),
             updated_ms: self.runner.clock.now_ms(),
             props: l.props.to_string(),
@@ -299,33 +318,34 @@ impl Op {
             Step::Update | Step::Import => {}
         }
         self.w.resources.insert(l.logical.clone(), res.clone());
-        let event = |status: String, reason: Option<String>, detailed: Option<&str>| Draft {
-            logical: l.logical.clone(),
-            physical: made.physical.clone(),
-            ty: l.ty.clone(),
-            status,
-            reason,
-            props: Some(l.props.to_string()),
-            detailed: detailed.map(str::to_owned),
-        };
+        let event =
+            |status: Status, reason: Option<String>, detailed: Option<DetailedStatus>| Draft {
+                logical: l.logical.clone(),
+                physical: made.physical.clone(),
+                ty: l.ty.clone(),
+                status,
+                reason,
+                props: Some(l.props.to_string()),
+                detailed,
+            };
         let mut events = Vec::new();
         if l.step != Step::Update && !launch::takes_signals(l) {
             events.push(event(
-                format!("{verb}_IN_PROGRESS"),
+                verb.begun,
                 Some("Resource creation Initiated".into()),
                 None,
             ));
         }
-        let complete = event(format!("{verb}_COMPLETE"), note, None);
+        let complete = event(verb.done, note, None);
         let mut shown = res.clone();
         if l.step == Step::Create && launch::eventually_consistent(&l.ty) && !self.rolling_back {
             events.push(event(
-                format!("{verb}_IN_PROGRESS"),
+                verb.begun,
                 Some("Eventual consistency check initiated".into()),
-                Some("CONFIGURATION_COMPLETE"),
+                Some(DetailedStatus::ConfigurationComplete),
             ));
             held.push(complete);
-            shown.status = "CREATE_IN_PROGRESS".into();
+            shown.status = Status::CreateInProgress;
         } else {
             events.push(complete);
         }
@@ -345,7 +365,7 @@ impl Op {
             .push((l.logical.clone(), l.step == Step::Create));
         let mut res = l.old.clone().unwrap_or_default();
         res.ty = l.ty.clone();
-        res.status = format!("{verb}_FAILED");
+        res.status = verb.failed;
         res.reason = Some(why.clone());
         res.updated_ms = self.runner.clock.now_ms();
         if l.step == Step::Update && !l.props.is_null() {
@@ -361,7 +381,7 @@ impl Op {
             logical: l.logical.clone(),
             physical: res.physical.clone().unwrap_or_default(),
             ty: l.ty.clone(),
-            status: format!("{verb}_FAILED"),
+            status: verb.failed,
             reason: Some(why),
             props: Some(l.props.to_string()),
             detailed: None,
@@ -402,7 +422,7 @@ impl Op {
                     logical: name.to_owned(),
                     physical: String::new(),
                     ty: l.ty.clone(),
-                    status: format!("{verb}_IN_PROGRESS"),
+                    status: verb.begun,
                     reason: None,
                     props: None,
                     detailed: None,
@@ -411,4 +431,12 @@ impl Op {
             .await;
         self.failed_with(&l, why).await;
     }
+}
+
+/// The statuses a resource's step goes through: begun, done, failed.
+#[derive(Clone, Copy, Debug)]
+struct Verb {
+    begun: Status,
+    done: Status,
+    failed: Status,
 }

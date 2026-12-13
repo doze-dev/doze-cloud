@@ -124,7 +124,7 @@ pub(crate) fn launch_failure(why: &str) -> RunOut {
             json!({"errorMessage": why, "errorType": "Runtime.LaunchError"}).to_string(),
         ),
         error: true,
-        request_id: aws_seal::uuid_v4().unwrap_or_default(),
+        request_id: aws_wire::RequestId::new().to_string(),
         content_type: None,
         log: String::new(),
     }

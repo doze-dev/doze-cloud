@@ -139,19 +139,8 @@ pub(crate) fn manage(
 }
 
 /// A connection id: 12 random bytes in base64, as AWS's look.
-fn connection_id() -> String {
-    let mut b = [0u8; 12];
-    // WHY: with no randomness the id is still unique enough for one process: the request id is mixed in below.
-    if getrandom::fill(&mut b).is_err() {
-        b.copy_from_slice(
-            aws_wire::RequestId::new()
-                .as_str()
-                .as_bytes()
-                .get(..12)
-                .unwrap_or(&[0; 12]),
-        );
-    }
-    aws_core::base64::encode(&b)
+fn connection_id() -> Result<String, aws_seal::random::NoRandomness> {
+    Ok(aws_core::base64::encode(&aws_seal::random::bytes::<12>()?))
 }
 
 /// Records an open connection; the receiver its session reads posts from.
@@ -205,7 +194,9 @@ pub(crate) async fn upgrade(inner: Arc<Inner>, request: WebRequest) -> Upgrade {
         request_id: aws_wire::RequestId::new().as_str().to_owned(),
         now_ms: inner.clock.now_ms(),
     };
-    let id = connection_id();
+    let Ok(id) = connection_id() else {
+        return refuse(500, "Internal Server Error");
+    };
     if let Err(status) = session::connect(&inner, &found, &incoming, &id).await {
         return refuse(
             status,

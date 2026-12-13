@@ -5,7 +5,7 @@
 use super::Rc;
 
 /// A name for the resource of `rc`, at most `max` characters; `lower` for a type whose names are lower-case (S3 buckets).
-pub(crate) fn generated_name(rc: &Rc, max: usize, lower: bool) -> String {
+pub(crate) fn generated_name(rc: &Rc, max: usize, lower: bool) -> Result<String, String> {
     let fix = |s: &str| {
         if lower {
             s.to_ascii_lowercase()
@@ -25,9 +25,9 @@ pub(crate) fn generated_name(rc: &Rc, max: usize, lower: bool) -> String {
     if rc.logical_names {
         let mut name = fix(&rc.logical);
         name.truncate(max);
-        return name;
+        return Ok(name);
     }
-    let suffix = crate::model::suffix(12, lower);
+    let suffix = crate::model::suffix(12, lower)?;
     let budget = max.saturating_sub(suffix.len() + 2);
     let (mut stack, mut logical) = (fix(&rc.stack_name), fix(&rc.logical));
     while stack.len() + logical.len() > budget {
@@ -37,12 +37,17 @@ pub(crate) fn generated_name(rc: &Rc, max: usize, lower: bool) -> String {
             logical.pop();
         }
     }
-    format!("{stack}-{logical}-{suffix}")
+    Ok(format!("{stack}-{logical}-{suffix}"))
 }
 
 /// A name for a type whose names carry a suffix of their own (`.fifo`).
-pub(crate) fn generated_with(rc: &Rc, max: usize, lower: bool, ending: &str) -> String {
-    let mut n = generated_name(rc, max.saturating_sub(ending.len()), lower);
+pub(crate) fn generated_with(
+    rc: &Rc,
+    max: usize,
+    lower: bool,
+    ending: &str,
+) -> Result<String, String> {
+    let mut n = generated_name(rc, max.saturating_sub(ending.len()), lower)?;
     n.push_str(ending);
-    n
+    Ok(n)
 }

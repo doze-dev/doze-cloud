@@ -5,7 +5,7 @@
 use serde_json::{Map, Value, json};
 
 use crate::model::{Entity, Kind, Managed, Profile};
-use crate::req::{encoded, secs, tag_list};
+use crate::req::{encoded, secs};
 
 pub(crate) fn boundary(arn: &str) -> Value {
     json!({"PermissionsBoundaryType": "PermissionsBoundaryPolicy", "PermissionsBoundaryArn": arn})
@@ -42,7 +42,7 @@ pub(crate) fn entity(e: &Entity, full: bool) -> Value {
         m.insert("PermissionsBoundary".into(), boundary(b));
     }
     if e.kind != Kind::Group && (full || !e.tags.is_empty()) {
-        m.insert("Tags".into(), tag_list(e.tags.iter()));
+        m.insert("Tags".into(), aws_wire::tags::list(e.tags.iter()));
     }
     Value::Object(m)
 }
@@ -76,7 +76,7 @@ pub(crate) fn policy(p: &Managed, attachments: usize, boundary_uses: usize, full
     m.insert("CreateDate".into(), secs(p.created_ms));
     m.insert("UpdateDate".into(), secs(p.updated_ms));
     if full {
-        m.insert("Tags".into(), tag_list(p.tags.iter()));
+        m.insert("Tags".into(), aws_wire::tags::list(p.tags.iter()));
     }
     Value::Object(m)
 }
@@ -91,7 +91,7 @@ pub(crate) fn profile(p: &Profile, roles: Vec<Value>, full: bool) -> Value {
     m.insert("CreateDate".into(), secs(p.created_ms));
     m.insert("Roles".into(), Value::Array(roles));
     if full {
-        m.insert("Tags".into(), tag_list(p.tags.iter()));
+        m.insert("Tags".into(), aws_wire::tags::list(p.tags.iter()));
     }
     Value::Object(m)
 }

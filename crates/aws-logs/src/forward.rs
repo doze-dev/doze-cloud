@@ -131,10 +131,15 @@ impl Core {
             return;
         };
         for f in queued {
-            let parts: Vec<&str> = f.destination.splitn(6, ':').collect();
-            let (service, region, account, resource) = match parts.as_slice() {
-                [_, _, s, r, a, res] => (*s, *r, *a, *res),
-                _ => continue,
+            let Some(aws_core::arn::Arn {
+                service,
+                region,
+                account,
+                resource,
+                ..
+            }) = aws_core::arn::Arn::parse(&f.destination)
+            else {
+                continue;
             };
             let mut caller = call.caller.clone();
             caller.region = region.to_owned();
@@ -183,7 +188,8 @@ fn partition(distribution: Option<&str>, stream: &str) -> String {
     if distribution == Some("ByLogStream") {
         return stream.to_owned();
     }
-    aws_seal::alphanumeric(16).unwrap_or_else(|| stream.to_owned())
+    // WHY: a partition key only spreads records over shards: the stream's name is a fine one when there is no randomness.
+    aws_seal::random::alphanumeric(16).unwrap_or_else(|_| stream.to_owned())
 }
 
 fn gzip(bytes: &[u8]) -> Vec<u8> {

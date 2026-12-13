@@ -48,10 +48,8 @@ impl Core {
             return Err(table_not_found(&name));
         }
         let arn = str_of(&cx.body, "StreamArn").unwrap_or_default().to_owned();
-        let parts: Vec<&str> = arn.splitn(6, ':').collect();
-        let ok = parts.len() == 6
-            && parts.get(2) == Some(&"kinesis")
-            && parts.get(5).is_some_and(|r| r.starts_with("stream/"));
+        let ok = aws_core::arn::Arn::parse(&arn)
+            .is_some_and(|a| a.service == "kinesis" && a.resource.starts_with("stream/"));
         if !ok {
             return Err(validation(format!("Invalid StreamArn: {arn}")));
         }
@@ -240,7 +238,16 @@ impl Core {
                 new,
                 by_ttl,
             };
-            let (key, record) = record(t, &stream_arn, precision.as_deref(), &change);
+            let (key, record) = match record(t, &stream_arn, precision.as_deref(), &change) {
+                Ok(made) => made,
+                Err(e) => {
+                    tracing::warn!(
+                        "dynamodb: a change to {} was not sent to {stream_arn}: {e}",
+                        t.name
+                    );
+                    continue;
+                }
+            };
             let data = record.to_string().into_bytes();
             match self.work.iter_mut().find_map(|w| match w {
                 Work::Deliver {
@@ -268,7 +275,12 @@ struct Change<'a> {
     by_ttl: bool,
 }
 
-fn record(t: &Table, stream_arn: &str, precision: Option<&str>, c: &Change<'_>) -> (String, Json) {
+fn record(
+    t: &Table,
+    stream_arn: &str,
+    precision: Option<&str>,
+    c: &Change<'_>,
+) -> Result<(String, Json), aws_seal::random::NoRandomness> {
     let Change {
         now_ms,
         old,
@@ -305,7 +317,9 @@ fn record(t: &Table, stream_arn: &str, precision: Option<&str>, c: &Change<'_>) 
     if let Some(o) = old {
         crate::req::set(&mut inner, "OldImage", item_to_json(o));
     }
-    let region = stream_arn.split(':').nth(3).unwrap_or_default();
+    let region = aws_core::arn::Arn::parse(stream_arn)
+        .map(|a| a.region)
+        .unwrap_or_default();
     let identity = if by_ttl {
         json!({"type": "Service", "principalId": "dynamodb.amazonaws.com"})
     } else {
@@ -313,7 +327,7 @@ fn record(t: &Table, stream_arn: &str, precision: Option<&str>, c: &Change<'_>) 
     };
     let record = json!({
         "awsRegion": region,
-        "eventID": aws_seal::uuid_v4().unwrap_or_default(),
+        "eventID": aws_seal::random::uuid_v4()?,
         "eventName": event,
         "userIdentity": identity,
         "recordFormat": "application/json",
@@ -321,5 +335,5 @@ fn record(t: &Table, stream_arn: &str, precision: Option<&str>, c: &Change<'_>) 
         "dynamodb": inner,
         "eventSource": "aws:dynamodb",
     });
-    (partition, record)
+    Ok((partition, record))
 }

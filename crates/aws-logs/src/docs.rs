@@ -165,9 +165,7 @@ impl Core {
     fn put_query(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
         let id = r
             .opt("queryDefinitionId")
-            .map(str::to_owned)
-            .or_else(aws_seal::uuid_v4)
-            .unwrap_or_default();
+            .map_or_else(aws_seal::random::uuid_v4, |id| Ok(id.to_owned()))?;
         let mut def = json!({
             "queryDefinitionId": id,
             "name": r.s("name"),

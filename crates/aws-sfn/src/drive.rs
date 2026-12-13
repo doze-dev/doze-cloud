@@ -29,15 +29,21 @@ pub(crate) enum Work {
 }
 
 impl Core {
-    /// The environment of one step of `e`.
-    pub(crate) fn env_of(&self, e: &Execution) -> Env {
-        let mut seed = [0u8; 8];
-        // WHY: without the system's randomness the clock is a fair seed for jitter and identifiers (tokens are checked against
-        // the execution that made them, not trusted for being unguessable).
-        if getrandom::fill(&mut seed).is_err() {
-            seed = self.now_ms().to_le_bytes();
-        }
-        let mut env = Env::new(self.now_ms(), u64::from_le_bytes(seed));
+    /// The environment of one step of `e`: its random numbers (retry jitter, `States.MathRandom`, JSONata's) seeded from the
+    /// system's randomness.
+    pub(crate) fn env_of(&self, e: &Execution) -> Result<Env, aws_seal::random::NoRandomness> {
+        let seed = u64::from_le_bytes(aws_seal::random::bytes::<8>()?);
+        Ok(self.env_seeded(e, seed))
+    }
+
+    /// The environment an execution is stopped in. An abort runs no state and draws no number, so it needs no randomness: a stop
+    /// never fails for the want of it.
+    pub(crate) fn ending_env(&self, e: &Execution) -> Env {
+        self.env_seeded(e, 1)
+    }
+
+    fn env_seeded(&self, e: &Execution, seed: u64) -> Env {
+        let mut env = Env::new(self.now_ms(), seed);
         env.tokens = !e.express;
         env.wait_scale = self.config.wait_scale;
         if let Some(p) = crate::arn::parts(&e.arn) {
@@ -83,7 +89,17 @@ impl Core {
             self.store(e);
             return;
         };
-        let env = self.env_of(&e);
+        let env = match self.env_of(&e) {
+            Ok(env) => env,
+            Err(e2) => {
+                self.end(
+                    &mut e,
+                    End::Failed(aws_asl::Failure::runtime(e2.to_string())),
+                );
+                self.store(e);
+                return;
+            }
+        };
         let step = match w {
             Work::Run(_) => e.exec.run(&def, &env),
             Work::Wake(_) => e.exec.wake(&def, &env),
@@ -111,7 +127,7 @@ impl Core {
             let failure = aws_asl::Failure::runtime(
                 "The execution reached the maximum number of history events (25000).",
             );
-            let env = self.env_of(e);
+            let env = self.ending_env(e);
             let (abort, _) = e
                 .exec
                 .abort(Some(&failure.error), Some(&failure.cause), &env);

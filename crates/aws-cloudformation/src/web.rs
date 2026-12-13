@@ -35,8 +35,8 @@ impl Responses {
         region: &str,
         stack_id: &str,
         logical: &str,
-    ) -> (String, oneshot::Receiver<Value>) {
-        let token = aws_seal::alphanumeric(40).unwrap_or_default();
+    ) -> Result<(String, oneshot::Receiver<Value>), String> {
+        let token = aws_seal::random::alphanumeric(40).map_err(|e| e.to_string())?;
         let (tx, rx) = oneshot::channel();
         self.waiting
             .lock()
@@ -47,7 +47,7 @@ impl Responses {
             "{endpoint}{PREFIX}{}/{key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=7200&X-Amz-SignedHeaders=host&X-Amz-Signature={token}",
             region.replace('-', "")
         );
-        (url, rx)
+        Ok((url, rx))
     }
 
     /// Stops waiting for a token (its operation gave up).

@@ -8,19 +8,7 @@ use super::Rc;
 use crate::tmpl::eval::Pseudo;
 
 /// The physical id a skipped resource gets.
-pub(crate) fn physical(rc: &Rc, p: &Value) -> String {
-    let hex = || {
-        crate::model::suffix(17, true)
-            .chars()
-            .map(|c| {
-                if c.is_ascii_digit() || ('a'..='f').contains(&c) {
-                    c
-                } else {
-                    'a'
-                }
-            })
-            .collect::<String>()
-    };
+pub(crate) fn physical(rc: &Rc, p: &Value) -> Result<String, String> {
     let prefix = match rc.ty.as_str() {
         "AWS::EC2::VPC" => Some("vpc"),
         "AWS::EC2::Subnet" => Some("subnet"),
@@ -39,11 +27,14 @@ pub(crate) fn physical(rc: &Rc, p: &Value) -> String {
         _ => None,
     };
     if let Some(prefix) = prefix {
-        return format!("{prefix}-{}", hex());
+        let hex = aws_seal::random::text(b"0123456789abcdef", 17).map_err(|e| e.to_string())?;
+        return Ok(format!("{prefix}-{hex}"));
     }
     if rc.ty == "AWS::EC2::EIP" {
         // TEST-NET-3 (RFC 5737): an address that routes nowhere.
-        return format!("203.0.113.{}", aws_seal::random_below(250).unwrap_or(0) + 1);
+        // WHY: an address that routes nowhere; two alike are no worse than one.
+        let host = aws_seal::random::below(250).unwrap_or(0) + 1;
+        return Ok(format!("203.0.113.{host}"));
     }
     // A name the template gives (`RepositoryName`, `DBSubnetGroupName`, `Name`...) is the id, as it is on AWS for most types.
     if let Some(Value::Object(o)) = Some(p)
@@ -51,7 +42,7 @@ pub(crate) fn physical(rc: &Rc, p: &Value) -> String {
             .iter()
             .find(|(k, v)| (k.ends_with("Name") && k.as_str() != "KeyName") && v.is_string())
     {
-        return v.as_str().unwrap_or_default().to_owned();
+        return Ok(v.as_str().unwrap_or_default().to_owned());
     }
     super::generated_name(rc, 128, false)
 }

@@ -21,6 +21,8 @@ aws-actor = { path = "../aws-actor" }
 aws-peers = { path = "../aws-peers" }
 aws-seal = { path = "../aws-seal" }
 aws-iam-policy = { path = "../aws-iam-policy" }
+# WHY linked, not called over the bus: an event source mapping waits on the queue or stream's own wake-up (see `Sources`),
+# which a request and its JSON answer cannot carry; without it a poller would wake on a timer to find nothing.
 aws-kinesis = { path = "../aws-kinesis" }
 aws-dynamodb = { path = "../aws-dynamodb" }
 aws-sqs = { path = "../aws-sqs" }

@@ -51,7 +51,7 @@ fn no_credential(id: &str) -> ApiError {
 }
 
 fn random(n: usize) -> Result<String, ApiError> {
-    aws_seal::alphanumeric(n).ok_or_else(|| ApiError::internal("no randomness"))
+    Ok(aws_seal::random::alphanumeric(n)?)
 }
 
 impl Core {

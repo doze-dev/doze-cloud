@@ -23,6 +23,7 @@ use crate::errors::validation;
 use crate::j::J;
 use crate::model::Event;
 use crate::req::Req;
+use crate::status::Status;
 
 /// How many events a page holds.
 const PAGE: usize = 100;
@@ -58,12 +59,15 @@ struct Op {
     end: Option<usize>,
 }
 
-fn op_status(kind: &str, last: &str) -> &'static str {
-    if last.ends_with("_IN_PROGRESS") {
+fn op_status(kind: &str, last: Option<Status>) -> &'static str {
+    let Some(last) = last else {
+        return "SUCCEEDED";
+    };
+    if last.in_progress() {
         "IN_PROGRESS"
-    } else if last.ends_with("FAILED") {
+    } else if last.is_failed() {
         "FAILED"
-    } else if last.contains("ROLLBACK") && kind != "ROLLBACK" && kind != "CONTINUE_ROLLBACK" {
+    } else if last.is_rollback() && kind != "ROLLBACK" && kind != "CONTINUE_ROLLBACK" {
         // An operation that rolled back did not do what it was asked to.
         "FAILED"
     } else {
@@ -104,7 +108,7 @@ impl Core {
                 .and_then(|id| ops.get(id).map(|op| (id.as_str(), op)));
             if failed_only {
                 // A failed resource's events; the operation's own carry no resource status.
-                if e.status.ends_with("FAILED") {
+                if e.status.is_failed() {
                     items.push(progress_event(e, op.map(|(_, op)| op)));
                 }
                 continue;
@@ -200,10 +204,10 @@ impl Core {
                 .enumerate()
                 .rev()
                 .find(|(_, e)| e.op_id.as_deref() == Some(id.as_str()) && is_stack(e));
-            let status = last.map_or("", |(_, e)| e.status.as_str());
+            let status = last.map(|(_, e)| e.status);
             op.status = op_status(&op.kind, status);
             op.end = last
-                .filter(|(_, e)| !e.status.ends_with("_IN_PROGRESS"))
+                .filter(|(_, e)| !e.status.in_progress())
                 .map(|(i, _)| i);
         }
         out
@@ -247,7 +251,7 @@ fn progress_event(e: &Event, op: Option<&Op>) -> Value {
     if let Some(id) = &e.op_id {
         o.insert("OperationId".into(), id.clone().into());
     }
-    let kind = if e.status.ends_with("FAILED") && !is_stack(e) {
+    let kind = if e.status.is_failed() && !is_stack(e) {
         "PROVISIONING_ERROR"
     } else {
         "PROGRESS"
@@ -262,10 +266,10 @@ fn progress_event(e: &Event, op: Option<&Op>) -> Value {
         .copied()
         .unwrap_or(e.at_ms);
     o.insert("StartTime".into(), secs(start));
-    if !e.status.ends_with("_IN_PROGRESS") {
+    if !e.status.in_progress() {
         o.insert("EndTime".into(), secs(e.at_ms));
     }
-    o.insert("ResourceStatus".into(), e.status.clone().into());
+    o.insert("ResourceStatus".into(), e.status.as_str().into());
     let mut put = |k: &str, v: &Option<String>| {
         if let Some(v) = v {
             o.insert(k.to_owned(), v.clone().into());
@@ -274,6 +278,6 @@ fn progress_event(e: &Event, op: Option<&Op>) -> Value {
     put("ResourceStatusReason", &e.reason);
     put("ResourceProperties", &e.props);
     put("ClientRequestToken", &e.token);
-    put("DetailedStatus", &e.detailed);
+    put("DetailedStatus", &e.detailed.map(|d| d.as_str().to_owned()));
     Value::Object(o)
 }

@@ -150,7 +150,7 @@ impl DeadLetter {
     }
 
     fn add_error_attributes(&mut self, why: &Failure) {
-        let request_id = aws_seal::uuid_v4().unwrap_or_default();
+        let request_id = aws_wire::RequestId::new().to_string();
         let attrs = self
             .body
             .entry("MessageAttributes")

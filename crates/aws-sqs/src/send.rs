@@ -70,7 +70,7 @@ impl Queue {
             });
         }
         let mut accepted = Accepted {
-            id: aws_wire::RequestId::new().to_string(),
+            id: aws_seal::random::uuid_v4()?,
             md5_of_body: md5_hex(out.body.as_bytes()),
             md5_of_attrs: msgattr::md5_of(&out.attrs),
             md5_of_system: msgattr::md5_of(&out.system),

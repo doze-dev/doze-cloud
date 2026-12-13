@@ -12,7 +12,7 @@ use crate::core::Core;
 use crate::entity::{arn_of, new_id};
 use crate::errors::{conflict, limit, malformed, no_such_policy};
 use crate::model::{Managed, Version};
-use crate::req::{Req, encoded, page, secs, tag_list};
+use crate::req::{Req, encoded, page, secs};
 use crate::view;
 
 const MAX_VERSIONS: usize = 5;
@@ -312,7 +312,7 @@ impl Core {
 
     pub(crate) fn list_policy_tags(&self, r: &Req<'_>) -> Result<Value, ApiError> {
         let p = self.policy_to_read(r.s("PolicyArn"))?;
-        let Value::Array(items) = tag_list(p.tags.iter()) else {
+        let Value::Array(items) = aws_wire::tags::list(p.tags.iter()) else {
             return Ok(Value::Null);
         };
         page(r, items, "Tags")

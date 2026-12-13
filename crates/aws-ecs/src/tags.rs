@@ -3,9 +3,11 @@
 use aws_wire::ApiError;
 use serde_json::{Value, json};
 
+use crate::cluster_status::ClusterStatus;
 use crate::core::Core;
 use crate::model::{arn_parts, cluster_key, def_key};
 use crate::req::{Req, invalid, merge_tags, tags_json, tags_of};
+use crate::service_status::ServiceStatus;
 
 /// The most tags a resource holds.
 const MAX_TAGS: usize = 50;
@@ -20,7 +22,7 @@ impl Core {
             "cluster" => self
                 .clusters
                 .get_mut(&cluster_key(&account, &name))
-                .filter(|c| c.status == "ACTIVE")
+                .filter(|c| c.status == ClusterStatus::Active)
                 .map(|c| &mut c.tags)
                 .ok_or_else(crate::req::no_cluster),
             "task-definition" => {
@@ -53,7 +55,7 @@ impl Core {
             "service" => self
                 .services
                 .get_mut(&crate::svcmodel::service_key(account, cluster, last))
-                .filter(|s| s.status != "INACTIVE")
+                .filter(|s| s.status != ServiceStatus::Inactive)
                 .map(|s| &mut s.tags),
             _ => None,
         }

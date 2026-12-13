@@ -97,8 +97,13 @@ impl Core {
             .map(|(name, _)| name.to_owned())
             .collect();
         for name in due {
-            let Some(token) = aws_seal::uuid_v4() else {
-                continue;
+            let token = match aws_seal::random::uuid_v4() {
+                Ok(token) => token,
+                Err(e) => {
+                    // The rotation stays due: the next tick tries again.
+                    tracing::warn!(secret = %name, "secretsmanager: the rotation did not begin: {e}");
+                    continue;
+                }
             };
             let Some(caller) = self.secrets.get(&name).map(|s| caller_of(&s.arn)) else {
                 continue;

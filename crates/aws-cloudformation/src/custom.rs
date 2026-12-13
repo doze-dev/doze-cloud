@@ -102,14 +102,14 @@ async fn remote(rc: &Rc, req: Request, old: Option<&Res>, p: &Value) -> Done {
         // (memory)
         return Err(rc.handler("ServiceToken is required", "InvalidRequest"));
     }
-    let request_id = aws_seal::uuid_v4().unwrap_or_default();
+    let request_id = aws_wire::RequestId::new().to_string();
     let responses = &rc.runner.responses;
     let (url, rx) = responses.expect(
         &rc.caller.endpoint,
         &rc.caller.region,
         &rc.stack_id,
         &rc.logical,
-    );
+    )?;
     let event = request_object(rc, req, old, p, &url, &request_id);
     let started = if token.contains(":sns:") {
         let body = json!({"TopicArn": token, "Message": event.to_string()});

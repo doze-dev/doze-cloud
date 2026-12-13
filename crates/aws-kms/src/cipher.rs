@@ -289,7 +289,7 @@ fn data_key_len(spec: Option<&str>, bytes: Option<i64>) -> Result<usize, ApiErro
 fn random(n: usize) -> Result<Vec<u8>, ApiError> {
     let mut out = Vec::with_capacity(n);
     while out.len() < n {
-        out.extend_from_slice(&aws_seal::random_bytes::<32>().ok_or_else(no_randomness)?);
+        out.extend_from_slice(&aws_seal::random::bytes::<32>()?);
     }
     out.truncate(n);
     Ok(out)

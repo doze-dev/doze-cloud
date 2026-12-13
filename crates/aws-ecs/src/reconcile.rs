@@ -13,7 +13,12 @@ use aws_wire::service::Caller;
 use serde_json::{Map, Value};
 
 use crate::core::{Core, Effect};
+use crate::deployment_status::DeploymentStatus;
+use crate::health_status::HealthStatus;
+use crate::rollout_state::RolloutState;
+use crate::service_status::ServiceStatus;
 use crate::svcmodel::{Service, service_key};
+use crate::task_status::TaskStatus;
 use crate::taskmodel::Task;
 
 /// A task that ran less than this counts as a failure for the wait before the next start.
@@ -44,7 +49,7 @@ impl Core {
         let Some(s) = self
             .services
             .get(key)
-            .filter(|s| s.status != "INACTIVE")
+            .filter(|s| s.status != ServiceStatus::Inactive)
             .cloned()
         else {
             return;
@@ -98,13 +103,14 @@ impl Core {
         self.tasks
             .with_prefix(&prefix)
             .filter(|(_, t)| {
-                t.service.as_deref() == Some(s.name.as_str()) && t.desired_status == "RUNNING"
+                t.service.as_deref() == Some(s.name.as_str())
+                    && t.desired_status == TaskStatus::Running
             })
             .map(|(k, t)| Seen {
                 key: k.to_owned(),
                 deployment: t.started_by.clone().unwrap_or_default(),
-                running: t.last_status == "RUNNING",
-                healthy: t.health != "UNHEALTHY",
+                running: t.last_status == TaskStatus::Running,
+                healthy: t.health != HealthStatus::Unhealthy,
                 created_ms: t.created_ms,
             })
             .collect()
@@ -135,7 +141,6 @@ impl Core {
         if !started.is_empty() {
             let ids: Vec<String> = started.iter().map(|i| format!("(task {i})")).collect();
             s.event(
-                crate::tasks::new_id(),
                 now,
                 format!(
                     "(service {}) has started {} tasks: {}.",
@@ -148,7 +153,6 @@ impl Core {
         if !stopped.is_empty() {
             let ids: Vec<String> = stopped.iter().map(|i| format!("(task {i})")).collect();
             s.event(
-                crate::tasks::new_id(),
                 now,
                 format!(
                     "(service {}) has stopped {} running tasks: {}.",
@@ -169,7 +173,14 @@ impl Core {
             .get(&crate::model::def_key(&s.account, &p.family, p.revision))?
             .clone();
         let def: Map<String, Value> = serde_json::from_str(&d.body).unwrap_or_default();
-        let mut t: Task = self.task_from(&s.account, &s.cluster, &d, &def, &s.launch_type);
+        let mut t: Task = match self.task_from(&s.account, &s.cluster, &d, &def, &s.launch_type) {
+            Ok(t) => t,
+            Err(e) => {
+                // The service stays short a task: the next pass starts it.
+                tracing::warn!("ecs: a task of {key} did not start: {e}");
+                return None;
+            }
+        };
         t.group = format!("service:{}", s.name);
         t.started_by = Some(p.id.clone());
         t.service = Some(s.name.clone());
@@ -211,41 +222,40 @@ impl Core {
         let Some(m) = self.services.get_mut(key) else {
             return;
         };
-        if m.status == "DRAINING" && seen.is_empty() && !winding_down {
-            m.status = "INACTIVE".into();
+        if m.status == ServiceStatus::Draining && seen.is_empty() && !winding_down {
+            m.status = ServiceStatus::Inactive;
             return;
         }
         if !old_left {
             for d in &mut m.deployments {
-                if d.status == "ACTIVE" {
-                    d.status = "INACTIVE".into();
+                if d.status == DeploymentStatus::Active {
+                    d.status = DeploymentStatus::Inactive;
                     d.updated_ms = now;
                 }
             }
-            m.deployments.retain(|d| d.status != "INACTIVE");
+            m.deployments
+                .retain(|d| d.status != DeploymentStatus::Inactive);
         }
         let steady = !old_left
             && running_new == usize::try_from(m.desired).unwrap_or(0)
             && seen.len() == running_new;
         let name = m.name.clone();
-        if let Some(p) = m.deployments.iter_mut().find(|d| d.status == "PRIMARY")
+        if let Some(p) = m
+            .deployments
+            .iter_mut()
+            .find(|d| d.status == DeploymentStatus::Primary)
             && steady
-            && p.rollout == "IN_PROGRESS"
+            && p.rollout == RolloutState::InProgress
         {
-            p.rollout = "COMPLETED".into();
+            p.rollout = RolloutState::Completed;
             p.rollout_reason = format!("ECS deployment {} completed.", p.id);
             p.updated_ms = now;
             let id = p.id.clone();
             m.event(
-                crate::tasks::new_id(),
                 now,
                 format!("(service {name}) deployment {id} deployment completed."),
             );
-            m.event(
-                crate::tasks::new_id(),
-                now,
-                format!("(service {name}) has reached a steady state."),
-            );
+            m.event(now, format!("(service {name}) has reached a steady state."));
         }
     }
 

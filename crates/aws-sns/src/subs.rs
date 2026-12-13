@@ -70,7 +70,7 @@ impl Core {
                 .entry("FilterPolicyScope".into())
                 .or_insert_with(|| "MessageAttributes".into());
         }
-        let sub = self.new_subscription(&topic, protocol, endpoint, attrs, r);
+        let sub = self.new_subscription(&topic, protocol, endpoint, attrs, r)?;
         if matches!(protocol, "http" | "https") {
             self.ask_to_confirm(&sub, &r.call.caller.endpoint);
         }
@@ -87,7 +87,7 @@ impl Core {
         endpoint: &str,
         attrs: BTreeMap<String, String>,
         r: &Req<'_>,
-    ) -> Subscription {
+    ) -> Result<Subscription, aws_seal::random::NoRandomness> {
         let owned_by_account = arn::split(endpoint, "Endpoint")
             .map(|a| a.account == topic.account)
             .unwrap_or(true);
@@ -96,9 +96,9 @@ impl Core {
             "sqs" | "lambda" | "firehose" => owned_by_account,
             _ => true,
         };
-        let id = aws_seal::uuid_v4().unwrap_or_default();
+        let id = aws_seal::random::uuid_v4()?;
         let now = self.now_ms();
-        Subscription {
+        Ok(Subscription {
             arn: arn::subscription(&topic.arn, &id),
             topic: topic.name.clone(),
             topic_arn: topic.arn.clone(),
@@ -107,14 +107,14 @@ impl Core {
             endpoint: endpoint.to_owned(),
             attrs,
             confirmed,
-            token: (!confirmed).then(token),
+            token: if confirmed { None } else { Some(token()?) },
             token_expires_ms: now + TOKEN_LIFE_MS,
             authenticated: confirmed,
             authenticate_on_unsubscribe: false,
             // The caller's own ARN is not known here: every caller whose key IAM did not issue is the account root.
             principal: format!("arn:aws:iam::{}:root", r.account()),
             created_ms: now,
-        }
+        })
     }
 
     /// What each protocol wants of its endpoint. The wording is from memory, except the FIFO one (recorded 2026-11-09).
@@ -356,8 +356,6 @@ fn same_subscription(
 }
 
 /// A confirmation token: 64 hex characters.
-fn token() -> String {
-    let a = aws_seal::uuid_v4().unwrap_or_default().replace('-', "");
-    let b = aws_seal::uuid_v4().unwrap_or_default().replace('-', "");
-    format!("{a}{b}")
+fn token() -> Result<String, aws_seal::random::NoRandomness> {
+    aws_seal::random::hex(32)
 }

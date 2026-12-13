@@ -13,6 +13,8 @@ use super::start::{CLUSTER_LABEL, Started};
 use super::{Runner, tell};
 use crate::Inner;
 use crate::core::Launch;
+use crate::health_status::HealthStatus;
+use crate::task_status::TaskStatus;
 use crate::taskmodel::{Change, CtrChange};
 
 /// How often health is read from the engine.
@@ -104,7 +106,7 @@ pub(crate) async fn watch(
         .upgrade()
         .map(|i| i.runner.tasks.stopping())
         .unwrap_or_default();
-    let mut health: BTreeMap<String, String> = BTreeMap::new();
+    let mut health: BTreeMap<String, HealthStatus> = BTreeMap::new();
     let mut left = started.len();
     let outcome = loop {
         tokio::select! {
@@ -113,7 +115,7 @@ pub(crate) async fn watch(
             got = ended.recv() => {
                 let Some((name, code)) = got else { break Some(("EssentialContainerExited", "Essential container in task exited".into())) };
                 left = left.saturating_sub(1);
-                let change = CtrChange { name: name.clone(), last_status: Some("STOPPED".into()), exit_code: Some(code), ..CtrChange::default() };
+                let change = CtrChange { name: name.clone(), last_status: Some(TaskStatus::Stopped), exit_code: Some(code), ..CtrChange::default() };
                 tell(inner, &launch.region, &launch.key, Change::Container(Box::new(change))).await;
                 if started.iter().any(|s| s.name == name && s.essential) || left == 0 {
                     break Some(("EssentialContainerExited", "Essential container in task exited".into()));
@@ -161,7 +163,7 @@ async fn finish(
             .and_then(|i| i.exit_code);
         let change = CtrChange {
             name: s.name.clone(),
-            last_status: Some("STOPPED".into()),
+            last_status: Some(TaskStatus::Stopped),
             exit_code: code,
             ..CtrChange::default()
         };
@@ -192,9 +194,9 @@ async fn read_health(
     launch: &Launch,
     engine: &dyn Engine,
     started: &[Started],
-    seen: &mut BTreeMap<String, String>,
+    seen: &mut BTreeMap<String, HealthStatus>,
 ) {
-    let mut task = "HEALTHY";
+    let mut task = HealthStatus::Healthy;
     for s in started.iter().filter(|s| s.has_health) {
         let h = match engine
             .inspect(&s.id)
@@ -203,22 +205,22 @@ async fn read_health(
             .flatten()
             .and_then(|i| i.health)
         {
-            Some(h) if h == "healthy" => "HEALTHY",
-            Some(h) if h == "unhealthy" => "UNHEALTHY",
-            _ => "UNKNOWN",
+            Some(h) if h == "healthy" => HealthStatus::Healthy,
+            Some(h) if h == "unhealthy" => HealthStatus::Unhealthy,
+            _ => HealthStatus::Unknown,
         };
-        if s.essential && h != "HEALTHY" && task != "UNHEALTHY" {
-            task = if h == "UNHEALTHY" {
-                "UNHEALTHY"
+        if s.essential && h != HealthStatus::Healthy && task != HealthStatus::Unhealthy {
+            task = if h == HealthStatus::Unhealthy {
+                HealthStatus::Unhealthy
             } else {
-                "UNKNOWN"
+                HealthStatus::Unknown
             };
         }
-        if seen.get(&s.name).map(String::as_str) != Some(h) {
-            seen.insert(s.name.clone(), h.to_owned());
+        if seen.get(&s.name) != Some(&h) {
+            seen.insert(s.name.clone(), h);
             let change = CtrChange {
                 name: s.name.clone(),
-                health: Some(h.to_owned()),
+                health: Some(h),
                 ..CtrChange::default()
             };
             tell(
@@ -230,15 +232,9 @@ async fn read_health(
             .await;
         }
     }
-    if seen.get("").map(String::as_str) != Some(task) {
-        seen.insert(String::new(), task.to_owned());
-        tell(
-            inner,
-            &launch.region,
-            &launch.key,
-            Change::Health(task.to_owned()),
-        )
-        .await;
+    if seen.get("") != Some(&task) {
+        seen.insert(String::new(), task);
+        tell(inner, &launch.region, &launch.key, Change::Health(task)).await;
     }
 }
 

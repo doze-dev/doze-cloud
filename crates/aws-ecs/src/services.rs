@@ -5,9 +5,14 @@ use aws_wire::ApiError;
 use serde_json::{Map, Value, json};
 
 use crate::core::Core;
+use crate::deployment_status::DeploymentStatus;
 use crate::model::{cluster_arn, def_arn};
 use crate::req::{Req, client, invalid, page, secs, tags_json, with_token};
+use crate::rollout_state::RolloutState;
+use crate::service_status::ServiceStatus;
 use crate::svcmodel::{Deployment, Service, service_arn, service_key};
+use crate::task_def_status::TaskDefStatus;
+use crate::task_status::TaskStatus;
 
 /// What a service's request gives that is answered back as it was given.
 const KEPT: &[&str] = &[
@@ -40,10 +45,9 @@ fn not_active() -> ApiError {
 }
 
 /// A deployment id: `ecs-svc/` and 19 digits.
-pub(crate) fn deployment_id() -> String {
-    let n =
-        aws_seal::random_bytes::<8>().map_or(0, u64::from_be_bytes) % 10_000_000_000_000_000_000;
-    format!("ecs-svc/{n:019}")
+pub(crate) fn deployment_id() -> Result<String, aws_seal::random::NoRandomness> {
+    let n = u64::from_be_bytes(aws_seal::random::bytes::<8>()?) % 10_000_000_000_000_000_000;
+    Ok(format!("ecs-svc/{n:019}"))
 }
 
 impl Core {
@@ -83,7 +87,7 @@ impl Core {
         let deployments: Vec<Value> = s
             .deployments
             .iter()
-            .filter(|d| d.status != "INACTIVE")
+            .filter(|d| d.status != DeploymentStatus::Inactive)
             .map(|d| self.deployment_view(region, s, d))
             .collect();
         out.insert("deployments".into(), Value::Array(deployments));
@@ -125,12 +129,12 @@ impl Core {
         let (mut running, mut pending) = (0, 0);
         for (_, t) in self.tasks.with_prefix(&prefix) {
             if t.service.as_deref() != Some(s.name.as_str())
-                || t.desired_status != "RUNNING"
+                || t.desired_status != TaskStatus::Running
                 || deployment.is_some_and(|d| t.started_by.as_deref() != Some(d))
             {
                 continue;
             }
-            if t.last_status == "RUNNING" {
+            if t.last_status == TaskStatus::Running {
                 running += 1;
             } else {
                 pending += 1;
@@ -152,14 +156,14 @@ impl Core {
         if self
             .services
             .get(&key)
-            .is_some_and(|s| s.status != "INACTIVE")
+            .is_some_and(|s| s.status != ServiceStatus::Inactive)
         {
             // (memory)
             return Err(invalid("Creation of service was not idempotent."));
         }
         let d = self
             .find_def(r.account(), r.s("taskDefinition"))
-            .filter(|d| d.status == "ACTIVE")
+            .filter(|d| d.status == TaskDefStatus::Active)
             .ok_or_else(|| client("TaskDefinition not found."))?
             .clone();
         let def: Map<String, Value> = serde_json::from_str(&d.body).unwrap_or_default();
@@ -170,7 +174,7 @@ impl Core {
             account: r.account().to_owned(),
             cluster,
             name,
-            status: "ACTIVE".into(),
+            status: ServiceStatus::Active,
             desired,
             launch_type,
             created_ms: now,
@@ -180,14 +184,14 @@ impl Core {
             ..Service::default()
         };
         s.deployments.push(Deployment {
-            id: deployment_id(),
-            status: "PRIMARY".into(),
+            id: deployment_id()?,
+            status: DeploymentStatus::Primary,
             family: d.family.clone(),
             revision: d.revision,
             desired,
             created_ms: now,
             updated_ms: now,
-            rollout: "IN_PROGRESS".into(),
+            rollout: RolloutState::InProgress,
             rollout_reason: "ECS deployment ecs-svc in progress.".into(),
         });
         self.services.insert(key.clone(), s);
@@ -199,13 +203,13 @@ impl Core {
     pub(crate) fn update_service(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
         self.cluster(r)?;
         let (key, s) = self.service_of(r, r.s("service")).ok_or_else(not_found)?;
-        if s.status != "ACTIVE" {
+        if s.status != ServiceStatus::Active {
             return Err(not_active());
         }
         let next = match r.opt("taskDefinition") {
             Some(text) => Some(
                 self.find_def(r.account(), text)
-                    .filter(|d| d.status == "ACTIVE")
+                    .filter(|d| d.status == TaskDefStatus::Active)
                     .ok_or_else(|| client("TaskDefinition not found."))?
                     .clone(),
             ),
@@ -231,8 +235,8 @@ impl Core {
         });
         if changed || force {
             for d in &mut s.deployments {
-                if d.status == "PRIMARY" {
-                    d.status = "ACTIVE".into();
+                if d.status == DeploymentStatus::Primary {
+                    d.status = DeploymentStatus::Active;
                     d.updated_ms = now;
                 }
             }
@@ -242,20 +246,24 @@ impl Core {
             s.deployments.insert(
                 0,
                 Deployment {
-                    id: deployment_id(),
-                    status: "PRIMARY".into(),
+                    id: deployment_id()?,
+                    status: DeploymentStatus::Primary,
                     family,
                     revision,
                     desired: s.desired,
                     created_ms: now,
                     updated_ms: now,
-                    rollout: "IN_PROGRESS".into(),
+                    rollout: RolloutState::InProgress,
                     rollout_reason: "ECS deployment ecs-svc in progress.".into(),
                 },
             );
             s.failures = 0;
             s.hold_until = 0;
-        } else if let Some(p) = s.deployments.iter_mut().find(|d| d.status == "PRIMARY") {
+        } else if let Some(p) = s
+            .deployments
+            .iter_mut()
+            .find(|d| d.status == DeploymentStatus::Primary)
+        {
             p.desired = s.desired;
             p.updated_ms = now;
         }
@@ -286,7 +294,7 @@ impl Core {
         let items = self
             .services
             .with_prefix(&prefix)
-            .filter(|(_, s)| s.status != "INACTIVE")
+            .filter(|(_, s)| s.status != ServiceStatus::Inactive)
             .filter(|(_, s)| launch.is_none_or(|l| s.launch_type == l))
             .map(|(k, s)| {
                 (
@@ -301,7 +309,7 @@ impl Core {
     pub(crate) fn delete_service(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
         self.cluster(r)?;
         let (key, s) = self.service_of(r, r.s("service")).ok_or_else(not_found)?;
-        if s.status == "INACTIVE" {
+        if s.status == ServiceStatus::Inactive {
             return Err(not_active());
         }
         let force = r.v.get("force").and_then(Value::as_bool).unwrap_or(false);
@@ -313,7 +321,7 @@ impl Core {
         }
         let region = r.region().to_owned();
         if let Some(s) = self.services.get_mut(&key) {
-            s.status = "DRAINING".into();
+            s.status = ServiceStatus::Draining;
             s.desired = 0;
         }
         self.reconcile(&region, &key);

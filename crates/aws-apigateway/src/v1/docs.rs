@@ -197,7 +197,7 @@ fn create_part(core: &mut Core, r: &Req) -> Res {
             described(&loc)
         )));
     }
-    let id = new_id(6);
+    let id = new_id(6)?;
     let p = json!({"id": id, "location": loc, "properties": props});
     if let Some(m) = child(doc, "documentation") {
         m.insert(id, p.clone());
@@ -328,7 +328,7 @@ fn import(core: &mut Core, r: &Req) -> Res {
     }
     let mut ids = Vec::new();
     for (loc, props) in parts {
-        let id = at_location(doc, &loc).map_or_else(|| new_id(6), str::to_owned);
+        let id = at_location(doc, &loc).map_or_else(|| new_id(6), |id| Ok(id.to_owned()))?;
         if let Some(m) = child(doc, "documentation") {
             m.insert(
                 id.clone(),

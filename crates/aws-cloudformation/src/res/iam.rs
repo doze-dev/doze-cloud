@@ -5,7 +5,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Done, Made, Rc, document, gone, tag_list, text};
+use super::{Done, Made, Rc, document, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -44,7 +44,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     let Some(kind) = kind_of(&rc.ty) else {
         return create_non_principal(rc, p).await;
     };
-    let name = text(p, kind.name).unwrap_or_else(|| super::generated_name(rc, 64, false));
+    let name = text(p, kind.name).map_or_else(|| super::generated_name(rc, 64, false), Ok)?;
     if rc
         .call(SVC, &format!("Get{}", kind.noun), json!({kind.name: name}))
         .await
@@ -76,9 +76,9 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             o.retain(|k, _| k == "GroupName" || k == "Path");
         }
     } else {
-        let tags: Vec<Value> = tag_list(rc, p)
+        let tags: Vec<Value> = merged_tags(rc, p)
             .into_iter()
-            .map(|(k, v)| json!({"Key": k, "Value": v}))
+            .map(aws_wire::tags::entry)
             .collect();
         if !tags.is_empty() {
             body.put("Tags", Value::Array(tags));
@@ -299,7 +299,14 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
         user_groups_and_password(rc, &name, &before, p).await?;
     }
     if kind.noun != "Group" {
-        retag(rc, kind, &name, &tag_list(rc, &before), &tag_list(rc, p)).await?;
+        retag(
+            rc,
+            kind,
+            &name,
+            &merged_tags(rc, &before),
+            &merged_tags(rc, p),
+        )
+        .await?;
     }
     let got = rc
         .call(SVC, &format!("Get{}", kind.noun), json!({kind.name: name}))
@@ -333,10 +340,7 @@ async fn retag(
         .map_err(|e| rc.fail(SVC, &e))?;
     }
     if !now.is_empty() {
-        let tags: Vec<Value> = now
-            .iter()
-            .map(|(k, v)| json!({"Key": k, "Value": v}))
-            .collect();
+        let tags: Vec<Value> = now.iter().map(aws_wire::tags::entry).collect();
         rc.call(
             SVC,
             &format!("Tag{}", kind.noun),
@@ -453,17 +457,17 @@ async fn create_non_principal(rc: &Rc, p: &Value) -> Done {
         t if is_inline(t) => {
             put_inline(rc, &Value::Null, p).await?;
             let physical = if t == "AWS::IAM::Policy" {
-                super::generated_name(rc, 128, false)
+                super::generated_name(rc, 128, false)?
             } else {
                 text(p, "PolicyName").unwrap_or_default()
             };
-            Ok(Made::new(physical).with("Id", super::generated_name(rc, 128, false)))
+            Ok(Made::new(physical).with("Id", super::generated_name(rc, 128, false)?))
         }
         "AWS::IAM::ManagedPolicy" => managed_policy(rc, p).await,
         "AWS::IAM::AccessKey" => access_key(rc, p).await,
         "AWS::IAM::UserToGroupAddition" => {
             members(rc, &Value::Null, p).await?;
-            Ok(Made::new(super::generated_name(rc, 128, false)))
+            Ok(Made::new(super::generated_name(rc, 128, false)?))
         }
         "AWS::IAM::InstanceProfile" => instance_profile(rc, p).await,
         _ => create_identity_provider(rc, p).await,
@@ -517,7 +521,7 @@ async fn create_identity_provider(rc: &Rc, p: &Value) -> Done {
             Ok(Made::new(&arn).with("Arn", arn.clone()))
         }
         "AWS::IAM::SAMLProvider" => {
-            let name = text(p, "Name").unwrap_or_else(|| super::generated_name(rc, 128, false));
+            let name = text(p, "Name").map_or_else(|| super::generated_name(rc, 128, false), Ok)?;
             let body =
                 json!({"Name": name, "SAMLMetadataDocument": text(p, "SamlMetadataDocument")});
             let made = call(rc, "CreateSAMLProvider", body).await?;
@@ -553,7 +557,7 @@ async fn put_inline(rc: &Rc, before: &Value, p: &Value) -> Result<(), String> {
 
 async fn managed_policy(rc: &Rc, p: &Value) -> Done {
     let name =
-        text(p, "ManagedPolicyName").unwrap_or_else(|| super::generated_name(rc, 128, false));
+        text(p, "ManagedPolicyName").map_or_else(|| super::generated_name(rc, 128, false), Ok)?;
     let mut body = json!({"PolicyName": name, "PolicyDocument": document(p, "PolicyDocument").unwrap_or_default()});
     for k in ["Path", "Description"] {
         if let Some(v) = text(p, k) {
@@ -597,7 +601,7 @@ async fn attach(rc: &Rc, arn: &str, before: &Value, p: &Value) -> Result<(), Str
 
 async fn instance_profile(rc: &Rc, p: &Value) -> Done {
     let name =
-        text(p, "InstanceProfileName").unwrap_or_else(|| super::generated_name(rc, 128, false));
+        text(p, "InstanceProfileName").map_or_else(|| super::generated_name(rc, 128, false), Ok)?;
     let mut body = json!({"InstanceProfileName": name});
     if let Some(path) = text(p, "Path") {
         body.put("Path", path.into());

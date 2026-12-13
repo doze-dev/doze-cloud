@@ -10,6 +10,7 @@ mod check;
 mod document;
 mod eval;
 mod keys;
+mod trust;
 
 pub use check::{Kind, PolicyError, check};
 pub use document::{
@@ -19,3 +20,4 @@ pub use eval::{
     Context, Decision, Layer, Matched, Policies, Request, Subject, Verdict, evaluate, substitute,
 };
 pub use keys::context_keys;
+pub use trust::{Assumer, trusts};

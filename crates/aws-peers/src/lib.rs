@@ -8,9 +8,11 @@
 
 mod authz;
 pub mod envelope;
+pub mod event_bus;
 pub mod input;
 mod metrics;
 pub mod naming;
+pub mod role_sessions;
 pub mod seen;
 pub mod summary;
 
@@ -328,9 +330,7 @@ impl Peers {
             .entries
             .read()
             .map_err(|_| ApiError::internal("the peer bus is unavailable"))?;
-        let entry = entries.get(target).ok_or_else(|| {
-            ApiError::internal(format!("no service {target} is running to be called"))
-        })?;
+        let entry = entries.get(target).ok_or_else(|| absent(target))?;
         let tables = entry.service.tables();
         let op = tables
             .find_op(operation)
@@ -366,6 +366,23 @@ impl Peers {
         let seen = watcher.and_then(|w| seen::Pending::begin(w, &*entry.service, &call));
         Ok((Arc::clone(&entry.service), call, seen))
     }
+}
+
+/// The error of a call to `target` when no service of that name is running: a service failure (500, `InternalFailure`) that a
+/// caller tells apart with [`not_running`], never by its words.
+#[must_use]
+pub fn absent(target: &str) -> ApiError {
+    let mut e = ApiError::internal(format!("no service {target} is running to be called"));
+    e.absent = Some(Box::new(aws_wire::Absent {
+        service: target.to_owned(),
+    }));
+    e
+}
+
+/// The service `e` says is not running, when a call failed for that alone ([`absent`]).
+#[must_use]
+pub fn not_running(e: &ApiError) -> Option<&str> {
+    e.absent.as_ref().map(|a| a.service.as_str())
 }
 
 /// `answer`, told to the watcher of the call if it has one.

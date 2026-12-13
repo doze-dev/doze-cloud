@@ -173,9 +173,7 @@ impl Core {
         let id = existing
             .as_deref()
             .and_then(|k| k.strip_prefix(&doc_key(DETECTOR, "")))
-            .map(str::to_owned)
-            .or_else(aws_seal::uuid_v4)
-            .unwrap_or_default();
+            .map_or_else(aws_seal::random::uuid_v4, |id| Ok(id.to_owned()))?;
         request.put("AnomalyDetectorId", json!(id));
         request.put("StateValue", json!("PENDING_TRAINING"));
         let updated_ms = self.now_ms();

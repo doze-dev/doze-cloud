@@ -238,7 +238,7 @@ impl Dynamodb {
     /// were made in the same millisecond share a wake-up, which costs a read that finds nothing.
     #[must_use]
     pub fn watch_stream(&self, stream_arn: &str) -> Signal {
-        let resource = stream_arn.splitn(6, ':').nth(5).unwrap_or(stream_arn);
+        let resource = aws_core::arn::Arn::parse(stream_arn).map_or(stream_arn, |a| a.resource);
         self.signals.watch(resource.to_owned())
     }
 

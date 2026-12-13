@@ -16,23 +16,11 @@ use crate::req::{Answer, Out, Req};
 /// The most parts an upload may have.
 pub(crate) const MAX_PART: i64 = 10_000;
 
-fn id_text() -> String {
-    const CHARS: &[u8; 64] = b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ._";
-    let mut b = [0u8; 64];
-    // WHY: with no randomness the id is a run of one letter; the key and a sequence keep two uploads of one key apart.
-    if getrandom::fill(&mut b).is_err() {
-        b.fill(0);
-    }
-    b.iter()
-        .map(|x| {
-            char::from(
-                CHARS
-                    .get(usize::from(*x) % CHARS.len())
-                    .copied()
-                    .unwrap_or(b'0'),
-            )
-        })
-        .collect()
+fn id_text() -> Result<String, aws_seal::random::NoRandomness> {
+    aws_seal::random::text(
+        b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ._",
+        64,
+    )
 }
 
 pub(crate) fn upload_row(bucket: &str, key: &str, id: &str) -> String {
@@ -86,7 +74,7 @@ impl Core {
             _ if a == Algo::Crc64Nvme => CKind::FullObject,
             _ => CKind::Composite,
         });
-        let id = id_text();
+        let id = id_text()?;
         let mut meta = meta_of(req);
         let (sse, kms) = self.default_sse(bucket);
         meta.sse.get_or_insert(sse.clone());

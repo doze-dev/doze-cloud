@@ -135,8 +135,8 @@ or the test keys.
   it is then: a retry after `UpdateFunctionCode` runs the new code. An event whose function (or version, or alias) was deleted
   before its next attempt is dropped and noted in doze-aws's log; its invoke configuration went with it, so nothing is sent to a
   destination. AWS does not document this case.
-- A caller that goes away during an invocation (its connection closed) ends the invocation: the process is stopped, as on a
-  timeout, and its place in the function's reserved concurrency is given back. AWS lets the invocation run on.
+- A caller that goes away during an invocation (its connection closed) does not end it: as in AWS, the function runs to its
+  end, its log and metrics are written, and its place in the function's reserved concurrency is given back when it finishes.
 - `InvokeWithResponseStream` answers an event stream; a runtime that streams is sent on chunk by chunk.
 - Function URLs: `http://<id>.lambda-url.<region>.localhost:<port>/`, or `/_aws/lambda-url/<region>/<id>/` on the gateway.
 - Event source mappings poll SQS, Kinesis and DynamoDB streams: batch size and window, filters, `ReportBatchItemFailures`, retries,

@@ -3,6 +3,10 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::deployment_status::DeploymentStatus;
+use crate::rollout_state::RolloutState;
+use crate::service_status::ServiceStatus;
+
 /// The most events a service keeps (AWS shows the newest 100).
 pub(crate) const MAX_EVENTS: usize = 100;
 
@@ -12,8 +16,7 @@ pub(crate) struct Service {
     pub(crate) account: String,
     pub(crate) cluster: String,
     pub(crate) name: String,
-    /// `ACTIVE`, `DRAINING` (being deleted) or `INACTIVE`.
-    pub(crate) status: String,
+    pub(crate) status: ServiceStatus,
     pub(crate) desired: u32,
     pub(crate) launch_type: String,
     pub(crate) created_ms: i64,
@@ -36,15 +39,13 @@ pub(crate) struct Service {
 pub(crate) struct Deployment {
     /// `ecs-svc/<19 digits>`.
     pub(crate) id: String,
-    /// `PRIMARY`, `ACTIVE` or `INACTIVE`.
-    pub(crate) status: String,
+    pub(crate) status: DeploymentStatus,
     pub(crate) family: String,
     pub(crate) revision: u32,
     pub(crate) desired: u32,
     pub(crate) created_ms: i64,
     pub(crate) updated_ms: i64,
-    /// `IN_PROGRESS`, `COMPLETED` or `FAILED`.
-    pub(crate) rollout: String,
+    pub(crate) rollout: RolloutState,
     pub(crate) rollout_reason: String,
 }
 
@@ -59,12 +60,20 @@ pub(crate) fn service_arn(region: &str, account: &str, cluster: &str, name: &str
 impl Service {
     /// The `PRIMARY` deployment.
     pub(crate) fn primary(&self) -> Option<&Deployment> {
-        self.deployments.iter().find(|d| d.status == "PRIMARY")
+        self.deployments
+            .iter()
+            .find(|d| d.status == DeploymentStatus::Primary)
     }
 
-    /// Keeps an event, the newest first.
-    pub(crate) fn event(&mut self, id: String, at: i64, message: String) {
-        self.events.insert(0, (id, at, message));
-        self.events.truncate(MAX_EVENTS);
+    /// Keeps an event, the newest first, under an id of its own. An event that cannot be given an id is not kept: it is a
+    /// note, and the service's state does not depend on it.
+    pub(crate) fn event(&mut self, at: i64, message: String) {
+        match crate::tasks::new_id() {
+            Ok(id) => {
+                self.events.insert(0, (id, at, message));
+                self.events.truncate(MAX_EVENTS);
+            }
+            Err(e) => tracing::warn!("ecs: an event of {} was not kept: {e}", self.name),
+        }
     }
 }

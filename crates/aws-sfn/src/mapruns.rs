@@ -173,7 +173,7 @@ impl Core {
         let Some(def) = self.definition(&e.definition) else {
             return Ok(json!({}));
         };
-        let env = self.env_of(&e);
+        let env = self.env_of(&e)?;
         let step = e.exec.update_map(&def, m.frame, limit, (count, pct), &env);
         self.absorb(&mut e, step);
         self.store(e);

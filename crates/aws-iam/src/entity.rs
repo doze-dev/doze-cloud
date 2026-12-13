@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::core::{Core, entity_key};
 use crate::errors::{conflict, exists, invalid_input, limit, malformed};
 use crate::model::{Entity, Kind};
-use crate::req::{Req, page, tag_list};
+use crate::req::{Req, page};
 use crate::view;
 
 const MAX_TAGS: usize = 50;
@@ -31,14 +31,10 @@ pub(crate) fn new_key_id(prefix: &str) -> Result<String, ApiError> {
 }
 
 fn new_id_of(prefix: &str, len: usize) -> Result<String, ApiError> {
-    const SET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-    let mut out = String::from(prefix);
-    for _ in 0..len {
-        let ix =
-            aws_seal::random_below(SET.len()).ok_or_else(|| ApiError::internal("no randomness"))?;
-        out.push(char::from(SET.get(ix).copied().unwrap_or(b'A')));
-    }
-    Ok(out)
+    Ok(format!(
+        "{prefix}{}",
+        aws_seal::random::text(b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", len)?
+    ))
 }
 
 /// `arn:aws:iam::<account>:<word><path><name>`; the path starts and ends with a slash.
@@ -303,7 +299,7 @@ impl Core {
 
     pub(crate) fn list_entity_tags(&self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
         let e = self.entity(kind, r.s(&name_key(kind)))?;
-        let Value::Array(items) = tag_list(e.tags.iter()) else {
+        let Value::Array(items) = aws_wire::tags::list(e.tags.iter()) else {
             return Ok(Value::Null);
         };
         page(r, items, "Tags")

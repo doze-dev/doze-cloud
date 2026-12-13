@@ -12,7 +12,7 @@ use crate::data::{CLIENTS, UNUSED, encoded, size_of};
 
 /// A function name from an ARN (`...:function:name` or `...:function:name:qualifier`).
 fn function_of(arn: &str) -> Option<&str> {
-    arn.split(':').nth(6)
+    aws_core::arn::Arn::parse(arn).and_then(|a| a.resource_part(1))
 }
 
 impl Core {

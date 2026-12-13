@@ -102,7 +102,7 @@ impl Core {
             .count() as u64;
         self.within_quota(out.api, &region, counted)?;
         let now = self.now_ms();
-        let id = crate::ids::message_id(now);
+        let id = crate::ids::message_id(now)?;
         let raw = self.message_bytes(&out, &id, now)?;
         let mail = Mail {
             id: id.clone(),

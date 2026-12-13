@@ -79,9 +79,8 @@ impl Queue {
     }
 }
 
-/// A new handle for `m`, kept with the latest few it was given.
-pub(crate) fn give_handle(m: &mut Message) -> String {
-    let handle = new_handle(m.ord);
+/// Gives `m` a new handle (made by [`new_handle`] for its `ord`), kept with the latest few it was given.
+pub(crate) fn give_handle(m: &mut Message, handle: String) -> String {
     if m.handles.len() >= KEPT_HANDLES {
         m.handles.remove(0);
     }
@@ -92,19 +91,8 @@ pub(crate) fn give_handle(m: &mut Message) -> String {
 /// A receipt handle: 48 hex digits, the message's `ord` (16) and 128 random bits (32). AWS's are longer and opaque; what matters
 /// is that a client cannot make one up (the random part is checked against the handles the message was given), and the `ord`
 /// makes a delete a lookup rather than a search.
-pub(crate) fn new_handle(ord: u64) -> String {
-    format!("{ord:016x}{}", random_hex::<16>())
-}
-
-/// `N` random bytes as hex.
-pub(crate) fn random_hex<const N: usize>() -> String {
-    let mut bytes = [0u8; N];
-    // WHY: with no randomness the bytes are all zeros; a collision costs one wrong-message delete in a test environment that has
-    // no entropy source, which is not a place anyone runs this.
-    if getrandom::fill(&mut bytes).is_err() {
-        bytes = [0; N];
-    }
-    aws_core::hex::encode(&bytes)
+pub(crate) fn new_handle(ord: u64) -> Result<String, aws_seal::random::NoRandomness> {
+    Ok(format!("{ord:016x}{}", aws_seal::random::hex(16)?))
 }
 
 /// The `ord` a (well-formed) handle carries.

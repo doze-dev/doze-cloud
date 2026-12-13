@@ -130,7 +130,7 @@ impl Core {
     ) -> Result<Prepared, ApiError> {
         let id = match token {
             Some(t) => t.to_owned(),
-            None => aws_seal::uuid_v4().ok_or_else(|| ApiError::internal("no randomness"))?,
+            None => aws_seal::random::uuid_v4()?,
         };
         // A rotation's pending version (no value yet) is filled by the first value put under its token.
         if let Some(same) = secret
@@ -199,8 +199,7 @@ impl Core {
             return Err(invalid_parameter("The request has too many tags."));
         }
         let now = self.now_ms();
-        let suffix =
-            aws_seal::alphanumeric(6).ok_or_else(|| ApiError::internal("no randomness"))?;
+        let suffix = aws_seal::random::alphanumeric(6)?;
         let mut secret = Secret {
             name: name.to_owned(),
             arn: format!(

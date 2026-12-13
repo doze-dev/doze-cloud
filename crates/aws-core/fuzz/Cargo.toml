@@ -25,3 +25,9 @@ name = "fuzz_base64"
 path = "fuzz_targets/fuzz_base64.rs"
 test = false
 doc = false
+
+[[bin]]
+name = "fuzz_arn"
+path = "fuzz_targets/fuzz_arn.rs"
+test = false
+doc = false

@@ -87,7 +87,7 @@ enum Package {
 
 /// Decodes, hashes, unpacks and writes the archive, all on one blocking thread: a 250 MB package is seconds of work.
 async fn unpack(base: &Path, package: Package) -> Result<Code, ApiError> {
-    let id = aws_seal::uuid_v4().ok_or_else(|| ApiError::internal("no randomness"))?;
+    let id = aws_seal::random::uuid_v4()?;
     let dir = base.join("code").join(&id);
     let (sha256, size) = doze_runtime::heavy(move || {
         let bytes = match package {

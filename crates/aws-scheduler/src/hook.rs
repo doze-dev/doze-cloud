@@ -73,7 +73,7 @@ fn describe(inv: &crate::fire::Invocation, outcome: &Outcome) -> Value {
     json!({
         "ScheduleArn": inv.schedule_arn,
         "ExecutionId": inv.execution_id,
-        "ScheduledTime": aws_core::time::format_iso8601(inv.scheduled_ms.div_euclid(1000)).replace(".000Z", "Z"),
+        "ScheduledTime": aws_core::time::format_iso8601_secs(inv.scheduled_ms.div_euclid(1000)),
         "TargetArn": inv.target.get("Arn"),
         "Outcome": state,
         "Error": error,

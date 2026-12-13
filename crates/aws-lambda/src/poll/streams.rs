@@ -62,7 +62,7 @@ fn failure_doc(run: &Run, f: &Failure<'_>, last: &super::Invoked) -> Value {
         "requestContext": {"requestId": last.request_id, "functionArn": run.text("FunctionArn"), "condition": condition, "approximateInvokeCount": attempts},
         "responseContext": {"statusCode": 200, "executedVersion": last.executed, "functionError": "Unhandled"},
         "version": "1.0",
-        "timestamp": format!("{}Z", format_iso8601(run.inner.clock.now_ms() / 1000).trim_end_matches('Z')),
+        "timestamp": format_iso8601(run.inner.clock.now_ms() / 1000),
         kind: {
             "shardId": shard,
             "startSequenceNumber": first.map(|r| r.pos.clone()),

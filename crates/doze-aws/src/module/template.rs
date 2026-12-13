@@ -34,13 +34,7 @@ pub(crate) fn arn(kind: &str, name: &str) -> Value {
 }
 
 pub(crate) fn tags(t: &std::collections::BTreeMap<String, String>) -> Option<Value> {
-    (!t.is_empty()).then(|| {
-        Value::Array(
-            t.iter()
-                .map(|(k, v)| json!({ "Key": k, "Value": v }))
-                .collect(),
-        )
-    })
+    (!t.is_empty()).then(|| Value::Array(t.iter().map(aws_wire::tags::entry).collect()))
 }
 
 /// Sets `key` when there is a value.

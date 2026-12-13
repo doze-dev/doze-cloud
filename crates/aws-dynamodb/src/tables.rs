@@ -273,7 +273,7 @@ pub(crate) fn check_definitions(
 }
 
 fn random_id() -> Result<[u8; 16], ApiError> {
-    aws_seal::random_bytes::<16>().ok_or_else(|| ApiError::internal("no random bytes"))
+    Ok(aws_seal::random::bytes::<16>()?)
 }
 
 /// A new stream from a `StreamSpecification`.

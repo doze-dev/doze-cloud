@@ -102,7 +102,7 @@ fn create_stage(core: &mut Core, r: &Req) -> Res {
     }
     if s.get("autoDeploy").and_then(Value::as_bool) == Some(true) && r.opt("deploymentId").is_none()
     {
-        auto_deploy(doc, &r.now_iso());
+        auto_deploy(doc, &r.now_iso())?;
         // The answer says which deployment the stage has now.
         let kept = obj(doc, "stages").and_then(|m| m.get(name)).map(public);
         return Ok(kept.unwrap_or(s).into());
@@ -188,7 +188,7 @@ fn create_deployment(core: &mut Core, r: &Req) -> Res {
     if let Some(name) = stage_name {
         stage(doc, name)?;
     }
-    let id = new_id(6);
+    let id = new_id(6)?;
     let mut dep = members(r, &["stageName"]);
     dep.insert("deploymentId".into(), json!(id));
     dep.insert("deploymentStatus".into(), json!("DEPLOYED"));
@@ -235,7 +235,10 @@ const AUTO_MESSAGE: &str = "Automatic deployment triggered by changes to the Api
 /// A change to an API deploys it to every stage with `autoDeploy` (model: "updates to an API automatically trigger a new
 /// deployment"): one deployment of the API as it is now, which those stages then name. The deployment an earlier change made
 /// and no stage names any more is dropped, so a script that makes fifty routes keeps one snapshot, not fifty.
-pub(super) fn auto_deploy(doc: &mut Value, now: &str) {
+pub(super) fn auto_deploy(
+    doc: &mut Value,
+    now: &str,
+) -> Result<(), aws_seal::random::NoRandomness> {
     let live: Vec<String> = obj(doc, "stages")
         .into_iter()
         .flatten()
@@ -243,9 +246,9 @@ pub(super) fn auto_deploy(doc: &mut Value, now: &str) {
         .map(|(name, _)| name.clone())
         .collect();
     if live.is_empty() {
-        return;
+        return Ok(());
     }
-    let id = new_id(6);
+    let id = new_id(6)?;
     let dep = json!({
         "deploymentId": id, "deploymentStatus": "DEPLOYED", "createdDate": now, "autoDeployed": true,
         "_snapshot": snapshot(doc),
@@ -272,4 +275,5 @@ pub(super) fn auto_deploy(doc: &mut Value, now: &str) {
             d.get("autoDeployed").and_then(Value::as_bool) != Some(true) || named.contains(k)
         });
     }
+    Ok(())
 }

@@ -78,8 +78,10 @@ pub(crate) struct Function {
     pub(crate) provisioned: BTreeMap<String, String>,
     pub(crate) reserved: Option<i64>,
     pub(crate) tags: BTreeMap<String, String>,
-    /// Settings accepted and stored as sent (runtime management, recursion, code signing).
-    pub(crate) extras: BTreeMap<String, String>,
+    /// Settings accepted and stored as sent (runtime management, recursion, code signing), by name. Its serialized name stays
+    /// `extras`, so nothing written under that name changes.
+    #[serde(rename = "extras")]
+    pub(crate) stored_settings: BTreeMap<String, String>,
 }
 
 /// A version of a layer.

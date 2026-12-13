@@ -5,7 +5,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Done, Made, Rc, gone, tag_list, text};
+use super::{Done, Made, Rc, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -22,7 +22,7 @@ fn content(p: &Value) -> String {
 }
 
 pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
-    let name = text(p, "Name").unwrap_or_else(|| super::generated_name(rc, 128, false));
+    let name = text(p, "Name").map_or_else(|| super::generated_name(rc, 128, false), Ok)?;
     let mut b = json!({"Name": name, "Content": content(p)});
     for k in [
         "DocumentType",
@@ -37,9 +37,9 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     if let Some(r) = p.get("Requires").filter(|r| r.is_array()) {
         b.put("Requires", r.clone());
     }
-    let tags: Vec<Value> = tag_list(rc, p)
+    let tags: Vec<Value> = merged_tags(rc, p)
         .into_iter()
-        .map(|(k, v)| json!({"Key": k, "Value": v}))
+        .map(aws_wire::tags::entry)
         .collect();
     if !tags.is_empty() {
         b.put("Tags", Value::Array(tags));

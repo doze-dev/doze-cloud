@@ -82,7 +82,6 @@ use crate::checksum::Algo;
 use crate::core::Core;
 use crate::janitor::Janitor;
 use crate::receive::{Declared, receive};
-pub use crate::regions::known as known_regions;
 use crate::req::{Answer, Ask};
 
 /// The region whose files are kept in the service's directory itself.

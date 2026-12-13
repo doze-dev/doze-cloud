@@ -14,15 +14,20 @@ use crate::errors::{cannot_update, exists, no_stack_bracketed, validation};
 use crate::model::{Draft, Previous, Stack};
 use crate::prepare::Caps;
 use crate::req::Req;
+use crate::status::Status;
 use crate::tmpl::eval::Pseudo;
 
 /// A new stack's id.
-pub(crate) fn stack_arn(region: &str, account: &str, name: &str) -> String {
-    format!(
+pub(crate) fn stack_arn(
+    region: &str,
+    account: &str,
+    name: &str,
+) -> Result<String, aws_seal::random::NoRandomness> {
+    Ok(format!(
         "arn:{}:cloudformation:{region}:{account}:stack/{name}/{}",
         crate::tmpl::eval::partition(region),
-        aws_seal::uuid_v4().unwrap_or_default()
-    )
+        aws_seal::random::uuid_v4()?
+    ))
 }
 
 /// What a failed create does, from `OnFailure` and `DisableRollback`.
@@ -47,17 +52,15 @@ impl Core {
         self.stacks
             .iter()
             .map(|(_, s)| s)
-            .find(|s| s.name == name_or_id && s.status != "DELETE_COMPLETE")
+            .find(|s| s.name == name_or_id && s.status != Status::DeleteComplete)
     }
 
     /// Every export of the region: name to value and exporting stack.
     pub(crate) fn exports(&self) -> BTreeMap<String, (String, String)> {
         let mut out = BTreeMap::new();
-        for (_, s) in self
-            .stacks
-            .iter()
-            .filter(|(_, s)| s.status != "DELETE_COMPLETE" && s.status != "REVIEW_IN_PROGRESS")
-        {
+        for (_, s) in self.stacks.iter().filter(|(_, s)| {
+            s.status != Status::DeleteComplete && s.status != Status::ReviewInProgress
+        }) {
             for o in &s.outputs {
                 if let Some(e) = &o.export {
                     out.insert(e.clone(), (o.value.clone(), s.id.clone()));
@@ -116,7 +119,7 @@ impl Core {
             return Err(exists(&name));
         }
         let on_failure = on_failure(r)?;
-        let id = stack_arn(r.region(), r.account(), &name);
+        let id = stack_arn(r.region(), r.account(), &name)?;
         let arns = r.strings("NotificationARNs");
         let pseudo = Self::pseudo(&r.call.caller, &id, &name, &arns);
         let body = self.template_text(r, None).await?;
@@ -124,11 +127,11 @@ impl Core {
         let policy = self
             .policy_text(r, "StackPolicyBody", "StackPolicyURL")
             .await?;
-        let op = aws_seal::uuid_v4().unwrap_or_default();
+        let op = aws_seal::random::uuid_v4()?;
         let stack = Stack {
             id: id.clone(),
             name: name.clone(),
-            status: "CREATE_IN_PROGRESS".into(),
+            status: Status::CreateInProgress,
             created_ms: self.now_ms(),
             description: p.description.clone(),
             body: p.body.clone(),
@@ -149,7 +152,7 @@ impl Core {
         self.stacks.insert(id.clone(), stack);
         self.push_event(
             &id,
-            Draft::stack(&name, &id, "CREATE_IN_PROGRESS", Some("User Initiated")),
+            Draft::stack(&name, &id, Status::CreateInProgress, Some("User Initiated")),
         );
         if let Some(job) = self.job_for(Kind::Create, &id, &r.call.caller, on_failure) {
             self.started.push(job);
@@ -177,17 +180,17 @@ impl Core {
 
     /// Why a stack in `s`'s status cannot be updated (recorded 2026-11-12 for `ROLLBACK_COMPLETE` and `CREATE_FAILED`).
     fn updatable(s: &Stack, disable_rollback: bool) -> Result<(), ApiError> {
-        match s.status.as_str() {
-            "CREATE_COMPLETE"
-            | "UPDATE_COMPLETE"
-            | "UPDATE_ROLLBACK_COMPLETE"
-            | "IMPORT_COMPLETE"
-            | "IMPORT_ROLLBACK_COMPLETE" => Ok(()),
-            "CREATE_FAILED" | "UPDATE_FAILED" if disable_rollback => Ok(()),
-            st @ ("CREATE_FAILED" | "UPDATE_FAILED") => Err(validation(format!(
+        match s.status {
+            Status::CreateComplete
+            | Status::UpdateComplete
+            | Status::UpdateRollbackComplete
+            | Status::ImportComplete
+            | Status::ImportRollbackComplete => Ok(()),
+            Status::CreateFailed | Status::UpdateFailed if disable_rollback => Ok(()),
+            st @ (Status::CreateFailed | Status::UpdateFailed) => Err(validation(format!(
                 "This stack is currently in a non-terminal [{st}] state. To update the stack from this state, please use the disable-rollback parameter with update-stack API. To rollback to the last known good state, use the rollback-stack API"
             ))),
-            st => Err(cannot_update(&s.id, st)),
+            st => Err(cannot_update(&s.id, st.as_str())),
         }
     }
 
@@ -196,7 +199,7 @@ impl Core {
         let name = r.s("StackName");
         let Some(stack) = self
             .find(name)
-            .filter(|s| s.status != "DELETE_COMPLETE")
+            .filter(|s| s.status != Status::DeleteComplete)
             .cloned()
         else {
             return Err(no_stack_bracketed(name));
@@ -231,7 +234,7 @@ impl Core {
         let policy = self
             .policy_text(r, "StackPolicyBody", "StackPolicyURL")
             .await?;
-        let op = aws_seal::uuid_v4().unwrap_or_default();
+        let op = aws_seal::random::uuid_v4()?;
         let now = self.now_ms();
         let disable = r.flag("DisableRollback") == Some(true);
         let tags_changed = tags != stack.tags;
@@ -251,7 +254,7 @@ impl Core {
             Draft::stack(
                 &stack.name,
                 &stack.id,
-                "UPDATE_IN_PROGRESS",
+                Status::UpdateInProgress,
                 Some("User Initiated"),
             ),
         );
@@ -283,22 +286,22 @@ impl Core {
             // Recorded 2026-11-12: deleting a stack that is not there is not an error.
             return Ok(json!({}));
         };
-        if stack.status == "DELETE_COMPLETE" || stack.status == "DELETE_IN_PROGRESS" {
+        if stack.status == Status::DeleteComplete || stack.status == Status::DeleteInProgress {
             return Ok(json!({}));
         }
         let retain = deletable(&stack, r)?;
-        let op = aws_seal::uuid_v4().unwrap_or_default();
+        let op = aws_seal::random::uuid_v4()?;
         if let Some(s) = self.stacks.get_mut(&stack.id) {
             s.last_op = Some((op, "DELETE_STACK".into()));
         }
-        if stack.status == "REVIEW_IN_PROGRESS" {
+        if stack.status == Status::ReviewInProgress {
             return Ok(self.forget_review(&stack));
         }
         if let Some(user) = self.importer_of(&stack) {
             let in_progress = Draft::stack(
                 &stack.name,
                 &stack.id,
-                "DELETE_IN_PROGRESS",
+                Status::DeleteInProgress,
                 Some("User Initiated"),
             );
             self.push_event(&stack.id, in_progress);
@@ -306,7 +309,7 @@ impl Core {
             let reason = format!("Delete canceled. {user}");
             self.push_event(
                 &stack.id,
-                Draft::stack(&stack.name, &stack.id, &stack.status, Some(&reason)),
+                Draft::stack(&stack.name, &stack.id, stack.status, Some(&reason)),
             );
             if let Some(s) = self.stacks.get_mut(&stack.id) {
                 s.reason = Some(reason);
@@ -314,13 +317,13 @@ impl Core {
             return Ok(json!({}));
         }
         if let Some(s) = self.stacks.get_mut(&stack.id) {
-            s.status = "DELETE_IN_PROGRESS".into();
+            s.status = Status::DeleteInProgress;
             s.reason = None;
         }
         let in_progress = Draft::stack(
             &stack.name,
             &stack.id,
-            "DELETE_IN_PROGRESS",
+            Status::DeleteInProgress,
             Some("User Initiated"),
         );
         self.push_event(&stack.id, in_progress);
@@ -346,7 +349,7 @@ fn begin_update(s: &mut Stack, p: &crate::prepare::Prepared, now: i64) {
         description: s.description.clone(),
         resources: s.resources.clone(),
     });
-    s.status = "UPDATE_IN_PROGRESS".into();
+    s.status = Status::UpdateInProgress;
     s.reason = None;
     s.updated_ms = Some(now);
     s.body.clone_from(&p.body);
@@ -373,7 +376,7 @@ fn deletable(stack: &Stack, r: &Req<'_>) -> Result<BTreeSet<String>, ApiError> {
                 stack.name
             )));
         }
-        if stack.status.ends_with("_IN_PROGRESS") && stack.status != "REVIEW_IN_PROGRESS" {
+        if stack.status.in_progress() && stack.status != Status::ReviewInProgress {
             // (memory)
             return Err(validation(format!(
                 "Stack [{}] is in {} state and can not be deleted",
@@ -381,7 +384,7 @@ fn deletable(stack: &Stack, r: &Req<'_>) -> Result<BTreeSet<String>, ApiError> {
             )));
         }
         let retain: BTreeSet<String> = r.strings("RetainResources").into_iter().collect();
-        if !retain.is_empty() && stack.status != "DELETE_FAILED" {
+        if !retain.is_empty() && stack.status != Status::DeleteFailed {
             // (memory)
             return Err(validation(
                 "Invalid operation on stack. RetainResources may only be specified when the stack is in the DELETE_FAILED state",

@@ -100,9 +100,10 @@ impl Rc {
         op: &str,
         mut body: Value,
     ) -> Result<Value, ApiError> {
-        let peers = self.peers.as_ref().ok_or_else(|| {
-            ApiError::internal(format!("no service {service} is running to be called"))
-        })?;
+        let peers = self
+            .peers
+            .as_ref()
+            .ok_or_else(|| aws_peers::absent(service))?;
         if let Some(t) = peers.tables(service) {
             coerce::input(t, op, &mut body);
         }
@@ -119,9 +120,10 @@ impl Rc {
         op: &str,
         mut body: Value,
     ) -> Result<Value, ApiError> {
-        let peers = self.peers.as_ref().ok_or_else(|| {
-            ApiError::internal(format!("no service {service} is running to be called"))
-        })?;
+        let peers = self
+            .peers
+            .as_ref()
+            .ok_or_else(|| aws_peers::absent(service))?;
         if let Some(t) = peers.tables(service) {
             coerce::input(t, op, &mut body);
         }
@@ -135,7 +137,7 @@ impl Rc {
     /// <n>, Request ID: <id>)" (RequestToken: <token>, HandlerErrorCode: <code>)` (memory, the shape of the recorded
     /// already-exists reason).
     pub(crate) fn fail(&self, service: &str, e: &ApiError) -> String {
-        if e.message.starts_with("no service ") {
+        if aws_peers::not_running(e).is_some() {
             return format!(
                 "{} is not served by this doze-cloud ({}); the resource was not created",
                 self.ty, e.message
@@ -155,7 +157,7 @@ impl Rc {
             (s, _) if s >= 500 => "ServiceInternalError",
             _ => "InvalidRequest",
         };
-        let request_id = aws_seal::uuid_v4().unwrap_or_default();
+        let request_id = aws_wire::RequestId::new().to_string();
         self.handler(
             &format!(
                 "{} (Service: {}, Status Code: {}, Request ID: {request_id})",
@@ -318,7 +320,7 @@ pub(crate) fn document(p: &Value, key: &str) -> Option<String> {
 }
 
 /// CloudFormation's `[{Key, Value}]` tags with the stack's added (the template's win).
-pub(crate) fn tag_list(rc: &Rc, p: &Value) -> Vec<(String, String)> {
+pub(crate) fn merged_tags(rc: &Rc, p: &Value) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = rc.tags.clone();
     match p.get("Tags") {
         Some(Value::Array(a)) => {

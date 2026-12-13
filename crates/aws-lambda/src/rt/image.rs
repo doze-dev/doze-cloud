@@ -127,9 +127,10 @@ async fn image_there(
     dir: &Path,
 ) -> Result<String, (String, bool)> {
     let uri = &run.uri;
-    let archive = dir
-        .join("load")
-        .join(format!("{}.tar", aws_seal::uuid_v4().unwrap_or_default()));
+    let archive = dir.join("load").join(format!(
+        "{}.tar",
+        aws_seal::random::uuid_v4().map_err(|e| (e.to_string(), false))?
+    ));
     let platform = run.platform.as_deref();
     match aws_containers::ready(engine, images, uri, platform, &archive).await {
         Ok(Ready::Had(have)) => match platform {
@@ -187,15 +188,19 @@ fn same_arch(platform: &str, arch: &str) -> bool {
 }
 
 /// What the engine is asked to create for `spec`, whose Runtime API listens on this machine's `port`.
-pub(crate) fn create(spec: &Spec, p: &Prepared, port: u16, containers: &Containers) -> Create {
+pub(crate) fn create(
+    spec: &Spec,
+    p: &Prepared,
+    port: u16,
+    containers: &Containers,
+) -> Result<Create, aws_seal::random::NoRandomness> {
     let run = spec.image.clone().unwrap_or_default();
     let mut labels = containers.labels();
     labels.insert(
         "dev.doze.aws.function".to_owned(),
         format!("{}/{}:{}", spec.region, spec.name, spec.version),
     );
-    let short: String = aws_seal::uuid_v4()
-        .unwrap_or_default()
+    let short: String = aws_seal::random::uuid_v4()?
         .chars()
         .filter(char::is_ascii_hexdigit)
         .take(8)
@@ -212,7 +217,7 @@ pub(crate) fn create(spec: &Spec, p: &Prepared, port: u16, containers: &Containe
         })
         .take(40)
         .collect();
-    Create {
+    Ok(Create {
         name: Some(format!("doze-aws-{safe}-{short}")),
         image: p.image.clone(),
         platform: run.platform.clone(),
@@ -230,7 +235,7 @@ pub(crate) fn create(spec: &Spec, p: &Prepared, port: u16, containers: &Containe
         memory_bytes: Some(spec.memory.max(128).saturating_mul(1024 * 1024)),
         host_network: p.host_network,
         ..Create::default()
-    }
+    })
 }
 
 /// The gateway's bound address with the host a container uses: `http://127.0.0.1:4566` as `http://host.docker.internal:4566`.

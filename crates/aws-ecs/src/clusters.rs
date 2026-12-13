@@ -4,16 +4,19 @@
 use aws_wire::ApiError;
 use serde_json::{Map, Value, json};
 
+use crate::cluster_status::ClusterStatus;
 use crate::core::Core;
 use crate::model::{Cluster, arn_parts, cluster_arn, cluster_key, is_name};
 use crate::req::{Req, client, invalid, no_cluster, page, tags_json, with_token};
+use crate::service_status::ServiceStatus;
+use crate::task_status::TaskStatus;
 
 impl Core {
     fn cluster_mut(&mut self, r: &Req<'_>, member: &str) -> Result<&mut Cluster, ApiError> {
         let name = name_of(r.s(member));
         self.clusters
             .get_mut(&cluster_key(r.account(), &name))
-            .filter(|c| c.status == "ACTIVE")
+            .filter(|c| c.status == ClusterStatus::Active)
             .ok_or_else(no_cluster)
     }
 
@@ -68,13 +71,17 @@ impl Core {
         }
         let providers = providers_of(r)?;
         let key = cluster_key(r.account(), &name);
-        if let Some(c) = self.clusters.get(&key).filter(|c| c.status == "ACTIVE") {
+        if let Some(c) = self
+            .clusters
+            .get(&key)
+            .filter(|c| c.status == ClusterStatus::Active)
+        {
             return Ok(json!({"cluster": self.cluster_view(r.region(), c, r)}));
         }
         let c = Cluster {
             account: r.account().to_owned(),
             name,
-            status: "ACTIVE".into(),
+            status: ClusterStatus::Active,
             created_ms: self.now_ms(),
             tags: r.tags(),
             settings: settings_of(r)
@@ -116,7 +123,7 @@ impl Core {
         let items = self
             .clusters
             .with_prefix(&prefix)
-            .filter(|(_, c)| c.status == "ACTIVE")
+            .filter(|(_, c)| c.status == ClusterStatus::Active)
             .map(|(k, c)| (k.to_owned(), cluster_arn(r.region(), &c.account, &c.name)));
         let (arns, token) = page(items, r, (100, 100))?;
         Ok(with_token(json!({"clusterArns": arns}), token))
@@ -142,7 +149,7 @@ impl Core {
             ));
         }
         let c = self.cluster_mut(r, "cluster")?;
-        c.status = "INACTIVE".into();
+        c.status = ClusterStatus::Inactive;
         let c = c.clone();
         self.effects
             .push(crate::core::Effect::ClusterGone(c.name.clone()));
@@ -194,16 +201,18 @@ impl Core {
         let prefix = format!("{}/{}/", c.account, c.name);
         let (mut running, mut pending) = (0, 0);
         for (_, t) in self.tasks.with_prefix(&prefix) {
-            match t.last_status.as_str() {
-                "RUNNING" => running += 1,
-                "STOPPED" => {}
-                _ => pending += 1,
+            match t.last_status {
+                TaskStatus::Running => running += 1,
+                TaskStatus::Stopped => {}
+                TaskStatus::Provisioning | TaskStatus::Pending | TaskStatus::Deprovisioning => {
+                    pending += 1;
+                }
             }
         }
         let services = self
             .services
             .with_prefix(&prefix)
-            .filter(|(_, s)| s.status == "ACTIVE")
+            .filter(|(_, s)| s.status == ServiceStatus::Active)
             .count();
         (running, pending, services)
     }
@@ -218,7 +227,7 @@ impl Core {
     pub(crate) fn cluster(&self, r: &Req<'_>) -> Result<&Cluster, ApiError> {
         self.clusters
             .get(&cluster_key(r.account(), &Self::cluster_name(r)))
-            .filter(|c| c.status == "ACTIVE")
+            .filter(|c| c.status == ClusterStatus::Active)
             .ok_or_else(no_cluster)
     }
 }

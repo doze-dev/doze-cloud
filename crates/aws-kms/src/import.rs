@@ -76,9 +76,7 @@ impl Core {
         // Made off the event loop (up to seconds at 4,096 bits): the call is asked again with it (`offload.rs`).
         let (der, public) = self.fresh_rsa(bits)?;
         let key = self.keys.get(&id).ok_or_else(|| not_found_key(call, &id))?;
-        let token = aws_seal::random_bytes::<48>()
-            .ok_or_else(no_randomness)?
-            .to_vec();
+        let token = aws_seal::random::bytes::<48>()?.to_vec();
         let valid_to_ms = now + DAY_MS;
         let wrapping = self.sealer.seal(&der).ok_or_else(no_randomness)?;
         let arn = key.arn.clone();

@@ -177,14 +177,16 @@ pub(crate) fn arn(
 /// The record key an execution ARN names, if it is one.
 pub(crate) fn key_of(arn: &str) -> Option<String> {
     let (head, tail) = arn.split_once("/durable-execution/")?;
-    let function = head.split(':').nth(6)?;
+    let function = aws_core::arn::Arn::parse(head).and_then(|a| a.resource_part(1))?;
     let (_, id) = tail.split_once('/')?;
     (!function.is_empty() && !id.is_empty() && !id.contains('/')).then(|| key(function, id))
 }
 
 /// A token in the model's alphabet (`^[A-Za-z0-9+/]+={0,2}$`): the execution's key, a sequence number and random bytes.
 pub(crate) fn token(key: &str, seq: u64) -> String {
-    let salt = aws_seal::alphanumeric(16).unwrap_or_default();
+    // WHY: the key and the sequence number make the token unique; the salt only keeps it from being guessed, and a token that
+    // could be guessed on a developer's machine is no collision.
+    let salt = aws_seal::random::alphanumeric(16).unwrap_or_default();
     base64::encode(format!("{key}|{seq}|{salt}").as_bytes())
 }
 
@@ -200,7 +202,8 @@ pub(crate) fn token_key(token: &str) -> Option<String> {
 
 /// A callback id: the execution's ARN, the operation and random bytes, base64 (the model's alphabet).
 pub(crate) fn callback_id(execution: &str, op: &str) -> String {
-    let salt = aws_seal::alphanumeric(16).unwrap_or_default();
+    // WHY: the execution and the operation make the id unique; the salt only keeps it from being guessed (see [`token`]).
+    let salt = aws_seal::random::alphanumeric(16).unwrap_or_default();
     base64::encode(
         json!({"e": execution, "o": op, "t": salt})
             .to_string()

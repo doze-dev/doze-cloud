@@ -6,7 +6,7 @@
 //!
 //! The names and fields are from AWS's documentation of S3 events on EventBridge, as remembered; no recording of one exists.
 
-use aws_eventbridge::publish::{self, Event as Put};
+use aws_peers::event_bus::{self, Event as Put};
 use serde_json::{Value, json};
 
 use crate::core::Core;
@@ -93,7 +93,9 @@ impl Core {
             return;
         };
         let resources = [format!("arn:aws:s3:::{}", event.bucket)];
+        let detail = detail.to_string();
         let put = Put {
+            bus: None,
             source: "aws.s3",
             detail_type,
             detail: &detail,
@@ -101,6 +103,6 @@ impl Core {
             time_ms: Some(event.at_ms),
         };
         // WHY: the request that caused the event has succeeded; EventBridge not running, or refusing the event, is not S3's to report.
-        drop(publish::put(peers, "s3", &event.caller, &put).await);
+        drop(event_bus::put(peers, Some("s3"), &event.caller, &put).await);
     }
 }

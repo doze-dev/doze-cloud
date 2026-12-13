@@ -20,6 +20,7 @@ use crate::core::Core;
 use crate::errors::no_stack_plain;
 use crate::model::Draft;
 use crate::req::Req;
+use crate::status::Status;
 
 /// The path a wait condition handle's URL starts with: AWS's is a presigned URL in a bucket of this name.
 pub(crate) const HANDLE_PREFIX: &str = "/cloudformation-waitcondition-";
@@ -99,13 +100,18 @@ pub(crate) fn handle_key(token: &str) -> String {
 }
 
 /// A new wait condition handle's URL, its inbox opened. `endpoint` is where this process is reached.
-pub(crate) fn handle_url(endpoint: &str, region: &str, stack_id: &str, logical: &str) -> String {
-    let token = aws_seal::alphanumeric(40).unwrap_or_default();
+pub(crate) fn handle_url(
+    endpoint: &str,
+    region: &str,
+    stack_id: &str,
+    logical: &str,
+) -> Result<String, String> {
+    let token = aws_seal::random::alphanumeric(40).map_err(|e| e.to_string())?;
     open(&handle_key(&token));
     let key = aws_core::uri::encode(format!("{stack_id}|{logical}").as_bytes(), false);
-    format!(
+    Ok(format!(
         "{endpoint}{HANDLE_PREFIX}{region}/{key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=86399&X-Amz-SignedHeaders=host&X-Amz-Signature={token}"
-    )
+    ))
 }
 
 /// The token a handle's URL carries.
@@ -222,7 +228,10 @@ pub(crate) fn data_attribute(got: &BTreeMap<String, String>) -> String {
 impl Core {
     pub(crate) fn signal_resource(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
         let name = r.s("StackName");
-        let Some(stack) = self.find(name).filter(|s| s.status != "DELETE_COMPLETE") else {
+        let Some(stack) = self
+            .find(name)
+            .filter(|s| s.status != Status::DeleteComplete)
+        else {
             return Err(no_stack_plain(name));
         };
         let logical = r.s("LogicalResourceId");
@@ -230,7 +239,7 @@ impl Core {
             // Recorded 2026-11-19: AWS accepts a signal for a resource the stack does not have, and does nothing with it.
             return Ok(json!({}));
         };
-        let (stack_id, ty, status) = (stack.id.clone(), res.ty.clone(), res.status.clone());
+        let (stack_id, ty, status) = (stack.id.clone(), res.ty.clone(), res.status);
         let success = r.s("Status") == "SUCCESS";
         let unique = r.s("UniqueId").to_owned();
         let s = Signal {

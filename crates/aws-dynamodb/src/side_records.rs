@@ -106,7 +106,7 @@ pub(crate) fn kinesis_key(table: &str) -> String {
 
 /// `<14 digits of milliseconds>-<8 hex>`: the last part of a backup, export or import ARN, as AWS writes it.
 pub(crate) fn task_id(now_ms: i64) -> Option<String> {
-    let tail = aws_seal::random_bytes::<4>()?;
+    let tail = aws_seal::random::bytes::<4>().ok()?;
     Some(format!(
         "{:014}-{}",
         now_ms.max(0),

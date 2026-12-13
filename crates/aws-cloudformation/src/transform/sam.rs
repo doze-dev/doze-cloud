@@ -141,7 +141,7 @@ pub(crate) fn resource(ty: &str, props: Value, from: &Value) -> Value {
 }
 
 /// SAM's tags as CloudFormation's list, with `lambda:createdBy: SAM` as SAM adds it to functions.
-pub(crate) fn tag_list(p: &Value, created_by: bool) -> Vec<Value> {
+pub(crate) fn sam_tags(p: &Value, created_by: bool) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     if created_by {
         out.push(json!({"Key": "lambda:createdBy", "Value": "SAM"}));
@@ -196,7 +196,7 @@ fn function(
     pseudo: &Pseudo,
 ) -> Result<(), ApiError> {
     let p = r.get("Properties").cloned().unwrap_or(json!({}));
-    let mut f = json!({"Code": code(name, &p)?, "Tags": tag_list(&p, true)});
+    let mut f = json!({"Code": code(name, &p)?, "Tags": sam_tags(&p, true)});
     for k in [
         "FunctionName",
         "Handler",
@@ -279,7 +279,7 @@ fn simple_table(name: &str, r: &Value, out: &mut Out) {
             t.put(k, v.clone());
         }
     }
-    let tags = tag_list(&p, false);
+    let tags = sam_tags(&p, false);
     if !tags.is_empty() {
         t.put("Tags", Value::Array(tags));
     }

@@ -15,7 +15,10 @@ pub(crate) async fn ready(
     scratch: &Path,
 ) -> Result<String, String> {
     let name = engine.about().kind.name();
-    let archive = scratch.join(format!("{}.tar", crate::tasks::new_id()));
+    let archive = scratch.join(format!(
+        "{}.tar",
+        crate::tasks::new_id().map_err(|e| e.to_string())?
+    ));
     match aws_containers::ready(engine, images, reference, Some(platform), &archive).await {
         Ok(ready) => {
             match &ready {

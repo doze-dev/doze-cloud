@@ -6,15 +6,17 @@ use serde_json::{Map, Value, json};
 use aws_wire::ApiError;
 
 use crate::core::Core;
+use crate::detailed_status::DetailedStatus;
 use crate::errors::{no_stack, validation};
 use crate::j::J;
 use crate::model::{Event, Res, Stack};
 use crate::req::Req;
+use crate::status::Status;
 
 /// A time as the answers carry it: CloudFormation writes milliseconds (`2026-11-12T10:00:00.123Z`), which the Query encoder
 /// would drop from a number, so the text is handed over as it is to be written.
 pub(crate) fn secs(ms: i64) -> Value {
-    Value::String(crate::progress::iso_ms(ms))
+    Value::String(aws_core::time::format_iso8601_ms(ms))
 }
 
 /// How many items a page holds.
@@ -43,7 +45,7 @@ pub(crate) fn stack_json(s: &Stack, drift: Value) -> Value {
     put(&mut o, "DeletionTime", s.deleted_ms.map(secs));
     put(&mut o, "LastUpdatedTime", s.updated_ms.map(secs));
     o.insert("RollbackConfiguration".into(), json!({}));
-    o.insert("StackStatus".into(), s.status.clone().into());
+    o.insert("StackStatus".into(), s.status.as_str().into());
     put(&mut o, "StackStatusReason", s.reason.clone());
     o.insert("DisableRollback".into(), s.disable_rollback.into());
     o.insert(
@@ -61,12 +63,7 @@ pub(crate) fn stack_json(s: &Stack, drift: Value) -> Value {
     put(&mut o, "RoleARN", s.role_arn.clone());
     o.insert(
         "Tags".into(),
-        Value::Array(
-            s.tags
-                .iter()
-                .map(|(k, v)| json!({"Key": k, "Value": v}))
-                .collect(),
-        ),
+        Value::Array(s.tags.iter().map(aws_wire::tags::entry).collect()),
     );
     o.insert(
         "EnableTerminationProtection".into(),
@@ -115,11 +112,15 @@ fn event_json(e: &Event) -> Value {
     o.insert("PhysicalResourceId".into(), e.physical.clone().into());
     o.insert("ResourceType".into(), e.ty.clone().into());
     o.insert("Timestamp".into(), secs(e.at_ms));
-    o.insert("ResourceStatus".into(), e.status.clone().into());
+    o.insert("ResourceStatus".into(), e.status.as_str().into());
     put(&mut o, "ResourceStatusReason", e.reason.clone());
     put(&mut o, "ResourceProperties", e.props.clone());
     put(&mut o, "ClientRequestToken", e.token.clone());
-    put(&mut o, "DetailedStatus", e.detailed.clone());
+    put(
+        &mut o,
+        "DetailedStatus",
+        e.detailed.map(DetailedStatus::as_str),
+    );
     Value::Object(o)
 }
 
@@ -128,7 +129,7 @@ fn resource_common(logical: &str, r: &Res) -> Map<String, Value> {
     o.insert("LogicalResourceId".into(), logical.into());
     put(&mut o, "PhysicalResourceId", r.physical.clone());
     o.insert("ResourceType".into(), r.ty.clone().into());
-    o.insert("ResourceStatus".into(), r.status.clone().into());
+    o.insert("ResourceStatus".into(), r.status.as_str().into());
     put(&mut o, "ResourceStatusReason", r.reason.clone());
     o
 }
@@ -161,7 +162,7 @@ impl Core {
             .stacks
             .iter()
             .map(|(_, s)| s)
-            .filter(|s| s.status != "DELETE_COMPLETE")
+            .filter(|s| s.status != Status::DeleteComplete)
             .collect();
         live.sort_by_key(|s| std::cmp::Reverse(s.created_ms));
         Ok(page(
@@ -181,7 +182,7 @@ impl Core {
             .map(|(_, s)| s)
             // Unfiltered, ListStacks answers every stack, REVIEW_IN_PROGRESS ones included
             // (the model: "summary information for all stacks is returned").
-            .filter(|s| filter.is_empty() || filter.contains(&s.status))
+            .filter(|s| filter.is_empty() || filter.iter().any(|f| f == s.status.as_str()))
             .collect();
         all.sort_by_key(|s| std::cmp::Reverse(s.created_ms));
         let items = all
@@ -194,7 +195,7 @@ impl Core {
                 o.insert("CreationTime".into(), secs(s.created_ms));
                 put(&mut o, "LastUpdatedTime", s.updated_ms.map(secs));
                 put(&mut o, "DeletionTime", s.deleted_ms.map(secs));
-                o.insert("StackStatus".into(), s.status.clone().into());
+                o.insert("StackStatus".into(), s.status.as_str().into());
                 put(&mut o, "StackStatusReason", s.reason.clone());
                 put(&mut o, "ParentId", s.parent_id.clone());
                 put(&mut o, "RootId", s.root_id.clone());
@@ -250,7 +251,7 @@ impl Core {
                 .iter()
                 .map(|(_, s)| s)
                 .find(|s| {
-                    s.status != "DELETE_COMPLETE"
+                    s.status != Status::DeleteComplete
                         && s.resources
                             .values()
                             .any(|x| x.physical.as_deref() == Some(p))
@@ -337,7 +338,7 @@ impl Core {
             .stacks
             .iter()
             .map(|(_, s)| s)
-            .filter(|s| s.status != "DELETE_COMPLETE" && s.imports.iter().any(|i| i == name))
+            .filter(|s| s.status != Status::DeleteComplete && s.imports.iter().any(|i| i == name))
             .map(|s| Value::String(s.name.clone()))
             .collect();
         if users.is_empty() {

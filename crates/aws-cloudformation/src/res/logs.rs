@@ -3,7 +3,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{Done, Made, Rc, document, gone, tag_list, text};
+use super::{Done, Made, Rc, document, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -39,8 +39,8 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     match rc.ty.as_str() {
         "AWS::Logs::LogGroup" => group(rc, p).await,
         "AWS::Logs::LogStream" => {
-            let name =
-                text(p, "LogStreamName").unwrap_or_else(|| super::generated_name(rc, 512, false));
+            let name = text(p, "LogStreamName")
+                .map_or_else(|| super::generated_name(rc, 512, false), Ok)?;
             rc.call(
                 SVC,
                 "CreateLogStream",
@@ -52,13 +52,13 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
         }
         "AWS::Logs::MetricFilter" => {
             let name =
-                text(p, "FilterName").unwrap_or_else(|| super::generated_name(rc, 512, false));
+                text(p, "FilterName").map_or_else(|| super::generated_name(rc, 512, false), Ok)?;
             put_metric_filter(rc, &name, p).await?;
             Ok(Made::new(name))
         }
         "AWS::Logs::SubscriptionFilter" => {
             let name =
-                text(p, "FilterName").unwrap_or_else(|| super::generated_name(rc, 512, false));
+                text(p, "FilterName").map_or_else(|| super::generated_name(rc, 512, false), Ok)?;
             put_subscription(rc, &name, p).await?;
             Ok(Made::new(name))
         }
@@ -95,7 +95,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
 }
 
 async fn group(rc: &Rc, p: &Value) -> Done {
-    let name = text(p, "LogGroupName").unwrap_or_else(|| super::generated_name(rc, 512, false));
+    let name = text(p, "LogGroupName").map_or_else(|| super::generated_name(rc, 512, false), Ok)?;
     let found = rc
         .call(
             SVC,
@@ -117,7 +117,7 @@ async fn group(rc: &Rc, p: &Value) -> Done {
     if let Some(c) = text(p, "LogGroupClass") {
         body.put("logGroupClass", c.into());
     }
-    let tags: Map<String, Value> = tag_list(rc, p)
+    let tags: Map<String, Value> = merged_tags(rc, p)
         .into_iter()
         .map(|(k, v)| (k, Value::String(v)))
         .collect();
@@ -186,7 +186,7 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
     match rc.ty.as_str() {
         "AWS::Logs::LogGroup" => {
             retention(rc, &physical, &before, p).await?;
-            let (then, now) = (tag_list(rc, &before), tag_list(rc, p));
+            let (then, now) = (merged_tags(rc, &before), merged_tags(rc, p));
             if then != now {
                 let arn = group_arn(rc, &physical);
                 let arn = arn.trim_end_matches(":*");

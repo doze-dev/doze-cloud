@@ -145,7 +145,7 @@ impl Core {
                 format!("A scheduled query named '{name}' already exists."),
             ));
         }
-        let id = aws_seal::uuid_v4().unwrap_or_default();
+        let id = aws_seal::random::uuid_v4()?;
         let now = self.now_ms();
         let arn = format!(
             "arn:aws:logs:{}:{}:scheduled-query:{id}",

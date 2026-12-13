@@ -52,21 +52,11 @@ pub(crate) struct Parts<'a> {
 
 impl<'a> Parts<'a> {
     pub(crate) fn of(arn: &'a str) -> Option<Self> {
-        let mut it = arn.splitn(6, ':');
-        let (Some("arn"), Some(_), Some("events"), Some(region), Some(account), Some(rest)) = (
-            it.next(),
-            it.next(),
-            it.next(),
-            it.next(),
-            it.next(),
-            it.next(),
-        ) else {
-            return None;
-        };
-        let (kind, tail) = rest.split_once('/')?;
+        let arn = aws_core::arn::Arn::parse(arn).filter(|a| a.service == "events")?;
+        let (kind, tail) = arn.resource.split_once('/')?;
         Some(Self {
-            region,
-            account,
+            region: arn.region,
+            account: arn.account,
             kind,
             tail,
         })
@@ -86,7 +76,9 @@ impl<'a> Parts<'a> {
 
 /// The service of any ARN (`sqs` in `arn:aws:sqs:...`).
 pub(crate) fn service_of(arn: &str) -> &str {
-    arn.split(':').nth(2).unwrap_or_default()
+    aws_core::arn::Arn::parse(arn)
+        .map(|a| a.service)
+        .unwrap_or_default()
 }
 
 /// The region and account of any ARN.

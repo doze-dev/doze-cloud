@@ -2,7 +2,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{Done, Made, Rc, gone, tag_list, text};
+use super::{Done, Made, Rc, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -36,7 +36,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             )
             .with("StreamARN", text(p, "StreamARN").unwrap_or_default()));
     }
-    let name = text(p, "Name").unwrap_or_else(|| super::generated_name(rc, 128, false));
+    let name = text(p, "Name").map_or_else(|| super::generated_name(rc, 128, false), Ok)?;
     if rc
         .call(SVC, "DescribeStreamSummary", json!({"StreamName": name}))
         .await
@@ -55,7 +55,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             p.get("ShardCount").cloned().unwrap_or(json!(1)),
         );
     }
-    let tags: Map<String, Value> = tag_list(rc, p)
+    let tags: Map<String, Value> = merged_tags(rc, p)
         .into_iter()
         .map(|(k, v)| (k, Value::String(v)))
         .collect();
@@ -134,7 +134,7 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
         .await?;
     }
     settings(rc, &name, &before, p).await?;
-    let (then, now) = (tag_list(rc, &before), tag_list(rc, p));
+    let (then, now) = (merged_tags(rc, &before), merged_tags(rc, p));
     if then != now {
         let removed: Vec<&String> = then
             .iter()

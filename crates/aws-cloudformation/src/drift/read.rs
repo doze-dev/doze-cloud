@@ -87,8 +87,8 @@ pub(crate) fn found(r: Result<Value, ApiError>) -> Result<Option<Value>, String>
 }
 
 /// `{k: v}` tags as `[{Key, Value}]`, sorted by key.
-pub(crate) fn tag_list(m: &Value) -> Value {
-    let mut tags: Vec<(String, String)> = m
+pub(crate) fn object_tags(m: &Value) -> Value {
+    let tags: std::collections::BTreeMap<String, String> = m
         .as_object()
         .map(|o| {
             o.iter()
@@ -96,12 +96,7 @@ pub(crate) fn tag_list(m: &Value) -> Value {
                 .collect()
         })
         .unwrap_or_default();
-    tags.sort();
-    Value::Array(
-        tags.into_iter()
-            .map(|(k, v)| json!({"Key": k, "Value": v}))
-            .collect(),
-    )
+    aws_wire::tags::list(&tags)
 }
 
 /// The members `keys` of `from`, null where not set.
@@ -161,7 +156,7 @@ async fn queue(p: &Probe, url: &str) -> Read {
         .call("sqs", "ListQueueTags", json!({"QueueUrl": url}))
         .await
         .map_err(|e| e.message)?;
-    out.insert("Tags".into(), tag_list(tags.at("Tags")));
+    out.insert("Tags".into(), object_tags(tags.at("Tags")));
     Ok(Live::Found(out))
 }
 
@@ -294,7 +289,7 @@ async fn log_group(p: &Probe, name: &str) -> Read {
         .call("logs", "ListTagsForResource", json!({"resourceArn": arn}))
         .await
     {
-        out.insert("Tags".into(), tag_list(t.at("tags")));
+        out.insert("Tags".into(), object_tags(t.at("tags")));
     }
     Ok(Live::Found(out))
 }

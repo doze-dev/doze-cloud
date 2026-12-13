@@ -38,7 +38,7 @@ pub(crate) struct Failure {
 
 impl Failure {
     pub(crate) fn of(e: &ApiError) -> Outcome {
-        if e.message.starts_with("no service ") {
+        if aws_peers::not_running(e).is_some() {
             return Outcome::NotLocal(e.message.clone());
         }
         // A server fault or throttling may pass; anything the target refused as wrong will not.
@@ -63,8 +63,7 @@ impl Failure {
 /// `<aws.scheduler.scheduled-time>`, `<aws.scheduler.execution-id>`, `<aws.scheduler.attempt-number>`).
 pub(crate) fn input(inv: &Invocation, attempt: u32) -> Option<String> {
     let text = inv.target.get("Input").and_then(Value::as_str)?;
-    let time =
-        aws_core::time::format_iso8601(inv.scheduled_ms.div_euclid(1000)).replace(".000Z", "Z");
+    let time = aws_core::time::format_iso8601_secs(inv.scheduled_ms.div_euclid(1000));
     Some(
         text.replace("<aws.scheduler.schedule-arn>", &inv.schedule_arn)
             .replace("<aws.scheduler.scheduled-time>", &time)
@@ -248,34 +247,17 @@ impl Templated<'_> {
     }
 
     async fn to_bus(&self) -> Outcome {
-        let entry = json!({
-            "EventBusName": self.arn,
-            "Source": self.param("/EventBridgeParameters/Source"),
-            "DetailType": self.param("/EventBridgeParameters/DetailType"),
-            "Detail": self.body(),
-        });
-        let body = json!({"Entries": [entry]});
-        match self
-            .peers
-            .call_as(self.caller, "events", "PutEvents", &body)
-            .await
-        {
-            Ok(v)
-                if v.get("FailedEntryCount")
-                    .and_then(Value::as_i64)
-                    .unwrap_or(0)
-                    > 0 =>
-            {
-                let e = v.pointer("/Entries/0").cloned().unwrap_or(Value::Null);
-                let text = |k: &str| {
-                    e.get(k)
-                        .and_then(Value::as_str)
-                        .unwrap_or_default()
-                        .to_owned()
-                };
-                Failure::fatal(&text("ErrorCode"), text("ErrorMessage"))
-            }
-            Ok(_) => Outcome::Sent,
+        let text = |path: &str| self.param(path).and_then(Value::as_str).unwrap_or_default();
+        let event = aws_peers::event_bus::Event {
+            bus: Some(self.arn),
+            source: text("/EventBridgeParameters/Source"),
+            detail_type: text("/EventBridgeParameters/DetailType"),
+            detail: self.body(),
+            resources: &[],
+            time_ms: None,
+        };
+        match aws_peers::event_bus::put(self.peers, None, self.caller, &event).await {
+            Ok(()) => Outcome::Sent,
             Err(e) => Failure::of(&e),
         }
     }

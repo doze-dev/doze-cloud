@@ -6,8 +6,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::util::iso;
-
 /// One event on its way through a bus. It is kept on disk between `PutEvents` accepting it and its delivery.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Event {
@@ -35,7 +33,9 @@ impl Event {
             s(&self.detail_type),
             s(&self.source),
             s(&self.account),
-            s(&iso(self.time_ms)),
+            s(&aws_core::time::format_iso8601_secs(
+                self.time_ms.div_euclid(1000)
+            )),
             s(&self.region),
             resources,
             self.detail,

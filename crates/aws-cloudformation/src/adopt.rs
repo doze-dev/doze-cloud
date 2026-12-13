@@ -13,6 +13,7 @@ use aws_wire::ApiError;
 use crate::drift::Probe;
 use crate::j::J;
 use crate::res::{Made, gone, name_property};
+use crate::status::Status;
 
 /// The types a change set can adopt.
 const ADOPTABLE: &[&str] = &[
@@ -233,7 +234,7 @@ impl crate::core::Core {
                 .map_err(ApiError::internal)?;
             let Some(made) = made else { continue };
             let owned = self.stacks.iter().any(|(_, s)| {
-                s.status != "DELETE_COMPLETE"
+                s.status != Status::DeleteComplete
                     && s.resources.values().any(|x| {
                         x.ty == ty && x.physical.as_deref() == Some(made.physical.as_str())
                     })

@@ -75,23 +75,8 @@ pub(crate) fn tags_of(header: &str) -> Vec<(String, String)> {
 }
 
 /// A new version id: 32 letters and digits.
-pub(crate) fn new_version_id() -> String {
-    const CHARS: &[u8; 62] = b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    let mut b = [0u8; 32];
-    // WHY: with no randomness the id is the zero byte's letter repeated; the sequence number in the row key keeps versions apart.
-    if getrandom::fill(&mut b).is_err() {
-        b.fill(0);
-    }
-    b.iter()
-        .map(|x| {
-            char::from(
-                CHARS
-                    .get(usize::from(*x) % CHARS.len())
-                    .copied()
-                    .unwrap_or(b'0'),
-            )
-        })
-        .collect()
+pub(crate) fn new_version_id() -> Result<String, aws_seal::random::NoRandomness> {
+    aws_seal::random::alphanumeric(32)
 }
 
 pub(crate) fn check_key(key: &str) -> Result<(), ApiError> {
@@ -112,7 +97,7 @@ impl Core {
         let existing = self.versions_of(bucket, &v.key)?;
         v.seq = self.next_seq(bucket);
         if state == Versioning::Enabled {
-            v.version_id = new_version_id();
+            v.version_id = new_version_id()?;
         } else {
             "null".clone_into(&mut v.version_id);
             for old in existing.iter().filter(|o| o.version_id == "null") {

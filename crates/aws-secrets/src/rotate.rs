@@ -87,7 +87,7 @@ impl Core {
         let arn = secret.arn.clone();
         let token = match v.get(Rotate::CLIENT_REQUEST_TOKEN) {
             Some(t) => t.to_owned(),
-            None => aws_seal::uuid_v4().ok_or_else(|| ApiError::internal("no randomness"))?,
+            None => aws_seal::random::uuid_v4()?,
         };
         let immediately = v.get(Rotate::ROTATE_IMMEDIATELY).unwrap_or(true);
         r.enabled = true;

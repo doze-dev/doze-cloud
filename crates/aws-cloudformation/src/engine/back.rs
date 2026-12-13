@@ -9,6 +9,7 @@ use tokio::task::JoinSet;
 use super::Working;
 use super::run::Op;
 use crate::model::{Draft, Progress, Res};
+use crate::status::Status;
 use crate::tmpl::{deps, resources};
 
 type Deleted = (String, Res, Result<(), String>);
@@ -68,7 +69,7 @@ impl Op {
             .into_iter()
             .filter(|n| {
                 self.w.resources.get(n).is_some_and(|r| {
-                    !r.status.starts_with("DELETE_COMPLETE") && r.status != "DELETE_SKIPPED"
+                    r.status != Status::DeleteComplete && r.status != Status::DeleteSkipped
                 })
             })
             .collect();
@@ -108,12 +109,12 @@ impl Op {
             match r {
                 Ok(()) => {
                     busy.remove(&name);
-                    self.mark(&name, &res, "DELETE_COMPLETE", None, drop_record)
+                    self.mark(&name, &res, Status::DeleteComplete, None, drop_record)
                         .await;
                 }
                 Err(why) => {
                     // It stays busy: what it depends on cannot go while it is there.
-                    self.mark(&name, &res, "DELETE_FAILED", Some(why), false)
+                    self.mark(&name, &res, Status::DeleteFailed, Some(why), false)
                         .await;
                     failures.push(name);
                 }
@@ -144,14 +145,14 @@ impl Op {
                 _ => false,
             };
         if retained {
-            self.mark(name, &res, "DELETE_SKIPPED", None, drop_record)
+            self.mark(name, &res, Status::DeleteSkipped, None, drop_record)
                 .await;
             return false;
         }
-        self.mark(name, &res, "DELETE_IN_PROGRESS", None, false)
+        self.mark(name, &res, Status::DeleteInProgress, None, false)
             .await;
         if res.physical.is_none() || res.skipped {
-            self.mark(name, &res, "DELETE_COMPLETE", None, drop_record)
+            self.mark(name, &res, Status::DeleteComplete, None, drop_record)
                 .await;
             return false;
         }
@@ -169,15 +170,17 @@ impl Op {
         &mut self,
         name: &str,
         res: &Res,
-        status: &str,
+        status: Status,
         reason: Option<String>,
         drop_record: bool,
     ) {
         let mut now = res.clone();
-        now.status = status.to_owned();
+        now.status = status;
         now.reason.clone_from(&reason);
         now.updated_ms = self.runner.clock.now_ms();
-        let record = if drop_record && (status == "DELETE_COMPLETE" || status == "DELETE_SKIPPED") {
+        let record = if drop_record
+            && (status == Status::DeleteComplete || status == Status::DeleteSkipped)
+        {
             self.w.resources.remove(name);
             None
         } else {
@@ -191,7 +194,7 @@ impl Op {
                     logical: name.to_owned(),
                     physical: res.physical.clone().unwrap_or_default(),
                     ty: res.ty.clone(),
-                    status: status.to_owned(),
+                    status,
                     reason,
                     props: None,
                     detailed: None,
@@ -207,28 +210,28 @@ impl Op {
     async fn remove_leftovers(&mut self) {
         for (name, res) in std::mem::take(&mut self.leftovers) {
             let policy = self.policy_of(&name, "UpdateReplacePolicy");
-            let ev = |status: &str, reason: Option<String>| Draft {
+            let ev = |status: Status, reason: Option<String>| Draft {
                 logical: name.clone(),
                 physical: res.physical.clone().unwrap_or_default(),
                 ty: res.ty.clone(),
-                status: status.to_owned(),
+                status,
                 reason,
                 props: None,
                 detailed: None,
             };
             if policy.as_deref() == Some("Retain") && !self.rolling_back {
                 self.runner
-                    .events(&self.job.stack_id, vec![ev("DELETE_SKIPPED", None)])
+                    .events(&self.job.stack_id, vec![ev(Status::DeleteSkipped, None)])
                     .await;
                 continue;
             }
             self.runner
-                .events(&self.job.stack_id, vec![ev("DELETE_IN_PROGRESS", None)])
+                .events(&self.job.stack_id, vec![ev(Status::DeleteInProgress, None)])
                 .await;
             let rc = super::launch::context(&self.runner, &self.job, &name, &res.ty);
             let done = match crate::res::delete(&rc, &res).await {
-                Ok(()) => ev("DELETE_COMPLETE", None),
-                Err(why) => ev("DELETE_FAILED", Some(why)),
+                Ok(()) => ev(Status::DeleteComplete, None),
+                Err(why) => ev(Status::DeleteFailed, Some(why)),
             };
             self.runner.events(&self.job.stack_id, vec![done]).await;
         }
@@ -259,7 +262,7 @@ impl Op {
             // (memory)
             return self
                 .end(
-                    "UPDATE_ROLLBACK_FAILED",
+                    Status::UpdateRollbackFailed,
                     Some("There is no previous template to roll back to".into()),
                     None,
                     None,
@@ -283,7 +286,7 @@ impl Op {
                 Ok(w) => self.w = w,
                 Err(e) => {
                     return self
-                        .end("UPDATE_ROLLBACK_FAILED", Some(e), None, None)
+                        .end(Status::UpdateRollbackFailed, Some(e), None, None)
                         .await;
                 }
             }
@@ -296,10 +299,10 @@ impl Op {
                 names.join(", ")
             );
             return self
-                .end("UPDATE_ROLLBACK_FAILED", Some(why), None, None)
+                .end(Status::UpdateRollbackFailed, Some(why), None, None)
                 .await;
         }
-        self.stack_status("UPDATE_ROLLBACK_COMPLETE_CLEANUP_IN_PROGRESS", None)
+        self.stack_status(Status::UpdateRollbackCompleteCleanupInProgress, None)
             .await;
         self.remove_leftovers().await;
         let extra: Vec<String> = self
@@ -310,7 +313,7 @@ impl Op {
             .cloned()
             .collect();
         drop(self.remove(extra, true).await);
-        self.end("UPDATE_ROLLBACK_COMPLETE", None, None, Some(true))
+        self.end(Status::UpdateRollbackComplete, None, None, Some(true))
             .await
     }
 }

@@ -145,47 +145,27 @@ pub(super) const ROLES: Kind = Kind {
     ..Kind::BARE
 };
 
-/// Whether the trust policy of `role` lets `service` (`sns.amazonaws.com`) assume it: an Allow statement that names the service as
-/// a principal and allows `sts:AssumeRole`. IAM answers the document as JSON, or as the URL-encoded text a client of the wire reads.
+/// Whether the trust policy of `role` lets `service` (`sns.amazonaws.com`) assume it, as IAM decides it
+/// ([`aws_iam_policy::trusts`]). IAM answers the document as JSON, or as the URL-encoded text a client of the wire reads.
 fn trusts(role: &Value, service: &str) -> bool {
-    let Some(doc) = role.get("AssumeRolePolicyDocument") else {
-        return false;
-    };
-    let parsed;
-    let doc = match doc {
-        Value::String(text) => {
-            let Ok(v) = serde_json::from_str::<Value>(&crate::api::resources::decode(text)) else {
-                return false;
-            };
-            parsed = v;
-            &parsed
-        }
-        other => other,
-    };
-    let each = |v: Option<&Value>| -> Vec<String> {
-        match v {
-            Some(Value::String(s)) => vec![s.clone()],
-            Some(Value::Array(a)) => a
-                .iter()
-                .filter_map(|x| x.as_str().map(str::to_owned))
-                .collect(),
-            _ => Vec::new(),
-        }
-    };
-    let statements = match doc.get("Statement") {
-        Some(Value::Array(a)) => a.clone(),
-        Some(one @ Value::Object(_)) => vec![one.clone()],
+    let text = match role.get("AssumeRolePolicyDocument") {
+        Some(Value::String(text)) => text.clone(),
+        Some(doc @ Value::Object(_)) => doc.to_string(),
         _ => return false,
     };
-    statements.iter().any(|s| {
-        s.get("Effect").and_then(Value::as_str) == Some("Allow")
-            && each(s.pointer("/Principal/Service"))
-                .iter()
-                .any(|p| p == service)
-            && each(s.get("Action"))
-                .iter()
-                .any(|a| matches!(a.as_str(), "sts:AssumeRole" | "sts:*" | "*"))
-    })
+    let account = role
+        .get("Arn")
+        .and_then(Value::as_str)
+        .and_then(|arn| aws_core::arn::Arn::parse(arn).map(|a| a.account))
+        .unwrap_or_default();
+    aws_iam_policy::trusts(
+        &text,
+        &aws_iam_policy::Assumer {
+            principals: &[service],
+            account,
+            source_arn: None,
+        },
+    )
 }
 
 #[cfg(test)]

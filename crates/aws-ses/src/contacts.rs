@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::core::Core;
 use crate::ids::key;
 use crate::model::{Contact, ContactList};
-use crate::req::{Api, Req, exists, invalid, not_found, page, secs, tag_list};
+use crate::req::{Api, Req, exists, invalid, not_found, page, secs};
 use crate::send::Outgoing;
 
 /// (doc) An account has one contact list at most.
@@ -89,7 +89,7 @@ impl Core {
         let l = self.list_or(r.region(), r.s("ContactListName"))?;
         Ok(json!({
             "ContactListName": l.name, "Topics": l.topics, "Description": l.description,
-            "CreatedTimestamp": secs(l.created_ms), "LastUpdatedTimestamp": secs(l.updated_ms), "Tags": tag_list(&l.tags),
+            "CreatedTimestamp": secs(l.created_ms), "LastUpdatedTimestamp": secs(l.updated_ms), "Tags": aws_wire::tags::list(&l.tags),
         }))
     }
 

@@ -6,7 +6,6 @@
 //! a described connection is `AUTHORIZED` or `DEAUTHORIZED`. The wording of refusals is from memory.
 
 use aws_wire::ApiError;
-use aws_wire::RequestId;
 use serde_json::{Map, Value};
 
 use crate::core::Core;
@@ -45,7 +44,7 @@ impl Core {
                 block_of(auth_type)
             )));
         }
-        let uuid = RequestId::new().to_string();
+        let uuid = aws_seal::random::uuid_v4()?;
         let now = self.now_ms();
         let c = Connection {
             account: r.account().to_owned(),

@@ -9,7 +9,7 @@ use crate::ids::key;
 use crate::mime::{Head, Simple};
 use crate::model::Template;
 use crate::render::{RenderError, check, render};
-use crate::req::{Api, Req, exists, invalid, not_found, page, secs, tag_list, v1_error};
+use crate::req::{Api, Req, exists, invalid, not_found, page, secs, v1_error};
 
 /// Whether `name` is a template name: letters, digits, `_` and `-`, 1 to 64.
 fn valid_name(name: &str) -> bool {
@@ -232,7 +232,7 @@ impl Core {
         Ok(json!({
             "TemplateName": t.name,
             "TemplateContent": {"Subject": t.subject, "Text": t.text, "Html": t.html},
-            "Tags": tag_list(&t.tags),
+            "Tags": aws_wire::tags::list(&t.tags),
         }))
     }
 

@@ -103,13 +103,6 @@ pub(crate) fn split_layer(arn: &str) -> Option<(&str, &str, &str, u32)> {
     }
 }
 
-/// The region and account of an ARN, whatever service it is for.
-pub(crate) fn region_account(arn: &str) -> Option<(&str, &str)> {
-    let mut it = arn.split(':');
-    let (_, _, _, region, account) = (it.next()?, it.next()?, it.next()?, it.next()?, it.next()?);
-    Some((region, account))
-}
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]

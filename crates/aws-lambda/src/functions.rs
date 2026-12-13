@@ -17,7 +17,7 @@ pub(crate) const LATEST: &str = "$LATEST";
 
 /// A uuid, for revisions and ids.
 pub(crate) fn uuid() -> Result<String, ApiError> {
-    aws_seal::uuid_v4().ok_or_else(|| ApiError::internal("no randomness"))
+    Ok(aws_seal::random::uuid_v4()?)
 }
 
 impl Core {
@@ -137,11 +137,11 @@ impl Core {
             provisioned: BTreeMap::new(),
             reserved: None,
             tags,
-            extras: BTreeMap::new(),
+            stored_settings: BTreeMap::new(),
         };
         if let Some(arn) = r.opt("CodeSigningConfigArn") {
             function
-                .extras
+                .stored_settings
                 .insert("CodeSigningConfigArn".into(), arn.to_owned());
         }
         let publish = r.flag("Publish").unwrap_or(false);

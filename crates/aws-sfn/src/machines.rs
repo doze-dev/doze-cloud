@@ -52,7 +52,7 @@ impl Core {
             encryption: r.v.get("encryptionConfiguration").map(Value::to_string),
             created_ms: now,
             updated_ms: now,
-            revision: crate::util::uuid(),
+            revision: crate::util::uuid()?,
             tags: tags.into_iter().collect::<BTreeMap<_, _>>(),
             versions: Vec::new(),
             next_version: 1,
@@ -119,7 +119,7 @@ impl Core {
             m.encryption = Some(e.to_string());
         }
         m.updated_ms = now;
-        m.revision = crate::util::uuid();
+        m.revision = crate::util::uuid()?;
         let mut out = json!({"updateDate": secs(now), "revisionId": m.revision});
         if r.flag("publish") {
             let v = publish(m, r.opt("versionDescription"), now);

@@ -145,20 +145,18 @@ pub(crate) async fn event(
     detail: &serde_json::Value,
 ) {
     let Some(peers) = peers else { return };
-    let entry = serde_json::json!({
-        "Source": "aws.ecs", "DetailType": "ECS Task State Change",
-        "Detail": detail.to_string(), "Resources": [resource],
-    });
-    if let Err(e) = peers
-        .call(
-            "ecs",
-            caller,
-            "events",
-            "PutEvents",
-            &serde_json::json!({"Entries": [entry]}),
-        )
-        .await
-        && !e.message.starts_with("no service events")
+    let detail = detail.to_string();
+    let resources = [resource.to_owned()];
+    let event = aws_peers::event_bus::Event {
+        bus: None,
+        source: "aws.ecs",
+        detail_type: "ECS Task State Change",
+        detail: &detail,
+        resources: &resources,
+        time_ms: None,
+    };
+    if let Err(e) = aws_peers::event_bus::put(&peers, Some("ecs"), caller, &event).await
+        && aws_peers::not_running(&e) != Some("events")
     {
         tracing::debug!(
             "ecs: the task's state change was not put on the default bus: {}",

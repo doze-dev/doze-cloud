@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{Map, Value};
 
 use crate::model::Res;
+use crate::status::Status;
 use crate::tmpl::eval::{Fault, Known, Lookup, Pseudo, Scope};
 use crate::tmpl::params::Bound;
 use crate::tmpl::{conditions, deps, resources};
@@ -112,7 +113,7 @@ impl Known for Working {
                 if !self
                     .resources
                     .get(logical)
-                    .is_some_and(|r| r.status == "CREATE_FAILED") =>
+                    .is_some_and(|r| r.status == Status::CreateFailed) =>
             {
                 Lookup::Found(Value::String(p))
             }

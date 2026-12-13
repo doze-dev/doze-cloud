@@ -7,6 +7,7 @@ use aws_wire::storage::{Emptied, File, Names, Prune, Resource, Storage, StorageE
 use tokio::sync::oneshot;
 
 use crate::Ecs;
+use crate::cluster_status::ClusterStatus;
 use crate::core::{Core, Effect, Request};
 
 /// What the actor is asked about its data.
@@ -86,7 +87,7 @@ impl Core {
         out.extend(
             self.clusters
                 .iter()
-                .filter(|(_, c)| c.status == "ACTIVE")
+                .filter(|(_, c)| c.status == ClusterStatus::Active)
                 .map(|(_, c)| Resource {
                     region: region.to_owned(),
                     name: c.name.clone(),

@@ -5,6 +5,7 @@ use serde_json::{Map, Value, json};
 
 use aws_wire::ApiError;
 
+use super::resource_drift_status::ResourceDriftStatus;
 use super::{Detection, ResourceDrift};
 use crate::describe::secs;
 use crate::errors::validation;
@@ -22,7 +23,7 @@ pub(crate) fn resource_drift(d: &ResourceDrift) -> Value {
         o.insert("PhysicalResourceId".into(), p.clone().into());
     }
     o.insert("ResourceType".into(), d.ty.clone().into());
-    if d.status != "DELETED" {
+    if d.status != ResourceDriftStatus::Deleted {
         if let Some(e) = &d.expected {
             o.insert("ExpectedProperties".into(), e.clone().into());
         }
@@ -30,7 +31,7 @@ pub(crate) fn resource_drift(d: &ResourceDrift) -> Value {
             o.insert("ActualProperties".into(), a.clone().into());
         }
     }
-    if d.status == "MODIFIED" {
+    if d.status == ResourceDriftStatus::Modified {
         let diffs: Vec<Value> = d
             .diffs
             .iter()
@@ -41,7 +42,7 @@ pub(crate) fn resource_drift(d: &ResourceDrift) -> Value {
             .collect();
         o.insert("PropertyDifferences".into(), Value::Array(diffs));
     }
-    o.insert("StackResourceDriftStatus".into(), d.status.clone().into());
+    o.insert("StackResourceDriftStatus".into(), d.status.as_str().into());
     o.insert("Timestamp".into(), secs(d.at_ms));
     if let Some(r) = &d.reason {
         o.insert("DriftStatusReason".into(), r.clone().into());
@@ -58,7 +59,7 @@ pub(crate) fn detection(d: &Detection) -> Value {
         "Timestamp": secs(d.started_ms),
     });
     if let Some(s) = &d.stack_status {
-        v.put("StackDriftStatus", s.clone().into());
+        v.put("StackDriftStatus", s.as_str().into());
     }
     if let Some(r) = &d.reason {
         v.put("DetectionStatusReason", r.clone().into());

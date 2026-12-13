@@ -13,7 +13,7 @@ use crate::core::Core;
 use crate::entity::{arn_of, new_id};
 use crate::errors::{exists, limit, no_such};
 use crate::held::{CredKind, ServerCert, UserCred};
-use crate::req::{Req, page, secs, tag_list};
+use crate::req::{Req, page, secs};
 use crate::x509::{self, KeyCheck};
 
 /// `GetAccountSummary`'s quotas.
@@ -95,7 +95,7 @@ impl Core {
         let mut out = Map::new();
         out.insert("ServerCertificateMetadata".into(), metadata(&c));
         if !c.tags.is_empty() {
-            out.insert("Tags".into(), tag_list(c.tags.iter()));
+            out.insert("Tags".into(), aws_wire::tags::list(c.tags.iter()));
         }
         self.held.certs.insert(name.to_owned(), c);
         Ok(Value::Object(out))
@@ -109,7 +109,7 @@ impl Core {
         if let Some(chain) = &c.chain {
             m.insert("CertificateChain".into(), json!(chain));
         }
-        m.insert("Tags".into(), tag_list(c.tags.iter()));
+        m.insert("Tags".into(), aws_wire::tags::list(c.tags.iter()));
         Ok(json!({"ServerCertificate": m}))
     }
 
@@ -187,7 +187,7 @@ impl Core {
 
     pub(crate) fn list_server_certificate_tags(&self, r: &Req<'_>) -> Result<Value, ApiError> {
         let c = self.server_cert(r.s("ServerCertificateName"))?;
-        let Value::Array(items) = tag_list(c.tags.iter()) else {
+        let Value::Array(items) = aws_wire::tags::list(c.tags.iter()) else {
             return Ok(Value::Null);
         };
         page(r, items, "Tags")
@@ -246,9 +246,7 @@ impl Core {
             )));
         }
         // (memory) AWS's certificate ids are upper-case letters and digits; 32 of them here.
-        let id = aws_seal::alphanumeric(32)
-            .ok_or_else(|| ApiError::internal("no randomness"))?
-            .to_ascii_uppercase();
+        let id = aws_seal::random::alphanumeric(32)?.to_ascii_uppercase();
         let c = UserCred {
             id: id.clone(),
             user,

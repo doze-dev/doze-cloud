@@ -87,7 +87,7 @@ impl Core {
                 "The specified time range is invalid: 'to' must not be earlier than 'from'.",
             ));
         }
-        let id = aws_seal::uuid_v4().unwrap_or_default();
+        let id = aws_seal::random::uuid_v4()?;
         let key_prefix = r
             .opt("destinationPrefix")
             .unwrap_or("exportedlogs")
@@ -229,7 +229,11 @@ impl Core {
             loop {
                 let rows = self.rows(no, (&from, &range.1), CHUNK, false, &|_| true)?;
                 for row in &rows {
-                    let line = format!("{} {}\n", iso(row.ts), row.event.message);
+                    let line = format!(
+                        "{} {}\n",
+                        aws_core::time::format_iso8601_ms(row.ts),
+                        row.event.message
+                    );
                     gz.write_all(line.as_bytes())
                         .map_err(|e| ApiError::internal(e.to_string()))?;
                 }
@@ -271,15 +275,4 @@ async fn put_object(
         )
         .await
         .map(drop)
-}
-
-/// `2026-11-18T09:30:00.000Z`.
-fn iso(ms: i64) -> String {
-    let secs = ms.div_euclid(1000);
-    let base = aws_core::time::format_iso8601(secs);
-    format!(
-        "{}.{:03}Z",
-        base.trim_end_matches(".000Z"),
-        ms.rem_euclid(1000)
-    )
 }

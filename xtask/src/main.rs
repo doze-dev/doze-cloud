@@ -12,6 +12,7 @@ mod conformance;
 mod fuzz_check;
 mod gates;
 mod lint_size;
+mod one_owner;
 mod stamp;
 mod weight;
 mod weight_use;

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::account::Count;
 use crate::core::{Answer, Core};
-use crate::events::{Fate, complaint, iso};
+use crate::events::{Fate, complaint};
 use crate::mail::Filter;
 use crate::model::{Mail, MailEvent};
 
@@ -63,16 +63,16 @@ pub(crate) fn summary(m: &Mail) -> Value {
         .or(m.events.last())
         .map(|e| e.kind.clone());
     json!({
-        "id": m.id, "region": m.region, "timestamp": iso(m.at_ms), "source": m.source, "from": m.from, "to": m.to,
+        "id": m.id, "region": m.region, "timestamp": aws_core::time::format_iso8601_ms(m.at_ms), "source": m.source, "from": m.from, "to": m.to,
         "cc": m.cc, "bcc": m.bcc, "replyTo": m.reply_to, "subject": m.subject, "api": m.api, "template": m.template,
         "configurationSet": m.configuration_set, "tags": tags, "size": m.size, "outcome": outcome,
         "events": m.events.iter().map(event).collect::<Vec<_>>(),
-        "relay": m.relay.as_ref().map(|r| json!({"state": r.state, "to": r.to, "skipped": r.skipped, "error": r.error, "timestamp": iso(r.at_ms)})),
+        "relay": m.relay.as_ref().map(|r| json!({"state": r.state, "to": r.to, "skipped": r.skipped, "error": r.error, "timestamp": aws_core::time::format_iso8601_ms(r.at_ms)})),
     })
 }
 
 fn event(e: &MailEvent) -> Value {
-    json!({"type": e.kind, "timestamp": iso(e.at_ms), "recipients": e.recipients, "detail": e.detail, "publishedTo": e.published})
+    json!({"type": e.kind, "timestamp": aws_core::time::format_iso8601_ms(e.at_ms), "recipients": e.recipients, "detail": e.detail, "publishedTo": e.published})
 }
 
 impl Core {
@@ -248,7 +248,7 @@ impl Core {
         let shown: Vec<Value> = all
             .into_iter()
             .take(most)
-            .map(|r| json!({"address": r.address, "count": r.count, "latest": iso(r.latest_ms)}))
+            .map(|r| json!({"address": r.address, "count": r.count, "latest": aws_core::time::format_iso8601_ms(r.latest_ms)}))
             .collect();
         json!({"recipients": shown, "messages": messages, "more": more})
     }
@@ -263,7 +263,7 @@ impl Core {
         let last = self.sent(&Filter::default()).into_iter().find_map(|m| {
             m.relay.as_ref().map(|r| {
                 json!({"id": m.id, "subject": m.subject, "state": r.state, "to": r.to, "skipped": r.skipped,
-                    "error": r.error, "timestamp": iso(r.at_ms)})
+                    "error": r.error, "timestamp": aws_core::time::format_iso8601_ms(r.at_ms)})
             })
         });
         json!({"sandbox": s.sandbox, "maxMessages": s.max_messages, "maxBytes": s.max_bytes, "relay": relay,

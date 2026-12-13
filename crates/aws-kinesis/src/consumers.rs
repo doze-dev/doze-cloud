@@ -59,7 +59,9 @@ impl Core {
                 format!(
                     "Consumer {name} under stream {} and account {} already exists.",
                     s.name,
-                    arn.split(':').nth(4).unwrap_or_default()
+                    aws_core::arn::Arn::parse(&arn)
+                        .map(|a| a.account)
+                        .unwrap_or_default()
                 ),
             ));
         }

@@ -160,10 +160,10 @@ fn the_retry_policy_decides_when_to_give_up() {
 #[test]
 fn roles_must_trust_scheduler() {
     let trusted = r#"{"Statement":[{"Effect":"Allow","Principal":{"Service":"scheduler.amazonaws.com"},"Action":"sts:AssumeRole"}]}"#;
-    assert!(crate::role::trusts_scheduler(trusted));
+    assert!(crate::role::trusts_scheduler(trusted, "1"));
     let other = r#"{"Statement":[{"Effect":"Allow","Principal":{"Service":["lambda.amazonaws.com"]},"Action":"sts:AssumeRole"}]}"#;
-    assert!(!crate::role::trusts_scheduler(other));
-    assert!(!crate::role::trusts_scheduler("not json"));
+    assert!(!crate::role::trusts_scheduler(other, "1"));
+    assert!(!crate::role::trusts_scheduler("not json", "1"));
 }
 
 #[test]

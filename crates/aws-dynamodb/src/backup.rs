@@ -98,8 +98,7 @@ impl Core {
         system: bool,
         now_ms: i64,
     ) -> Result<Backup, ApiError> {
-        let id =
-            aws_seal::random_bytes::<16>().ok_or_else(|| ApiError::internal("no random bytes"))?;
+        let id = aws_seal::random::bytes::<16>()?;
         let tail = task_id(now_ms).ok_or_else(|| ApiError::internal("no random bytes"))?;
         let table_arn = table_arn(region, account, &t.name);
         // The copy is made by the writer, in the call's own transaction (it sees the table as the call does), not read and staged

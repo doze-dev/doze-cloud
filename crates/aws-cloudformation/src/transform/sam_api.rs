@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 
 use aws_wire::ApiError;
 
-use super::sam::{resource, tag_list};
+use super::sam::{resource, sam_tags};
 use super::sam_events::Out;
 use crate::j::J;
 
@@ -142,7 +142,7 @@ fn make_rest(name: &str, r: &Value, out: &mut Out) {
 
 /// A REST API's deployment (named for its body, so a change makes a new one) and its stage.
 fn rest_stage(name: &str, p: &Value, r: &Value, out: &mut Out) {
-    let tags = tag_list(p, false);
+    let tags = sam_tags(p, false);
     let deployment = format!(
         "{name}Deployment{}",
         super::sam::hash10(&body_of(p, out, name))

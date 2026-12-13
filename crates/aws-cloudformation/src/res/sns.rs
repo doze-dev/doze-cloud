@@ -3,7 +3,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{Done, Made, Rc, document, gone, tag_list, text};
+use super::{Done, Made, Rc, document, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -56,7 +56,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             for arn in topics(p) {
                 set_policy(rc, &arn, p).await?;
             }
-            Ok(Made::new(super::generated_name(rc, 128, false)))
+            Ok(Made::new(super::generated_name(rc, 128, false)?))
         }
         "AWS::SNS::TopicInlinePolicy" => {
             let arn = text(p, "TopicArn").unwrap_or_default();
@@ -69,13 +69,11 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
 
 async fn topic(rc: &Rc, p: &Value) -> Done {
     let fifo = text(p, "FifoTopic").as_deref() == Some("true");
-    let name = text(p, "TopicName").unwrap_or_else(|| {
-        if fifo {
-            super::naming::generated_with(rc, 256, false, ".fifo")
-        } else {
-            super::generated_name(rc, 256, false)
-        }
-    });
+    let name = match text(p, "TopicName") {
+        Some(name) => name,
+        None if fifo => super::naming::generated_with(rc, 256, false, ".fifo")?,
+        None => super::generated_name(rc, 256, false)?,
+    };
     let arn = format!(
         "arn:aws:sns:{}:{}:{name}",
         rc.caller.region, rc.caller.account_id
@@ -91,9 +89,9 @@ async fn topic(rc: &Rc, p: &Value) -> Done {
     if fifo {
         attrs.insert("FifoTopic".into(), "true".into());
     }
-    let tags: Vec<Value> = tag_list(rc, p)
+    let tags: Vec<Value> = merged_tags(rc, p)
         .into_iter()
-        .map(|(k, v)| json!({"Key": k, "Value": v}))
+        .map(aws_wire::tags::entry)
         .collect();
     let mut body = json!({"Name": name, "Attributes": attrs});
     if !tags.is_empty() {

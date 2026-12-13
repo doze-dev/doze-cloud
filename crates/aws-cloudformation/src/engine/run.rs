@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use super::{Job, Kind, OnFailure, Outcome, Runner, Working};
 use crate::model::{Draft, Finish, Output, Progress, Res};
+use crate::status::Status;
 use crate::tmpl::eval::Pseudo;
 
 /// A running operation.
@@ -54,9 +55,9 @@ pub(crate) async fn run(runner: Arc<Runner>, mut job: Job) {
         Ok(w) => w,
         Err(e) => {
             let status = match job.kind {
-                Kind::Create => "CREATE_FAILED",
-                Kind::Delete => "DELETE_FAILED",
-                _ => "UPDATE_FAILED",
+                Kind::Create => Status::CreateFailed,
+                Kind::Delete => Status::DeleteFailed,
+                Kind::Update | Kind::RollbackCreate | Kind::RollbackUpdate => Status::UpdateFailed,
             };
             let mut op = Op::new(runner, job, None);
             let outcome = op.end(status, Some(e), None, None).await;
@@ -104,7 +105,7 @@ impl Op {
     }
 
     /// A stack-level event and status.
-    pub(super) async fn stack_status(&self, status: &str, reason: Option<&str>) {
+    pub(super) async fn stack_status(&self, status: Status, reason: Option<&str>) {
         self.runner
             .report(Progress {
                 stack_id: self.job.stack_id.clone(),
@@ -114,7 +115,7 @@ impl Op {
                     status,
                     reason,
                 )],
-                status: Some((status.to_owned(), reason.map(str::to_owned))),
+                status: Some((status, reason.map(str::to_owned))),
                 ..Progress::default()
             })
             .await;
@@ -123,7 +124,7 @@ impl Op {
     /// The last status, with what the stack ends with.
     pub(super) async fn end(
         &mut self,
-        status: &str,
+        status: Status,
         reason: Option<String>,
         outputs: Option<Vec<Output>>,
         restore: Option<bool>,
@@ -139,10 +140,8 @@ impl Op {
                     p.description.clone(),
                 )
             });
-        let imports = (status.ends_with("COMPLETE")
-            && !status.contains("ROLLBACK")
-            && !status.starts_with("DELETE"))
-        .then(|| super::outputs::imports(&self.w));
+        let imports = (status.is_complete() && !status.is_rollback() && !status.is_delete())
+            .then(|| super::outputs::imports(&self.w));
         self.runner
             .report(Progress {
                 stack_id: self.job.stack_id.clone(),
@@ -152,7 +151,7 @@ impl Op {
                     status,
                     reason.as_deref(),
                 )],
-                status: Some((status.to_owned(), reason.clone())),
+                status: Some((status, reason.clone())),
                 finish: Some(Finish {
                     outputs: outputs.clone(),
                     restore,
@@ -162,7 +161,7 @@ impl Op {
             })
             .await;
         Outcome {
-            status: status.to_owned(),
+            status,
             reason,
             outputs: outputs.unwrap_or_default(),
         }
@@ -202,17 +201,24 @@ impl Op {
     async fn create(&mut self) -> Outcome {
         if self.forward().await {
             match super::outputs::evaluate(&self.w, &self.job) {
-                Ok(outputs) => return self.end("CREATE_COMPLETE", None, Some(outputs), None).await,
+                Ok(outputs) => {
+                    return self
+                        .end(Status::CreateComplete, None, Some(outputs), None)
+                        .await;
+                }
                 Err(why) => self.failed.push((why, true)),
             }
         }
         let reason = self.failure_reason();
         match self.job.on_failure {
-            OnFailure::DoNothing => self.end("CREATE_FAILED", Some(reason), None, None).await,
+            OnFailure::DoNothing => {
+                self.end(Status::CreateFailed, Some(reason), None, None)
+                    .await
+            }
             OnFailure::Delete => {
                 // (memory) A create that fails with OnFailure DELETE goes straight to deleting the stack.
                 self.stack_status(
-                    "DELETE_IN_PROGRESS",
+                    Status::DeleteInProgress,
                     Some(&format!("{reason}Delete requested by user.")),
                 )
                 .await;
@@ -228,7 +234,7 @@ impl Op {
     /// Deletes what a failed create made, then (`OnFailure: DELETE`) the stack.
     pub(super) async fn rollback_create(&mut self, reason: String) -> Outcome {
         if !reason.is_empty() {
-            self.stack_status("ROLLBACK_IN_PROGRESS", Some(&reason))
+            self.stack_status(Status::RollbackInProgress, Some(&reason))
                 .await;
         }
         let all: Vec<String> = self.w.resources.keys().cloned().collect();
@@ -238,9 +244,11 @@ impl Op {
                 "The following resource(s) failed to delete: [{}]. ",
                 failures.join(", ")
             );
-            return self.end("ROLLBACK_FAILED", Some(why), None, None).await;
+            return self
+                .end(Status::RollbackFailed, Some(why), None, None)
+                .await;
         }
-        self.end("ROLLBACK_COMPLETE", None, None, None).await
+        self.end(Status::RollbackComplete, None, None, None).await
     }
 
     async fn update(&mut self) -> Outcome {
@@ -248,10 +256,12 @@ impl Op {
         if self.removals_allowed().await && self.forward().await && !cancelled(self) {
             match super::outputs::evaluate(&self.w, &self.job) {
                 Ok(outputs) => {
-                    self.stack_status("UPDATE_COMPLETE_CLEANUP_IN_PROGRESS", None)
+                    self.stack_status(Status::UpdateCompleteCleanupInProgress, None)
                         .await;
                     self.cleanup_after_update().await;
-                    return self.end("UPDATE_COMPLETE", None, Some(outputs), None).await;
+                    return self
+                        .end(Status::UpdateComplete, None, Some(outputs), None)
+                        .await;
                 }
                 Err(why) => self.failed.push((why, false)),
             }
@@ -261,15 +271,17 @@ impl Op {
         crate::cancel::unwatch(&self.job.stack_id);
         if was_cancelled {
             // CancelUpdateStack rolls back whatever the update's rollback setting (model); the reason is (memory).
-            self.stack_status("UPDATE_ROLLBACK_IN_PROGRESS", Some("User Initiated"))
+            self.stack_status(Status::UpdateRollbackInProgress, Some("User Initiated"))
                 .await;
             return self.rollback_update(Some(())).await;
         }
         let reason = self.failure_reason();
         if self.job.on_failure == OnFailure::DoNothing {
-            return self.end("UPDATE_FAILED", Some(reason), None, None).await;
+            return self
+                .end(Status::UpdateFailed, Some(reason), None, None)
+                .await;
         }
-        self.stack_status("UPDATE_ROLLBACK_IN_PROGRESS", Some(&reason))
+        self.stack_status(Status::UpdateRollbackInProgress, Some(&reason))
             .await;
         self.rollback_update(Some(())).await
     }
@@ -298,7 +310,7 @@ impl Op {
                         .and_then(|r| r.physical.clone())
                         .unwrap_or_default(),
                     ty,
-                    status: "UPDATE_FAILED".into(),
+                    status: Status::UpdateFailed,
                     reason: Some(why),
                     props: None,
                     detailed: None,
@@ -315,13 +327,13 @@ impl Op {
         let all: Vec<String> = self.w.resources.keys().cloned().collect();
         let failures = self.remove(all, false).await;
         if failures.is_empty() {
-            self.end("DELETE_COMPLETE", None, None, None).await
+            self.end(Status::DeleteComplete, None, None, None).await
         } else {
             let why = format!(
                 "The following resource(s) failed to delete: [{}]. ",
                 failures.join(", ")
             );
-            self.end("DELETE_FAILED", Some(why), None, None).await
+            self.end(Status::DeleteFailed, Some(why), None, None).await
         }
     }
 }

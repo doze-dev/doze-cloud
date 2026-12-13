@@ -36,7 +36,7 @@ impl Core {
         }
         let i = self.make_identity(Api::V1, r.region(), &name)?;
         if i.dkim_tokens.is_empty() {
-            i.dkim_tokens = dkim_tokens();
+            i.dkim_tokens = dkim_tokens()?;
         }
         Ok(json!({"DkimTokens": i.dkim_tokens}))
     }

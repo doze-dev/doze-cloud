@@ -286,7 +286,7 @@ impl Core {
             .by_arn(r)?
             .tags
             .iter()
-            .map(|(k, v)| json!({"Key": k, "Value": v}))
+            .map(aws_wire::tags::entry)
             .collect();
         Ok(json!({ "tags": tags }))
     }

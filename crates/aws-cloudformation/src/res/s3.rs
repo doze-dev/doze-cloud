@@ -8,7 +8,7 @@ use super::s3_config::{
     accelerate, cors, encryption, lifecycle, logging, notifications, object_lock, ownership,
     public_access, replication, versioning, website,
 };
-use super::{Done, Made, Rc, document, gone, tag_list, text};
+use super::{Done, Made, Rc, document, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -112,7 +112,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     if rc.ty != "AWS::S3::Bucket" {
         return Err(format!("{} is not a type doze-cloud makes", rc.ty));
     }
-    let name = text(p, "BucketName").unwrap_or_else(|| super::generated_name(rc, 63, true));
+    let name = text(p, "BucketName").map_or_else(|| super::generated_name(rc, 63, true), Ok)?;
     if rc
         .rest(SVC, "HeadBucket", json!({"Bucket": name}))
         .await
@@ -138,7 +138,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             put(rc, &name, s, v).await?;
         }
     }
-    retag(rc, &name, &[], &tag_list(rc, p)).await?;
+    retag(rc, &name, &[], &merged_tags(rc, p)).await?;
     // After the ownership controls and the public access block, as AWS applies them: a bucket whose ACLs are disabled (the default
     // since April 2023) refuses any but `Private`, so a template has to enable them (`OwnershipControls`) first.
     if let Some(acl) = text(p, "AccessControl").filter(|a| a != "Private") {
@@ -206,10 +206,7 @@ async fn retag(
         rc.rest(SVC, "DeleteBucketTagging", json!({"Bucket": bucket}))
             .await
     } else {
-        let set: Vec<Value> = now
-            .iter()
-            .map(|(k, v)| json!({"Key": k, "Value": v}))
-            .collect();
+        let set: Vec<Value> = now.iter().map(aws_wire::tags::entry).collect();
         rc.rest(
             SVC,
             "PutBucketTagging",
@@ -248,7 +245,7 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
             (None, None) => {}
         }
     }
-    retag(rc, &name, &tag_list(rc, &before), &tag_list(rc, p)).await?;
+    retag(rc, &name, &merged_tags(rc, &before), &merged_tags(rc, p)).await?;
     Ok(described(rc, &name))
 }
 

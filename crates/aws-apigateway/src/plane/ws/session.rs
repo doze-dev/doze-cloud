@@ -27,6 +27,8 @@ struct Ev<'a> {
     req: Option<&'a Incoming>,
     connected: i64,
     now: i64,
+    /// A `MESSAGE`'s own id.
+    message_id: Option<&'a str>,
 }
 
 /// The event of a WebSocket route.
@@ -40,6 +42,7 @@ fn event(e: &Ev<'_>) -> Value {
         req,
         connected,
         now,
+        message_id,
     } = *e;
     let request_id = aws_wire::RequestId::new().as_str().to_owned();
     let mut ctx = json!({
@@ -48,8 +51,8 @@ fn event(e: &Ev<'_>) -> Value {
         "identity": {"sourceIp": "127.0.0.1", "userAgent": req.and_then(|r| r.header("user-agent"))},
         "requestId": request_id, "domainName": req.map(|r| r.host.clone()), "connectionId": id, "apiId": found.api_id(),
     });
-    if kind == "MESSAGE" {
-        crate::doc::put(&mut ctx, "messageId", json!(super::connection_id()));
+    if let Some(m) = message_id {
+        crate::doc::put(&mut ctx, "messageId", json!(m));
     }
     let mut e = json!({"requestContext": ctx, "isBase64Encoded": false});
     if let Some(b) = body {
@@ -197,6 +200,7 @@ pub(super) async fn connect(
         req: Some(req),
         connected: req.now_ms,
         now: req.now_ms,
+        message_id: None,
     });
     let (status, _) = integrate(inner, found, route, &ev, "").await;
     if (200..300).contains(&status) {
@@ -251,6 +255,9 @@ async fn message(
         );
     };
     let now = inner.clock.now_ms();
+    let Ok(message_id) = super::connection_id() else {
+        return Some(json!({"message": "Internal server error", "connectionId": id, "requestId": request_id}).to_string());
+    };
     let ev = event(&Ev {
         found: &found,
         route,
@@ -260,6 +267,7 @@ async fn message(
         req: None,
         connected,
         now,
+        message_id: Some(&message_id),
     });
     let (status, answer) = integrate(inner, &found, route, &ev, body).await;
     if status >= 500 {
@@ -345,6 +353,7 @@ async fn disconnect(inner: &Inner, found: &Found, id: &str, connected: i64) {
         req: None,
         connected,
         now: inner.clock.now_ms(),
+        message_id: None,
     });
     drop(integrate(inner, &found, route, &ev, "").await);
 }

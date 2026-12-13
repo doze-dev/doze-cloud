@@ -77,7 +77,7 @@ pub(crate) fn new_api(r: &Req, protocol: &str) -> Result<(String, Value), ApiErr
         // Recorded 2026-11-15: AWS says the same of a missing expression as of a malformed one.
         return Err(bad("Invalid routeSelectionExpression"));
     }
-    let id = new_id(10);
+    let id = new_id(10)?;
     let mut a = members(r, &["target", "routeKey", "credentialsArn"]);
     a.insert("apiId".into(), json!(id));
     a.insert("apiEndpoint".into(), json!(endpoint(r, &id, websocket)));
@@ -98,7 +98,7 @@ fn create(core: &mut Core, r: &Req) -> Res {
     let (id, mut doc) = new_api(r, r.s("protocolType"))?;
     if let Some(target) = r.opt("target") {
         quick_create(&mut doc, r, target)?;
-        super::stages::auto_deploy(&mut doc, &r.now_iso());
+        super::stages::auto_deploy(&mut doc, &r.now_iso())?;
     }
     let shown = view(&doc);
     core.http.insert(id, Doc(doc));
@@ -107,8 +107,8 @@ fn create(core: &mut Core, r: &Req) -> Res {
 
 /// `CreateApi` with `target`: an integration to it, a route to that (`routeKey`, or `$default`), and an auto-deploying `$default` stage.
 fn quick_create(doc: &mut Value, r: &Req, target: &str) -> Result<(), ApiError> {
-    let integration = new_id(7);
-    let route = new_id(7);
+    let integration = new_id(7)?;
+    let route = new_id(7)?;
     let lambda = target.starts_with("arn:");
     let mut i = Map::new();
     i.insert("integrationId".into(), json!(integration));

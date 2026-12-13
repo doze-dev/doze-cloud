@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Done, Made, Rc, document, gone, tag_list, text};
+use super::{Done, Made, Rc, document, gone, merged_tags, text};
 use crate::j::J;
 use crate::model::Res;
 
@@ -68,9 +68,9 @@ async fn put(rc: &Rc, name: &str, p: &Value, first: bool) -> Result<(), String> 
     };
     let mut body = pick(p, keys);
     body.put("AlarmName", name.into());
-    let tags: Vec<Value> = tag_list(rc, p)
+    let tags: Vec<Value> = merged_tags(rc, p)
         .into_iter()
-        .map(|(k, v)| json!({"Key": k, "Value": v}))
+        .map(aws_wire::tags::entry)
         .collect();
     if first && !tags.is_empty() {
         body.put("Tags", Value::Array(tags));
@@ -84,14 +84,14 @@ async fn put(rc: &Rc, name: &str, p: &Value, first: bool) -> Result<(), String> 
 pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     if rc.ty == "AWS::CloudWatch::Dashboard" {
         let name =
-            text(p, "DashboardName").unwrap_or_else(|| super::generated_name(rc, 255, false));
+            text(p, "DashboardName").map_or_else(|| super::generated_name(rc, 255, false), Ok)?;
         let body = json!({"DashboardName": name, "DashboardBody": document(p, "DashboardBody")});
         rc.call(SVC, "PutDashboard", body)
             .await
             .map_err(|e| rc.fail(SVC, &e))?;
         return Ok(Made::new(name));
     }
-    let name = text(p, "AlarmName").unwrap_or_else(|| super::generated_name(rc, 255, false));
+    let name = text(p, "AlarmName").map_or_else(|| super::generated_name(rc, 255, false), Ok)?;
     let found = rc
         .call(SVC, "DescribeAlarms", json!({"AlarmNames": [name]}))
         .await;
@@ -120,7 +120,7 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
         return Ok(Made::new(name));
     }
     put(rc, &name, p, false).await?;
-    let (then, now) = (tag_list(rc, &old.props_value()), tag_list(rc, p));
+    let (then, now) = (merged_tags(rc, &old.props_value()), merged_tags(rc, p));
     if then != now {
         let arn = alarm_arn(rc, &name);
         let removed: Vec<&String> = then
@@ -137,10 +137,7 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
             .await
             .map_err(|e| rc.fail(SVC, &e))?;
         }
-        let tags: Vec<Value> = now
-            .iter()
-            .map(|(k, v)| json!({"Key": k, "Value": v}))
-            .collect();
+        let tags: Vec<Value> = now.iter().map(aws_wire::tags::entry).collect();
         if !tags.is_empty() {
             rc.call(
                 SVC,

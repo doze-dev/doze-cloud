@@ -70,7 +70,7 @@ fn create_model(core: &mut Core, r: &Req) -> Res {
         r.opt("description"),
         r.opt("schema"),
         r.s("contentType"),
-    );
+    )?;
     if let Some(m) = child(doc, "models") {
         m.insert(name.to_owned(), model.clone());
     }
@@ -83,9 +83,9 @@ pub(crate) fn new_model(
     description: Option<&str>,
     schema: Option<&str>,
     content: &str,
-) -> Value {
+) -> Result<Value, aws_seal::random::NoRandomness> {
     let mut m = Map::new();
-    m.insert("id".into(), json!(new_id(6)));
+    m.insert("id".into(), json!(new_id(6)?));
     m.insert("name".into(), json!(name));
     if let Some(d) = description {
         m.insert("description".into(), json!(d));
@@ -94,5 +94,5 @@ pub(crate) fn new_model(
         m.insert("schema".into(), json!(s));
     }
     m.insert("contentType".into(), json!(content));
-    Value::Object(m)
+    Ok(Value::Object(m))
 }
