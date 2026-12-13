@@ -91,6 +91,14 @@ impl Book {
         Ok(self.db.as_ref().and_then(|db| db.submit(changes)))
     }
 
+    /// Makes the next write fail, as a full disk would.
+    #[cfg(test)]
+    pub(crate) fn fail_next_write(&self) {
+        if let Some(db) = &self.db {
+            db.fail_next_write();
+        }
+    }
+
     /// How many resources are held.
     #[must_use]
     pub fn len(&self) -> usize {
