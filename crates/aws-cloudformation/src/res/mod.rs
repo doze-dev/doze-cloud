@@ -100,9 +100,10 @@ impl Rc {
         op: &str,
         mut body: Value,
     ) -> Result<Value, ApiError> {
-        let peers = self.peers.as_ref().ok_or_else(|| {
-            ApiError::internal(format!("no service {service} is running to be called"))
-        })?;
+        let peers = self
+            .peers
+            .as_ref()
+            .ok_or_else(|| aws_peers::absent(service))?;
         if let Some(t) = peers.tables(service) {
             coerce::input(t, op, &mut body);
         }
@@ -119,9 +120,10 @@ impl Rc {
         op: &str,
         mut body: Value,
     ) -> Result<Value, ApiError> {
-        let peers = self.peers.as_ref().ok_or_else(|| {
-            ApiError::internal(format!("no service {service} is running to be called"))
-        })?;
+        let peers = self
+            .peers
+            .as_ref()
+            .ok_or_else(|| aws_peers::absent(service))?;
         if let Some(t) = peers.tables(service) {
             coerce::input(t, op, &mut body);
         }
@@ -135,7 +137,7 @@ impl Rc {
     /// <n>, Request ID: <id>)" (RequestToken: <token>, HandlerErrorCode: <code>)` (memory, the shape of the recorded
     /// already-exists reason).
     pub(crate) fn fail(&self, service: &str, e: &ApiError) -> String {
-        if e.message.starts_with("no service ") {
+        if aws_peers::not_running(e).is_some() {
             return format!(
                 "{} is not served by this doze-cloud ({}); the resource was not created",
                 self.ty, e.message

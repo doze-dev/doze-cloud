@@ -215,7 +215,7 @@ pub(super) async fn delete(rc: &Rc, res: &Res) -> Result<(), String> {
     };
     match rc.call(SVC, op, body).await {
         Ok(_) => Ok(()),
-        Err(e) if gone(&e) || e.message.starts_with("no service ") => Ok(()),
+        Err(e) if gone(&e) || aws_peers::not_running(&e).is_some() => Ok(()),
         Err(e) => Err(rc.fail(SVC, &e)),
     }
 }

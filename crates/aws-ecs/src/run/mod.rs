@@ -158,7 +158,7 @@ pub(crate) async fn event(
             &serde_json::json!({"Entries": [entry]}),
         )
         .await
-        && !e.message.starts_with("no service events")
+        && aws_peers::not_running(&e) != Some("events")
     {
         tracing::debug!(
             "ecs: the task's state change was not put on the default bus: {}",

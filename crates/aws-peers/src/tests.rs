@@ -56,13 +56,19 @@ async fn a_call_goes_through_the_target_model_and_back() {
         .await
         .unwrap_err();
     assert_eq!(refused.status, 501);
-    assert!(
-        peers
-            .call("test", &caller(), "nope", "X", &json!({}))
-            .await
-            .unwrap_err()
-            .message
-            .contains("no service nope")
+    let absent = peers
+        .call("test", &caller(), "nope", "X", &json!({}))
+        .await
+        .unwrap_err();
+    assert!(absent.message.contains("no service nope"));
+    assert_eq!(crate::not_running(&absent), Some("nope"));
+    assert_eq!(
+        (absent.status, absent.code.as_ref()),
+        (500, "InternalFailure")
+    );
+    assert_eq!(
+        crate::not_running(&ApiError::internal("no service nope")),
+        None
     );
     assert!(
         peers

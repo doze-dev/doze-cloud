@@ -26,7 +26,7 @@ pub struct Event<'a> {
 /// Puts the event on the default bus of the caller's account and region, as service `acting` (`s3`).
 ///
 /// # Errors
-/// EventBridge's own error, or an internal one saying no EventBridge is running (see [`is_absent`]).
+/// EventBridge's own error, or an internal one saying no EventBridge is running ([`aws_peers::not_running`]).
 pub async fn put(
     peers: &Peers,
     acting: &str,
@@ -61,10 +61,4 @@ pub async fn put(
         .and_then(Value::as_str)
         .unwrap_or("EventBridge refused the event");
     Err(ApiError::internal(why.to_owned()))
-}
-
-/// Whether the error says no EventBridge service is registered (a caller may then skip the event without complaint).
-#[must_use]
-pub fn is_absent(e: &ApiError) -> bool {
-    e.message.starts_with("no service events")
 }

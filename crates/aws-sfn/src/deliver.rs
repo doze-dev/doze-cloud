@@ -39,7 +39,7 @@ pub(crate) async fn send(
                 &json!({"Entries": [entry]}),
             )
             .await
-            && !e.message.starts_with("no service events")
+            && aws_peers::not_running(&e) != Some("events")
         {
             tracing::debug!(
                 "step functions: the status event was not put on the default bus: {}",
@@ -72,7 +72,7 @@ async fn write(peers: &Peers, caller: &Caller, w: LogWrite) {
     if let Err(e) = &made
         && !e.code.contains("AlreadyExists")
     {
-        if !e.message.starts_with("no service logs") {
+        if aws_peers::not_running(e) != Some("logs") {
             tracing::warn!("step functions: cannot log to {group}: {}", e.message);
         }
         return;

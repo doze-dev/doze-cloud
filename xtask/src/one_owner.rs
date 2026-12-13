@@ -1,0 +1,70 @@
+//! One owner per behaviour: a behaviour the services share is written once, in the crate that owns it, and every other crate
+//! calls that owner. This test refuses the copies coming back: each rule names a pattern of a hand-made copy and the only
+//! files where it may appear.
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    /// A pattern refused under `crates/`, the files (paths from the repository root, or folder prefixes) that own it, and why.
+    struct Rule {
+        pattern: &'static str,
+        owners: &'static [&'static str],
+        why: &'static str,
+    }
+
+    const RULES: &[Rule] = &[Rule {
+        pattern: "starts_with(\"no service",
+        owners: &[],
+        why: "a call to a service that is not running is told by aws_peers::not_running, not by its words",
+    }];
+
+    fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if path.is_dir() {
+                // The generated model crates, fuzz workspaces' builds and the console's bundle hold no service code.
+                if !(name.starts_with("aws-model-") || name == "target" || name == "web-dist") {
+                    sources(&path, out);
+                }
+            } else if name.ends_with(".rs") {
+                out.push(path);
+            }
+        }
+    }
+
+    #[test]
+    fn shared_behaviours_have_one_owner() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut files = Vec::new();
+        sources(&root.join("crates"), &mut files);
+        assert!(files.len() > 100, "the crates were not found");
+        let mut found = Vec::new();
+        for file in &files {
+            let Ok(text) = fs::read_to_string(file) else {
+                continue;
+            };
+            let rel = file
+                .strip_prefix(&root)
+                .unwrap_or(file)
+                .to_string_lossy()
+                .replace('\\', "/");
+            for rule in RULES {
+                if text.contains(rule.pattern) && !rule.owners.iter().any(|o| rel.starts_with(o)) {
+                    found.push(format!("{rel}: `{}`: {}", rule.pattern, rule.why));
+                }
+            }
+        }
+        assert!(
+            found.is_empty(),
+            "copies of a shared behaviour:\n{}",
+            found.join("\n")
+        );
+    }
+}

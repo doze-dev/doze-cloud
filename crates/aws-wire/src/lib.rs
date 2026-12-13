@@ -24,5 +24,5 @@ pub mod service;
 pub mod storage;
 
 pub use auth_error::{Family, from_auth};
-pub use error::{ApiError, BodyFields, Fault};
+pub use error::{Absent, ApiError, BodyFields, Fault};
 pub use request_id::RequestId;

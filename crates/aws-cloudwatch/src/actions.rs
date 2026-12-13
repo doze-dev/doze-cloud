@@ -86,7 +86,7 @@ impl Core {
             .await
             .map(drop)
             .map_err(|e| {
-                if e.message.starts_with("no service") {
+                if aws_peers::not_running(&e).is_some() {
                     format!(
                         "{target} is not running, so the action is stored and not delivered locally"
                     )

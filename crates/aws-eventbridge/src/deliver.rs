@@ -148,7 +148,7 @@ impl Core {
         };
         match peers.call("events", caller, service, op, &body).await {
             Ok(_) => Outcome::Sent,
-            Err(e) if e.message.starts_with("no service") => Outcome::NotLocal(format!(
+            Err(e) if aws_peers::not_running(&e).is_some() => Outcome::NotLocal(format!(
                 "{service} is not running, so target {} is stored and not delivered locally",
                 d.target.id
             )),

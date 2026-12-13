@@ -140,7 +140,7 @@ fn not_local(resource: &str, why: &str) -> Outcome {
 /// The failure a service's error becomes: `<Prefix>.<Code>`, with `Exception` added as AWS's SDK names it (memory), or the
 /// not-local failure when the service is not running.
 pub(crate) fn failure(prefix: &str, resource: &str, e: &ApiError) -> Failure {
-    if e.message.starts_with("no service ") {
+    if aws_peers::not_running(e).is_some() {
         return not_local_failure(resource, &e.message);
     }
     if e.code == "AccessDeniedException" || e.code == "AccessDenied" {

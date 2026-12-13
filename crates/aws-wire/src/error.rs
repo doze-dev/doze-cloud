@@ -32,6 +32,15 @@ pub struct ApiError {
     pub extra: Vec<(String, String)>,
     /// Further members of an awsJson error body, as raw JSON values (DynamoDB's `CancellationReasons`, a failed condition's `Item`).
     pub body: Option<Box<BodyFields>>,
+    /// The service a call between services named when that service is not running: set only by the bus (`aws_peers`), read
+    /// through it, and never written on the wire. Boxed, so an error stays one pointer larger than before, not two.
+    pub absent: Option<Box<Absent>>,
+}
+
+/// The service a call named that was not running (see [`ApiError::absent`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Absent {
+    pub service: String,
 }
 
 impl ApiError {
@@ -46,6 +55,7 @@ impl ApiError {
             message: message.into(),
             extra: Vec::new(),
             body: None,
+            absent: None,
         }
     }
 
@@ -68,6 +78,7 @@ impl ApiError {
             message: message.into(),
             extra: Vec::new(),
             body: None,
+            absent: None,
         }
     }
 

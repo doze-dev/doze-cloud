@@ -38,7 +38,7 @@ pub(crate) struct Failure {
 
 impl Failure {
     pub(crate) fn of(e: &ApiError) -> Outcome {
-        if e.message.starts_with("no service ") {
+        if aws_peers::not_running(e).is_some() {
             return Outcome::NotLocal(e.message.clone());
         }
         // A server fault or throttling may pass; anything the target refused as wrong will not.
