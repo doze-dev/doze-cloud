@@ -1,8 +1,7 @@
 //! Repository tasks. Run as `cargo xtask <task>`.
 //!
 //! - `fuzz-check`: every parser marked `// fuzz:parser <target>` has that fuzz target.
-//! - `lint-size`: no `.rs` file may grow past the hard line limit (and files past
-//!   the soft limit are listed, so they get split before they hurt).
+//! - `lint-size`: no `.rs` file may grow past 1000 lines (files past 700 are listed).
 //! - `weight`: release size, package count and idle memory against `xtask/weight-limits.txt`.
 //! - `conformance`: the boto3 harness against a server, scored against the AWS recordings.
 //! - `codegen`: regenerates the `aws-model-*` crates from the models (`--check` fails if they are stale).

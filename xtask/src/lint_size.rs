@@ -1,13 +1,14 @@
-//! The file-size gate: every `.rs` file stays under a hard line limit; files over a
-//! soft limit are listed so they are split by responsibility before they hit it.
+//! The file-size gate: every `.rs` file stays under a line limit. A file is split by what it holds, never to get under the
+//! limit: a part that only continues another file is merged back.
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const SOFT: usize = 300;
-const HARD: usize = 450;
+/// Past this a file is listed (not failed): a reminder to look at whether it still holds one concept.
+const SOFT: usize = 700;
+const HARD: usize = 1000;
 
 /// A file and its length in lines.
 #[derive(Debug, PartialEq, Eq)]
@@ -48,32 +49,27 @@ fn parse_limits(args: &[String]) -> Option<(usize, usize)> {
 }
 
 fn report(files: &[Sized], soft: usize, hard: usize) -> ExitCode {
-    let over_hard: Vec<_> = files.iter().filter(|f| f.lines > hard).collect();
-    let over_soft: Vec<_> = files
-        .iter()
-        .filter(|f| f.lines > soft && f.lines <= hard)
-        .collect();
-    for f in &over_soft {
+    let over: Vec<_> = files.iter().filter(|f| f.lines > hard).collect();
+    for f in files.iter().filter(|f| f.lines > soft && f.lines <= hard) {
         println!(
-            "warn  {:>4} lines  {}  (over the soft limit of {soft}: split it soon)",
+            "note  {:>4} lines  {}  (over {soft}: does it still hold one concept?)",
             f.lines,
             f.path.display()
         );
     }
-    for f in &over_hard {
+    for f in &over {
         println!(
-            "FAIL  {:>4} lines  {}  (over the hard limit of {hard})",
+            "FAIL  {:>4} lines  {}  (over the limit of {hard})",
             f.lines,
             f.path.display()
         );
     }
     println!(
-        "lint-size: {} files, {} over soft, {} over hard",
+        "lint-size: {} files, {} over {hard} lines",
         files.len(),
-        over_soft.len(),
-        over_hard.len()
+        over.len()
     );
-    if over_hard.is_empty() {
+    if over.is_empty() {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
@@ -132,8 +128,8 @@ mod tests {
     #[test]
     fn bad_limits_are_refused() {
         for args in [
-            &["--soft"][..],
-            &["--soft", "x"],
+            &["--hard"][..],
+            &["--hard", "x"],
             &["--nope", "1"],
             &["--soft", "9", "--hard", "3"],
         ] {
@@ -143,9 +139,12 @@ mod tests {
     }
 
     #[test]
-    fn only_the_hard_limit_fails() {
-        assert_eq!(report(&[file(100), file(400)], 300, 450), ExitCode::SUCCESS);
-        assert_eq!(report(&[file(451)], 300, 450), ExitCode::FAILURE);
-        assert_eq!(report(&[file(450)], 300, 450), ExitCode::SUCCESS);
+    fn only_a_file_over_the_limit_fails() {
+        assert_eq!(
+            report(&[file(100), file(999)], 700, 1000),
+            ExitCode::SUCCESS
+        );
+        assert_eq!(report(&[file(1000)], 700, 1000), ExitCode::SUCCESS);
+        assert_eq!(report(&[file(1001)], 700, 1000), ExitCode::FAILURE);
     }
 }

@@ -40,7 +40,7 @@ if [ "$platform_only" != true ]; then
   # a model or to the generator puts every aws-model crate among the checked ones (tools/ci-plan/rules.ts GENERATORS),
   # and so does a generated file edited by hand.
   if has aws-model- || has codegen; then step cargo xtask codegen --check; fi
-  # No source file grows past the hard size limit (xtask lint-size), and every parser has a fuzz target.
+  # No source file grows past the size limit (xtask lint-size), and every parser has a fuzz target.
   step cargo xtask lint-size
   step cargo xtask fuzz-check
   # Public docs build without broken links.

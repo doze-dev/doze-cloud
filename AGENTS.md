@@ -70,8 +70,9 @@ the hook compares the pushed commit's tree with it. `DOZE_SKIP_GATES=1 git push`
 - Linux differs from macOS. CI's runners are x86_64 Linux (and macOS, Windows, Linux arm64 for some jobs): run
   `cargo clippy --workspace --all-targets -- -D warnings` on Linux too when you can, and never let a test assume the
   host's architecture, path separator or line endings.
-- No `.rs` file under `crates/`, `xtask/` or `codegen/` passes 450 lines (`cargo xtask lint-size`; it lists files over
-  300).
+- No `.rs` file under `crates/`, `xtask/` or `codegen/` passes 1000 lines (`cargo xtask lint-size`; it lists files
+  over 700). A file holds one concept and is named for it, never split to get under the limit: a part that only
+  continues another file goes back into it.
 - Production code does not panic: `unwrap`, `expect`, indexing, `panic!`, `todo!` and `dbg!` are denied by clippy
   outside tests, `unsafe` is forbidden, and functions stay under 70 lines (`Cargo.toml` lints, `clippy.toml`).
 - Weight is a feature. The `doze-aws` line in `xtask/weight-limits.txt` (30 MB, 310 packages, 16 MB idle) moves only
