@@ -1,7 +1,8 @@
 //! What an invocation holds while it runs: a place in its function's count of invocations in flight (reserved concurrency), and the
-//! process it claimed. Both are given back however the invocation ends: [`Hold::settle`] when it finishes, and its `Drop` when the
-//! future running it is dropped first (the caller went away). A process left mid-invocation is ended, as a timeout ends one: what
-//! it was doing has no one to answer to, and it is not given another invocation while it may still be busy.
+//! process it claimed. Both are given back however the invocation ends: [`Hold::settle`] when it finishes (a caller that hangs up
+//! does not end it: it runs to its end on the service's task, as in AWS), and its `Drop` when the task running it is dropped first
+//! (the service stops). A process left mid-invocation then is ended, as a timeout ends one: it is not given another invocation
+//! while it may still be busy.
 //!
 //! | State | Event | Next |
 //! |---|---|---|
@@ -9,7 +10,7 @@
 //! | none | [`Hold::take`]: the reserve is used up | none (throttled) |
 //! | counted | [`Hold::claim`]: a process is claimed | counted, claimed |
 //! | counted (and claimed) | [`Hold::settle`] | none: the process given back or ended by the caller, the count down |
-//! | counted (and claimed) | dropped | none: the process ended, the count down |
+//! | counted (and claimed) | dropped (the service stops) | none: the process ended, the count down |
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};

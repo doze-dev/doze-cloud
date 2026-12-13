@@ -188,15 +188,32 @@ impl Inner {
     /// # Errors
     /// Reserved concurrency is used up, or the function cannot run here (an image).
     pub(crate) async fn run_function(
-        &self,
+        self: &Arc<Self>,
         rs: &Resolved,
         caller: &Caller,
         input: Input,
     ) -> Result<RunOut, ApiError> {
         match self.start(rs, caller, input).await? {
-            Ok(started) => Ok(self.drive(started, None).await),
+            Ok(started) => self.run_to_end(started).await,
             Err(failed) => Ok(failed),
         }
+    }
+
+    /// Drives a started invocation on the service's own task and waits for its answer. A caller that hangs up stops waiting and
+    /// nothing else: as in AWS, the function runs to its end, its log and metrics are written, and its place in the count and
+    /// its process are given back when it finishes. Only a stop of the service ends it early.
+    async fn run_to_end(self: &Arc<Self>, started: Started) -> Result<RunOut, ApiError> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let me = Arc::clone(self);
+        let stop = self.tasks.stopping();
+        self.tasks.spawn(async move {
+            tokio::select! {
+                out = me.drive(started, None) => drop(tx.send(out)),
+                () = stop.cancelled() => {}
+            }
+        });
+        rx.await
+            .map_err(|_| ApiError::internal("Lambda stopped while the function ran"))
     }
 
     /// Hands the invocation to a process. `Ok(Err(_))` is an invocation that failed before it began (the process could not be

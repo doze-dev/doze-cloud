@@ -1,5 +1,5 @@
-//! What an invocation holds is given back however it ends: a caller that goes away mid-invocation (its future dropped) leaves no
-//! count of reserved concurrency taken and no process claimed.
+//! A caller that hangs up mid-invocation does not end it: as in AWS, the function runs to its end, and only then are its place in
+//! the count of reserved concurrency and its process given back, the process warm for the next invocation.
 
 use std::time::Duration;
 
@@ -12,7 +12,7 @@ const SLOW: &[u8] =
     b"import time\ndef handler(e, c):\n    time.sleep(e.get('s', 0))\n    return e\n";
 
 #[tokio::test]
-async fn a_dropped_invocation_gives_back_its_concurrency_and_its_process() {
+async fn an_invocation_whose_caller_hangs_up_runs_to_its_end() {
     if !have("python3") {
         return;
     }
@@ -30,23 +30,25 @@ async fn a_dropped_invocation_gives_back_its_concurrency_and_its_process() {
     )
     .await;
     let rt = &w.lambda.inner.rt;
-    // The caller gives up while the function sleeps: the invocation's future is dropped.
-    let body = json!({"FunctionName": "f", "Payload": base64::encode(br#"{"s": 5}"#)});
+    // The caller gives up while the function sleeps: its future is dropped.
+    let body = json!({"FunctionName": "f", "Payload": base64::encode(br#"{"s": 3}"#)});
     let gave_up = tokio::time::timeout(Duration::from_millis(1500), w.call("Invoke", body)).await;
     assert!(gave_up.is_err(), "the call was still running when dropped");
-    assert_eq!(
-        rt.concurrency("us-east-1/f").0,
-        0,
-        "the count is given back"
-    );
-    // The one reserved place is free: the next invocation runs, and is not throttled.
-    let again = w.invoke("f", &json!({"n": 2})).await;
-    assert_eq!(again["Payload"]["n"], 2, "{again}");
-    assert_eq!(rt.concurrency("us-east-1/f").0, 0);
-    // No process is left claimed by the dropped invocation: one runs at most, and it is not the abandoned one.
-    w.eventually("the abandoned process ended", || async {
-        rt.alive("us-east-1/f") <= 1
+    // The function goes on: its place in the count is still taken, and its process still runs.
+    assert_eq!(rt.concurrency("us-east-1/f").0, 1, "still running");
+    assert_eq!(rt.alive("us-east-1/f"), 1);
+    // When it ends, the count is given back and the process is kept warm, not ended.
+    w.eventually("the invocation ended", || async {
+        rt.concurrency("us-east-1/f").0 == 0
     })
     .await;
+    assert_eq!(
+        rt.alive("us-east-1/f"),
+        1,
+        "the process is kept for the next invocation"
+    );
+    let again = w.invoke("f", &json!({"n": 2})).await;
+    assert_eq!(again["Payload"]["n"], 2, "{again}");
+    assert_eq!(rt.alive("us-east-1/f"), 1, "the same process answered");
     w.stop().await;
 }
