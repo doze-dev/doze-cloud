@@ -10,15 +10,17 @@
 //!
 //! Refused by name: channels, and `UpdateStreamRecordDistributionStrategy`.
 
+mod answer;
 mod authz;
 mod billing;
 mod consumers;
 mod core;
+mod errors;
 mod fanout;
 mod model;
+mod names;
 mod reading;
 mod records;
-mod req;
 mod reshard;
 mod settings;
 mod storage;

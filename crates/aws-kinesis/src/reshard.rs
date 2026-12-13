@@ -14,9 +14,10 @@ use aws_wire::ApiError;
 use serde_json::{Value, json};
 
 use crate::core::{Core, shard_missing};
+use crate::errors::invalid;
 use crate::model::{Shard, Stream, ranges, shard_number};
-use crate::req::{Req, invalid};
 use crate::streams::SHARD_LIMIT;
+use aws_wire::input::In;
 
 impl Core {
     /// The shards that are open, across all streams of the region.
@@ -25,7 +26,7 @@ impl Core {
         i64::try_from(n).unwrap_or(i64::MAX)
     }
 
-    pub(crate) fn split_shard(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn split_shard(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let (now, account, used) = (self.now_ms(), r.account().to_owned(), self.open_shards());
         let s = self.stream_mut(r)?;
         ready(s, &account, now)?;
@@ -57,7 +58,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn merge_shards(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn merge_shards(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let (now, account) = (self.now_ms(), r.account().to_owned());
         let s = self.stream_mut(r)?;
         ready(s, &account, now)?;
@@ -114,11 +115,10 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn update_shard_count(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_shard_count(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let (now, account, used) = (self.now_ms(), r.account().to_owned(), self.open_shards());
         let target = r.int("TargetShardCount").unwrap_or(1);
-        let arn = r
-            .stream_name()
+        let arn = crate::names::stream_name(r)
             .map(|n| crate::model::stream_arn(r.region(), &account, &n));
         let s = self.stream_mut(r)?;
         if s.on_demand {

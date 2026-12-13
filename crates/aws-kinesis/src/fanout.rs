@@ -11,10 +11,13 @@ use aws_wire::ApiError;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
+use crate::answer::Put;
 use crate::core::{Core, shard_missing};
+use crate::errors::invalid;
 use crate::model::{Stream, shard_number};
+use crate::names::name_of_arn;
 use crate::reading::{millis_between, record_json, seq_of_time};
-use crate::req::{Put, Req, invalid, name_of_arn};
+use aws_wire::input::In;
 
 /// What a subscription reads: the consumer it is for, and where in which shard it is.
 #[derive(Clone, Debug)]
@@ -78,26 +81,29 @@ impl Core {
     }
 
     /// Checks a `SubscribeToShard` call and works out the sequence number it starts reading at.
-    pub(crate) fn open_subscription(&mut self, r: &Req<'_>) -> Result<Position, ApiError> {
+    pub(crate) fn open_subscription(&mut self, r: &In<'_>) -> Result<Position, ApiError> {
         let arn = r.s("ConsumerARN").to_owned();
         let s = self.consumer_of(&arn, r.account())?;
         let id = r.s("ShardId");
         let shard = shard_number(id)
             .and_then(|n| s.shard(n))
             .ok_or_else(|| shard_missing(id, &s.name, r.account()))?;
-        let pos = r.v.get("StartingPosition").cloned().unwrap_or(Value::Null);
-        let kind = pos.get("Type").and_then(Value::as_str).unwrap_or_default();
-        let number = pos.get("SequenceNumber").and_then(Value::as_str);
+        let pos = r.get("StartingPosition");
+        let kind = pos.map_or("", |p| p.s("Type"));
+        let number = pos.and_then(|p| p.opt("SequenceNumber"));
         let parsed = number.map(|t| crate::model::seq_parse(t).ok_or(()));
         let next = match (kind, parsed) {
             ("AT_SEQUENCE_NUMBER", Some(Ok(n))) => n,
             ("AFTER_SEQUENCE_NUMBER", Some(Ok(n))) => n.saturating_add(1),
             ("TRIM_HORIZON", None) => 0,
             ("LATEST", None) => shard.last_seq.saturating_add(1),
-            ("AT_TIMESTAMP", None) => seq_of_time(pos.get("Timestamp")).ok_or_else(|| {
-                // (memory)
-                invalid("Timestamp must be specified when StartingPosition Type is AT_TIMESTAMP.")
-            })?,
+            ("AT_TIMESTAMP", None) => seq_of_time(pos.and_then(|p| p.num("Timestamp")))
+                .ok_or_else(|| {
+                    // (memory)
+                    invalid(
+                        "Timestamp must be specified when StartingPosition Type is AT_TIMESTAMP.",
+                    )
+                })?,
             (kind, _) => {
                 // Recorded 2026-11-19 for AT_SEQUENCE_NUMBER with no number: GetShardIterator's words, naming its member.
                 let given = if number.is_some() {

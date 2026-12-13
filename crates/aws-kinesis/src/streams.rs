@@ -5,9 +5,11 @@ use std::collections::BTreeSet;
 use aws_wire::ApiError;
 use serde_json::{Value, json};
 
+use crate::answer::{Put, secs};
 use crate::core::{Core, new_stream_id};
+use crate::errors::invalid;
 use crate::model::{Shard, Stream, ranges};
-use crate::req::{Put, Req, invalid, secs};
+use aws_wire::input::In;
 
 /// Shards one region may hold (AWS's default limit is 500 in the large regions; the limit is a setting there). (memory)
 pub(crate) const SHARD_LIMIT: i64 = 500;
@@ -15,7 +17,7 @@ pub(crate) const SHARD_LIMIT: i64 = 500;
 const ON_DEMAND_SHARDS: u32 = 4;
 
 impl Core {
-    pub(crate) fn create_stream(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_stream(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("StreamName").to_owned();
         let account = r.account().to_owned();
         if self.streams.get(&name).is_some() {
@@ -24,10 +26,10 @@ impl Core {
                 format!("Stream {name} under account {account} already exists."),
             ));
         }
-        let on_demand =
-            r.v.pointer("/StreamModeDetails/StreamMode")
-                .and_then(Value::as_str)
-                == Some("ON_DEMAND");
+        let on_demand = r
+            .pointer("/StreamModeDetails/StreamMode")
+            .and_then(|v| v.as_str())
+            == Some("ON_DEMAND");
         let count = match (on_demand, r.int("ShardCount")) {
             (true, _) => i64::from(ON_DEMAND_SHARDS),
             (false, Some(n)) => n,
@@ -65,7 +67,7 @@ impl Core {
             next_shard: 0,
             retention_hours: 24,
             kms_key: None,
-            tags: r.map("Tags").into_iter().collect(),
+            tags: r.string_pairs("Tags").into_iter().collect(),
             metrics: BTreeSet::new(),
             consumers: Vec::new(),
             policy: None,
@@ -78,7 +80,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn delete_stream(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_stream(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let stream = self.stream(r)?;
         if !stream.consumers.is_empty() && r.flag("EnforceConsumerDeletion") != Some(true) {
             // Recorded on AWS (2026-11-15), the typographic apostrophe included.
@@ -99,7 +101,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn describe_stream(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_stream(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let s = self.stream(r)?;
         let limit = r
             .int("Limit")
@@ -119,7 +121,7 @@ impl Core {
         Ok(json!({ "StreamDescription": d }))
     }
 
-    pub(crate) fn describe_stream_summary(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_stream_summary(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let s = self.stream(r)?;
         let mut d = common(s, r.region(), r.account(), self.now_ms());
         d.put("OpenShardCount", json!(s.open().count()));
@@ -138,7 +140,7 @@ impl Core {
         Ok(json!({ "StreamDescriptionSummary": d }))
     }
 
-    pub(crate) fn list_streams(&self, r: &Req<'_>) -> Value {
+    pub(crate) fn list_streams(&self, r: &In<'_>) -> Value {
         let now = self.now_ms();
         let limit = r
             .int("Limit")
@@ -183,11 +185,11 @@ impl Core {
         })
     }
 
-    pub(crate) fn update_mode(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let on_demand =
-            r.v.pointer("/StreamModeDetails/StreamMode")
-                .and_then(Value::as_str)
-                == Some("ON_DEMAND");
+    pub(crate) fn update_mode(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let on_demand = r
+            .pointer("/StreamModeDetails/StreamMode")
+            .and_then(|v| v.as_str())
+            == Some("ON_DEMAND");
         self.stream_mut(r)?.on_demand = on_demand;
         Ok(json!({}))
     }

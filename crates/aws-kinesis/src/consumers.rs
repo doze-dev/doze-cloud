@@ -4,9 +4,12 @@
 use aws_wire::ApiError;
 use serde_json::{Value, json};
 
+use crate::answer::{Put, secs};
 use crate::core::Core;
+use crate::errors::invalid;
 use crate::model::{Consumer, Stream};
-use crate::req::{Put, Req, invalid, name_of_arn, secs};
+use crate::names::name_of_arn;
+use aws_wire::input::In;
 
 /// Consumers one stream may have (AWS: 20).
 const MAX_CONSUMERS: usize = 20;
@@ -25,7 +28,7 @@ fn shown(stream_arn: &str, c: &Consumer) -> Value {
 }
 
 /// The consumer a request names, by `ConsumerName` on its stream or by `ConsumerARN`.
-fn find<'a>(s: &'a Stream, r: &Req<'_>) -> Option<&'a Consumer> {
+fn find<'a>(s: &'a Stream, r: &In<'_>) -> Option<&'a Consumer> {
     let arn = r.opt("ConsumerARN");
     let name = match arn {
         Some(a) => a.split_once("/consumer/")?.1.rsplit_once(':')?.0,
@@ -36,7 +39,7 @@ fn find<'a>(s: &'a Stream, r: &Req<'_>) -> Option<&'a Consumer> {
 
 impl Core {
     /// The stream a consumer call names: `StreamARN`, or the stream inside a `ConsumerARN`.
-    fn consumer_stream(&self, r: &Req<'_>) -> Result<&Stream, ApiError> {
+    fn consumer_stream(&self, r: &In<'_>) -> Result<&Stream, ApiError> {
         let name = r
             .opt("StreamARN")
             .and_then(name_of_arn)
@@ -47,7 +50,7 @@ impl Core {
             .ok_or_else(|| crate::core::not_found(&name, r.account()))
     }
 
-    pub(crate) fn register_consumer(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn register_consumer(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let now = self.now_ms();
         let arn = r.s("StreamARN").to_owned();
         let name = r.s("ConsumerName").to_owned();
@@ -75,14 +78,14 @@ impl Core {
         let c = Consumer {
             name,
             created_ms: now,
-            tags: r.map("Tags").into_iter().collect(),
+            tags: r.string_pairs("Tags").into_iter().collect(),
         };
         let out = shown(&arn, &c);
         s.consumers.push(c);
         Ok(json!({"Consumer": out}))
     }
 
-    pub(crate) fn deregister_consumer(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn deregister_consumer(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let found = find(self.consumer_stream(r)?, r).map(|c| c.name.clone());
         let name = found.ok_or_else(not_registered)?;
         let stream = self.consumer_stream(r)?.name.clone();
@@ -92,7 +95,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn describe_consumer(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_consumer(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let s = self.consumer_stream(r)?;
         let arn = s.arn(r.region(), r.account());
         let c = find(s, r).ok_or_else(not_registered)?;
@@ -101,7 +104,7 @@ impl Core {
         Ok(json!({"ConsumerDescription": d}))
     }
 
-    pub(crate) fn list_consumers(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_consumers(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let s = self.consumer_stream(r)?;
         let arn = s.arn(r.region(), r.account());
         let limit = r

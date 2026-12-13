@@ -19,7 +19,7 @@ use serde_json::Value;
 
 use crate::billing::Commitment;
 use crate::model::Stream;
-use crate::req::Req;
+use aws_wire::input::In;
 
 const FILE: &str = "kinesis.redb";
 const STREAMS: &str = "streams";
@@ -185,7 +185,7 @@ impl Core {
         match ask {
             FanoutAsk::Open(call, reply) => {
                 let opened = match self.authorized(&call).await {
-                    Ok(()) => self.open_subscription(&Req::new(&call)),
+                    Ok(()) => self.open_subscription(&In::of(&TABLES, &call)),
                     Err(refusal) => Err(refusal),
                 };
                 if reply.send(opened).is_err() {
@@ -289,12 +289,12 @@ impl Core {
         let Some(op) = Operation::from_index(call.op).filter(|op| built(*op)) else {
             return Err(not_built());
         };
-        let r = Req::new(call);
+        let r = In::of(&TABLES, call);
         let value = self.run(op, &r)?;
         reply_json(&TABLES, &self.patterns, call.op, &value)
     }
 
-    fn run(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         use Operation as O;
         match op {
             O::CreateStream => self.create_stream(r),
@@ -337,15 +337,15 @@ impl Core {
     }
 
     /// The stream the request names.
-    pub(crate) fn stream(&self, r: &Req<'_>) -> Result<&Stream, ApiError> {
-        let name = r.stream_name().unwrap_or_default();
+    pub(crate) fn stream(&self, r: &In<'_>) -> Result<&Stream, ApiError> {
+        let name = crate::names::stream_name(r).unwrap_or_default();
         self.streams
             .get(&name)
             .ok_or_else(|| not_found(&name, r.account()))
     }
 
-    pub(crate) fn stream_mut(&mut self, r: &Req<'_>) -> Result<&mut Stream, ApiError> {
-        let name = r.stream_name().unwrap_or_default();
+    pub(crate) fn stream_mut(&mut self, r: &In<'_>) -> Result<&mut Stream, ApiError> {
+        let name = crate::names::stream_name(r).unwrap_or_default();
         let account = r.account().to_owned();
         self.streams
             .get_mut(&name)

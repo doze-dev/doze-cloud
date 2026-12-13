@@ -5,7 +5,9 @@ use aws_wire::ApiError;
 use serde_json::{Value, json};
 
 use crate::core::{Core, not_found};
-use crate::req::{Req, invalid, name_of_arn};
+use crate::errors::invalid;
+use crate::names::name_of_arn;
+use aws_wire::input::In;
 
 /// The shortest and longest retention a stream may have.
 const MIN_HOURS: i64 = 24;
@@ -24,7 +26,7 @@ const METRICS: [&str; 7] = [
 impl Core {
     pub(crate) fn change_retention(
         &mut self,
-        r: &Req<'_>,
+        r: &In<'_>,
         increase: bool,
     ) -> Result<Value, ApiError> {
         let hours = r.int("RetentionPeriodHours").unwrap_or(0);
@@ -61,18 +63,18 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn start_encryption(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn start_encryption(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let key = r.s("KeyId").to_owned();
         self.stream_mut(r)?.kms_key = Some(key);
         Ok(json!({}))
     }
 
-    pub(crate) fn stop_encryption(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn stop_encryption(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         self.stream_mut(r)?.kms_key = None;
         Ok(json!({}))
     }
 
-    pub(crate) fn monitoring(&mut self, r: &Req<'_>, enable: bool) -> Result<Value, ApiError> {
+    pub(crate) fn monitoring(&mut self, r: &In<'_>, enable: bool) -> Result<Value, ApiError> {
         let asked = r.strings("ShardLevelMetrics");
         let named: Vec<String> = if asked.iter().any(|m| m == "ALL") {
             METRICS.iter().map(|m| (*m).to_owned()).collect()
@@ -98,13 +100,13 @@ impl Core {
         }))
     }
 
-    pub(crate) fn update_record_size(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_record_size(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let kib = r.int("MaxRecordSizeInKiB").unwrap_or(1024);
         self.stream_mut(r)?.max_record_kib = kib;
         Ok(json!({}))
     }
 
-    pub(crate) fn update_warm_throughput(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_warm_throughput(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let mibps = r.int("WarmThroughputMiBps");
         let region = r.region().to_owned();
         let account = r.account().to_owned();
@@ -114,7 +116,7 @@ impl Core {
     }
 
     /// The stream a resource policy call names, by `ResourceARN`.
-    fn policy_stream(&mut self, r: &Req<'_>) -> Result<&mut crate::model::Stream, ApiError> {
+    fn policy_stream(&mut self, r: &In<'_>) -> Result<&mut crate::model::Stream, ApiError> {
         let name = name_of_arn(r.s("ResourceARN")).unwrap_or_default();
         let account = r.account().to_owned();
         self.streams
@@ -122,19 +124,19 @@ impl Core {
             .ok_or_else(|| not_found(&name, &account))
     }
 
-    pub(crate) fn put_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let policy = r.s("Policy").to_owned();
         self.policy_stream(r)?.policy = Some(policy);
         Ok(json!({}))
     }
 
-    pub(crate) fn get_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         // Recorded on AWS (2026-11-15): a stream without a policy answers an empty one, not a refusal.
         let policy = self.policy_stream(r)?.policy.clone();
         Ok(json!({"Policy": policy.unwrap_or_else(|| "{}".to_owned())}))
     }
 
-    pub(crate) fn delete_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         self.policy_stream(r)?.policy = None;
         Ok(json!({}))
     }
