@@ -6,15 +6,16 @@ use std::sync::Arc;
 use aws_model_scheduler::Operation;
 use aws_peers::{Mode, Peers};
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::service::Call;
 use doze_runtime::{Clock, Ctx};
 use doze_store::records::Records;
 use doze_store::{Ack, Db, StoreError};
 use serde_json::Value;
 
+use crate::errors::not_built;
 use crate::fire::Invocation;
 use crate::model::{Group, Schedule};
-use crate::req::{Req, not_built};
 
 pub(crate) const FILE: &str = "scheduler.redb";
 const GROUPS: &str = "groups";
@@ -235,11 +236,11 @@ impl Core {
             return Err(not_built());
         };
         self.ensure_default(&call.caller.account_id);
-        let r = Req::new(call);
+        let r = In::of(&aws_model_scheduler::tables::TABLES, call);
         self.run(op, &r)
     }
 
-    fn run(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         use Operation as O;
         match op {
             O::CreateSchedule => self.create_schedule(r),

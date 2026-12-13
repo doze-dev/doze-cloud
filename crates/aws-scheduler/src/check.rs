@@ -4,7 +4,7 @@
 use aws_wire::ApiError;
 use serde_json::Value;
 
-use crate::req::invalid;
+use crate::errors::invalid;
 
 /// `StartDate` and `EndDate` of a recurring schedule (a one-time schedule ignores both, as documented).
 pub(crate) fn dates(start: Option<i64>, end: Option<i64>, now: i64) -> Result<(), ApiError> {

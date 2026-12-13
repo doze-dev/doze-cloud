@@ -2,20 +2,21 @@
 //! and listed.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
 use crate::core::Core;
+use crate::errors::{conflict, invalid, no_group, no_schedule};
 use crate::model::{Schedule, key, schedule_arn};
 use crate::page::{page, secs, with_token};
-use crate::req::{Req, conflict, invalid, no_group, no_schedule};
 
 /// The retry policy a target has when it names none (documented: 24 hours and 185 attempts).
 const DEFAULT_AGE_SECONDS: i64 = 86_400;
 const DEFAULT_ATTEMPTS: i64 = 185;
 
 impl Core {
-    pub(crate) fn create_schedule(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let (group, name) = (r.group(), r.s("Name"));
+    pub(crate) fn create_schedule(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let (group, name) = (group(r), r.s("Name"));
         if self.groups.get(&key(r.account(), &[group])).is_none() {
             return Err(no_group(group));
         }
@@ -32,8 +33,8 @@ impl Core {
         Ok(json!({"ScheduleArn": arn}))
     }
 
-    pub(crate) fn update_schedule(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let (group, name) = (r.group(), r.s("Name"));
+    pub(crate) fn update_schedule(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let (group, name) = (group(r), r.s("Name"));
         let k = key(r.account(), &[group, name]);
         let Some(created) = self.schedules.get(&k).map(|s| s.created_ms) else {
             return Err(no_schedule(name));
@@ -53,8 +54,8 @@ impl Core {
         self.schedules.insert(k, s);
     }
 
-    pub(crate) fn get_schedule(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let (group, name) = (r.group(), r.s("Name"));
+    pub(crate) fn get_schedule(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let (group, name) = (group(r), r.s("Name"));
         let s = self
             .schedules
             .get(&key(r.account(), &[group, name]))
@@ -62,15 +63,15 @@ impl Core {
         Ok(describe(s))
     }
 
-    pub(crate) fn delete_schedule(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let (group, name) = (r.group(), r.s("Name"));
+    pub(crate) fn delete_schedule(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let (group, name) = (group(r), r.s("Name"));
         self.schedules
             .remove(&key(r.account(), &[group, name]))
             .ok_or_else(|| no_schedule(name))?;
         Ok(Value::Null)
     }
 
-    pub(crate) fn list_schedules(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_schedules(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let group = r.opt("GroupName");
         if let Some(g) = group
             && self.groups.get(&key(r.account(), &[g])).is_none()
@@ -93,8 +94,8 @@ impl Core {
     }
 
     /// Reads and checks the members `CreateSchedule` and `UpdateSchedule` share.
-    fn read_schedule(&self, r: &Req<'_>, now: i64) -> Result<Schedule, ApiError> {
-        let (group, name) = (r.group(), r.s("Name"));
+    fn read_schedule(&self, r: &In<'_>, now: i64) -> Result<Schedule, ApiError> {
+        let (group, name) = (group(r), r.s("Name"));
         let expression = r.s("ScheduleExpression").to_owned();
         let parsed = aws_cron::parse_scheduler(&expression)
             // (memory)
@@ -111,12 +112,9 @@ impl Core {
         if !parsed.is_once() {
             crate::check::dates(start_ms, end_ms, now)?;
         }
-        let window =
-            r.v.get("FlexibleTimeWindow")
-                .cloned()
-                .unwrap_or(Value::Null);
+        let window = r.json("FlexibleTimeWindow").unwrap_or(Value::Null);
         crate::check::window(&window)?;
-        let target = r.v.get("Target").cloned().unwrap_or(Value::Null);
+        let target = r.json("Target").unwrap_or(Value::Null);
         crate::targets::check(&target)?;
         Ok(Schedule {
             account: r.account().to_owned(),
@@ -139,6 +137,13 @@ impl Core {
             next_ms: None,
         })
     }
+}
+
+/// The schedule's group: the one named, or `default`.
+fn group<'a>(r: &In<'a>) -> &'a str {
+    r.opt("GroupName")
+        .filter(|g| !g.is_empty())
+        .unwrap_or(crate::model::DEFAULT_GROUP)
 }
 
 fn state_of(s: &Schedule) -> &'static str {

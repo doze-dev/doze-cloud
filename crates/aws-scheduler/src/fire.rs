@@ -9,8 +9,8 @@ use aws_wire::ApiError;
 use serde_json::{Value, json};
 
 use crate::core::Core;
+use crate::errors::no_schedule;
 use crate::model::{Schedule, key};
-use crate::req::no_schedule;
 
 /// The code of the refusal that says a schedule has nothing to fire (its message is the words for why).
 pub(crate) const NOTHING: &str = "NothingToFire";

@@ -2,12 +2,13 @@
 //! schedules with it, as AWS does; AWS shows the group `DELETING` for a while first, here it is gone when the call answers.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::Core;
+use crate::errors::{conflict, invalid, no_group};
 use crate::model::{DEFAULT_GROUP, Group, group_arn, key};
 use crate::page::{page, secs, with_token};
-use crate::req::{Req, conflict, invalid, no_group};
 
 impl Core {
     /// Makes the account's `default` group the first time the account is seen.
@@ -27,7 +28,7 @@ impl Core {
         }
     }
 
-    pub(crate) fn create_group(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_group(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("Name");
         let k = key(r.account(), &[name]);
         if self.groups.get(&k).is_some() {
@@ -42,7 +43,7 @@ impl Core {
                 account: r.account().to_owned(),
                 name: name.to_owned(),
                 arn: arn.clone(),
-                tags: r.tags().into_iter().collect(),
+                tags: r.key_values("Tags", "Key", "Value").into_iter().collect(),
                 created_ms: now,
                 modified_ms: now,
             },
@@ -50,7 +51,7 @@ impl Core {
         Ok(json!({"ScheduleGroupArn": arn}))
     }
 
-    pub(crate) fn get_group(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_group(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("Name");
         let g = self
             .groups
@@ -59,7 +60,7 @@ impl Core {
         Ok(summary(g))
     }
 
-    pub(crate) fn delete_group(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_group(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("Name");
         if name == DEFAULT_GROUP {
             // (memory)
@@ -81,7 +82,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn list_groups(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_groups(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let prefix = key(r.account(), &[]) + "/";
         let name_prefix = r.s("NamePrefix");
         let items = self

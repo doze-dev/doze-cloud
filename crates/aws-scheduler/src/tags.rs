@@ -3,15 +3,16 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::Core;
+use crate::errors::{invalid, no_group};
 use crate::model::key;
-use crate::req::{Req, invalid, no_group};
 
 impl Core {
     /// The tags of the group the ARN names.
-    fn tags_of(&mut self, r: &Req<'_>) -> Result<&mut BTreeMap<String, String>, ApiError> {
+    fn tags_of(&mut self, r: &In<'_>) -> Result<&mut BTreeMap<String, String>, ApiError> {
         let arn = r.s("ResourceArn");
         let prefix = format!(
             "arn:aws:scheduler:{}:{}:schedule-group/",
@@ -30,20 +31,14 @@ impl Core {
             .ok_or_else(|| no_group(name))
     }
 
-    pub(crate) fn tag_resource(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let new = r.tags();
+    pub(crate) fn tag_resource(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let new = r.key_values("Tags", "Key", "Value");
         self.tags_of(r)?.extend(new);
         Ok(Value::Null)
     }
 
-    pub(crate) fn untag_resource(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let keys: Vec<String> =
-            r.v.get("TagKeys")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(|k| k.as_str().map(str::to_owned))
-                .collect();
+    pub(crate) fn untag_resource(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let keys = r.strings("TagKeys");
         let tags = self.tags_of(r)?;
         for k in keys {
             tags.remove(&k);
@@ -51,7 +46,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn list_tags(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_tags(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let tags = self.tags_of(r)?;
         let list: Vec<Value> = tags.iter().map(aws_wire::tags::entry).collect();
         Ok(json!({"Tags": list}))

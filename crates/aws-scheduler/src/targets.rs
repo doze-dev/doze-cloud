@@ -5,7 +5,7 @@
 use aws_wire::ApiError;
 use serde_json::Value;
 
-use crate::req::invalid;
+use crate::errors::invalid;
 
 /// A target, by what its ARN names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
