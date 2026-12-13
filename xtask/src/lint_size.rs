@@ -1,13 +1,12 @@
-//! The file-size gate: every `.rs` file stays under a hard line limit; files over a
-//! soft limit are listed so they are split by responsibility before they hit it.
+//! The file-size gate: every `.rs` file stays under a line limit. A file is split by what it holds, never to get under the
+//! limit: a part that only continues another file is merged back.
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const SOFT: usize = 300;
-const HARD: usize = 450;
+const HARD: usize = 1000;
 
 /// A file and its length in lines.
 #[derive(Debug, PartialEq, Eq)]
@@ -17,8 +16,8 @@ struct Sized {
 }
 
 pub(crate) fn run(args: Vec<String>) -> ExitCode {
-    let Some((soft, hard)) = parse_limits(&args) else {
-        eprintln!("xtask lint-size: usage: lint-size [--soft N] [--hard N]");
+    let Some(hard) = parse_limit(&args) else {
+        eprintln!("xtask lint-size: usage: lint-size [--hard N]");
         return ExitCode::from(2);
     };
     let root = Path::new(".");
@@ -30,50 +29,32 @@ pub(crate) fn run(args: Vec<String>) -> ExitCode {
         }
     }
     files.sort_by(|a, b| b.lines.cmp(&a.lines).then_with(|| a.path.cmp(&b.path)));
-    report(&files, soft, hard)
+    report(&files, hard)
 }
 
-fn parse_limits(args: &[String]) -> Option<(usize, usize)> {
-    let (mut soft, mut hard) = (SOFT, HARD);
-    let mut it = args.iter();
-    while let Some(flag) = it.next() {
-        let value = it.next()?.parse().ok()?;
-        match flag.as_str() {
-            "--soft" => soft = value,
-            "--hard" => hard = value,
-            _ => return None,
-        }
+fn parse_limit(args: &[String]) -> Option<usize> {
+    match args {
+        [] => Some(HARD),
+        [flag, value] if flag == "--hard" => value.parse().ok(),
+        _ => None,
     }
-    (soft <= hard).then_some((soft, hard))
 }
 
-fn report(files: &[Sized], soft: usize, hard: usize) -> ExitCode {
-    let over_hard: Vec<_> = files.iter().filter(|f| f.lines > hard).collect();
-    let over_soft: Vec<_> = files
-        .iter()
-        .filter(|f| f.lines > soft && f.lines <= hard)
-        .collect();
-    for f in &over_soft {
+fn report(files: &[Sized], hard: usize) -> ExitCode {
+    let over: Vec<_> = files.iter().filter(|f| f.lines > hard).collect();
+    for f in &over {
         println!(
-            "warn  {:>4} lines  {}  (over the soft limit of {soft}: split it soon)",
-            f.lines,
-            f.path.display()
-        );
-    }
-    for f in &over_hard {
-        println!(
-            "FAIL  {:>4} lines  {}  (over the hard limit of {hard})",
+            "FAIL  {:>4} lines  {}  (over the limit of {hard})",
             f.lines,
             f.path.display()
         );
     }
     println!(
-        "lint-size: {} files, {} over soft, {} over hard",
+        "lint-size: {} files, {} over {hard} lines",
         files.len(),
-        over_soft.len(),
-        over_hard.len()
+        over.len()
     );
-    if over_hard.is_empty() {
+    if over.is_empty() {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
@@ -123,29 +104,29 @@ mod tests {
     }
 
     #[test]
-    fn limits_default_and_override() {
-        assert_eq!(parse_limits(&[]), Some((SOFT, HARD)));
-        let args = ["--soft", "10", "--hard", "20"].map(String::from);
-        assert_eq!(parse_limits(&args), Some((10, 20)));
+    fn limit_default_and_override() {
+        assert_eq!(parse_limit(&[]), Some(HARD));
+        let args = ["--hard", "20"].map(String::from);
+        assert_eq!(parse_limit(&args), Some(20));
     }
 
     #[test]
     fn bad_limits_are_refused() {
         for args in [
-            &["--soft"][..],
-            &["--soft", "x"],
-            &["--nope", "1"],
-            &["--soft", "9", "--hard", "3"],
+            &["--hard"][..],
+            &["--hard", "x"],
+            &["--soft", "1"],
+            &["--hard", "9", "--hard", "3"],
         ] {
             let args: Vec<String> = args.iter().map(ToString::to_string).collect();
-            assert_eq!(parse_limits(&args), None, "{args:?}");
+            assert_eq!(parse_limit(&args), None, "{args:?}");
         }
     }
 
     #[test]
-    fn only_the_hard_limit_fails() {
-        assert_eq!(report(&[file(100), file(400)], 300, 450), ExitCode::SUCCESS);
-        assert_eq!(report(&[file(451)], 300, 450), ExitCode::FAILURE);
-        assert_eq!(report(&[file(450)], 300, 450), ExitCode::SUCCESS);
+    fn only_a_file_over_the_limit_fails() {
+        assert_eq!(report(&[file(100), file(999)], 1000), ExitCode::SUCCESS);
+        assert_eq!(report(&[file(1000)], 1000), ExitCode::SUCCESS);
+        assert_eq!(report(&[file(1001)], 1000), ExitCode::FAILURE);
     }
 }
