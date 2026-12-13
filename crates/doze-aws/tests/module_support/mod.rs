@@ -79,10 +79,7 @@ pub(crate) fn get(addr: &str, host: &str, path: &str) -> (u16, String) {
 
 /// Whether the aws CLI is here; required when `DOZE_ACCEPTANCE` is set.
 pub(crate) fn have_cli() -> bool {
-    let here = std::process::Command::new("aws")
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success());
+    let here = aws_testkit::have("aws");
     assert!(
         here || std::env::var_os("DOZE_ACCEPTANCE").is_none(),
         "DOZE_ACCEPTANCE is set: the aws CLI is needed"

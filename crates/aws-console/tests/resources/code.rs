@@ -7,11 +7,7 @@ use crate::world::World;
 
 /// Makes the function `name` (and the role it needs). `false` when there is no `zip` program: the test then does nothing.
 pub(crate) async fn function(w: &World, name: &str) -> bool {
-    let have = std::process::Command::new("sh")
-        .args(["-c", "command -v zip"])
-        .output()
-        .is_ok_and(|o| o.status.success());
-    if !have {
+    if !aws_testkit::have("zip") {
         return false;
     }
     let dir = tempfile::tempdir().unwrap();

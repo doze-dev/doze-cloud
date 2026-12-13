@@ -70,6 +70,8 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 tokio = { version = "1", default-features = false, features = ["rt", "signal", "net", "time", "macros"] }
 
 [dev-dependencies]
+# `have`: a test that needs a program (aws, curl, sh) skips without it, and fails under DOZE_REQUIRE_TOOLS=1.
+aws-testkit = { path = "../aws-testkit" }
 doze-module-test = { workspace = true }
 doze-module-proto = { workspace = true, features = ["snapshot"] }
 tempfile = "3"

@@ -123,3 +123,26 @@ impl Drop for TempDir {
         drop(std::fs::remove_dir_all(&self.0));
     }
 }
+
+/// Whether `program` is on `PATH`. A test that needs a program this machine lacks says so and passes, unless
+/// `DOZE_REQUIRE_TOOLS=1` is set (CI sets it where the tools are installed): then the missing program fails the test, so a
+/// skip cannot hide there.
+///
+/// # Panics
+/// When `DOZE_REQUIRE_TOOLS=1` and `program` is not on `PATH`.
+pub fn have(program: &str) -> bool {
+    let found = std::env::var_os("PATH").is_some_and(|paths| {
+        std::env::split_paths(&paths).any(|dir| {
+            let path = dir.join(program);
+            path.is_file() || (cfg!(windows) && path.with_extension("exe").is_file())
+        })
+    });
+    if !found {
+        assert!(
+            std::env::var_os("DOZE_REQUIRE_TOOLS").is_none_or(|v| v != "1"),
+            "DOZE_REQUIRE_TOOLS=1 and {program} is not on PATH"
+        );
+        eprintln!("skipped: {program} is not on PATH");
+    }
+    found
+}

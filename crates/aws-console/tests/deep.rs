@@ -35,12 +35,7 @@ while true; do
 done
 "#;
 
-fn have(program: &str) -> bool {
-    std::process::Command::new("sh")
-        .args(["-c", &format!("command -v {program}")])
-        .output()
-        .is_ok_and(|o| o.status.success())
-}
+use aws_testkit::have;
 
 /// The bootstrap zipped (with the `zip` program, as a person would).
 fn zipped() -> Vec<u8> {

@@ -264,14 +264,5 @@ impl World {
     }
 }
 
-/// Whether a program is on `PATH`; a test that needs one it lacks says so and passes.
-pub(crate) fn have(program: &str) -> bool {
-    let found = std::process::Command::new(program)
-        .arg("--version")
-        .output()
-        .is_ok();
-    if !found {
-        eprintln!("skipped: {program} is not installed");
-    }
-    found
-}
+/// Whether a program is on `PATH`; a test that needs one it lacks says so and passes (fails under `DOZE_REQUIRE_TOOLS=1`).
+pub(crate) use aws_testkit::have;

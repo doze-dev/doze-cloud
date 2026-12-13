@@ -123,6 +123,8 @@ jobs:
           bun-version: 1.4.0
       - run: .github/ci/check.sh
         env:
+          # The runner has python3, zip, curl, sh and the aws CLI: a test that needs one fails rather than skips.
+          DOZE_REQUIRE_TOOLS: "1"
           CI_SCOPE: ${{ needs.plan.outputs.check_scope }}
           CI_CRATES: ${{ needs.plan.outputs.crates }}
 
@@ -143,6 +145,7 @@ jobs:
           save-if: ${{ github.event_name == 'schedule' }}
       - run: .github/ci/check.sh
         env:
+          DOZE_REQUIRE_TOOLS: "1"
           CI_PLATFORM_ONLY: true
           CI_SCOPE: ${{ needs.plan.outputs.check_scope }}
           CI_CRATES: ${{ needs.plan.outputs.crates }}

@@ -97,14 +97,7 @@ pub(crate) fn free_port() -> u16 {
     }
 }
 
-pub(crate) fn have(program: &str) -> bool {
-    Command::new(program)
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok()
-}
+pub(crate) use aws_testkit::have;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Scheme {
