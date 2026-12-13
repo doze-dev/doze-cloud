@@ -7,7 +7,7 @@ use aws_wire::storage::{Emptied, File, Names, Prune, Resource, Storage, StorageE
 use tokio::sync::oneshot;
 
 use crate::Ecs;
-use crate::core::{Core, Request};
+use crate::core::{Core, Effect, Request};
 
 /// What the actor is asked about its data.
 #[derive(Debug)]
@@ -121,28 +121,37 @@ impl Core {
         Ok(done)
     }
 
+    /// Everything goes: definitions, families, clusters, tasks and services. The running tasks' supervisors are stopped and the
+    /// clusters' networks removed once that is on disk ([`Effect::Forget`]), so nothing of ECS is left running.
     fn reset(&mut self, dry_run: bool) -> Emptied {
         let done = Emptied {
-            items: (self.defs.len() + self.clusters.len()) as u64,
+            items: (self.defs.len() + self.clusters.len() + self.tasks.len() + self.services.len())
+                as u64,
             bytes: self.defs.iter().map(|(_, d)| d.body.len() as u64).sum(),
             freed: 0,
         };
         if dry_run {
             return done;
         }
-        let keys: Vec<String> = self.defs.iter().map(|(k, _)| k.to_owned()).collect();
-        for k in keys {
-            self.defs.remove(&k);
-        }
-        let keys: Vec<String> = self.clusters.iter().map(|(k, _)| k.to_owned()).collect();
-        for k in keys {
-            self.clusters.remove(&k);
-        }
-        let keys: Vec<String> = self.families.iter().map(|(k, _)| k.to_owned()).collect();
-        for k in keys {
-            self.families.remove(&k);
-        }
+        let tasks: Vec<String> = self.tasks.iter().map(|(k, _)| k.to_owned()).collect();
+        let clusters: Vec<String> = self.clusters.iter().map(|(_, c)| c.name.clone()).collect();
+        clear(&mut self.defs);
+        clear(&mut self.clusters);
+        clear(&mut self.families);
+        clear(&mut self.tasks);
+        clear(&mut self.services);
+        self.effects.push(Effect::Forget { tasks, clusters });
         done
+    }
+}
+
+/// Removes every record of `r`.
+fn clear<T: serde::Serialize + serde::de::DeserializeOwned>(
+    r: &mut doze_store::records::Records<T>,
+) {
+    let keys: Vec<String> = r.iter().map(|(k, _)| k.to_owned()).collect();
+    for k in keys {
+        r.remove(&k);
     }
 }
 

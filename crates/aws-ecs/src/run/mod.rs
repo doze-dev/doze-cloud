@@ -50,8 +50,8 @@ pub(crate) struct Runner {
     pub(crate) tasks: Tasks,
     pub(crate) dir: PathBuf,
     pub(crate) clock: Arc<dyn Clock>,
-    /// Each running supervisor's stop switch, by task key.
-    live: Mutex<HashMap<String, CancellationToken>>,
+    /// Each running supervisor, by task key: its stop switch, and what it cancels once it has ended (its containers removed).
+    live: Mutex<HashMap<String, Live>>,
 }
 
 impl Runner {
@@ -74,14 +74,18 @@ impl Runner {
         }
     }
 
-    fn live(&self) -> std::sync::MutexGuard<'_, HashMap<String, CancellationToken>> {
+    fn live(&self) -> std::sync::MutexGuard<'_, HashMap<String, Live>> {
         self.live.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Starts a supervisor for a new task.
     pub(crate) fn launch(&self, inner: &Arc<Inner>, launch: Launch) {
-        let stop = CancellationToken::new();
-        self.live().insert(launch.key.clone(), stop.clone());
+        let live = Live {
+            stop: CancellationToken::new(),
+            ended: CancellationToken::new(),
+        };
+        let stop = live.stop.clone();
+        self.live().insert(launch.key.clone(), live);
         let weak: Weak<Inner> = Arc::downgrade(inner);
         self.tasks.spawn(start::supervise(weak, launch, stop));
     }
@@ -89,14 +93,43 @@ impl Runner {
     /// Asks a task's supervisor to stop it; `false` when no supervisor has it (a task of an earlier run).
     pub(crate) fn stop(&self, key: &str) -> bool {
         self.live().get(key).is_some_and(|s| {
-            s.cancel();
+            s.stop.cancel();
             true
         })
     }
 
-    pub(crate) fn done(&self, key: &str) {
-        self.live().remove(key);
+    /// Stops the supervisors of `keys` and waits until each has ended, its containers removed.
+    pub(crate) async fn stop_and_wait(&self, keys: &[String]) {
+        let ended: Vec<CancellationToken> = {
+            let live = self.live();
+            keys.iter()
+                .filter_map(|k| live.get(k))
+                .map(|s| {
+                    s.stop.cancel();
+                    s.ended.clone()
+                })
+                .collect()
+        };
+        for e in ended {
+            e.cancelled().await;
+        }
     }
+
+    /// A supervisor has ended: it is no longer live, and whoever waits for it is told.
+    pub(crate) fn done(&self, key: &str) {
+        if let Some(s) = self.live().remove(key) {
+            s.ended.cancel();
+        }
+    }
+}
+
+/// A running supervisor.
+#[derive(Debug)]
+struct Live {
+    /// Cancelled to stop the task.
+    stop: CancellationToken,
+    /// Cancelled once the supervisor has ended.
+    ended: CancellationToken,
 }
 
 /// A change for the actor, from a supervisor.

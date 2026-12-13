@@ -21,6 +21,8 @@ use crate::Ecs;
 
 mod clusters;
 #[cfg(unix)]
+mod lifecycle;
+#[cfg(unix)]
 mod services;
 mod taskdefs;
 // The fake engine runs containers as host processes over a unix socket.

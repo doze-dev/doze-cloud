@@ -227,11 +227,18 @@ async fn route(state: &Arc<Mutex<State>>, req: Request<Incoming>) -> Response<Bo
         (Method::POST, ["networks", "create"]) => network_create(state, body),
         (Method::POST, ["networks", id, "connect"]) => network_connect(state, id, body),
         (Method::DELETE, ["networks", id]) => {
-            let gone = state
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
+            // By id or by name, as Docker Engine takes either.
+            let mut s = state.lock().unwrap_or_else(PoisonError::into_inner);
+            let key = s
                 .networks
-                .remove(*id);
+                .iter()
+                .find(|(k, n)| {
+                    k.as_str() == *id
+                        || n.pointer("/Create/Name").and_then(Value::as_str) == Some(*id)
+                })
+                .map(|(k, _)| k.clone());
+            let gone = key.and_then(|k| s.networks.remove(&k));
+            drop(s);
             gone.map_or_else(
                 || missing("network"),
                 |_| reply(StatusCode::NO_CONTENT, Value::Null),
