@@ -4,11 +4,12 @@
 
 use aws_model_s3::Operation;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::{Answer, Out};
 use crate::core::Core;
 use crate::errors::malformed_xml;
-use crate::req::{Answer, Out, Req};
 
 struct Family {
     name: &'static str,
@@ -84,7 +85,7 @@ fn no_such(id: &str) -> ApiError {
 }
 
 impl Core {
-    pub(crate) fn id_config(&mut self, req: &Req<'_>, op: Operation) -> Answer {
+    pub(crate) fn id_config(&mut self, req: &In<'_>, op: Operation) -> Answer {
         let Some(f) = family(op) else {
             return Err(ApiError::new(
                 501,
@@ -92,12 +93,12 @@ impl Core {
                 "This operation is not built in doze-cloud.",
             ));
         };
-        let bucket = req.bucket();
+        let bucket = req.s("Bucket");
         self.require(bucket)?;
-        let id = req.s("Id").unwrap_or_default();
+        let id = req.opt("Id").unwrap_or_default();
         let key = format!("{}:{id}", f.name);
         if op == f.put {
-            let body = req.get(f.member).ok_or_else(malformed_xml)?;
+            let body = req.json(f.member).ok_or_else(malformed_xml)?;
             if body
                 .get("Id")
                 .and_then(Value::as_str)

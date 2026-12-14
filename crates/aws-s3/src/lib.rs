@@ -13,6 +13,8 @@
 //! tables, access points) are refused by name.
 
 mod acl;
+mod answer;
+mod ask;
 mod attrs;
 mod authz;
 mod blob;
@@ -49,7 +51,6 @@ mod public;
 mod put;
 mod receive;
 mod regions;
-mod req;
 mod restore;
 mod storage;
 mod store;
@@ -74,6 +75,8 @@ use aws_wire::service::{BoxFuture, Call, Reply, Service, Web, WebReply, WebReque
 use doze_fs::fs::RealFs;
 use doze_runtime::{Clock, Ctx, Tasks};
 
+use crate::answer::Answer;
+use crate::ask::Ask;
 use crate::blob::Blobs;
 /// Whether `name` is a bucket name S3 accepts: the rule `CreateBucket` holds a name to, for a caller (doze.hcl's check) that wants
 /// to refuse a bad one before anything is made.
@@ -82,7 +85,6 @@ use crate::checksum::Algo;
 use crate::core::Core;
 use crate::janitor::Janitor;
 use crate::receive::{Declared, receive};
-use crate::req::{Answer, Ask};
 
 /// The region whose files are kept in the service's directory itself.
 const HOME_REGION: &str = "us-east-1";
@@ -254,7 +256,7 @@ impl Inner {
     /// Asks the actor to keep a blob made outside it. One it refuses (the bucket went, a condition failed: a 4xx, which comes before
     /// anything refers to the blob) is removed; after a 5xx it is left for the sweep at the next unclean start, in case a record
     /// already names it.
-    async fn keep(&self, region: &str, call: Call, staged: req::Staged) -> Answer {
+    async fn keep(&self, region: &str, call: Call, staged: crate::ask::Staged) -> Answer {
         let blob = staged.blob.clone();
         let kept = self.ask(region, Ask::Call(call, Some(staged))).await;
         if let Err(e) = &kept

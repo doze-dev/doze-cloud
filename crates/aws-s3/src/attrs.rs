@@ -1,19 +1,20 @@
 //! GetObjectAttributes: the parts of an object's description a caller picks.
 
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{Answer, Out};
 use crate::core::Core;
 use crate::model::CKind;
-use crate::req::{Answer, Out, Req};
 
 impl Core {
-    pub(crate) fn get_object_attributes(&self, req: &Req<'_>) -> Answer {
-        let v = self.readable(req.bucket(), req.key(), req.s("VersionId"))?;
+    pub(crate) fn get_object_attributes(&self, req: &In<'_>) -> Answer {
+        let v = self.readable(req.s("Bucket"), req.s("Key"), req.opt("VersionId"))?;
         let wanted: Vec<&str> = req
-            .get("ObjectAttributes")
-            .and_then(Value::as_array)
-            .map(|a| a.iter().filter_map(Value::as_str).collect())
-            .unwrap_or_default();
+            .list("ObjectAttributes")
+            .iter()
+            .filter_map(In::as_str)
+            .collect();
         let mut out = Map::new();
         out.insert("LastModified".into(), json!(v.modified_ms / 1000));
         if v.version_id != "null" {

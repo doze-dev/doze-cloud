@@ -2,8 +2,11 @@
 //! blobs as its segments, so no byte is copied.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{Answer, Out};
+use crate::ask::Staged;
 use crate::checksum::{Algo, b64};
 use crate::copy::{copied, parse_source, plan};
 use crate::core::Core;
@@ -11,7 +14,6 @@ use crate::errors::{invalid_argument, invalid_range, no_such_bucket, no_such_upl
 use crate::get::{Span, parse_range, slices};
 use crate::model::{CKind, PartRec, Upload, Version};
 use crate::put::{check_key, meta_of, tags_of};
-use crate::req::{Answer, Out, Req};
 
 /// The most parts an upload may have.
 pub(crate) const MAX_PART: i64 = 10_000;
@@ -59,16 +61,16 @@ impl Core {
         }
     }
 
-    pub(crate) fn create_upload(&mut self, req: &Req<'_>) -> Answer {
-        let (bucket, key) = (req.bucket(), req.key());
+    pub(crate) fn create_upload(&mut self, req: &In<'_>) -> Answer {
+        let (bucket, key) = (req.s("Bucket"), req.s("Key"));
         check_key(key)?;
         self.require(bucket)?;
         // Checked now so the refusal comes at the start; the bucket's default retention is applied when the upload completes.
         let asked = crate::lock::requested(req, self.now_ms())?;
         self.new_lock(bucket, asked)?;
         let acl = self.object_write_acl(req)?;
-        let algo = req.s("ChecksumAlgorithm").and_then(Algo::parse);
-        let kind = algo.map(|a| match req.s("ChecksumType") {
+        let algo = req.opt("ChecksumAlgorithm").and_then(Algo::parse);
+        let kind = algo.map(|a| match req.opt("ChecksumType") {
             Some("FULL_OBJECT") => CKind::FullObject,
             Some("COMPOSITE") => CKind::Composite,
             _ if a == Algo::Crc64Nvme => CKind::FullObject,
@@ -88,7 +90,7 @@ impl Core {
             meta,
             algo,
             kind,
-            tags: req.s("Tagging").map(tags_of).unwrap_or_default(),
+            tags: req.opt("Tagging").map(tags_of).unwrap_or_default(),
         };
         let row = upload_row(bucket, key, &id);
         if asked != crate::model::Lock::default() {
@@ -116,7 +118,7 @@ impl Core {
     }
 
     /// The part number of a request, checked.
-    fn part_number(req: &Req<'_>) -> Result<u32, ApiError> {
+    fn part_number(req: &In<'_>) -> Result<u32, ApiError> {
         req.int("PartNumber")
             .filter(|n| (1..=MAX_PART).contains(n))
             .and_then(|n| u32::try_from(n).ok())
@@ -125,15 +127,12 @@ impl Core {
             })
     }
 
-    pub(crate) fn upload_part(&mut self, mut req: Req<'_>) -> Answer {
-        let (bucket, key) = (req.bucket().to_owned(), req.key().to_owned());
-        let id = req.s("UploadId").unwrap_or_default().to_owned();
-        let number = Self::part_number(&req)?;
+    pub(crate) fn upload_part(&mut self, req: &In<'_>, staged: Option<Staged>) -> Answer {
+        let (bucket, key) = (req.s("Bucket").to_owned(), req.s("Key").to_owned());
+        let id = req.opt("UploadId").unwrap_or_default().to_owned();
+        let number = Self::part_number(req)?;
         self.upload(&bucket, &key, &id)?;
-        let staged = req
-            .staged
-            .take()
-            .ok_or_else(|| ApiError::internal("the part body was not received"))?;
+        let staged = staged.ok_or_else(|| ApiError::internal("the part body was not received"))?;
         let blob = staged.blob;
         let etag = aws_core::hex::encode(&staged.done.md5);
         let sums: Vec<(Algo, String)> = staged
@@ -142,7 +141,7 @@ impl Core {
             .iter()
             .map(|(a, raw)| (*a, b64(raw)))
             .collect();
-        let echo = declared_in(&req);
+        let echo = declared_in(req);
         let out = part_output(
             &etag,
             &sums,
@@ -173,26 +172,29 @@ impl Core {
     }
 
     /// The checks of a part copy: the upload, the part number and the source; answers the source and the stretch of it to copy.
-    fn check_part_copy(&self, req: &Req<'_>) -> Result<(Version, u64, u64), ApiError> {
-        let id = req.s("UploadId").unwrap_or_default();
+    fn check_part_copy(&self, req: &In<'_>) -> Result<(Version, u64, u64), ApiError> {
+        let id = req.opt("UploadId").unwrap_or_default();
         Self::part_number(req)?;
-        self.upload(req.bucket(), req.key(), id)?;
-        let (sb, sk, sv) = req.s("CopySource").and_then(parse_source).ok_or_else(|| {
-            invalid_argument(
-                "Copy Source must mention the source bucket and key: sourcebucket/sourcekey",
-            )
-        })?;
+        self.upload(req.s("Bucket"), req.s("Key"), id)?;
+        let (sb, sk, sv) = req
+            .opt("CopySource")
+            .and_then(parse_source)
+            .ok_or_else(|| {
+                invalid_argument(
+                    "Copy Source must mention the source bucket and key: sourcebucket/sourcekey",
+                )
+            })?;
         if self.buckets.get(&sb).is_none() {
             return Err(no_such_bucket(&sb));
         }
         let src = self.readable(&sb, &sk, sv.as_deref())?;
-        let (from, len) = match req.s("CopySourceRange").map(|r| parse_range(r, src.size)) {
+        let (from, len) = match req.opt("CopySourceRange").map(|r| parse_range(r, src.size)) {
             None | Some(Span::Whole) => (0, src.size),
             Some(Span::Bytes(a, b)) => (a, b - a + 1),
             Some(Span::Unsatisfiable) => {
                 return Err(invalid_range(
                     src.size,
-                    req.s("CopySourceRange").unwrap_or_default(),
+                    req.opt("CopySourceRange").unwrap_or_default(),
                 ));
             }
         };
@@ -201,16 +203,16 @@ impl Core {
 
     /// What an `UploadPartCopy` is to read: the stretch of the source, summed with CRC64NVME (it gives the whole object its
     /// checksum when the upload is completed).
-    pub(crate) fn plan_part_copy(&self, req: &Req<'_>) -> Answer {
+    pub(crate) fn plan_part_copy(&self, req: &In<'_>) -> Answer {
         let (src, from, len) = self.check_part_copy(req)?;
         plan(slices(self, &src.segs, from, len)?, Algo::Crc64Nvme, &src)
     }
 
-    pub(crate) fn upload_part_copy(&mut self, mut req: Req<'_>) -> Answer {
-        let (src, _, _) = self.check_part_copy(&req)?;
-        let staged = copied(&mut req, &src)?;
-        let id = req.s("UploadId").unwrap_or_default().to_owned();
-        let number = Self::part_number(&req)?;
+    pub(crate) fn upload_part_copy(&mut self, req: &In<'_>, staged: Option<Staged>) -> Answer {
+        let (src, _, _) = self.check_part_copy(req)?;
+        let staged = copied(staged, &src)?;
+        let id = req.opt("UploadId").unwrap_or_default().to_owned();
+        let number = Self::part_number(req)?;
         let etag = aws_core::hex::encode(&staged.done.md5);
         let modified = self.now_ms();
         let sums = staged
@@ -235,9 +237,9 @@ impl Core {
         )
     }
 
-    pub(crate) fn abort_upload(&mut self, req: &Req<'_>) -> Answer {
-        let (bucket, key) = (req.bucket(), req.key());
-        let id = req.s("UploadId").unwrap_or_default();
+    pub(crate) fn abort_upload(&mut self, req: &In<'_>) -> Answer {
+        let (bucket, key) = (req.s("Bucket"), req.s("Key"));
+        let id = req.opt("UploadId").unwrap_or_default();
         self.upload(bucket, key, id)?;
         self.remove_upload(&upload_row(bucket, key, id));
         Out::empty()
@@ -245,14 +247,14 @@ impl Core {
 }
 
 /// The checksum algorithms a part request declared, which the answer echoes.
-fn declared_in(req: &Req<'_>) -> Vec<Algo> {
+fn declared_in(req: &In<'_>) -> Vec<Algo> {
     let mut v: Vec<Algo> = req
-        .s("ChecksumAlgorithm")
+        .opt("ChecksumAlgorithm")
         .and_then(Algo::parse)
         .into_iter()
         .collect();
     for a in Algo::ALL {
-        if req.s(a.member()).is_some() && !v.contains(&a) {
+        if req.opt(a.member()).is_some() && !v.contains(&a) {
             v.push(a);
         }
     }

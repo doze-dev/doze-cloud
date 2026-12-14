@@ -12,7 +12,7 @@ use bytes::Bytes;
 use doze_fs::fs::{Fs, FsFile, RealFs};
 use tokio::task::JoinHandle;
 
-use crate::req::Slice;
+use crate::answer::Slice;
 
 /// The size of one read.
 const PIECE: u64 = 256 * 1024;

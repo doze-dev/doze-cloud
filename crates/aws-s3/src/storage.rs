@@ -7,8 +7,9 @@ use aws_wire::service::BoxFuture;
 use aws_wire::storage::{Emptied, Names, Prune, Storage, StorageError, Usage};
 
 use crate::S3;
+use crate::answer::{Answer, Out};
+use crate::ask::Ask;
 use crate::core::Core;
-use crate::req::{Answer, Ask, Out};
 
 impl Core {
     /// Answers a data question.

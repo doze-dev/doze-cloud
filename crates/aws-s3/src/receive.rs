@@ -11,10 +11,10 @@ use bytes::Bytes;
 use doze_fs::fs::{FsFile, RealFs};
 use serde_json::Value;
 
+use crate::ask::Staged;
 use crate::blob::{Blobs, Staging};
 use crate::checksum::{Algo, Done, Sums, b64};
 use crate::errors::{bad_digest, invalid_request, md5_mismatch};
-use crate::req::Staged;
 
 /// What the request declared about its body.
 pub(crate) struct Declared {

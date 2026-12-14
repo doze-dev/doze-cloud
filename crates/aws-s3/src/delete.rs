@@ -2,14 +2,15 @@
 //! that names a version removes that version for good.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{Answer, Out};
 use crate::core::Core;
 use crate::errors::malformed_xml;
 use crate::events::Kind;
 use crate::model::{Meta, Version, Versioning};
 use crate::put::new_version_id;
-use crate::req::{Answer, Out, Req};
 
 /// What removing one key did.
 #[derive(Debug, Default)]
@@ -120,10 +121,10 @@ impl Core {
         })
     }
 
-    pub(crate) fn delete_object(&mut self, req: &Req<'_>) -> Answer {
-        let (bucket, key) = (req.bucket(), req.key());
+    pub(crate) fn delete_object(&mut self, req: &In<'_>) -> Answer {
+        let (bucket, key) = (req.s("Bucket"), req.s("Key"));
         let bypass = req.flag("BypassGovernanceRetention") == Some(true);
-        let removed = self.remove_key(bucket, key, req.s("VersionId"), bypass)?;
+        let removed = self.remove_key(bucket, key, req.opt("VersionId"), bypass)?;
         self.note_removed(req, key, &removed);
         let mut out = Map::new();
         if removed.marker {
@@ -135,29 +136,22 @@ impl Core {
         Out::json(Value::Object(out))
     }
 
-    pub(crate) fn delete_objects(&mut self, req: &Req<'_>) -> Answer {
-        let bucket = req.bucket();
+    pub(crate) fn delete_objects(&mut self, req: &In<'_>) -> Answer {
+        let bucket = req.s("Bucket");
         self.require(bucket)?;
         let delete = req.get("Delete").ok_or_else(malformed_xml)?;
-        let objects = delete
-            .get("Objects")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+        let objects = delete.list("Objects");
         if objects.is_empty() || objects.len() > MAX_BATCH {
             return Err(malformed_xml());
         }
-        let quiet = delete
-            .get("Quiet")
-            .and_then(Value::as_bool)
-            .unwrap_or(false);
+        let quiet = delete.flag("Quiet").unwrap_or(false);
         let bypass = req.flag("BypassGovernanceRetention") == Some(true);
         let mut done = Vec::new();
         let mut refused = Vec::new();
         let mut seen = std::collections::HashSet::new();
         for o in &objects {
-            let key = o.get("Key").and_then(Value::as_str).unwrap_or_default();
-            let id = o.get("VersionId").and_then(Value::as_str);
+            let key = o.opt("Key").unwrap_or_default();
+            let id = o.opt("VersionId");
             if !seen.insert((key.to_owned(), id.map(str::to_owned))) {
                 continue;
             }
@@ -193,7 +187,7 @@ impl Core {
 
 impl Core {
     /// Notes the event for a removal: a delete marker added, or an object (version) removed.
-    fn note_removed(&mut self, req: &Req<'_>, key: &str, r: &Removed) {
+    fn note_removed(&mut self, req: &In<'_>, key: &str, r: &Removed) {
         if !r.happened {
             return;
         }

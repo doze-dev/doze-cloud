@@ -3,26 +3,28 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{Answer, Out};
+use crate::ask::Staged;
 use crate::checksum::{Done, b64};
 use crate::core::Core;
 use crate::errors::{invalid_argument, key_too_long, precondition_failed};
 use crate::events::Kind;
 use crate::model::{CKind, Checksum, Meta, Seg, Version, Versioning};
-use crate::req::{Answer, Out, Req};
 
 /// The longest key S3 accepts, in bytes.
 const MAX_KEY: usize = 1024;
 
 /// The headers an object keeps, out of a request that carries them.
-pub(crate) fn meta_of(req: &Req<'_>) -> Meta {
-    let text = |name: &str| req.s(name).map(str::to_owned);
+pub(crate) fn meta_of(req: &In<'_>) -> Meta {
+    let text = |name: &str| req.opt(name).map(str::to_owned);
     let user: BTreeMap<String, String> = req
         .get("Metadata")
-        .and_then(Value::as_object)
+        .filter(In::is_map)
         .map(|m| {
-            m.iter()
+            m.pairs()
                 .filter_map(|(k, v)| Some((k.to_ascii_lowercase(), v.as_str()?.to_owned())))
                 .collect()
         })
@@ -31,7 +33,7 @@ pub(crate) fn meta_of(req: &Req<'_>) -> Meta {
         content_type: text("ContentType"),
         cache_control: text("CacheControl"),
         content_disposition: text("ContentDisposition"),
-        content_encoding: req.s("ContentEncoding").and_then(without_aws_chunked),
+        content_encoding: req.opt("ContentEncoding").and_then(without_aws_chunked),
         content_language: text("ContentLanguage"),
         expires: text("ExpiresString").or_else(|| text("Expires")),
         website_redirect: text("WebsiteRedirectLocation"),
@@ -134,14 +136,14 @@ impl Core {
     /// A conditional write: `If-None-Match: *` and `If-Match`.
     fn check_write_conditions(
         &self,
-        req: &Req<'_>,
+        req: &In<'_>,
         current: Option<&Version>,
     ) -> Result<(), ApiError> {
         let live = current.filter(|v| !v.delete_marker);
-        if req.s("IfNoneMatch") == Some("*") && live.is_some() {
+        if req.opt("IfNoneMatch") == Some("*") && live.is_some() {
             return Err(precondition_failed("If-None-Match"));
         }
-        if let Some(want) = req.s("IfMatch")
+        if let Some(want) = req.opt("IfMatch")
             && live.is_none_or(|v| v.etag != want.trim_matches('"'))
         {
             return Err(precondition_failed("If-Match"));
@@ -149,20 +151,18 @@ impl Core {
         Ok(())
     }
 
-    pub(crate) async fn put_object(&mut self, mut req: Req<'_>) -> Answer {
-        let (bucket, key) = (req.bucket().to_owned(), req.key().to_owned());
+    pub(crate) async fn put_object(&mut self, req: &In<'_>, staged: Option<Staged>) -> Answer {
+        let (bucket, key) = (req.s("Bucket").to_owned(), req.s("Key").to_owned());
         check_key(&key)?;
         self.require(&bucket)?;
         let current = self.latest(&bucket, &key)?;
-        self.check_write_conditions(&req, current.as_ref())?;
-        let lock = self.new_lock(&bucket, crate::lock::requested(&req, self.now_ms())?)?;
-        let acl = self.object_write_acl(&req)?;
+        self.check_write_conditions(req, current.as_ref())?;
+        let lock = self.new_lock(&bucket, crate::lock::requested(req, self.now_ms())?)?;
+        let acl = self.object_write_acl(req)?;
         self.guard_replace(&bucket, &key)?;
-        let staged = req
-            .staged
-            .take()
-            .ok_or_else(|| ApiError::internal("the object body was not received"))?;
-        let mut meta = meta_of(&req);
+        let staged =
+            staged.ok_or_else(|| ApiError::internal("the object body was not received"))?;
+        let mut meta = meta_of(req);
         let (sse, kms) = self.default_sse(&bucket);
         meta.sse.get_or_insert(sse);
         if meta.sse_kms_key.is_none() {
@@ -183,13 +183,13 @@ impl Core {
                 len: staged.len,
             }],
             parts: Vec::new(),
-            tags: req.s("Tagging").map(tags_of).unwrap_or_default(),
+            tags: req.opt("Tagging").map(tags_of).unwrap_or_default(),
             lock,
             acl,
             restore: None,
         };
         let stored = self.install(&bucket, v)?;
-        self.note(&req, Kind::Object("ObjectCreated:Put"), &stored);
+        self.note(req, Kind::Object("ObjectCreated:Put"), &stored);
         Out::json(self.put_output(&bucket, &stored))
     }
 

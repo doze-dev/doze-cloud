@@ -20,8 +20,9 @@ use aws_wire::{ApiError, RequestId};
 use bytes::Bytes;
 use serde_json::{Value, json};
 
+use crate::answer::Out;
+use crate::ask::Ask;
 use crate::cors::{self, Asked};
-use crate::req::{Ask, Out};
 use crate::{HOME_REGION, Inner};
 
 const WEBSITE_PATH: &str = "/_aws/s3-website/";

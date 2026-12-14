@@ -1,9 +1,11 @@
 //! Completing a multipart upload: the listed parts are checked against what was uploaded, and become the object's segments.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use md5::{Digest, Md5};
 use serde_json::{Map, Value, json};
 
+use crate::answer::{Answer, Out};
 use crate::checksum::{Algo, b64, combine, composite};
 use crate::core::Core;
 use crate::errors::malformed_xml;
@@ -11,7 +13,6 @@ use crate::events::Kind;
 use crate::model::{CKind, Checksum, PartInfo, PartRec, Seg, Upload, Version};
 use crate::multipart::{part_row, upload_row};
 use crate::put::add_checksum;
-use crate::req::{Answer, Out, Req};
 
 /// The smallest part of an upload that is not its last: 5 MiB.
 const MIN_PART: u64 = 5 * 1024 * 1024;
@@ -30,20 +31,17 @@ struct Listed {
     etag: String,
 }
 
-fn listed(req: &Req<'_>) -> Result<Vec<Listed>, ApiError> {
+fn listed(req: &In<'_>) -> Result<Vec<Listed>, ApiError> {
     let parts = req
         .get("MultipartUpload")
         .and_then(|m| m.get("Parts"))
-        .and_then(Value::as_array)
+        .and_then(|p| p.as_array())
         .filter(|p| !p.is_empty())
         .ok_or_else(malformed_xml)?;
     let mut out = Vec::new();
     for p in parts {
-        let number = p
-            .get("PartNumber")
-            .and_then(Value::as_i64)
-            .and_then(|n| u32::try_from(n).ok());
-        let etag = p.get("ETag").and_then(Value::as_str);
+        let number = p.int("PartNumber").and_then(|n| u32::try_from(n).ok());
+        let etag = p.opt("ETag");
         let (Some(number), Some(etag)) = (number, etag) else {
             return Err(malformed_xml());
         };
@@ -96,9 +94,9 @@ impl Core {
         Ok(out)
     }
 
-    pub(crate) fn complete_upload(&mut self, req: &Req<'_>) -> Answer {
-        let (bucket, key) = (req.bucket().to_owned(), req.key().to_owned());
-        let id = req.s("UploadId").unwrap_or_default().to_owned();
+    pub(crate) fn complete_upload(&mut self, req: &In<'_>) -> Answer {
+        let (bucket, key) = (req.s("Bucket").to_owned(), req.s("Key").to_owned());
+        let id = req.opt("UploadId").unwrap_or_default().to_owned();
         let upload = self.upload(&bucket, &key, &id)?.clone();
         let list = listed(req)?;
         let chosen = self.matched_parts(&id, &list)?;
@@ -154,7 +152,7 @@ impl Core {
         Out::json(complete_output(
             &bucket,
             &key,
-            req.call.caller.endpoint.as_str(),
+            req.caller().endpoint.as_str(),
             &stored,
             self.versioned(&bucket),
         ))
