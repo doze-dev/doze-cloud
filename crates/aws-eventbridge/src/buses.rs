@@ -2,13 +2,14 @@
 //! refused (documented: "All rules associated with this event bus need to be deleted first").
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::Value;
 
 use crate::core::Core;
+use crate::errors::{exists, invalid, no_bus};
 use crate::model::{Bus, key};
 use crate::names::{DEFAULT_BUS, bus_arn, bus_name};
 use crate::page::{page, with_token};
-use crate::req::{Req, exists, invalid, no_bus};
 use crate::util::{Out, secs};
 
 impl Core {
@@ -54,7 +55,7 @@ impl Core {
             .ok_or_else(|| no_bus(name))
     }
 
-    pub(crate) fn create_bus(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_bus(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("Name");
         let k = key(r.account(), &[name]);
         if self.buses.get(&k).is_some() {
@@ -68,10 +69,10 @@ impl Core {
             arn: arn.clone(),
             description: r.opt("Description").map(str::to_owned),
             kms_key: r.opt("KmsKeyIdentifier").map(str::to_owned),
-            dead_letter: r.json_text("DeadLetterConfig"),
-            log_config: r.json_text("LogConfig"),
+            dead_letter: r.json("DeadLetterConfig").map(|v| v.to_string()),
+            log_config: r.json("LogConfig").map(|v| v.to_string()),
             policy: None,
-            tags: r.tags().into_iter().collect(),
+            tags: r.key_values("Tags", "Key", "Value").into_iter().collect(),
             created_ms: now,
             modified_ms: now,
         };
@@ -86,7 +87,7 @@ impl Core {
         Ok(out)
     }
 
-    pub(crate) fn delete_bus(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_bus(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = bus_name(r.s("Name")).ok_or_else(|| invalid("Parameter Name is not valid."))?;
         if name == DEFAULT_BUS {
             // (memory) the wording; the refusal is documented ("You can't delete your account's default event bus").
@@ -103,7 +104,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn describe_bus(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_bus(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let b = self.bus(r.account(), r.opt("Name"))?;
         Ok(Out::new()
             .with("Name", b.name.clone())
@@ -118,7 +119,7 @@ impl Core {
             .done())
     }
 
-    pub(crate) fn list_buses(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_buses(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let prefix = r.opt("NamePrefix").unwrap_or_default();
         let mine = key(r.account(), &[""]);
         let items = self
@@ -146,7 +147,7 @@ impl Core {
         ))
     }
 
-    pub(crate) fn update_bus(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_bus(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = self.bus(r.account(), r.opt("Name"))?.name.clone();
         let now = self.now_ms();
         let k = key(r.account(), &[&name]);
@@ -157,10 +158,10 @@ impl Core {
         if let Some(k) = r.opt("KmsKeyIdentifier") {
             b.kms_key = Some(k.to_owned());
         }
-        if let Some(d) = r.json_text("DeadLetterConfig") {
+        if let Some(d) = r.json("DeadLetterConfig").map(|v| v.to_string()) {
             b.dead_letter = Some(d);
         }
-        if let Some(l) = r.json_text("LogConfig") {
+        if let Some(l) = r.json("LogConfig").map(|v| v.to_string()) {
             b.log_config = Some(l);
         }
         b.modified_ms = now;

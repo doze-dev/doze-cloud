@@ -2,20 +2,21 @@
 //! `ListTargetsByRule` as it went in, whether or not anything here acts on it.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::Value;
 
 use crate::core::Core;
+use crate::errors::{invalid, limit, no_rule};
 use crate::input;
 use crate::model::{StoredTarget, key};
 use crate::page::{page, with_token};
-use crate::req::{Req, invalid, limit, no_rule};
 use crate::util::Out;
 
 /// The most targets a rule has (AWS's default quota).
 const MAX_TARGETS: usize = 5;
 
 impl Core {
-    pub(crate) fn put_targets(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_targets(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let (bus, name) = {
             let rule = self.rule(r, "EventBusName", r.s("Rule"))?;
             (rule.bus.clone(), rule.name.clone())
@@ -24,9 +25,11 @@ impl Core {
         let failed: Vec<Value> = Vec::new();
         let mut accepted = Vec::new();
         for t in r.list("Targets") {
+            // A target is kept as the JSON it was sent as.
+            let t = t.to_json();
             let id = t.get("Id").and_then(Value::as_str).unwrap_or_default();
-            input::check_target(t).map_err(invalid)?;
-            accepted.push(stored(id, t));
+            input::check_target(&t).map_err(invalid)?;
+            accepted.push(stored(id, &t));
         }
         let rule = self.rules.get_mut(&k).ok_or_else(|| no_rule(&bus, &name))?;
         let mut targets = rule.targets.clone();
@@ -47,12 +50,12 @@ impl Core {
             .done())
     }
 
-    pub(crate) fn remove_targets(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn remove_targets(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let (bus, name) = {
             let rule = self.rule(r, "EventBusName", r.s("Rule"))?;
             (rule.bus.clone(), rule.name.clone())
         };
-        let ids: Vec<&str> = r.list("Ids").iter().filter_map(Value::as_str).collect();
+        let ids: Vec<&str> = r.list("Ids").iter().filter_map(In::as_str).collect();
         let k = key(r.account(), &[&bus, &name]);
         if let Some(rule) = self.rules.get_mut(&k) {
             // An id that is not there is not a failure (recorded 2026-11-09).
@@ -65,7 +68,7 @@ impl Core {
             .done())
     }
 
-    pub(crate) fn list_targets(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_targets(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let rule = self.rule(r, "EventBusName", r.s("Rule"))?;
         let items = rule.targets.iter().map(|t| {
             (
@@ -80,7 +83,7 @@ impl Core {
         ))
     }
 
-    pub(crate) fn list_rule_names_by_target(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_rule_names_by_target(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let bus = self.bus(r.account(), r.opt("EventBusName"))?.name.clone();
         let arn = r.s("TargetArn");
         let mine = key(r.account(), &[&bus, ""]);

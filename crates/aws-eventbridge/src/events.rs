@@ -2,12 +2,13 @@
 //! event, and accepted for its bus; it runs through the bus after the answer (`route.rs`).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::Core;
+use crate::errors::{invalid, no_bus};
 use crate::event::Event;
 use crate::names::{DEFAULT_BUS, Parts, bus_name};
-use crate::req::{Req, invalid, no_bus};
 use crate::util::Out;
 
 /// The most an entire request may hold: the entries' sizes added up (documented).
@@ -27,14 +28,12 @@ fn argument(name: &str, reason: &str) -> Rejected {
 }
 
 /// The size EventBridge counts for an entry (documented): the time is 14 bytes, then the text members.
-fn size_of(entry: &Value) -> usize {
-    let text = |m: &str| entry.get(m).and_then(Value::as_str).map_or(0, str::len);
+fn size_of(entry: &In<'_>) -> usize {
+    let text = |m: &str| entry.opt(m).map_or(0, str::len);
     let resources: usize = entry
-        .get("Resources")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
+        .list("Resources")
+        .iter()
+        .filter_map(In::as_str)
         .map(str::len)
         .sum();
     let time = if entry.get("Time").is_some() { 14 } else { 0 };
@@ -42,7 +41,7 @@ fn size_of(entry: &Value) -> usize {
 }
 
 impl Core {
-    pub(crate) fn put_events(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_events(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let entries = r.list("Entries");
         if entries.iter().map(size_of).sum::<usize>() > MAX_REQUEST_BYTES {
             return Err(invalid(
@@ -51,7 +50,7 @@ impl Core {
         }
         let mut lines = Vec::with_capacity(entries.len());
         let mut failed = 0;
-        for entry in entries {
+        for entry in &entries {
             match self.put_one(r, entry)? {
                 Ok(id) => lines.push(json!({"EventId": id})),
                 Err(rejected) => {
@@ -71,15 +70,10 @@ impl Core {
     /// One entry. The outer error fails the whole call (a bus that is not there); the inner one fails the entry.
     fn put_one(
         &mut self,
-        r: &Req<'_>,
-        entry: &Value,
+        r: &In<'_>,
+        entry: &In<'_>,
     ) -> Result<Result<String, Rejected>, ApiError> {
-        let text = |m: &str| {
-            entry
-                .get(m)
-                .and_then(Value::as_str)
-                .filter(|s| !s.is_empty())
-        };
+        let text = |m: &str| entry.nonempty(m);
         let Some(source) = text("Source") else {
             return Ok(Err(argument("Source", "Source is a required argument.")));
         };
@@ -105,10 +99,7 @@ impl Core {
         let (region, account) = self.bus_home(given, r);
         let bus = bus_name(given).ok_or_else(|| no_bus(given))?.to_owned();
         let now = self.now_ms();
-        let time_ms = entry
-            .get("Time")
-            .and_then(Value::as_f64)
-            .map_or(now, |s| (s * 1000.0).round() as i64);
+        let time_ms = entry.time_ms("Time").unwrap_or(now);
         let event = Event {
             id: aws_seal::random::uuid_v4()?,
             source: source.to_owned(),
@@ -116,23 +107,17 @@ impl Core {
             account: r.account().to_owned(),
             region: r.region().to_owned(),
             time_ms,
-            resources: entry
-                .get("Resources")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(|v| v.as_str().map(str::to_owned))
-                .collect(),
+            resources: entry.strings("Resources"),
             detail,
             replay_name: None,
         };
         let id = event.id.clone();
-        self.send_to_bus(&r.call.caller, &region, &account, &bus, event)?;
+        self.send_to_bus(r.caller(), &region, &account, &bus, event)?;
         Ok(Ok(id))
     }
 
     /// The region and account a bus name or ARN lives in: the caller's own, unless an ARN says otherwise.
-    fn bus_home(&self, given: &str, r: &Req<'_>) -> (String, String) {
+    fn bus_home(&self, given: &str, r: &In<'_>) -> (String, String) {
         match Parts::of(given) {
             Some(p) => (p.region.to_owned(), p.account.to_owned()),
             None => (r.region().to_owned(), r.account().to_owned()),

@@ -13,16 +13,17 @@ use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
+use aws_wire::input::In;
 use tokio::time::Instant;
 
 use aws_wire::ApiError;
 use serde_json::Value;
 
 use crate::core::Core;
+use crate::errors::{exists, invalid, not_found};
 use crate::model::{ApiDestination, key};
 use crate::names::{Parts, with_uuid};
 use crate::page::{page, with_token};
-use crate::req::{Req, exists, invalid, not_found};
 use crate::util::{Out, secs};
 
 /// The rate AWS gives a destination that names none.
@@ -54,7 +55,7 @@ impl Pace {
 }
 
 impl Core {
-    fn destination(&self, r: &Req<'_>, name: &str) -> Result<&ApiDestination, ApiError> {
+    fn destination(&self, r: &In<'_>, name: &str) -> Result<&ApiDestination, ApiError> {
         self.destinations
             .get(&key(r.account(), &[name]))
             .ok_or_else(|| not_found(format!("An api-destination '{name}' does not exist.")))
@@ -68,7 +69,7 @@ impl Core {
             .is_some_and(|c| c.arn == d.connection_arn && c.state == "AUTHORIZED")
     }
 
-    fn check_connection(&self, r: &Req<'_>, arn: &str) -> Result<(), ApiError> {
+    fn check_connection(&self, r: &In<'_>, arn: &str) -> Result<(), ApiError> {
         let name = Parts::of(arn)
             .filter(|p| p.kind == "connection")
             .and_then(|p| p.tail.split('/').next())
@@ -78,7 +79,7 @@ impl Core {
 
     fn connection_named(
         &self,
-        r: &Req<'_>,
+        r: &In<'_>,
         name: &str,
     ) -> Result<&crate::model::Connection, ApiError> {
         self.connections
@@ -86,7 +87,7 @@ impl Core {
             .ok_or_else(|| not_found(format!("Connection '{name}' does not exist.")))
     }
 
-    pub(crate) fn create_destination(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_destination(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("Name");
         if self.destinations.get(&key(r.account(), &[name])).is_some() {
             return Err(exists(format!(
@@ -121,7 +122,7 @@ impl Core {
         Ok(out)
     }
 
-    pub(crate) fn update_destination(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_destination(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = self.destination(r, r.s("Name"))?.name.clone();
         if let Some(arn) = r.opt("ConnectionArn") {
             self.check_connection(r, arn)?;
@@ -152,13 +153,13 @@ impl Core {
         Ok(self.summary(&d))
     }
 
-    pub(crate) fn delete_destination(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_destination(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = self.destination(r, r.s("Name"))?.name.clone();
         self.destinations.remove(&key(r.account(), &[&name]));
         Ok(Value::Null)
     }
 
-    pub(crate) fn describe_destination(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_destination(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let d = self.destination(r, r.s("Name"))?;
         Ok(Out::new()
             .with("ApiDestinationArn", d.arn.clone())
@@ -174,7 +175,7 @@ impl Core {
             .done())
     }
 
-    pub(crate) fn list_destinations(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_destinations(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let prefix = r.opt("NamePrefix").unwrap_or_default();
         let connection = r.opt("ConnectionArn");
         let mine = key(r.account(), &[""]);
