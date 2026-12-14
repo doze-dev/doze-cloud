@@ -222,6 +222,11 @@ mod tests {
             ],
             why: "a service's request is read through aws_wire::input::In, not a request type of its own",
         },
+        Rule {
+            pattern: "Reporter::from_doze",
+            owners: &["crates/doze-aws/src/health.rs"],
+            why: "what is wrong with the server is said to doze from one place, doze-aws's health.rs, which reads each fact from its owner",
+        },
     ];
 
     fn sources(dir: &Path, out: &mut Vec<PathBuf>) {

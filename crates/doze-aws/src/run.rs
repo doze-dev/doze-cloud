@@ -94,6 +94,9 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
         }
         Err(e) => return Err(format!("doze-cloud cannot use its data directory: {e}")),
     };
+    // Taken before anything here starts a process, which must not inherit the channel.
+    #[cfg(feature = "module")]
+    let health = crate::health::channel();
     outbound_tls(cfg)?;
     let on = crate::services::parse_list(&cfg.list("services"))?;
     let listen: std::net::SocketAddr = cfg
@@ -115,6 +118,8 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     // The Lab's rules, when there is a console to make them from and `--lab` allows them.
     gw.faults = console.as_ref().and_then(crate::console::Planned::faults);
     let tasks = Tasks::new();
+    #[cfg(feature = "module")]
+    crate::health::report(health, &tasks);
     // With the console on, its Live record is told about every call (wire::live_on_the_bus).
     let live = console.as_ref().map(crate::console::Planned::recorder);
     // The bus between services; the console's Resources space calls on it too.

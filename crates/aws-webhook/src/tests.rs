@@ -249,3 +249,46 @@ async fn localhost_is_reached_on_either_loopback_address() {
         assert_eq!(ca_only().fetch(&r).await.unwrap().status, 204, "{bind}");
     }
 }
+
+/// A trust with no root (the OS store unreadable, no `--ca-file`) cannot be built: nothing is said before a call needs it, the
+/// first `https://` call fails with why, and the failure is kept, for later calls and for `tls_built`.
+#[tokio::test]
+async fn a_trust_with_no_root_fails_once_built_and_stays_failed() {
+    let (port, _) = silent().await;
+    let client = Arc::new(Client::new(Trust::default()));
+    let waiting = tokio::spawn({
+        let client = Arc::clone(&client);
+        async move { client.tls_built().await }
+    });
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(!waiting.is_finished(), "said before any https call");
+    // A plain call does not build it.
+    let plain = format!("http://127.0.0.1:{port}/");
+    let r = Request {
+        timeout: Duration::from_millis(50),
+        ..Request::new("GET", &plain)
+    };
+    assert!(matches!(client.fetch(&r).await, Err(Failure::Timeout(_))));
+    assert!(!waiting.is_finished(), "said after a plain http call");
+    let url = format!("https://127.0.0.1:{port}/");
+    for _ in 0..2 {
+        let Err(Failure::Tls(why)) = client.fetch(&Request::new("GET", &url)).await else {
+            panic!("a trust with no root called out");
+        };
+        assert!(why.contains("there is no trusted root"), "{why}");
+    }
+    let said = waiting.await.unwrap().unwrap_err();
+    assert!(said.starts_with("there is no trusted root"), "{said}");
+    assert_eq!(client.tls_built().await, Err(said));
+}
+
+#[tokio::test]
+async fn a_trust_that_builds_is_said_to_have_built() {
+    let server = serve(Ca::get().identity(), ok()).await;
+    let client = ca_only();
+    client
+        .fetch(&Request::new("GET", &server.url()))
+        .await
+        .unwrap();
+    assert_eq!(client.tls_built().await, Ok(()));
+}

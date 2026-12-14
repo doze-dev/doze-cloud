@@ -5,7 +5,9 @@
 //!
 //! **Trust** ([`Trust`], `tls.rs`) is set once at start ([`configure`]) from doze-aws's flags; the TLS configuration is built on the
 //! first `https://` call, so a process that never calls out never reads the OS trust store. A refused certificate is explained with
-//! the flag that fixes it.
+//! the flag that fixes it. A configuration that cannot be built (no trusted root: the OS store could not be read and no `--ca-file`)
+//! is kept as built: every later `https://` call fails the same way until the process starts again. [`tls_built`] says which it
+//! was, to the one place that tells doze (doze-aws's `health.rs`).
 //!
 //! **Timeouts** are the caller's (each service's own, as AWS documents them): the whole exchange, connecting included, must finish in
 //! [`Request::timeout`]. Callers run requests off their actor, so nothing waits on one but the delivery itself.
@@ -32,7 +34,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use tokio::net::TcpStream;
-use tokio::sync::{OnceCell, Semaphore};
+use tokio::sync::{Notify, OnceCell, Semaphore};
 
 pub use tls::Trust;
 
@@ -115,7 +117,10 @@ impl fmt::Display for Failure {
 #[derive(Debug)]
 pub struct Client {
     trust: Trust,
+    /// Built once, on the first `https://` call, and kept as built: a failure too.
     tls: OnceCell<Result<tls::Connectors, String>>,
+    /// Woken after each call that needed `tls`, for [`Client::tls_built`]: it says nothing of its own.
+    built: Notify,
     turns: Semaphore,
 }
 
@@ -125,6 +130,7 @@ impl Client {
         Self {
             trust,
             tls: OnceCell::new(),
+            built: Notify::new(),
             turns: Semaphore::new(MAX_UNDER_WAY),
         }
     }
@@ -177,6 +183,23 @@ impl Client {
             .map_err(|_| Failure::Timeout(format!("no answer from {at} in {:?}", r.timeout)))?
     }
 
+    /// Waits until a call has built the TLS configuration (for ever, in a process that never calls out over `https://`); then
+    /// why it could not be built, which every later `https://` call fails with too.
+    ///
+    /// # Errors
+    /// The configuration could not be built.
+    pub async fn tls_built(&self) -> Result<(), String> {
+        loop {
+            let mut woken = std::pin::pin!(self.built.notified());
+            // WHY: registered before the cell is read, so a build that ends between the read and the wait still wakes it.
+            woken.as_mut().enable();
+            if let Some(built) = self.tls.get() {
+                return built.as_ref().map(|_| ()).map_err(Clone::clone);
+            }
+            woken.await;
+        }
+    }
+
     async fn connectors(&self) -> Result<tls::Connectors, Failure> {
         let built = self
             .tls
@@ -188,6 +211,7 @@ impl Client {
                     .unwrap_or_else(|e| Err(e.to_string()))
             })
             .await;
+        self.built.notify_waiters();
         built
             .clone()
             .map_err(|e| Failure::Tls(format!("outbound TLS is not available: {e}")))
@@ -237,6 +261,14 @@ fn default_trust() -> Trust {
 #[cfg(feature = "test-server")]
 fn default_trust() -> Trust {
     test_server::Ca::get().trust()
+}
+
+/// [`Client::tls_built`] of the process's client.
+///
+/// # Errors
+/// The configuration could not be built.
+pub async fn tls_built() -> Result<(), String> {
+    client().tls_built().await
 }
 
 /// Makes the request with the process's client.

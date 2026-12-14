@@ -335,6 +335,8 @@ impl Module for Aws {
                 hooks: vec![],
                 stop: Some(StopHow::Terminate),
                 stop_grace_ms: None,
+                // The server says when calls out over https cannot be made (`crate::health`).
+                notify: true,
             }],
         })
     }

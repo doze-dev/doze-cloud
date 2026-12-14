@@ -26,6 +26,22 @@ doze-cloud builds on doze's module SDK (doze-module, doze-runtime, doze-store an
 by git at the commit `Cargo.toml` pins. It was cut from doze's history in the repository split (December 2026), so
 `git log` reaches back to the module's first commit.
 
+## Health
+
+Run by doze, doze-cloud tells doze when something is wrong that stays wrong until it is mended, and doze shows it on
+the instance with its fix. There is one such condition today:
+
+- **Calls out over https fail** (bad; fix: Restart). The first call out over `https://` (an SNS https subscription, an
+  API destination, an API Gateway HTTP integration, a JWT key fetch, the SES relay over TLS) found no certificate to
+  trust: the machine's trust store could not be read. Every later such call fails the same way until doze-cloud
+  restarts and reads the store again. Mend the store first (on Linux, install the `ca-certificates` package), then
+  restart. Run without doze, `--ca-file <PEM>` names the authorities to trust instead.
+
+It clears when the instance restarts. Nothing restarts it by itself. A failed write to a service's data is not
+reported: the service reopens its files from disk at its next call. A container engine that cannot be reached is not
+reported either: the call that needed it says so, and the next call looks for it again. A doze older than this module
+hands it no channel, and nothing is said.
+
 ## Build and check
 
 ```sh
