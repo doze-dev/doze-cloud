@@ -217,3 +217,33 @@ fn a_queued_write_that_fails_takes_the_writes_judged_against_it_with_it() {
     w.put("tab", json!({"pk": {"S": "z"}}));
     assert!(get(&mut w, "z").is_some(), "opened again, it takes writes");
 }
+
+/// Before: a refused call dropped only its queued item writes; a table record it had already changed in memory was saved by the
+/// next call that succeeded. Every handler checks before it changes anything today, so this is guarded, not live: a refusal
+/// forgets what its records noted, as S3's does, and the actor reopens from disk (which this harness, holding the core itself,
+/// does not do: the next call here does not change the record again).
+#[test]
+fn a_refused_call_leaves_nothing_for_the_next_call_to_save() {
+    let mut w = World::new();
+    w.table("tab", false);
+    // The table becomes ACTIVE at the next call; after that, nothing changes its record but a call about it.
+    w.ok("ListTables", json!({}));
+    let key = w
+        .core
+        .as_ref()
+        .unwrap()
+        .tables
+        .iter()
+        .map(|(k, _)| k.to_owned())
+        .next()
+        .unwrap();
+    let core = w.core.as_mut().unwrap();
+    core.tables.get_mut(&key).unwrap().created_ms = 12_345;
+    let refused =
+        w.rt.block_on(core.finish(Err(aws_wire::ApiError::internal("refused half-way"))));
+    assert!(refused.reply.is_err());
+    w.table("other", false);
+    w.restart();
+    let core = w.core.as_ref().unwrap();
+    assert_ne!(core.tables.get(&key).unwrap().created_ms, 12_345);
+}

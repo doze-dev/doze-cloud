@@ -352,13 +352,21 @@ impl Core {
 
     /// Ends a call: its writes are queued for the disk (the caller's answer waits for them, the next call reads them queued), and
     /// the answer is made.
-    async fn finish(&mut self, outcome: Result<(Operation, Json), ApiError>) -> Answer {
+    pub(crate) async fn finish(&mut self, outcome: Result<(Operation, Json), ApiError>) -> Answer {
         let appended = std::mem::take(&mut self.appended);
         let work = std::mem::take(&mut self.work);
         let (op, json) = match outcome {
             Err(e) => {
-                // A refused call changes nothing.
+                // A refused call changes nothing: its queued rows go, and what its records noted is staged and dropped (as S3
+                // forgets). Handlers check before they change; should one not, the actor reopens from disk.
                 self.pending = Writes::default();
+                let noted = self
+                    .stage_meta()
+                    .map_or(true, |c| c.iter().any(|c| !c.is_empty()));
+                if let (true, Some(reopen)) = (noted, &self.reopen) {
+                    // Memory holds a change the disk will never get: read the disk again.
+                    reopen.soon("a refused call had changed a record");
+                }
                 return Answer::of(Err(e), false);
             }
             Ok(done) => done,
