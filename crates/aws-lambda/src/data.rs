@@ -81,7 +81,7 @@ impl Core {
     }
 
     /// Removes what `prune` names: only the code nothing uses (and the runtime clients) can go.
-    pub(crate) fn empty(
+    pub(crate) async fn empty(
         &mut self,
         name: &str,
         prune: &Prune,
@@ -90,7 +90,7 @@ impl Core {
         if let Some(before) = prune.before_ms
             && self.functions.get(name).is_some()
         {
-            return Ok(self.forget_executions(name, before, prune.dry_run));
+            return self.forget_executions(name, before, prune.dry_run).await;
         }
         if prune.prefix.is_some() || prune.old_versions || prune.before_ms.is_some() {
             return Err(StorageError::Unsupported(WAYS.to_owned()));
