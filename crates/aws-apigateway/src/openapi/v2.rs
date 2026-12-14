@@ -18,6 +18,7 @@ pub(crate) fn import(core: &mut Core, r: &Req) -> Res {
         body: json!({"name": spec.pointer("/info/title").and_then(Value::as_str).unwrap_or("imported"), "protocolType": "HTTP"}),
         caller: r.caller.clone(),
         now_ms: r.now_ms,
+        made: None,
     };
     if let Some(d) = spec.pointer("/info/description") {
         put(&mut req.body, "description", d.clone());

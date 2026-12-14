@@ -139,16 +139,20 @@ impl Inner {
         out
     }
 
-    async fn run(&self, api: Api, mut call: Call) -> Result<RestReply, ApiError> {
+    async fn run(&self, api: Api, call: Call) -> Result<RestReply, ApiError> {
         let region = call.caller.region.clone();
         let op = call.op;
-        if api == Api::V1
+        let made = if api == Api::V1
             && aws_model_api_gateway::Operation::from_index(op)
                 == Some(aws_model_api_gateway::Operation::GenerateClientCertificate)
         {
-            certs::prepare(&mut call, self.clock.now_ms().div_euclid(1000)).await;
-        }
-        let answer = self.ask(&region, Ask::Call(api, Box::new(call))).await?;
+            certs::prepare(self.clock.now_ms().div_euclid(1000)).await
+        } else {
+            None
+        };
+        let answer = self
+            .ask(&region, Ask::Call(api, Box::new(call), made))
+            .await?;
         let Answer::Reply { reply, durable } = answer else {
             return Err(ApiError::internal(
                 "API Gateway answered a call with something else",

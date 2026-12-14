@@ -192,12 +192,8 @@ mod tests {
         },
         Rule {
             pattern: "from_str(&call.body)",
-            // The gateway reads a held call's input back to answer it again. API Gateway still parses the body a second time: it
-            // is the reader's remaining work, and leaves this list when it moves.
-            owners: &[
-                "crates/aws-gateway/src/held.rs",
-                "crates/aws-apigateway/src/",
-            ],
+            // The gateway reads a held call's input back to answer it again.
+            owners: &["crates/aws-gateway/src/held.rs"],
             why: "a handler reads the decoded request through aws_wire::input::In; parsing the body again is a second reader",
         },
         Rule {
