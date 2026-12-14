@@ -5,8 +5,6 @@
 //! The pace is this module's, not AWS's (AWS gives none): [`STARTING_MS`] before the first batch, then [`BATCH`] events every
 //! [`STEP_MS`]. A replay does not hold the actor for longer than a batch, so calls are answered while it runs.
 
-use aws_wire::service::Caller;
-
 use crate::archives::event_key;
 use crate::core::Core;
 use crate::event::Event;
@@ -94,7 +92,7 @@ impl Core {
             return (BATCH, None);
         };
         let read = rows.len();
-        let caller: Caller = run.caller.clone().into();
+        let caller = run.caller.clone().caller(self.endpoint());
         let only = (!run.only.is_empty()).then_some(run.only.as_slice());
         let mut last = None;
         for (row_key, bytes) in rows {

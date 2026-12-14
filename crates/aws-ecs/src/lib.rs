@@ -54,9 +54,6 @@ use crate::run::Runner;
 use crate::stop_code::StopCode;
 use crate::taskmodel::Change;
 
-/// The region whose files are kept in the service's directory itself.
-const HOME_REGION: &str = "us-east-1";
-
 /// The ECS service.
 #[derive(Debug)]
 pub struct Ecs {
@@ -91,8 +88,8 @@ impl Ecs {
             inner: Arc::new_cyclic(|me: &std::sync::Weak<Inner>| {
                 let me = me.clone();
                 // A data question goes as a call goes: after the region's resume, its effects carried out once it is on disk.
-                let driver = aws_actor::Driver::keyed("ecs", ctx, HOME_REGION).send_data(Box::new(
-                    move |region, req| {
+                let driver = aws_actor::Driver::keyed("ecs", ctx, aws_core::regions::HOME)
+                    .send_data(Box::new(move |region, req| {
                         let me = me.upgrade();
                         Box::pin(async move {
                             match me {
@@ -100,8 +97,7 @@ impl Ecs {
                                 None => false,
                             }
                         })
-                    },
-                ));
+                    }));
                 Inner {
                     driver,
                     runner,
@@ -115,17 +111,6 @@ impl Ecs {
     /// Where images of this server's registry come from: they are handed to the engine as archives.
     pub fn set_images(&self, images: Arc<dyn Images>) {
         drop(self.inner.runner.images.set(images));
-    }
-
-    /// The gateway's address once it listens (`http://127.0.0.1:4566`): a task's containers reach it at its port.
-    pub fn set_endpoint(&self, endpoint: &str) {
-        let port = endpoint
-            .rsplit(':')
-            .next()
-            .unwrap_or_default()
-            .trim_end_matches('/')
-            .to_owned();
-        drop(self.inner.runner.endpoint.set((endpoint.to_owned(), port)));
     }
 
     /// After a start: the tasks an earlier run left running are stopped (their containers went with it), and the networks of

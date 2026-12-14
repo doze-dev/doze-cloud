@@ -8,7 +8,7 @@ use aws_wire::ApiError;
 use serde_json::{Map, Value, json};
 
 use crate::core::Core;
-use crate::doc::{Doc, copy, public, put, with_tags};
+use crate::doc::{Doc, copy, public, with_tags};
 use crate::errors::not_found;
 use crate::patch::{Kind, apply, f};
 use crate::req::{Req, Res, new_id, none};
@@ -16,7 +16,6 @@ use crate::req::{Req, Res, new_id, none};
 /// How long a certificate is valid.
 const VALID_SECS: i64 = 365 * 86_400;
 /// The members the generator adds to the request before the actor sees it.
-pub(crate) const PEM: &str = "_pem";
 pub(crate) const KEY: &str = "_key";
 
 /// A DER TLV.
@@ -137,7 +136,7 @@ fn view(v: &Value) -> Value {
 
 /// `GenerateClientCertificate`, with the material `Inner::run` made.
 pub(crate) fn generate(core: &mut Core, r: &Req) -> Res {
-    let (Some(pem), Some(key)) = (r.opt(PEM), r.opt(KEY)) else {
+    let Some((pem, key)) = &r.made else {
         return Err(ApiError::internal(
             "the client certificate could not be made",
         ));
@@ -186,21 +185,12 @@ pub(crate) fn op(core: &mut Core, op: &str, r: &Req) -> Res {
     }
 }
 
-/// Fills in what `GenerateClientCertificate` needs before the actor runs it.
-pub(crate) async fn prepare(call: &mut aws_wire::service::Call, now_secs: i64) {
-    let made = doze_runtime::heavy(move || make(now_secs))
+/// Makes what `GenerateClientCertificate` needs before the actor runs it (an RSA key takes a while): its PEM and private key.
+pub(crate) async fn prepare(now_secs: i64) -> Option<(String, String)> {
+    doze_runtime::heavy(move || make(now_secs))
         .await
         .ok()
-        .flatten();
-    let mut body: Value = serde_json::from_str(&call.body).unwrap_or_else(|_| json!({}));
-    if !body.is_object() {
-        body = json!({});
-    }
-    if let Some((pem, key)) = made {
-        put(&mut body, PEM, json!(pem));
-        put(&mut body, KEY, json!(key));
-    }
-    call.body = body.to_string();
+        .flatten()
 }
 
 #[cfg(test)]

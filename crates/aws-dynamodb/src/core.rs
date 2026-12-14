@@ -184,7 +184,11 @@ impl doze_runtime::Service for Core {
         {
             core.windows = ext.windows;
         }
-        core.reopen = Some(aws_actor::Reopen::new(ctx, "dynamodb", crate::HOME_REGION));
+        core.reopen = Some(aws_actor::Reopen::new(
+            ctx,
+            "dynamodb",
+            aws_core::regions::HOME,
+        ));
         Ok(core)
     }
 
@@ -348,13 +352,21 @@ impl Core {
 
     /// Ends a call: its writes are queued for the disk (the caller's answer waits for them, the next call reads them queued), and
     /// the answer is made.
-    async fn finish(&mut self, outcome: Result<(Operation, Json), ApiError>) -> Answer {
+    pub(crate) async fn finish(&mut self, outcome: Result<(Operation, Json), ApiError>) -> Answer {
         let appended = std::mem::take(&mut self.appended);
         let work = std::mem::take(&mut self.work);
         let (op, json) = match outcome {
             Err(e) => {
-                // A refused call changes nothing.
+                // A refused call changes nothing: its queued rows go, and what its records noted is staged and dropped (as S3
+                // forgets). Handlers check before they change; should one not, the actor reopens from disk.
                 self.pending = Writes::default();
+                let noted = self
+                    .stage_meta()
+                    .map_or(true, |c| c.iter().any(|c| !c.is_empty()));
+                if let (true, Some(reopen)) = (noted, &self.reopen) {
+                    // Memory holds a change the disk will never get: read the disk again.
+                    reopen.soon("a refused call had changed a record");
+                }
                 return Answer::of(Err(e), false);
             }
             Ok(done) => done,
@@ -380,10 +392,15 @@ impl Core {
     /// write with work inside the transaction (a backup's or a restore's copy), which a read cannot see queued, is waited for here.
     pub(crate) async fn save(&mut self) -> Result<(), ApiError> {
         let mut writes = std::mem::take(&mut self.pending);
-        writes.meta.extend(
-            self.stage_meta()
-                .map_err(|e| ApiError::internal(format!("could not save: {e}")))?,
-        );
+        let staged = self.stage_meta().map_err(|e| {
+            // Records already marked written in memory would never be written: the actor reopens from disk.
+            let why = format!("could not save: {e}");
+            if let Some(reopen) = &self.reopen {
+                reopen.soon(&why);
+            }
+            ApiError::internal(why)
+        })?;
+        writes.meta.extend(staged);
         if !writes.is_empty() {
             self.ttl_stale = true;
         }

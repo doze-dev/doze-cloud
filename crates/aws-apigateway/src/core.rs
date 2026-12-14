@@ -40,8 +40,8 @@ pub(crate) enum Api {
 
 /// What the actor is asked.
 pub(crate) enum Ask {
-    /// A control-plane operation.
-    Call(Api, Box<Call>),
+    /// A control-plane operation, with the client certificate made for it, if it makes one.
+    Call(Api, Box<Call>, Option<(String, String)>),
     /// What an execute-api request reaches.
     Find(Box<Find>),
     /// Whether an API key value opens a stage: the key's id when it exists, is enabled, is in a usage plan for the stage and the
@@ -115,7 +115,7 @@ impl doze_runtime::Service for Core {
 
     async fn handle(&mut self, ask: Ask) -> Answer {
         match ask {
-            Ask::Call(api, call) => self.call(api, *call).await,
+            Ask::Call(api, call, made) => self.call(api, *call, made).await,
             Ask::Find(find) => Answer::Found(self.find(&find).map(Box::new)),
             Ask::Key {
                 value,
@@ -195,7 +195,8 @@ impl Core {
     }
 
     /// Removes every API, key, usage plan, domain name and the account settings: API Gateway as a fresh data directory has it.
-    pub(crate) fn wipe(&mut self) -> Result<(), StoreError> {
+    /// Answers the write, which the writer orders after any earlier one: once it is on disk, so is everything before it.
+    pub(crate) fn wipe(&mut self) -> Result<Option<doze_store::Ack>, StoreError> {
         use aws_actor::store::clear;
         clear(&mut self.rest);
         clear(&mut self.http);
@@ -207,8 +208,7 @@ impl Core {
         clear(&mut self.links);
         clear(&mut self.usage);
         self.buckets.clear();
-        drop(self.flush()?);
-        Ok(())
+        self.flush()
     }
 
     fn flush(&mut self) -> Result<Option<Ack>, StoreError> {
@@ -226,8 +226,13 @@ impl Core {
         Ok(self.db.as_ref().and_then(|db| db.submit(changes)))
     }
 
-    async fn call(&mut self, api: Api, call: Call) -> Answer {
-        let r = Req::new(&call, self.clock.now_ms());
+    async fn call(&mut self, api: Api, call: Call, made: Option<(String, String)>) -> Answer {
+        let tables = match api {
+            Api::V1 => &aws_model_api_gateway::tables::TABLES,
+            Api::V2 => &aws_model_apigatewayv2::tables::TABLES,
+        };
+        let mut r = Req::new(&call, tables, self.clock.now_ms());
+        r.made = made;
         if let Some(peers) = self.peers.clone()
             && peers.mode() != Mode::Off
         {

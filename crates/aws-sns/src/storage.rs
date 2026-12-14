@@ -40,8 +40,12 @@ impl Core {
         if dry_run {
             return Ok(done);
         }
-        self.wipe().map_err(|e| e.to_string())?;
-        done.freed = aws_actor::store::compact(self.db.as_mut()).await?;
+        done.freed = aws_actor::store::settle(
+            None,
+            self.wipe(),
+            aws_actor::store::compact(self.db.as_mut()),
+        )
+        .await?;
         Ok(done)
     }
 }

@@ -69,9 +69,6 @@ use crate::core::{Answer, Core, Request};
 use crate::engine::Runner;
 use crate::web::Responses;
 
-/// The region whose files are kept in the service's directory itself.
-const HOME_REGION: &str = "us-east-1";
-
 /// What happens to a resource type doze-aws does not make.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Unsupported {
@@ -149,7 +146,7 @@ impl Cloudformation {
             driver: Arc::new(aws_actor::Driver::keyed(
                 "cloudformation",
                 Arc::clone(&inner),
-                HOME_REGION,
+                aws_core::regions::HOME,
             )),
             ctx: inner,
             peers,

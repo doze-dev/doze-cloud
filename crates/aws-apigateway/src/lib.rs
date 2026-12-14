@@ -57,9 +57,6 @@ use doze_runtime::{Clock, Ctx};
 use crate::core::{Answer, Api, Ask, Core};
 pub use crate::management::Management;
 
-/// The region whose files are kept in the service's directory itself.
-const HOME_REGION: &str = "us-east-1";
-
 /// What both APIs share: the actors, and what the execute-api plane needs beside them.
 #[derive(Debug)]
 pub(crate) struct Inner {
@@ -93,7 +90,7 @@ pub fn services(ctx: Arc<Ctx>) -> (ApiGateway, ApiGatewayV2) {
         .as_ref()
         .and_then(|e| Arc::clone(e).downcast::<Peers>().ok());
     let inner = Arc::new(Inner {
-        driver: aws_actor::Driver::keyed("apigateway", Arc::clone(&ctx), HOME_REGION),
+        driver: aws_actor::Driver::keyed("apigateway", Arc::clone(&ctx), aws_core::regions::HOME),
         dir: ctx.dir.clone(),
         clock: Arc::clone(&ctx.clock),
         peers,
@@ -132,7 +129,7 @@ impl Inner {
 
     /// The regions that have files: the home region and every `regions/<name>` directory.
     pub(crate) fn regions(&self) -> Vec<String> {
-        let mut out = vec![HOME_REGION.to_owned()];
+        let mut out = vec![aws_core::regions::HOME.to_owned()];
         if let Ok(dirs) = std::fs::read_dir(self.dir.join("regions")) {
             out.extend(
                 dirs.filter_map(Result::ok)
@@ -142,16 +139,20 @@ impl Inner {
         out
     }
 
-    async fn run(&self, api: Api, mut call: Call) -> Result<RestReply, ApiError> {
+    async fn run(&self, api: Api, call: Call) -> Result<RestReply, ApiError> {
         let region = call.caller.region.clone();
         let op = call.op;
-        if api == Api::V1
+        let made = if api == Api::V1
             && aws_model_api_gateway::Operation::from_index(op)
                 == Some(aws_model_api_gateway::Operation::GenerateClientCertificate)
         {
-            certs::prepare(&mut call, self.clock.now_ms().div_euclid(1000)).await;
-        }
-        let answer = self.ask(&region, Ask::Call(api, Box::new(call))).await?;
+            certs::prepare(self.clock.now_ms().div_euclid(1000)).await
+        } else {
+            None
+        };
+        let answer = self
+            .ask(&region, Ask::Call(api, Box::new(call), made))
+            .await?;
         let Answer::Reply { reply, durable } = answer else {
             return Err(ApiError::internal(
                 "API Gateway answered a call with something else",

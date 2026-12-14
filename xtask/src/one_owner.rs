@@ -126,20 +126,74 @@ mod tests {
             why: "a service's file is compacted by aws_actor::store::compact",
         },
         Rule {
+            pattern: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/\"",
+            // IAM draws a secret key's characters from the same alphabet: a set of characters, not an encoding.
+            owners: &[
+                "crates/aws-core/src/base64.rs",
+                "crates/aws-iam/src/keys.rs",
+            ],
+            why: "base64 is aws_core::base64 (encode, decode), in services and tests alike",
+        },
+        Rule {
+            pattern: "e.code.contains(\"Throttl\")",
+            owners: &[],
+            why: "whether a failed delivery may pass on a retry is aws_wire::ApiError::may_pass",
+        },
+        Rule {
+            pattern: "duration_since(std::time::UNIX_EPOCH)",
+            // S3's staging files and the container engine's run label are named with the nanosecond the run began: a name, not a time.
+            owners: &[
+                "crates/aws-core/src/time.rs",
+                "crates/aws-s3/src/blob.rs",
+                "crates/aws-containers/src/lazy.rs",
+            ],
+            why: "the wall clock is read by aws_core::time::now_ms (and now_secs); a service's time is its doze_runtime::Clock",
+        },
+        Rule {
+            pattern: "duration_since(UNIX_EPOCH)",
+            owners: &[],
+            why: "the wall clock is read by aws_core::time::now_ms (and now_secs); a service's time is its doze_runtime::Clock",
+        },
+        Rule {
+            pattern: "const HOME_REGION: &str",
+            owners: &["crates/aws-core/src/regions.rs"],
+            why: "the region kept in a service's own directory is aws_core::regions::HOME",
+        },
+        Rule {
+            pattern: "const HOME: &str",
+            owners: &["crates/aws-core/src/regions.rs"],
+            why: "the region kept in a service's own directory is aws_core::regions::HOME",
+        },
+        Rule {
+            pattern: "unwrap_or(\"000000000000\")",
+            owners: &[],
+            why: "a record without its account is the configured account's, or aws_core::account::DEFAULT where none is configured",
+        },
+        Rule {
+            pattern: "fn settle_data(",
+            owners: &[],
+            why: "a data question's write is waited for and its file compacted by aws_actor::store::settle",
+        },
+        Rule {
+            pattern: "fn write_and_compact(",
+            // DynamoDB stages its pending writes and its tables' records into one write first.
+            owners: &["crates/aws-dynamodb/src/storage.rs"],
+            why: "a data question's write is waited for and its file compacted by aws_actor::store::settle",
+        },
+        Rule {
+            pattern: "a failed write is the writer's to report",
+            owners: &[],
+            why: "a reset or an emptying answers only once it is on disk (aws_actor::store::settle): a failed write is its answer",
+        },
+        Rule {
             pattern: "fn tally<",
             owners: &["crates/aws-actor/src/store.rs"],
             why: "records are counted by aws_actor::store::tally",
         },
         Rule {
             pattern: "from_str(&call.body)",
-            // The gateway reads a held call's input back to answer it again. DynamoDB Streams, API Gateway and CloudFormation
-            // still parse the body a second time: they are the reader's remaining work, and leave this list as they move.
-            owners: &[
-                "crates/aws-gateway/src/held.rs",
-                "crates/aws-dynamodb-streams/src/lib.rs",
-                "crates/aws-apigateway/src/",
-                "crates/aws-cloudformation/src/",
-            ],
+            // The gateway reads a held call's input back to answer it again.
+            owners: &["crates/aws-gateway/src/held.rs"],
             why: "a handler reads the decoded request through aws_wire::input::In; parsing the body again is a second reader",
         },
         Rule {
@@ -147,6 +201,16 @@ mod tests {
             // DynamoDB still parses the body a second time; it leaves this list when it moves.
             owners: &["crates/aws-dynamodb/src/core.rs"],
             why: "a handler reads the decoded request through aws_wire::input::In; parsing the body again is a second reader",
+        },
+        Rule {
+            pattern: "pub fn set_endpoint(",
+            owners: &[],
+            why: "where the server is reached is told once, to the bus (aws_peers::Peers::set_address), and every service asks it; none keeps its own, or learns it from a call",
+        },
+        Rule {
+            pattern: "x-doze-source-arn\"",
+            owners: &["crates/aws-wire/src/service.rs"],
+            why: "the source-ARN header is named by aws_wire::service::SOURCE_ARN_HEADER, which the gateway drops from outside requests",
         },
         Rule {
             pattern: "mod req;",

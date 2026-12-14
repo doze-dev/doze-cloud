@@ -51,11 +51,8 @@ async fn outcome(shared: &Shared, starter: &Caller, job: &Job) -> Outcome {
         access_key_id: starter.access_key_id.clone(),
         account_id: job.account.clone(),
         region: job.region.clone(),
-        endpoint: if job.endpoint.is_empty() {
-            starter.endpoint.clone()
-        } else {
-            job.endpoint.clone()
-        },
+        // The server's address, whoever made the machine and by whatever address.
+        endpoint: peers.endpoint(),
         service: None,
         session_token: None,
     };

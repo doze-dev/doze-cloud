@@ -120,7 +120,7 @@ pub(crate) fn before_of(age: &str) -> Result<i64, String> {
             ));
         }
     };
-    Ok(crate::data_show::now_ms() - n.saturating_mul(secs).saturating_mul(1000))
+    Ok(aws_core::time::now_ms() - n.saturating_mul(secs).saturating_mul(1000))
 }
 
 fn empty(via: &Via, e: &EmptyArgs, cfg: &Config, st: Style) -> Result<(), String> {
@@ -293,7 +293,7 @@ mod tests {
 
     #[test]
     fn an_age_is_a_number_and_a_unit() {
-        let now = crate::data_show::now_ms();
+        let now = aws_core::time::now_ms();
         let week = before_of("7d").unwrap();
         assert!((now - week - 7 * 86_400_000).abs() < 5_000);
         assert!(before_of("2w").unwrap() < week);

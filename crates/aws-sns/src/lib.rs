@@ -47,9 +47,6 @@ use doze_runtime::Ctx;
 
 use crate::core::Core;
 
-/// The region whose files are kept in the service's directory itself.
-const HOME_REGION: &str = "us-east-1";
-
 /// The SNS service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Sns {
@@ -62,7 +59,7 @@ impl Sns {
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
         Self {
-            driver: aws_actor::Driver::keyed("sns", ctx, HOME_REGION),
+            driver: aws_actor::Driver::keyed("sns", ctx, aws_core::regions::HOME),
         }
     }
 
@@ -131,7 +128,9 @@ impl Sns {
             return refused;
         }
         let form = aws_wire::query::parse_form(&request.query);
-        let region = form.get("Region").map_or(HOME_REGION, String::as_str);
+        let region = form
+            .get("Region")
+            .map_or(aws_core::regions::HOME, String::as_str);
         let (tx, rx) = tokio::sync::oneshot::channel();
         let asked = match self.driver.actor(region) {
             Ok(actor) => actor.call(crate::core::Ask::Sandbox(tx)).await.is_ok(),

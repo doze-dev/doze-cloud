@@ -216,6 +216,34 @@ impl Held {
         Ok(guard.as_ref().map(kept::all).unwrap_or_default())
     }
 
+    /// Removes every held resource (`doze-aws data reset`, the console's Reset), or on a dry run only counts them. Opens the
+    /// book only when it is on disk: a reset of nothing makes nothing.
+    ///
+    /// # Errors
+    /// The book is on disk and could not be read, or the removal could not be written.
+    pub async fn reset(&self, dry_run: bool) -> Result<aws_wire::storage::Emptied, String> {
+        let mut guard = self.book.lock().await;
+        if guard.is_none() {
+            let Some(dir) = self.dir.as_ref().filter(|d| book::exists(d)) else {
+                return Ok(aws_wire::storage::Emptied::default());
+            };
+            *guard = Some(Book::open(dir).map_err(|e| e.to_string())?);
+        }
+        let Some(book) = guard.as_mut() else {
+            return Ok(aws_wire::storage::Emptied::default());
+        };
+        let (items, bytes) = book.tally();
+        if !dry_run && items > 0 {
+            book.clear();
+            settle(&mut guard, true).await.map_err(|e| e.message)?;
+        }
+        Ok(aws_wire::storage::Emptied {
+            items,
+            bytes,
+            freed: 0,
+        })
+    }
+
     fn open(&self) -> Result<Book, ApiError> {
         match &self.dir {
             Some(dir) => Book::open(dir).map_err(|e| {
@@ -256,7 +284,7 @@ fn ask<'a>(entry: &'a Entry, call: &'a Call, input: &'a Value) -> Ask<'a> {
         account: &call.caller.account_id,
         region: &call.caller.region,
         input,
-        now_ms: now_ms(),
+        now_ms: aws_core::time::now_ms(),
     }
 }
 
@@ -279,12 +307,6 @@ async fn settle(slot: &mut Option<Book>, changed: bool) -> Result<(), ApiError> 
         *slot = None;
         ApiError::internal(format!("the held store could not be written: {e}"))
     })
-}
-
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
 #[cfg(test)]

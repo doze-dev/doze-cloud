@@ -52,7 +52,7 @@ impl Follow {
         Ok(Self {
             name: name.to_owned(),
             seen,
-            started_ms: now_ms(),
+            started_ms: aws_core::time::now_ms(),
             clock: Instant::now(),
             widths,
             style,
@@ -181,12 +181,6 @@ fn print_outputs(outputs: &[(String, String)], style: Style) {
     for (k, v) in outputs {
         println!("    {}  {v}", pad(k, width));
     }
-}
-
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))
 }
 
 /// An event's time in milliseconds since 1970 (`2026-11-14T10:00:00.250Z`).

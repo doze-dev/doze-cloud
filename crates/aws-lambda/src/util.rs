@@ -4,14 +4,12 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::HOME_REGION;
-
 /// The region a service directory is for: `regions/<region>` below the service's own, or the home region.
 pub(crate) fn region_of(dir: &Path) -> String {
     let name = dir
         .file_name()
         .and_then(|n| n.to_str())
-        .unwrap_or(HOME_REGION);
+        .unwrap_or(aws_core::regions::HOME);
     let in_regions = dir
         .parent()
         .and_then(Path::file_name)
@@ -19,7 +17,7 @@ pub(crate) fn region_of(dir: &Path) -> String {
     if in_regions {
         name.to_owned()
     } else {
-        HOME_REGION.to_owned()
+        aws_core::regions::HOME.to_owned()
     }
 }
 

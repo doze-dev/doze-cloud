@@ -5,7 +5,6 @@
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
-use aws_schema::arena::{Arena, NIL};
 use aws_wire::RequestId;
 use aws_wire::service::{Call, Caller};
 
@@ -42,14 +41,15 @@ impl Core {
         let index = aws_model_cloudformation::tables::TABLES
             .find_op(op)
             .unwrap_or(0);
-        let call = Call {
-            op: index,
-            id: RequestId::new(),
+        // Decoded against the model as the gateway decodes a request, so the operations read it as they read a caller's.
+        let call = Call::of_json(
+            &aws_model_cloudformation::tables::TABLES,
+            index,
+            RequestId::new(),
             caller,
-            body: body.to_string(),
-            arena: Arena::new(),
-            root: NIL,
-        };
+            body.to_string(),
+        )
+        .map_err(|v| format!("the nested stack's request does not fit {op}: {v:?}"))?;
         let r = Req::new(&call);
         let jobs_before = self.started.len();
         let answer = match op {
@@ -134,10 +134,16 @@ fn body(name: &str, p: &Value, rc: &Rc) -> Value {
         tags.extend(own.iter().cloned());
     }
     b.put("Tags", Value::Array(tags));
-    for k in ["NotificationARNs", "TimeoutInMinutes"] {
-        if let Some(v) = p.get(k) {
-            b.put(k, v.clone());
-        }
+    if let Some(v) = p.get("NotificationARNs") {
+        b.put("NotificationARNs", v.clone());
+    }
+    // A template writes the number as text as often as not; the request carries a number.
+    let minutes = p.get("TimeoutInMinutes").and_then(|v| {
+        v.as_i64()
+            .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
+    });
+    if let Some(m) = minutes {
+        b.put("TimeoutInMinutes", json!(m));
     }
     b
 }

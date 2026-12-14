@@ -2,7 +2,6 @@
 
 use std::net::SocketAddr;
 use std::sync::{Arc, OnceLock};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
@@ -49,9 +48,7 @@ impl State {
         stop: CancellationToken,
         limits: &Limits,
     ) -> Shared {
-        let epoch = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
+        let epoch = aws_core::time::now_ms().unsigned_abs();
         Arc::new(Self {
             facts,
             recorder,

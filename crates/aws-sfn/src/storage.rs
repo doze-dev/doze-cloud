@@ -37,7 +37,9 @@ impl Core {
         match ask {
             DataAsk::Usage => DataReply::Usage(Ok((self.usage(region), self.file(region)))),
             DataAsk::Empty { name, prune } => DataReply::Emptied(self.empty(&name, &prune).await),
-            DataAsk::Reset { dry_run } => DataReply::Emptied(Ok(self.reset(dry_run).await)),
+            DataAsk::Reset { dry_run } => {
+                DataReply::Emptied(self.reset(dry_run).await.map_err(StorageError::Failed))
+            }
             DataAsk::Compact => {
                 DataReply::Compacted(aws_actor::store::compact(self.db.as_mut()).await)
             }
@@ -159,7 +161,13 @@ impl Core {
         for arn in &doomed {
             self.forget(arn);
         }
-        done.freed = self.settle().await.map_err(StorageError::Failed)?;
+        done.freed = aws_actor::store::settle(
+            None,
+            self.flush(),
+            aws_actor::store::compact(self.db.as_mut()),
+        )
+        .await
+        .map_err(StorageError::Failed)?;
         Ok(done)
     }
 
@@ -179,7 +187,7 @@ impl Core {
             .delete_range(&format!("{arn}/"), &format!("{arn}0"));
     }
 
-    async fn reset(&mut self, dry_run: bool) -> Emptied {
+    async fn reset(&mut self, dry_run: bool) -> Result<Emptied, String> {
         let history = self.history_bytes();
         let mut done = Emptied::default();
         let every = self.every_execution();
@@ -188,7 +196,7 @@ impl Core {
             done.bytes += self.bytes_of(arn, &history);
         }
         if dry_run {
-            return done;
+            return Ok(done);
         }
         clear(&mut self.machines);
         clear(&mut self.activities);
@@ -202,16 +210,13 @@ impl Core {
         self.queue.clear();
         self.spent.clear();
         self.last_caller = None;
-        // WHY: a failed write is the writer's to report on the next call; the counts say what was asked.
-        done.freed = self.settle().await.unwrap_or(0);
-        done
-    }
-
-    /// Writes what changed, waits for it to be on disk, and compacts; answers the bytes the disk got back.
-    async fn settle(&mut self) -> Result<u64, String> {
-        // WHY: the writer finishes what it was handed before compaction pauses it, so the deletes are on disk first.
-        drop(self.flush().map_err(|e| e.to_string())?);
-        aws_actor::store::compact(self.db.as_mut()).await
+        done.freed = aws_actor::store::settle(
+            None,
+            self.flush(),
+            aws_actor::store::compact(self.db.as_mut()),
+        )
+        .await?;
+        Ok(done)
     }
 }
 

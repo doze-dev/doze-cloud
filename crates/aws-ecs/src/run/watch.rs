@@ -70,7 +70,9 @@ pub(crate) async fn endpoint(r: &Runner, engine: &dyn Engine) -> (Option<String>
             _ => (Some(url), None),
         };
     }
-    let Some((_, port)) = r.endpoint.get() else {
+    // The port the gateway listens on, which the bus owns (`aws_peers::Peers::bound`).
+    let bound = aws_peers::Peers::bound_of(r.peers.as_deref());
+    let Some(port) = bound.rsplit(':').next().filter(|p| !p.is_empty()) else {
         return (None, None);
     };
     match &about.route {

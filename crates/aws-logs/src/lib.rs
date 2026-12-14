@@ -67,9 +67,6 @@ use doze_runtime::{Ctx, Deadlines};
 
 use crate::core::{Answer, Ask, Core};
 
-/// The region whose files are kept in the service's directory itself.
-const HOME_REGION: &str = "us-east-1";
-
 /// Local bounds on what the store keeps. They are doze's, not AWS's: AWS keeps a group's events forever unless the group has a
 /// retention, and that is what the API reports here too (`retentionInDays` is absent until set). These only stop a local store, in
 /// which every Lambda invocation writes, from growing without end. Applied lazily, when a group is written or read; nothing ticks.
@@ -129,7 +126,7 @@ impl Logs {
                 queries: Arc::new(queries::Registry::default()),
             })),
         });
-        let driver = aws_actor::Driver::keyed("logs", Arc::clone(&ctx), HOME_REGION);
+        let driver = aws_actor::Driver::keyed("logs", Arc::clone(&ctx), aws_core::regions::HOME);
         let ticked = driver.owner().clone();
         let due = Deadlines::new(
             Arc::clone(&ctx),
@@ -151,7 +148,7 @@ impl Logs {
     pub async fn resume(&self) {
         let mut regions = Vec::new();
         if self.ctx.dir.join(core::FILE).exists() {
-            regions.push(HOME_REGION.to_owned());
+            regions.push(aws_core::regions::HOME.to_owned());
         }
         if let Ok(entries) = std::fs::read_dir(self.ctx.dir.join("regions")) {
             for e in entries.flatten() {

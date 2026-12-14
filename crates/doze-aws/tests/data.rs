@@ -198,3 +198,47 @@ fn a_queue_is_seen_emptied_and_reset_with_and_without_a_server() {
     sqs(&endpoint, "CreateQueue", r#"{"QueueName":"jobs"}"#);
     stop(&mut child);
 }
+
+fn ssm(endpoint: &str, op: &str, body: &str) -> String {
+    let head = format!(
+        "POST / HTTP/1.1\r\nX-Amz-Target: AmazonSSM.{op}\r\nContent-Type: application/x-amz-json-1.1\r\n\
+         X-Amz-Date: 20261115T000000Z\r\nAuthorization: AWS4-HMAC-SHA256 Credential=test/20261115/us-east-1/ssm/aws4_request, \
+         SignedHeaders=host;x-amz-date, Signature=00"
+    );
+    let (status, body) = http(endpoint, &head, body);
+    assert!(status.contains("200"), "{op}: {status} {body}");
+    body
+}
+
+/// What a held operation kept (an SSM maintenance window: accepted and stored, not built) goes with everything else on a reset.
+#[test]
+fn a_reset_removes_what_held_operations_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut child, endpoint) = start(dir.path());
+    ssm(
+        &endpoint,
+        "CreateMaintenanceWindow",
+        r#"{"Name":"nightly","Schedule":"cron(0 2 * * ? *)","Duration":2,"Cutoff":1,"AllowUnassociatedTargets":true}"#,
+    );
+    let windows = |endpoint: &str| -> Value {
+        serde_json::from_str(&ssm(endpoint, "DescribeMaintenanceWindows", "{}")).unwrap()
+    };
+    assert_eq!(
+        windows(&endpoint)["WindowIdentities"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let (code, out, err) = doze(dir.path(), &["data", "reset", "--yes"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("Done"), "{out}");
+    let left = windows(&endpoint);
+    stop(&mut child);
+    assert!(
+        left["WindowIdentities"]
+            .as_array()
+            .is_none_or(Vec::is_empty),
+        "{left}"
+    );
+}

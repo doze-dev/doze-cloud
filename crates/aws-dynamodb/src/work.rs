@@ -65,7 +65,10 @@ impl Failure {
 pub(crate) fn service_caller(arn: &str) -> Caller {
     let mut parts = arn.split(':');
     let region = parts.nth(3).unwrap_or("us-east-1").to_owned();
-    let account = parts.next().unwrap_or("000000000000").to_owned();
+    let account = parts
+        .next()
+        .unwrap_or(aws_core::account::DEFAULT)
+        .to_owned();
     Caller {
         access_key_id: "dynamodb".into(),
         account_id: account,

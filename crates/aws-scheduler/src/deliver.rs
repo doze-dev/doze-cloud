@@ -41,8 +41,7 @@ impl Failure {
         if aws_peers::not_running(e).is_some() {
             return Outcome::NotLocal(e.message.clone());
         }
-        // A server fault or throttling may pass; anything the target refused as wrong will not.
-        let retryable = e.status >= 500 || e.code.contains("Throttl") || e.code.contains("Limit");
+        let retryable = e.may_pass();
         Outcome::Failed(Self {
             code: e.code.to_string(),
             message: e.message.clone(),

@@ -75,9 +75,6 @@ use doze_runtime::Ctx;
 use crate::core::{Core, Request};
 use crate::timers::Timers;
 
-/// The region whose files are kept in the service's directory itself.
-const HOME_REGION: &str = "us-east-1";
-
 /// Local settings: bounds of the local store, not AWS behaviour.
 #[derive(Clone, Copy, Debug)]
 pub struct Settings {
@@ -137,7 +134,8 @@ impl Cloudwatch {
                 settings,
             })),
         });
-        let driver = aws_actor::Driver::keyed("cloudwatch", Arc::clone(&ctx), HOME_REGION);
+        let driver =
+            aws_actor::Driver::keyed("cloudwatch", Arc::clone(&ctx), aws_core::regions::HOME);
         Self {
             dir: ctx.dir.clone(),
             timers: Timers::new(Arc::clone(&ctx), peers.clone(), driver.owner().clone()),
@@ -194,7 +192,7 @@ impl Cloudwatch {
     pub async fn resume(&self) {
         let mut regions = Vec::new();
         if self.dir.join(core::FILE).exists() {
-            regions.push(HOME_REGION.to_owned());
+            regions.push(aws_core::regions::HOME.to_owned());
         }
         if let Ok(entries) = std::fs::read_dir(self.dir.join("regions")) {
             for e in entries.flatten() {

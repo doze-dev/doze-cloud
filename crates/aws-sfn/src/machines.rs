@@ -59,7 +59,7 @@ impl Core {
             versions: Vec::new(),
             next_version: 1,
             aliases: Vec::new(),
-            endpoint: r.caller().endpoint.clone(),
+            endpoint: aws_actor::Forgotten,
         };
         let mut out = json!({"stateMachineArn": arn, "creationDate": secs(now)});
         if r.flag("publish").unwrap_or(false) {

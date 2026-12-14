@@ -14,10 +14,10 @@ use aws_schema::json::Violation;
 use aws_schema::meta::ServiceMeta;
 use aws_schema::tables::Tables;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::rest::{RestReply, RestService, Upload};
 use aws_wire::service::{BoxFuture, Call, Reply, Service};
 use bytes::Bytes;
-use serde_json::Value;
 
 use crate::Inner;
 use crate::plane::ws::{Manage, manage};
@@ -33,20 +33,12 @@ impl Management {
         let (api, stage, region) = stage_of(&call.caller.endpoint)
             .ok_or_else(|| ApiError::new(404, "NotFoundException", "Not Found"))?;
         let region = region.unwrap_or_else(|| call.caller.region.clone());
-        let input: Value = serde_json::from_str(&call.body).unwrap_or_default();
-        let id = input
-            .get("ConnectionId")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned();
+        let input = In::of(&TABLES, &call);
+        let id = input.s("ConnectionId").to_owned();
         let (what, method) = match Operation::from_index(call.op) {
             Some(Operation::PostToConnection) => {
-                let data = input
-                    .get("Data")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                let bytes = aws_core::base64::decode(data).unwrap_or_default();
-                (Manage::Post(Bytes::from(bytes)), "POST")
+                let data = input.bytes("Data").unwrap_or_default();
+                (Manage::Post(Bytes::copy_from_slice(data)), "POST")
             }
             Some(Operation::GetConnection) => (Manage::Get, "GET"),
             Some(Operation::DeleteConnection) => (Manage::Delete, "DELETE"),

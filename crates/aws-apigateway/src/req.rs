@@ -1,7 +1,10 @@
-//! A request as the operations read it (the JSON the gateway built from the path, query, headers and body; members by their wire
-//! names, `restApiId`, `name`, and for v2 path labels the member name, `ApiId`), who is calling, and what an operation answers.
+//! A request as the operations read it: the decoded input as JSON (`aws_wire::input::In::to_json`, members by their JSON names,
+//! from the path, query, headers and body the gateway decoded), who is calling, and what an operation answers. The operations
+//! keep much of what they are sent as documents, so they read JSON; it is built from the decoded tree, not by parsing the body.
 
+use aws_schema::tables::Tables;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::service::{Call, Caller};
 use serde_json::Value;
 
@@ -12,15 +15,19 @@ pub(crate) struct Req {
     pub(crate) caller: Caller,
     /// The time of the request, epoch milliseconds.
     pub(crate) now_ms: i64,
+    /// A client certificate made before the actor ran (`GenerateClientCertificate`): its PEM and its private key.
+    pub(crate) made: Option<(String, String)>,
 }
 
 impl Req {
-    pub(crate) fn new(call: &Call, now_ms: i64) -> Self {
+    /// The request `call` of the model `tables` (v1's or v2's).
+    pub(crate) fn new(call: &Call, tables: &'static Tables, now_ms: i64) -> Self {
         Self {
-            body: serde_json::from_str(&call.body).unwrap_or(Value::Null),
+            body: In::of(tables, call).to_json(),
             // WHY: the call is consumed by the actor; the caller travels with the parsed request.
             caller: call.caller.clone(),
             now_ms,
+            made: None,
         }
     }
 

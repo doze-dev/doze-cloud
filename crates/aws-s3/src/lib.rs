@@ -87,9 +87,6 @@ use crate::core::Core;
 use crate::janitor::Janitor;
 use crate::receive::{Declared, receive};
 
-/// The region whose files are kept in the service's directory itself.
-const HOME_REGION: &str = "us-east-1";
-
 /// The S3 service. Nothing runs until the first request, except that a region left with lifecycle rules arms the janitor.
 #[derive(Debug)]
 pub struct S3 {
@@ -124,7 +121,7 @@ impl S3 {
             tasks: ctx.tasks.clone(),
             clock: Arc::clone(&ctx.clock),
             janitor: Janitor::default(),
-            driver: aws_actor::Driver::keyed("s3", ctx, HOME_REGION),
+            driver: aws_actor::Driver::keyed("s3", ctx, aws_core::regions::HOME),
         });
         for region in janitor::armed_regions(&inner.dir) {
             inner.arm(&region);
@@ -182,7 +179,7 @@ impl Inner {
 
     /// The blobs of a region, for writing a body before the actor is asked to keep it.
     fn blobs(&self, region: &str) -> Blobs<RealFs> {
-        let dir = if region == HOME_REGION {
+        let dir = if region == aws_core::regions::HOME {
             self.dir.clone()
         } else {
             self.dir.join("regions").join(region)

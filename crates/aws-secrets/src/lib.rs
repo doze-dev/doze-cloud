@@ -35,9 +35,6 @@ use doze_runtime::{Ctx, Deadlines};
 
 use crate::core::{Answer, Core, Request};
 
-/// The region whose files are kept in the service's directory itself (state written before regions were kept apart is its).
-const HOME_REGION: &str = "us-east-1";
-
 /// The Secrets Manager service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Secrets {
@@ -55,7 +52,7 @@ impl Secrets {
         let driver = Arc::new(Driver::keyed(
             "secretsmanager",
             Arc::clone(&ctx),
-            HOME_REGION,
+            aws_core::regions::HOME,
         ));
         let ticked = driver.owner().clone();
         let due = Deadlines::new(
@@ -85,7 +82,7 @@ impl Secrets {
     pub async fn resume(&self) {
         let mut regions = Vec::new();
         if self.ctx.dir.join(core::FILE).exists() {
-            regions.push(HOME_REGION.to_owned());
+            regions.push(aws_core::regions::HOME.to_owned());
         }
         if let Ok(entries) = std::fs::read_dir(self.ctx.dir.join("regions")) {
             for e in entries.flatten() {

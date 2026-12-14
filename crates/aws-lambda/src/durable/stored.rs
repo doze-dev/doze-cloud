@@ -2,7 +2,7 @@
 //! are, and `--before` removes the closed ones that ended before a time (retention removes them anyway, after
 //! `RetentionPeriodInDays`).
 
-use aws_wire::storage::{Emptied, Note, Prune};
+use aws_wire::storage::{Emptied, Note, Prune, StorageError};
 
 use super::{WHAT, closed};
 use crate::core::Core;
@@ -37,13 +37,13 @@ impl Core {
         (bytes, Some(note))
     }
 
-    /// Removes the closed executions of `function` that ended before `before`.
-    pub(crate) fn forget_executions(
+    /// Removes the closed executions of `function` that ended before `before`, and answers once that is on disk.
+    pub(crate) async fn forget_executions(
         &mut self,
         function: &str,
         before: i64,
         dry_run: bool,
-    ) -> Emptied {
+    ) -> Result<Emptied, StorageError> {
         let prefix = format!("{function}/");
         let gone: Vec<(String, u64)> = self
             .durable
@@ -61,11 +61,11 @@ impl Core {
         }
         if !dry_run && done.items > 0 {
             self.live.changed = true;
-            if let Ok(Some(ack)) = self.flush() {
-                // WHY: the rows are written in the background; a failed write is the writer's to report.
-                drop(ack);
-            }
+            let flushed = self.flush();
+            aws_actor::Reopen::saved(self.reopen.as_ref(), flushed)
+                .await
+                .map_err(StorageError::Failed)?;
         }
-        done
+        Ok(done)
     }
 }

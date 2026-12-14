@@ -75,19 +75,6 @@ use crate::rt::Runtime;
 pub use crate::rt::RuntimeConfig;
 pub use crate::rt::spec::Interpreters;
 
-/// The region whose files are kept in the service's directory itself.
-const HOME_REGION: &str = "us-east-1";
-
-/// Where functions reach the gateway before it is told ([`Lambda::set_endpoint`]): its default address.
-const DEFAULT_ENDPOINT: &str = "http://127.0.0.1:4566";
-
-/// Where the gateway listens, and the address clients are told (`--advertise`; empty when nothing is).
-#[derive(Debug)]
-struct Gateway {
-    bound: String,
-    advertised: String,
-}
-
 /// What Lambda is set up with.
 #[derive(Clone, Debug, Default)]
 pub struct Config {
@@ -143,8 +130,6 @@ pub(crate) struct Inner {
     pub(crate) roles: aws_peers::role_sessions::RoleSessions,
     pub(crate) config: Config,
     pub(crate) sources: OnceLock<Sources>,
-    /// Where the gateway is, told once it listens ([`Lambda::set_endpoint`]); the default address before.
-    gateway: OnceLock<Gateway>,
     /// What code run in place looked like when last looked at, and when: it is looked at again after a second.
     pub(crate) pollers: poll::Pollers,
     patterns: Patterns,
@@ -173,7 +158,7 @@ impl Lambda {
         let inner = Arc::new_cyclic(|me| Inner {
             timers: durable::run::timers(Arc::clone(&ctx), me.clone()),
             waiters: durable::run::Waiters::default(),
-            driver: aws_actor::Driver::keyed("lambda", Arc::clone(&ctx), HOME_REGION),
+            driver: aws_actor::Driver::keyed("lambda", Arc::clone(&ctx), aws_core::regions::HOME),
             dir: ctx.dir.clone(),
             tasks: ctx.tasks.clone(),
             clock: Arc::clone(&ctx.clock),
@@ -191,7 +176,6 @@ impl Lambda {
             roles: aws_peers::role_sessions::RoleSessions::default(),
             config,
             sources: OnceLock::new(),
-            gateway: OnceLock::new(),
             pollers: poll::Pollers::default(),
             patterns: Patterns::new(&TABLES),
             code_grace_ms: std::sync::atomic::AtomicU64::new(storage::GRACE_MS),
@@ -203,18 +187,6 @@ impl Lambda {
     pub fn connect(&self, sources: Sources) {
         // WHY: set once at startup; a second call changes nothing, which is what a caller that calls twice means.
         drop(self.inner.sources.set(sources));
-    }
-
-    /// Tells functions where the other services are, for `AWS_ENDPOINT_URL`: `bound` is where the gateway listens
-    /// (`http://127.0.0.1:52144`), `advertised` what clients are told (`--advertise`, empty when nothing is). An advertised
-    /// address is the one functions get, whoever called: under doze it is the instance's name, which works wherever the name
-    /// does and stays the same when doze-cloud restarts on another private port, as the URLs services hand back then do too.
-    pub fn set_endpoint(&self, bound: &str, advertised: &str) {
-        // WHY: told once, when the gateway listens; a second call changes nothing.
-        drop(self.inner.gateway.set(Gateway {
-            bound: bound.to_owned(),
-            advertised: advertised.to_owned(),
-        }));
     }
 
     /// Starts the pollers of the mappings that were enabled when the process last stopped.
@@ -234,23 +206,17 @@ impl Inner {
     /// the one it is bound to. Whoever called, by whatever address: it is the server's, not learnt from traffic. A container
     /// reaches the gateway by its engine's rule from these (`rt::image`, `aws_containers::Containers::gateway_for`).
     pub(crate) fn endpoint(&self) -> String {
-        match self.gateway.get() {
-            Some(g) if !g.advertised.is_empty() => g.advertised.clone(),
-            Some(g) => g.bound.clone(),
-            None => DEFAULT_ENDPOINT.to_owned(),
-        }
+        Peers::endpoint_of(self.peers.as_deref())
     }
 
     /// The address the gateway is bound to.
     pub(crate) fn bound(&self) -> String {
-        self.gateway
-            .get()
-            .map_or_else(|| DEFAULT_ENDPOINT.to_owned(), |g| g.bound.clone())
+        Peers::bound_of(self.peers.as_deref())
     }
 
     /// The directory the files of `region` are in.
     pub(crate) fn region_dir(&self, region: &str) -> PathBuf {
-        if region == HOME_REGION {
+        if region == aws_core::regions::HOME {
             self.dir.clone()
         } else {
             self.dir.join("regions").join(region)
@@ -260,7 +226,7 @@ impl Inner {
     /// The account the server serves: a function URL's request carries none.
     pub(crate) fn account(&self) -> &str {
         if self.config.account.is_empty() {
-            "000000000000"
+            aws_core::account::DEFAULT
         } else {
             &self.config.account
         }

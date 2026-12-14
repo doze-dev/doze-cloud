@@ -40,9 +40,6 @@ use doze_runtime::Ctx;
 
 use crate::core::Core;
 
-/// The region whose files are kept in the service's directory itself (state written before regions were kept apart is its).
-const HOME_REGION: &str = "us-east-1";
-
 /// The Parameter Store service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Ssm {
@@ -55,7 +52,7 @@ impl Ssm {
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
         Self {
-            driver: aws_actor::Driver::keyed("ssm", ctx, HOME_REGION),
+            driver: aws_actor::Driver::keyed("ssm", ctx, aws_core::regions::HOME),
         }
     }
 

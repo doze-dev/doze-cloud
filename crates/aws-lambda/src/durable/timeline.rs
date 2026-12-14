@@ -47,7 +47,6 @@ fn start(core: &mut Core) -> String {
         input: "{}".into(),
         sync: false,
         account: "111122223333".into(),
-        endpoint: String::new(),
         scale: 1.0,
         config: json!({"ExecutionTimeout": 10, "RetentionPeriodInDays": 1}),
     };

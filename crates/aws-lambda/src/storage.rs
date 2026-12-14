@@ -50,7 +50,7 @@ impl Core {
         let answer = match ask {
             DataAsk::Usage => DataReply::Usage(self.usage(&region), self.file(&region)),
             DataAsk::Empty { name, prune, grace } => {
-                DataReply::Emptied(self.empty(&name, &prune, grace))
+                DataReply::Emptied(self.empty(&name, &prune, grace).await)
             }
             DataAsk::Reset { dry_run } => DataReply::Reset(self.reset(dry_run).await),
             DataAsk::Compact => {

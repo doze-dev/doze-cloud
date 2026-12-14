@@ -6,6 +6,7 @@
 //! A service never calls one that calls it back while it waits (that would wait forever); the order in use is SSM and Secrets
 //! Manager to KMS, SSM to Secrets Manager, and, later, S3, SNS, EventBridge and Lambda to SQS, SNS and Lambda.
 
+mod address;
 mod authz;
 pub mod envelope;
 pub mod event_bus;
@@ -15,6 +16,7 @@ pub mod role_sessions;
 pub mod seen;
 pub mod summary;
 
+pub use address::DEFAULT as DEFAULT_ENDPOINT;
 pub use authz::{Authorizer, Mode, Need};
 pub use doze_runtime::{Rested, Rests};
 pub use metrics::{Made, Producer};
@@ -51,6 +53,7 @@ pub struct Peers {
     watcher: RwLock<Option<Arc<dyn CallWatcher>>>,
     rests: RwLock<Option<Arc<doze_runtime::Rests>>>,
     console: RwLock<Option<String>>,
+    address: address::Address,
 }
 
 impl std::fmt::Debug for Peers {
@@ -77,6 +80,39 @@ impl Peers {
     #[must_use]
     pub fn rests(&self) -> Option<Arc<doze_runtime::Rests>> {
         self.rests.read().ok().and_then(|r| r.clone())
+    }
+
+    /// Tells the services where the server is reached, once the gateway listens: `bound` where it listens
+    /// (`http://127.0.0.1:52144`), `advertised` what clients are told (`--advertise`, empty when nothing is). Under doze the
+    /// advertised address is the instance's name, which stays the same when doze-cloud restarts on another private port. A second
+    /// call changes nothing.
+    pub fn set_address(&self, bound: &str, advertised: &str) {
+        self.address.set(bound, advertised);
+    }
+
+    /// The address a client is told to use, and every call on the bus is made at (what a URL in its answer begins with): the
+    /// advertised one when there is one, else where the gateway listens; its default address before it is told.
+    #[must_use]
+    pub fn endpoint(&self) -> String {
+        self.address.endpoint()
+    }
+
+    /// The address a client is told to use, from a service that may have no bus (a test's): the default address without one.
+    #[must_use]
+    pub fn endpoint_of(peers: Option<&Self>) -> String {
+        peers.map_or_else(|| DEFAULT_ENDPOINT.to_owned(), Self::endpoint)
+    }
+
+    /// The address the gateway is bound to, from a service that may have no bus: the default address without one.
+    #[must_use]
+    pub fn bound_of(peers: Option<&Self>) -> String {
+        peers.map_or_else(|| DEFAULT_ENDPOINT.to_owned(), Self::bound)
+    }
+
+    /// The address the gateway is bound to (its default before it is told): what a process on this machine can always reach.
+    #[must_use]
+    pub fn bound(&self) -> String {
+        self.address.bound()
     }
 
     /// Tells the services where the web console is (`http://127.0.0.1:4567`), once it serves: a link a service hands out for a

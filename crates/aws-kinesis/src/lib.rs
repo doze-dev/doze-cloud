@@ -65,9 +65,6 @@ fn key(region: &str, name: &str) -> String {
     format!("{region}/{name}")
 }
 
-/// The region whose files are kept in the service's directory itself.
-const HOME_REGION: &str = "us-east-1";
-
 /// The Kinesis service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Kinesis {
@@ -86,7 +83,7 @@ impl Kinesis {
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
         Self {
-            driver: aws_actor::Driver::keyed("kinesis", Arc::clone(&ctx), HOME_REGION),
+            driver: aws_actor::Driver::keyed("kinesis", Arc::clone(&ctx), aws_core::regions::HOME),
             signals: Arc::default(),
             subs: Arc::default(),
             ctx,

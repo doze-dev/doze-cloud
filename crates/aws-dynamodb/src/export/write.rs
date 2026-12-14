@@ -81,9 +81,7 @@ pub(crate) async fn write(peers: &Arc<Peers>, job: &Job) -> Result<Written, Fail
 impl Job {
     /// The time the files are written, in seconds.
     fn caller_time(&self) -> i64 {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0))
+        aws_core::time::now_secs()
     }
 }
 

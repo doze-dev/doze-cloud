@@ -25,10 +25,10 @@ impl Core {
         match ask {
             DataAsk::Usage => DataReply::Usage(Ok((self.usage(region), self.file(region)))),
             DataAsk::Empty { name, prune } => DataReply::Emptied(self.empty(&name, &prune).await),
-            DataAsk::Reset { dry_run } => DataReply::Emptied(Ok(self.reset(dry_run).await)),
-            DataAsk::Compact => {
-                DataReply::Compacted(self.compact().await.map_err(|e| e.to_string()))
+            DataAsk::Reset { dry_run } => {
+                DataReply::Emptied(self.reset(dry_run).await.map_err(StorageError::Failed))
             }
+            DataAsk::Compact => DataReply::Compacted(self.compact().await),
         }
     }
 
@@ -96,39 +96,37 @@ impl Core {
             return Ok(done);
         }
         queue.messages.retain(|m| !goes(m));
-        done.freed = self.settle().await.map_err(StorageError::Failed)?;
+        done.freed = aws_actor::store::settle(None, self.flush(), self.compact())
+            .await
+            .map_err(StorageError::Failed)?;
         Ok(done)
     }
 
-    async fn reset(&mut self, dry_run: bool) -> Emptied {
+    async fn reset(&mut self, dry_run: bool) -> Result<Emptied, String> {
         let mut done = Emptied::default();
         for q in self.queues.values() {
             done.items += q.messages.len() as u64;
             done.bytes += q.messages.iter().map(bytes_of).sum::<u64>();
         }
         if dry_run {
-            return done;
+            return Ok(done);
         }
         let names: Vec<String> = self.queues.keys().cloned().collect();
         self.removed.extend(names);
         self.queues.clear();
         self.deleted.clear();
         self.tasks.clear();
-        // WHY: a failed write is the writer's to report on the next call; the counts say what was asked.
-        done.freed = self.settle().await.unwrap_or(0);
-        done
+        done.freed = aws_actor::store::settle(None, self.flush(), self.compact()).await?;
+        Ok(done)
     }
 
-    /// Writes what changed, waits for it to be on disk, and compacts; answers the bytes the disk got back.
-    async fn settle(&mut self) -> Result<u64, String> {
-        // WHY: the writer finishes what it was handed before compaction pauses it, so the deletes are on disk first.
-        drop(self.flush().map_err(|e| e.to_string())?);
-        self.compact().await.map_err(|e| e.to_string())
-    }
-
-    async fn compact(&mut self) -> Result<u64, doze_store::StoreError> {
+    async fn compact(&mut self) -> Result<u64, String> {
         match self.persist.as_mut() {
-            Some(p) => p.compact_off_loop().await.map(|c| c.freed()),
+            Some(p) => p
+                .compact_off_loop()
+                .await
+                .map(|c| c.freed())
+                .map_err(|e| e.to_string()),
             None => Ok(0),
         }
     }

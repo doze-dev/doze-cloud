@@ -325,8 +325,8 @@ async fn a_container_reaches_an_advertised_loopback_address_at_its_port_not_the_
         })),
         ..Config::default()
     });
-    w.lambda
-        .set_endpoint("http://127.0.0.1:52144", "http://127.0.0.1:4599");
+    w.peers
+        .set_address("http://127.0.0.1:52144", "http://127.0.0.1:4599");
     create(&w, "img", "local/fn:1", json!({})).await;
     let ok = w.invoke("img", &json!({"n": 1})).await;
     assert_eq!(ok["StatusCode"], 200, "{ok}");

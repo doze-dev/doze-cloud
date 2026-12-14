@@ -405,7 +405,7 @@ fn check_filters(r: &In<'_>) -> Result<(), ApiError> {
 fn account_of(cfg: &Map<String, Value>) -> &str {
     cfg.get("AccountId")
         .and_then(Value::as_str)
-        .unwrap_or("000000000000")
+        .unwrap_or(aws_core::account::DEFAULT)
 }
 
 /// A source Lambda has and doze-aws does not poll (Kafka, MQ, DocumentDB, self-managed): refused by name, never faked. A

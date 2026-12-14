@@ -39,7 +39,6 @@ pub(crate) struct Start {
     pub(crate) input: String,
     pub(crate) sync: bool,
     pub(crate) account: String,
-    pub(crate) endpoint: String,
     pub(crate) scale: f64,
     /// The function's `DurableConfig`.
     pub(crate) config: Value,
@@ -73,7 +72,6 @@ pub(crate) struct Begun {
     pub(crate) function: String,
     pub(crate) version: String,
     pub(crate) account: String,
-    pub(crate) endpoint: String,
 }
 
 /// What the actor answers.
@@ -184,7 +182,7 @@ impl Core {
             function: s.function,
             version: s.version,
             account: s.account,
-            endpoint: s.endpoint,
+            endpoint: aws_actor::Forgotten,
             status: RUNNING.to_owned(),
             start_ms: now,
             input: s.input.clone(),
@@ -249,7 +247,6 @@ impl Core {
             function: e.function.clone(),
             version: e.version.clone(),
             account: e.account.clone(),
-            endpoint: e.endpoint.clone(),
         };
         self.live.busy.insert(k);
         self.live.changed = true;

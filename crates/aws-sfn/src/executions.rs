@@ -30,7 +30,6 @@ pub(crate) struct Launch {
     pub(crate) role_arn: String,
     pub(crate) express: bool,
     pub(crate) logging: Option<String>,
-    pub(crate) endpoint: String,
 }
 
 /// Who an execution is: its ARN and name, its input, and what started it.
@@ -64,7 +63,7 @@ fn record(l: Launch, b: Begin, exec: Exec, now: i64, def: Def) -> Execution {
         definition: def,
         role_arn: l.role_arn,
         exec,
-        endpoint: l.endpoint,
+        endpoint: aws_actor::Forgotten,
         map_run: None,
         redrive_ms: None,
         events: 0,
@@ -92,7 +91,6 @@ impl Core {
             role_arn: m.role_arn.clone(),
             express: m.express,
             logging: m.logging.clone(),
-            endpoint: m.endpoint.clone(),
         };
         let number = match &t {
             Target::Machine(_) => return Ok(l),

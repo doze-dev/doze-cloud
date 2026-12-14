@@ -105,7 +105,7 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     let mut gw = aws_gateway::Config::new(listen);
     gw.account_id = cfg.text("account");
     gw.default_region = cfg.text("region");
-    let held = std::sync::Arc::new(aws_gateway::held::Held::new(Some(data.join("held"))));
+    let held = crate::data::held_book(&data);
     gw.held = std::sync::Arc::clone(&held);
     gw.auth = crate::wire::auth_of(cfg);
     gw.known_keys = crate::wire::configured_keys(cfg);
@@ -130,7 +130,9 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     };
     me.endpoint = endpoint_of(running.local_addr());
     me.advertised = advertised(cfg, "advertise")?;
-    resumable.resume((&me.endpoint, &me.advertised), &tasks);
+    // Where the server is reached has one owner, the bus: every service asks it, none learns it from a call.
+    peers.set_address(&me.endpoint, &me.advertised);
+    resumable.resume(&tasks);
     // Refused here, with the gateway's, not found out when the console starts.
     let told_console = advertised(cfg, "advertise-console")?;
     // The line a supervisor (and the conformance harness) waits for.
@@ -162,7 +164,7 @@ fn instance_of(cfg: &Config, data: &std::path::Path, on: &[&crate::services::Svc
         auth: cfg.text("auth"),
         services: on.iter().map(|s| s.name.to_owned()).collect(),
         version: crate::VERSION.to_owned(),
-        started: unix_secs(),
+        started: aws_core::time::now_secs().unsigned_abs(),
         data_dir: data.display().to_string(),
         ..Instance::default()
     }
@@ -269,12 +271,6 @@ fn mention_size(data: &std::path::Path, warn_gb: u64, tasks: &Tasks) {
             );
         }
     });
-}
-
-fn unix_secs() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
 }
 
 /// Resolves on Ctrl-C or, on Unix, SIGTERM.

@@ -182,7 +182,7 @@ done
 /// the calls made through `host`.
 async fn endpoint_given(advertised: &str, host: &str) -> serde_json::Value {
     let mut w = World::new();
-    w.lambda.set_endpoint("http://127.0.0.1:52144", advertised);
+    w.peers.set_address("http://127.0.0.1:52144", advertised);
     host.clone_into(&mut w.endpoint);
     w.create(
         "env",

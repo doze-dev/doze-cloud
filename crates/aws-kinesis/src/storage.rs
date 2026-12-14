@@ -154,10 +154,13 @@ impl Core {
             let (from, to) = bounds(s.no);
             self.rows.delete_range(&from, &to);
         }
-        done.freed = self
-            .write_and_compact()
-            .await
-            .map_err(StorageError::Failed)?;
+        done.freed = aws_actor::store::settle(
+            None,
+            self.flush(),
+            aws_actor::store::compact(self.db.as_mut()),
+        )
+        .await
+        .map_err(StorageError::Failed)?;
         Ok(done)
     }
 
@@ -182,15 +185,13 @@ impl Core {
         // Every row key is lower-case hex.
         self.rows.delete_range("", "g");
         self.trimmed.clear();
-        done.freed = self.write_and_compact().await?;
+        done.freed = aws_actor::store::settle(
+            None,
+            self.flush(),
+            aws_actor::store::compact(self.db.as_mut()),
+        )
+        .await?;
         Ok(done)
-    }
-
-    /// Writes what changed and compacts; answers the bytes the disk got back.
-    async fn write_and_compact(&mut self) -> Result<u64, String> {
-        // WHY: the writer finishes what it was handed before compaction pauses it, so the deletes are on disk first.
-        drop(self.flush().map_err(|e| e.to_string())?);
-        aws_actor::store::compact(self.db.as_mut()).await
     }
 }
 

@@ -20,10 +20,10 @@ use aws_wire::{ApiError, RequestId};
 use bytes::Bytes;
 use serde_json::{Value, json};
 
+use crate::Inner;
 use crate::answer::Out;
 use crate::ask::Ask;
 use crate::cors::{self, Asked};
-use crate::{HOME_REGION, Inner};
 
 const WEBSITE_PATH: &str = "/_aws/s3-website/";
 const SWEEP_PATH: &str = "/_aws/s3/lifecycle/";
@@ -172,12 +172,13 @@ impl Inner {
     /// The regions to look for a bucket in, the host's first.
     fn regions(&self, hint: Option<&str>) -> Vec<String> {
         let mut out = Vec::new();
-        let exists = |r: &str| r == HOME_REGION || self.dir.join("regions").join(r).is_dir();
+        let exists =
+            |r: &str| r == aws_core::regions::HOME || self.dir.join("regions").join(r).is_dir();
         if let Some(h) = hint.filter(|h| exists(h)) {
             out.push(h.to_owned());
         }
-        if !out.iter().any(|r| r == HOME_REGION) {
-            out.push(HOME_REGION.to_owned());
+        if !out.iter().any(|r| r == aws_core::regions::HOME) {
+            out.push(aws_core::regions::HOME.to_owned());
         }
         for e in std::fs::read_dir(self.dir.join("regions"))
             .into_iter()

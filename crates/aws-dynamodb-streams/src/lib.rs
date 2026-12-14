@@ -20,6 +20,7 @@ use aws_peers::{Need, Peers};
 use aws_schema::patterns::Patterns;
 use aws_wire::ApiError;
 use aws_wire::handler::reply_json;
+use aws_wire::input::In;
 use aws_wire::service::{BoxFuture, Call, Caller, Reply, Service};
 use serde_json::{Value as Json, json};
 
@@ -47,12 +48,7 @@ impl Streams {
     async fn ask(&self, call: Call) -> Result<Json, ApiError> {
         let op = Operation::from_index(call.op)
             .ok_or_else(|| ApiError::internal("unknown operation index"))?;
-        let body: Json = serde_json::from_str(if call.body.trim().is_empty() {
-            "{}"
-        } else {
-            &call.body
-        })
-        .map_err(|_| validation("Unable to parse the request body."))?;
+        let body = In::of(&TABLES, &call);
         let caller = &call.caller;
         match op {
             Operation::ListStreams => {
@@ -61,18 +57,18 @@ impl Streams {
                 self.list(caller, &body).await
             }
             Operation::DescribeStream => {
-                let arn = text(&body, "StreamArn");
+                let arn = body.s("StreamArn");
                 self.allow(caller, "DescribeStream", arn.to_owned()).await?;
                 self.describe(caller, arn, &body).await
             }
             Operation::GetShardIterator => {
-                let arn = text(&body, "StreamArn");
+                let arn = body.s("StreamArn");
                 self.allow(caller, "GetShardIterator", arn.to_owned())
                     .await?;
                 self.iterator(caller, arn, &body).await
             }
             Operation::GetRecords => {
-                let it = Iterator::read(text(&body, "ShardIterator"))?;
+                let it = Iterator::read(body.s("ShardIterator"))?;
                 self.allow(caller, "GetRecords", it.arn.clone()).await?;
                 self.records(caller, it, &body).await
             }
@@ -107,18 +103,14 @@ impl Streams {
             .ok_or_else(|| stream_not_found(arn))
     }
 
-    async fn list(&self, caller: &Caller, body: &Json) -> Result<Json, ApiError> {
+    async fn list(&self, caller: &Caller, body: &In<'_>) -> Result<Json, ApiError> {
         let limit = limit(body, MAX_STREAMS)?;
         let all = self
             .ddb
-            .streams(
-                &caller.region,
-                &caller.account_id,
-                body.get("TableName").and_then(Json::as_str),
-            )
+            .streams(&caller.region, &caller.account_id, body.opt("TableName"))
             .await
             .map_err(ApiError::internal)?;
-        let after = body.get("ExclusiveStartStreamArn").and_then(Json::as_str);
+        let after = body.opt("ExclusiveStartStreamArn");
         let start = after.map_or(0, |a| {
             all.iter()
                 .position(|s| s.arn == a)
@@ -138,7 +130,7 @@ impl Streams {
         Ok(out)
     }
 
-    async fn describe(&self, caller: &Caller, arn: &str, body: &Json) -> Result<Json, ApiError> {
+    async fn describe(&self, caller: &Caller, arn: &str, body: &In<'_>) -> Result<Json, ApiError> {
         limit(body, 100)?;
         let s = self.stream(caller, arn).await?;
         let mut range = json!({"StartingSequenceNumber": sequence_number(1)});
@@ -150,10 +142,9 @@ impl Streams {
             );
         }
         // One shard: it is past an `ExclusiveStartShardId` that names it, and it has no children.
-        let past =
-            body.get("ExclusiveStartShardId").and_then(Json::as_str) == Some(s.shard_id.as_str());
+        let past = body.opt("ExclusiveStartShardId") == Some(s.shard_id.as_str());
         let children =
-            body.pointer("/ShardFilter/Type").and_then(Json::as_str) == Some("CHILD_SHARDS");
+            body.pointer("/ShardFilter/Type").and_then(|t| t.as_str()) == Some("CHILD_SHARDS");
         let shards = if past || children {
             json!([])
         } else {
@@ -176,9 +167,9 @@ impl Streams {
         }}))
     }
 
-    async fn iterator(&self, caller: &Caller, arn: &str, body: &Json) -> Result<Json, ApiError> {
+    async fn iterator(&self, caller: &Caller, arn: &str, body: &In<'_>) -> Result<Json, ApiError> {
         let s = self.stream(caller, arn).await?;
-        if text(body, "ShardId") != s.shard_id {
+        if body.s("ShardId") != s.shard_id {
             return Err(ApiError::modeled(
                 "ResourceNotFoundException",
                 // Recorded 2026-11-15: the shard is not named.
@@ -186,31 +177,25 @@ impl Streams {
             ));
         }
         let sequence = || -> Result<u64, ApiError> {
-            let given = body
-                .get("SequenceNumber")
-                .and_then(Json::as_str)
-                .ok_or_else(|| {
-                    validation("A SequenceNumber is required for this ShardIteratorType")
-                })?;
+            let given = body.opt("SequenceNumber").ok_or_else(|| {
+                validation("A SequenceNumber is required for this ShardIteratorType")
+            })?;
             given
                 .parse::<u64>()
                 .ok()
                 .filter(|n| *n >= 1 && *n <= s.last_seq.max(1))
                 .ok_or_else(|| validation(format!("Invalid SequenceNumber {given} for this shard")))
         };
-        let after = match text(body, "ShardIteratorType") {
+        let after = match body.s("ShardIteratorType") {
             "TRIM_HORIZON" => 0,
             "LATEST" => s.last_seq,
             "AT_SEQUENCE_NUMBER" => sequence()? - 1,
             "AFTER_SEQUENCE_NUMBER" => sequence()?,
             "AT_TIMESTAMP" => {
-                let at = body
-                    .get("Timestamp")
-                    .and_then(Json::as_f64)
+                let at_ms = body
+                    .time_ms("Timestamp")
                     .ok_or_else(|| validation("A Timestamp is required for AT_TIMESTAMP"))?;
                 // The records before the time: the iterator starts after the last of them.
-                #[allow(clippy::cast_possible_truncation)]
-                let at_ms = (at * 1000.0) as i64;
                 let batch = self
                     .ddb
                     .stream_records(&caller.region, &s.arn, 0, usize::MAX)
@@ -233,7 +218,12 @@ impl Streams {
         Ok(json!({ "ShardIterator": it.write() }))
     }
 
-    async fn records(&self, caller: &Caller, it: Iterator, body: &Json) -> Result<Json, ApiError> {
+    async fn records(
+        &self,
+        caller: &Caller,
+        it: Iterator,
+        body: &In<'_>,
+    ) -> Result<Json, ApiError> {
         let now = self.ddb.now_ms();
         if now - it.issued_ms > ITERATOR_MS {
             return Err(ApiError::modeled(
@@ -333,13 +323,9 @@ fn put(target: &mut Json, member: &str, value: Json) {
     }
 }
 
-fn text<'a>(body: &'a Json, member: &str) -> &'a str {
-    body.get(member).and_then(Json::as_str).unwrap_or_default()
-}
-
 /// `Limit`, at most `max` (and `max` when absent).
-fn limit(body: &Json, max: i64) -> Result<usize, ApiError> {
-    match body.get("Limit").and_then(Json::as_i64) {
+fn limit(body: &In<'_>, max: i64) -> Result<usize, ApiError> {
+    match body.int("Limit") {
         None => Ok(usize::try_from(max).unwrap_or(0)),
         Some(n) if n <= max => Ok(usize::try_from(n).unwrap_or(1)),
         Some(n) => Err(validation(format!(

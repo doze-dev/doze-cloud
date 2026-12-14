@@ -78,9 +78,7 @@ fn apply(cfn: &Cfn, body: &str, empty: bool) -> Result<()> {
 
 fn update(cfn: &Cfn, body: &str) -> Result<()> {
     // A name of its own per converge: a stack keeps its executed change sets' names.
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis());
+    let now = aws_core::time::now_ms();
     let set = format!("doze-{now}");
     let id = cfn
         .create_change_set(STACK, &set, body, &[])

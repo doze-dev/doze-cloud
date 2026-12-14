@@ -74,9 +74,6 @@ pub use crate::partiql::check as check_partiql;
 pub use crate::stream::{Batch, Event, Record, StreamInfo};
 pub use doze_runtime::Signal;
 
-/// The region whose files are kept in the service's directory itself.
-const HOME_REGION: &str = "us-east-1";
-
 /// The DynamoDB service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Dynamodb {
@@ -126,7 +123,8 @@ impl Dynamodb {
         );
         let driver = Arc::new_cyclic(|me: &std::sync::Weak<aws_actor::Driver<Core>>| {
             let (me, rearm) = (me.clone(), Arc::clone(&expiry));
-            let driver = aws_actor::Driver::keyed("dynamodb", Arc::clone(&ctx), HOME_REGION);
+            let driver =
+                aws_actor::Driver::keyed("dynamodb", Arc::clone(&ctx), aws_core::regions::HOME);
             driver.send_data(Box::new(move |region, req| {
                 let (me, rearm) = (me.clone(), Arc::clone(&rearm));
                 Box::pin(async move {
@@ -174,7 +172,7 @@ impl Dynamodb {
     pub async fn resume(&self) {
         let mut regions = Vec::new();
         if self.dir.join(disk::FILE).exists() {
-            regions.push(HOME_REGION.to_owned());
+            regions.push(aws_core::regions::HOME.to_owned());
         }
         if let Ok(entries) = std::fs::read_dir(self.dir.join("regions")) {
             for e in entries.flatten() {

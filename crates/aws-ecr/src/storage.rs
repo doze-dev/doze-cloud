@@ -31,7 +31,9 @@ impl Core {
             DataAsk::Empty { name, prune } => {
                 DataReply::Emptied(self.empty_repo(&name, prune.dry_run))
             }
-            DataAsk::Reset { dry_run } => DataReply::Emptied(Ok(self.reset(dry_run))),
+            DataAsk::Reset { dry_run } => {
+                DataReply::Emptied(self.reset(dry_run).await.map_err(StorageError::Failed))
+            }
             DataAsk::Compact => {
                 DataReply::Compacted(aws_actor::store::compact(self.db.as_mut()).await)
             }
@@ -83,14 +85,15 @@ impl Core {
         Ok(done)
     }
 
-    fn reset(&mut self, dry_run: bool) -> Emptied {
-        let done = Emptied {
+    /// Removes everything and answers once it is on disk (the actor's own flush comes after the answer).
+    async fn reset(&mut self, dry_run: bool) -> Result<Emptied, String> {
+        let mut done = Emptied {
             items: self.images.len() as u64,
             bytes: self.images.iter().map(|(_, i)| i.size).sum(),
             freed: 0,
         };
         if dry_run {
-            return done;
+            return Ok(done);
         }
         for records in [self
             .repos
@@ -108,7 +111,13 @@ impl Core {
         }
         self.previews.clear();
         self.effects.push(Effect::Wipe);
-        done
+        done.freed = aws_actor::store::settle(
+            None,
+            self.flush(),
+            aws_actor::store::compact(self.db.as_mut()),
+        )
+        .await?;
+        Ok(done)
     }
 }
 

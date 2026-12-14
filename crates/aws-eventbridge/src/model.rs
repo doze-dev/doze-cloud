@@ -181,13 +181,14 @@ pub(crate) fn key(account: &str, parts: &[&str]) -> String {
     k
 }
 
-/// The caller a delivery is made as, kept on disk with work that waits: the region, account and endpoint it was accepted for.
+/// The caller a delivery is made as, kept on disk with work that waits: the region and account it was accepted for. It is made at
+/// the server's address ([`Who::caller`]), never at one kept on disk: older records kept the endpoint of the call, never read.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Who {
     pub(crate) access_key_id: String,
     pub(crate) account_id: String,
     pub(crate) region: String,
-    pub(crate) endpoint: String,
+    pub(crate) endpoint: aws_actor::Forgotten,
     pub(crate) service: Option<String>,
     pub(crate) session_token: Option<String>,
 }
@@ -198,22 +199,23 @@ impl From<&Caller> for Who {
             access_key_id: c.access_key_id.clone(),
             account_id: c.account_id.clone(),
             region: c.region.clone(),
-            endpoint: c.endpoint.clone(),
+            endpoint: aws_actor::Forgotten,
             service: c.service.clone(),
             session_token: c.session_token.clone(),
         }
     }
 }
 
-impl From<Who> for Caller {
-    fn from(w: Who) -> Self {
-        Self {
-            access_key_id: w.access_key_id,
-            account_id: w.account_id,
-            region: w.region,
-            endpoint: w.endpoint,
-            service: w.service,
-            session_token: w.session_token,
+impl Who {
+    /// The caller the delivery is made as, at the server's address (`endpoint`).
+    pub(crate) fn caller(self, endpoint: String) -> Caller {
+        Caller {
+            access_key_id: self.access_key_id,
+            account_id: self.account_id,
+            region: self.region,
+            endpoint,
+            service: self.service,
+            session_token: self.session_token,
         }
     }
 }

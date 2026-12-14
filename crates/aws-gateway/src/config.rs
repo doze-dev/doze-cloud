@@ -72,7 +72,7 @@ impl Config {
             auth: Auth::Trust,
             credential_source: None,
             known_keys: Arc::default(),
-            account_id: "000000000000".to_owned(),
+            account_id: aws_core::account::DEFAULT.to_owned(),
             default_region: "us-east-1".to_owned(),
             health: None,
             max_body_bytes: 16 << 20,

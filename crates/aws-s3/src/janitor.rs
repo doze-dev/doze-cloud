@@ -11,8 +11,6 @@ use std::time::Duration;
 use doze_fs::fs::{Fs, RealFs};
 use doze_runtime::{Clock, LONGEST_NAP, Tasks};
 
-use crate::HOME_REGION;
-
 /// The file that says a region has lifecycle rules.
 pub(crate) const MARKER: &str = "lifecycle.armed";
 const DAY_MS: i64 = 86_400_000;
@@ -34,7 +32,7 @@ pub(crate) fn armed_regions(base: &Path) -> Vec<String> {
     let fs = RealFs;
     let mut found = Vec::new();
     if fs.open_existing(&base.join(MARKER)).is_ok() {
-        found.push(HOME_REGION.to_owned());
+        found.push(aws_core::regions::HOME.to_owned());
     }
     for e in fs.list_dir(&base.join("regions")).unwrap_or_default() {
         if e.is_dir

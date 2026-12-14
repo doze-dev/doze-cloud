@@ -43,6 +43,8 @@ pub(crate) struct Core {
     pub(crate) missed: Option<String>,
     /// Set by a receive that found nothing.
     pub(crate) empty: Option<Empty>,
+    /// The actor's own rest, for a change that could not even be staged: memory is marked written, so it reopens from disk.
+    pub(crate) reopen: Option<aws_actor::Reopen>,
 }
 
 /// What a receive that found nothing tells the caller: which queue, and when its first hidden message shows (`None` when none
@@ -123,6 +125,7 @@ impl doze_runtime::Service for Core {
         } else {
             core.peers = ext.and_then(|e| Arc::clone(e).downcast::<Peers>().ok());
         }
+        core.reopen = Some(aws_actor::Reopen::new(ctx, "sqs", aws_core::regions::HOME));
         Ok(core)
     }
 
@@ -193,6 +196,7 @@ impl Core {
             written_meta: Vec::new(),
             peers: None,
             skip_waits: false,
+            reopen: None,
             missed: None,
             empty: None,
         }
@@ -221,7 +225,11 @@ impl Core {
         let durable = match self.flush() {
             Ok(ack) => ack,
             Err(e) => {
-                reply = Err(ApiError::internal(format!("could not save: {e}")));
+                let why = format!("could not save: {e}");
+                if let Some(reopen) = &self.reopen {
+                    reopen.soon(&why);
+                }
+                reply = Err(ApiError::internal(why));
                 None
             }
         };

@@ -285,3 +285,20 @@ fn hold(core: &Core) -> (std::sync::mpsc::Sender<()>, doze_store::Ack) {
     running.recv().unwrap();
     (release, ack)
 }
+
+/// A reset whose write fails says so: the person is not told the machines are gone when they come back with the next open.
+#[tokio::test(flavor = "current_thread")]
+async fn a_reset_whose_write_fails_reports_the_failure() {
+    let mut b = Bench::new();
+    b.machine().await;
+    b.settle().await;
+    b.core.db.as_ref().unwrap().fail_next_write();
+    let reply = b
+        .core
+        .data("us-east-1", aws_actor::DataAsk::Reset { dry_run: false })
+        .await;
+    assert!(
+        matches!(reply, aws_actor::DataReply::Emptied(Err(_))),
+        "{reply:?}"
+    );
+}
