@@ -26,6 +26,14 @@ What "committed" survives depends on the platform and on `--full-fsync`:
 
 It does nothing on Linux or Windows, whose flush already reaches the drive.
 
+**What a read may see.** A read is answered from the service's memory at once; it does not wait for writes still being committed.
+So a read made while another caller's write waits for its commit can see that write. If the commit then fails (a full disk), the
+writer is told "could not save", the service reopens from disk, and the change is gone: the read saw something the disk never held.
+Every acknowledged write is seen, as AWS promises; what a read may see beyond that is a write not yet acknowledged, for the time of
+one commit. doze-cloud does not close this window: closing it would make every read that follows a write wait for that commit, and
+it needs a commit to fail, which leaves the service refusing writes until it reopens. (`doze-store`'s `pending` module says the
+same of the store underneath; `aws-actor`'s state table has the row.)
+
 **Not covered:** what Lambda functions print is written to CloudWatch Logs a moment after the invocation answers, as AWS's own log
 is. A crash in that moment can lose the last lines of a function's log, but never the answer itself. So `END`, `REPORT` and the last lines
 may not be in the log yet when `Invoke` returns: a test that reads a function's log right after `Invoke` must poll for them (see

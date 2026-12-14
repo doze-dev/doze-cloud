@@ -18,6 +18,7 @@
 //! | State | Event | Next |
 //! |---|---|---|
 //! | answered, nothing to save | - | effects run, the reply given |
+//! | answered, nothing to save | an earlier change, the call's or another caller's, is still being saved | the reply given from memory, which holds that change: if its save then fails, the change is gone, and this reply showed what the disk never held (a read does not wait for earlier saves: `docs/port/aws/durability.md`, "What a read may see") |
 //! | answered, saving | the save is on disk | effects run, the reply given (to whoever still waits) |
 //! | answered, saving | the save failed | effects dropped, "could not save" given once the actor has rested (its next call reopens it from disk) |
 //! | answered, saving | the caller goes away | the wait, and the effects after it, go on on the service's task |
