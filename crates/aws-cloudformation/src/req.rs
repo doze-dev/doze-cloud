@@ -1,7 +1,9 @@
-//! A request read as JSON (the gateway turned the Query form into JSON before it was checked against the model).
+//! A request as the operations read it: the decoded input (`aws_wire::input::In`), with the shorthands CloudFormation's members
+//! need (`Tags`, `Parameters`). The gateway turned the Query form into the model's input before a handler sees it.
 
+use aws_model_cloudformation::tables::TABLES;
+use aws_wire::input::In;
 use aws_wire::service::Call;
-use serde_json::{Map, Value};
 
 use crate::tmpl::params::Given;
 
@@ -9,91 +11,64 @@ use crate::tmpl::params::Given;
 #[derive(Debug)]
 pub(crate) struct Req<'a> {
     pub(crate) call: &'a Call,
-    pub(crate) v: Value,
+    input: In<'a>,
 }
 
 impl<'a> Req<'a> {
     pub(crate) fn new(call: &'a Call) -> Self {
-        let v = serde_json::from_str(&call.body).unwrap_or(Value::Null);
         Self {
             call,
-            v: if v.is_object() {
-                v
-            } else {
-                Value::Object(Map::new())
-            },
+            input: In::of(&TABLES, call),
         }
     }
 
-    pub(crate) fn opt(&self, name: &str) -> Option<&str> {
-        self.v.get(name).and_then(Value::as_str)
+    /// The decoded input, for a member these shorthands do not cover.
+    pub(crate) fn input(&self) -> In<'a> {
+        self.input
     }
 
-    pub(crate) fn s(&self, name: &str) -> &str {
-        self.opt(name).unwrap_or_default()
+    /// Whether member `name` was sent (an empty list was).
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.input.get(name).is_some()
+    }
+
+    pub(crate) fn opt(&self, name: &str) -> Option<&'a str> {
+        self.input.opt(name)
+    }
+
+    pub(crate) fn s(&self, name: &str) -> &'a str {
+        self.input.s(name)
     }
 
     pub(crate) fn flag(&self, name: &str) -> Option<bool> {
-        self.v.get(name).and_then(Value::as_bool)
+        self.input.flag(name)
     }
 
     pub(crate) fn int(&self, name: &str) -> Option<i64> {
-        self.v.get(name).and_then(Value::as_i64)
+        self.input.int(name)
     }
 
     pub(crate) fn strings(&self, name: &str) -> Vec<String> {
-        self.v
-            .get(name)
-            .and_then(Value::as_array)
-            .map(|a| {
-                a.iter()
-                    .filter_map(|x| x.as_str().map(str::to_owned))
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.input.strings(name)
     }
 
-    /// `Tags` as pairs, in the order given.
+    /// `Tags` as pairs, in the order given; `None` when not sent.
     pub(crate) fn tags(&self) -> Option<Vec<(String, String)>> {
-        let a = self.v.get("Tags")?.as_array()?;
-        Some(
-            a.iter()
-                .map(|t| {
-                    let get = |k: &str| {
-                        t.get(k)
-                            .and_then(Value::as_str)
-                            .unwrap_or_default()
-                            .to_owned()
-                    };
-                    (get("Key"), get("Value"))
-                })
-                .collect(),
-        )
+        self.has("Tags")
+            .then(|| self.input.key_values("Tags", "Key", "Value"))
     }
 
     /// `Parameters` as given.
     pub(crate) fn params(&self) -> Vec<Given> {
-        self.v
-            .get("Parameters")
-            .and_then(Value::as_array)
-            .map(|a| {
-                a.iter()
-                    .map(|p| Given {
-                        key: p
-                            .get("ParameterKey")
-                            .and_then(Value::as_str)
-                            .unwrap_or_default()
-                            .to_owned(),
-                        value: p
-                            .get("ParameterValue")
-                            .and_then(Value::as_str)
-                            .map(str::to_owned),
-                        use_previous: p.get("UsePreviousValue").and_then(Value::as_bool)
-                            == Some(true),
-                    })
-                    .collect()
+        self.input
+            .list("Parameters")
+            .iter()
+            .map(|p| Given {
+                key: p.s("ParameterKey").to_owned(),
+                value: p.opt("ParameterValue").map(str::to_owned),
+                use_previous: p.flag("UsePreviousValue") == Some(true),
             })
-            .unwrap_or_default()
+            .collect()
     }
 
     pub(crate) fn account(&self) -> &str {

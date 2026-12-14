@@ -99,7 +99,11 @@ impl Core {
 
     pub(crate) fn describe_events(&self, r: &Req<'_>) -> Result<Value, ApiError> {
         let events = self.chosen_events(r)?;
-        let failed_only = r.v.at("Filters").at("FailedEvents").as_bool() == Some(true);
+        let failed_only = r
+            .input()
+            .get("Filters")
+            .and_then(|f| f.flag("FailedEvents"))
+            == Some(true);
         let ops = self.operations_of(&events);
         let mut items: Vec<Value> = Vec::new();
         for (i, e) in events.iter().enumerate() {

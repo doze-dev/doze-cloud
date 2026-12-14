@@ -146,7 +146,7 @@ impl Core {
         }
         let cs_name = r.s("ChangeSetName").to_owned();
         let stack = self.change_set_stack(r, &kind)?;
-        let arns = if r.v.get("NotificationARNs").is_some() {
+        let arns = if r.has("NotificationARNs") {
             r.strings("NotificationARNs")
         } else {
             stack.notification_arns.clone()

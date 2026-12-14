@@ -205,7 +205,7 @@ impl Core {
             return Err(no_stack_bracketed(name));
         };
         Self::updatable(&stack, r.flag("DisableRollback") == Some(true))?;
-        let arns = if r.v.get("NotificationARNs").is_some() {
+        let arns = if r.has("NotificationARNs") {
             r.strings("NotificationARNs")
         } else {
             stack.notification_arns.clone()

@@ -13,6 +13,7 @@ mod data;
 mod deploy;
 mod drift;
 mod events_hooks;
+mod nested;
 mod signals;
 mod stacks;
 mod stored_status;
