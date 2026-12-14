@@ -2,8 +2,8 @@
 //! comes from, or on the account's SES resources.
 
 use aws_peers::Need;
+use aws_wire::input::In;
 use aws_wire::service::Call;
-use serde_json::Value;
 
 use crate::api::Api;
 
@@ -17,10 +17,14 @@ pub(crate) fn need(call: &Call, api: Api) -> Vec<Need> {
         return Vec::new();
     };
     let (region, account) = (&call.caller.region, &call.caller.account_id);
-    let body: Value = serde_json::from_str(&call.body).unwrap_or(Value::Null);
+    let tables = match api {
+        Api::V1 => &aws_model_ses::tables::TABLES,
+        Api::V2 => &aws_model_sesv2::tables::TABLES,
+    };
+    let body = In::of(tables, call);
     let from = ["FromEmailAddress", "Source"]
         .iter()
-        .find_map(|k| body.get(*k).and_then(Value::as_str))
+        .find_map(|k| body.opt(k))
         .map(crate::address::bare);
     let resource = match from {
         Some(addr) if name.starts_with("Send") => {

@@ -6,6 +6,7 @@ use std::sync::Arc;
 use aws_model_secrets_manager::Operation;
 use aws_peers::{Mode, Peers};
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::service::{Call, Reply};
 use doze_runtime::{Clock, Ctx};
 use doze_store::records::Records;
@@ -370,10 +371,9 @@ impl Core {
 
 /// The secret a request names (`SecretId`, or `Name` for `CreateSecret`).
 fn target_of(call: &Call) -> Option<String> {
-    let body: serde_json::Value = serde_json::from_str(&call.body).ok()?;
-    body.get("SecretId")
-        .or_else(|| body.get("Name"))
-        .and_then(serde_json::Value::as_str)
+    let body = In::of(&aws_model_secrets_manager::tables::TABLES, call);
+    body.opt("SecretId")
+        .or_else(|| body.opt("Name"))
         .map(str::to_owned)
 }
 

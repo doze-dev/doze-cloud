@@ -70,6 +70,7 @@ use aws_model_s3::meta::META;
 use aws_model_s3::tables::TABLES;
 use aws_schema::json::Violation;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::rest::{RestReply, RestService, Upload};
 use aws_wire::service::{BoxFuture, Call, Reply, Service, Web, WebReply, WebRequest};
 use doze_fs::fs::RealFs;
@@ -223,8 +224,10 @@ impl Inner {
     /// without the actor, then the actor keeps it.
     async fn stream_in(&self, region: &str, call: Call, upload: &mut dyn Upload) -> Answer {
         self.ask(region, Ask::Gate(call.duplicate())).await?;
-        let v: serde_json::Value = serde_json::from_str(&call.body).unwrap_or_default();
-        let mut declared = Declared::of(&v, upload.sha256().as_deref());
+        let mut declared = Declared::of(
+            &In::of(&aws_model_s3::tables::TABLES, &call),
+            upload.sha256().as_deref(),
+        );
         // A part's CRC64NVME gives the whole object its checksum when the upload is completed.
         if Operation::from_index(call.op) == Some(Operation::UploadPart)
             && !declared.want.contains(&Algo::Crc64Nvme)

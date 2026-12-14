@@ -13,8 +13,8 @@ use aws_model_kms::keys::{
 };
 use aws_wire::ApiError;
 use aws_wire::handler::{reply, request};
+use aws_wire::input::In;
 use aws_wire::service::{Call, Reply};
-use serde_json::Value;
 
 use crate::core::{Core, validation};
 use crate::find::usable;
@@ -147,14 +147,13 @@ impl Core {
     /// The key a successful `call` is a use of, and the use.
     pub(crate) fn use_of(&self, call: &Call) -> Option<(String, Used)> {
         let operation = Operation::from_index(call.op).and_then(tracked)?;
-        let body: Value = serde_json::from_str(&call.body).unwrap_or(Value::Null);
-        let text = |k: &str| body.get(k).and_then(Value::as_str);
-        let given = text("DestinationKeyId").or_else(|| text("KeyId"));
+        let body = In::of(&aws_model_kms::tables::TABLES, call);
+        let given = body.opt("DestinationKeyId").or_else(|| body.opt("KeyId"));
         let id = match given {
             Some(g) => self.locate(call, g).ok(),
-            None => text("CiphertextBlob")
-                .and_then(aws_core::base64::decode)
-                .and_then(|b| crate::crypto::parse(&b).map(|p| p.key_id.to_owned())),
+            None => body
+                .bytes("CiphertextBlob")
+                .and_then(|b| crate::crypto::parse(b).map(|p| p.key_id.to_owned())),
         };
         let used = Used {
             operation,
