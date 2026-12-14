@@ -126,6 +126,35 @@ mod tests {
             why: "a service's file is compacted by aws_actor::store::compact",
         },
         Rule {
+            pattern: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/\"",
+            // IAM draws a secret key's characters from the same alphabet: a set of characters, not an encoding.
+            owners: &[
+                "crates/aws-core/src/base64.rs",
+                "crates/aws-iam/src/keys.rs",
+            ],
+            why: "base64 is aws_core::base64 (encode, decode), in services and tests alike",
+        },
+        Rule {
+            pattern: "e.code.contains(\"Throttl\")",
+            owners: &[],
+            why: "whether a failed delivery may pass on a retry is aws_wire::ApiError::may_pass",
+        },
+        Rule {
+            pattern: "duration_since(std::time::UNIX_EPOCH)",
+            // S3's staging files and the container engine's run label are named with the nanosecond the run began: a name, not a time.
+            owners: &[
+                "crates/aws-core/src/time.rs",
+                "crates/aws-s3/src/blob.rs",
+                "crates/aws-containers/src/lazy.rs",
+            ],
+            why: "the wall clock is read by aws_core::time::now_ms (and now_secs); a service's time is its doze_runtime::Clock",
+        },
+        Rule {
+            pattern: "duration_since(UNIX_EPOCH)",
+            owners: &[],
+            why: "the wall clock is read by aws_core::time::now_ms (and now_secs); a service's time is its doze_runtime::Clock",
+        },
+        Rule {
             pattern: "const HOME_REGION: &str",
             owners: &["crates/aws-core/src/regions.rs"],
             why: "the region kept in a service's own directory is aws_core::regions::HOME",

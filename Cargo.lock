@@ -1028,6 +1028,7 @@ dependencies = [
 name = "aws-schema"
 version = "0.0.0"
 dependencies = [
+ "aws-core",
  "regex-lite",
  "ruzstd",
 ]

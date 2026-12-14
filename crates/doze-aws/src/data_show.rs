@@ -206,7 +206,10 @@ pub(crate) fn suggestion(service: &str, resource: &Value, prune: Option<&Value>)
         cmd.push_str(" --old-versions");
     }
     if let Some(before) = p.get("before_ms").and_then(Value::as_i64) {
-        cmd.push_str(&format!(" --older-than {}", age(now_ms() - before)));
+        cmd.push_str(&format!(
+            " --older-than {}",
+            age(aws_core::time::now_ms() - before)
+        ));
     }
     Some(cmd)
 }
@@ -230,12 +233,6 @@ fn age(ms: i64) -> String {
         s if s >= 60 => format!("{}m", s / 60),
         s => format!("{s}s"),
     }
-}
-
-pub(crate) fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
 /// One service: its resources, the largest first.

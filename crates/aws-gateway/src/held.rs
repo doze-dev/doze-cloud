@@ -284,7 +284,7 @@ fn ask<'a>(entry: &'a Entry, call: &'a Call, input: &'a Value) -> Ask<'a> {
         account: &call.caller.account_id,
         region: &call.caller.region,
         input,
-        now_ms: now_ms(),
+        now_ms: aws_core::time::now_ms(),
     }
 }
 
@@ -307,12 +307,6 @@ async fn settle(slot: &mut Option<Book>, changed: bool) -> Result<(), ApiError> 
         *slot = None;
         ApiError::internal(format!("the held store could not be written: {e}"))
     })
-}
-
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
 #[cfg(test)]

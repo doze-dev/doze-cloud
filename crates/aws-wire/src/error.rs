@@ -108,6 +108,13 @@ impl ApiError {
     /// Says that what was not found in the Region the request was signed for (`asked`) is in other Regions of this stack: doze keeps
     /// each Region apart, and the usual cause is a client whose Region is not the one the resource was declared in. The code, the
     /// status and the shape are unchanged.
+    /// Whether trying again later may succeed: a fault of the service, or throttling and limits, pass; anything the receiver
+    /// refused as wrong will not. The rule delivery with retries (EventBridge targets, Scheduler) goes by.
+    #[must_use]
+    pub fn may_pass(&self) -> bool {
+        self.status >= 500 || self.code.contains("Throttl") || self.code.contains("Limit")
+    }
+
     pub fn note_other_regions(&mut self, what: &str, name: &str, found: &[String], asked: &str) {
         let regions = found.join(", ");
         let stop = if self.message.ends_with('.') { "" } else { "." };
@@ -128,3 +135,18 @@ impl From<aws_seal::random::NoRandomness> for ApiError {
 /// The extra members of an awsJson error body, each a name and JSON text. Boxed in [`ApiError`] so the error stays small.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BodyFields(pub Vec<(String, String)>);
+
+#[cfg(test)]
+mod tests {
+    use super::ApiError;
+
+    #[test]
+    fn a_fault_or_throttling_may_pass_and_a_refusal_will_not() {
+        assert!(ApiError::internal("boom").may_pass());
+        assert!(ApiError::new(400, "ThrottlingException", "slow down").may_pass());
+        assert!(!ApiError::new(429, "TooManyRequestsException", "x").may_pass());
+        assert!(ApiError::new(400, "LimitExceededException", "too many").may_pass());
+        assert!(!ApiError::modeled("ResourceNotFoundException", "gone").may_pass());
+        assert!(!ApiError::new(403, "AccessDeniedException", "no").may_pass());
+    }
+}

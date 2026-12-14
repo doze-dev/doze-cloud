@@ -51,25 +51,6 @@ fn zipped() -> Vec<u8> {
     std::fs::read(zip).unwrap()
 }
 
-fn b64(bytes: &[u8]) -> String {
-    // The tests' own base64 (the console's is aws-core's): standard alphabet, padded.
-    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::new();
-    for c in bytes.chunks(3) {
-        let n = (u32::from(c[0]) << 16)
-            | (u32::from(*c.get(1).unwrap_or(&0)) << 8)
-            | u32::from(*c.get(2).unwrap_or(&0));
-        for i in 0..4 {
-            if i <= c.len() {
-                out.push(char::from(A[((n >> (18 - 6 * i)) & 63) as usize]));
-            } else {
-                out.push('=');
-            }
-        }
-    }
-    out
-}
-
 /// `operation` of a resource's pages (`lambda/functions/echo`), made through the console.
 async fn op(w: &World, resource: &str, operation: &str, body: &Value) -> (u16, Value) {
     w.send(
@@ -97,7 +78,7 @@ async fn a_function_is_invoked_with_its_log_and_configured() {
         "lambda",
         "CreateFunction",
         &json!({"FunctionName": "echo", "Runtime": "provided.al2023", "Handler": "x", "Role": "arn:aws:iam::000000000000:role/r",
-            "Code": {"ZipFile": b64(&zipped())}, "Timeout": 10}),
+            "Code": {"ZipFile": aws_core::base64::encode(&zipped())}, "Timeout": 10}),
     )
     .await;
     let (status, ok) = op(

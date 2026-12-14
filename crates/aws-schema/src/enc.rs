@@ -132,20 +132,8 @@ fn string(out: &mut Vec<u8>, s: &str) {
 }
 
 fn base64(out: &mut Vec<u8>, b: &[u8]) {
-    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     out.push(b'"');
-    for ch in b.chunks(3) {
-        let n = (u32::from(ch.first().copied().unwrap_or(0)) << 16)
-            | (u32::from(ch.get(1).copied().unwrap_or(0)) << 8)
-            | u32::from(ch.get(2).copied().unwrap_or(0));
-        for (i, sh) in [18u32, 12, 6, 0].into_iter().enumerate() {
-            if i <= ch.len() {
-                out.push(A.get(((n >> sh) & 63) as usize).copied().unwrap_or(b'A'));
-            } else {
-                out.push(b'=');
-            }
-        }
-    }
+    out.extend_from_slice(aws_core::base64::encode(b).as_bytes());
     out.push(b'"');
 }
 

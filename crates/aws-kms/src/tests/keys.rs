@@ -1,27 +1,9 @@
 //! Keys at work: encryption with contexts, data keys, re-encryption, signing, MACs, aliases, rotation, states.
 
-pub(crate) use base64_free::b64;
+pub(crate) use aws_core::base64::encode as b64;
 use serde_json::json;
 
 use super::{START, World};
-
-/// Base64 for the JSON tests without a crate: the blobs travel as base64 text in JSON.
-mod base64_free {
-    const SET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-    pub(crate) fn b64(bytes: &[u8]) -> String {
-        let mut out = String::new();
-        for chunk in bytes.chunks(3) {
-            let n =
-                chunk.iter().fold(0_u32, |a, b| a << 8 | u32::from(*b)) << (8 * (3 - chunk.len()));
-            for i in 0..=chunk.len() {
-                out.push(char::from(SET[(n >> (18 - 6 * i) & 63) as usize]));
-            }
-            out.push_str(&"=".repeat(3 - chunk.len()));
-        }
-        out
-    }
-}
 
 #[test]
 fn a_symmetric_key_encrypts_and_decrypts_with_its_context() {
@@ -342,19 +324,5 @@ fn policies_and_tags_round_trip() {
 }
 
 pub(crate) fn unb64(text: &str) -> Vec<u8> {
-    let value = |c: u8| {
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-            .iter()
-            .position(|x| *x == c)
-            .unwrap() as u32
-    };
-    let clean: Vec<u8> = text.bytes().filter(|c| *c != b'=').collect();
-    let mut out = Vec::new();
-    for chunk in clean.chunks(4) {
-        let n = chunk.iter().fold(0_u32, |a, c| a << 6 | value(*c)) << (6 * (4 - chunk.len()));
-        for i in 0..chunk.len() - 1 {
-            out.push((n >> (16 - 8 * i)) as u8);
-        }
-    }
-    out
+    aws_core::base64::decode(text).unwrap()
 }

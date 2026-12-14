@@ -202,7 +202,7 @@ pub(super) fn awake(s: &Shared) -> Vec<String> {
         })
         .collect();
     let window = idle_secs(s).saturating_mul(1000);
-    let now = crate::ring::now_ms();
+    let now = aws_core::time::now_ms().unsigned_abs();
     activity(&calls, s)
         .into_iter()
         .filter(|v| now.saturating_sub(v.last_ms) <= window)

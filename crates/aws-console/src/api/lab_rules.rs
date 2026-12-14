@@ -103,7 +103,7 @@ pub async fn rules(State(s): State<Shared>) -> Response {
             &LabRules {
                 enabled: false,
                 off_why: s.facts.lab.off_why.clone(),
-                now_ms: crate::ring::now_ms().try_into().unwrap_or(i64::MAX),
+                now_ms: aws_core::time::now_ms(),
                 in_force: Vec::new(),
                 ended: Vec::new(),
                 limits: limits(),

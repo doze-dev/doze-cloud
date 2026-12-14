@@ -159,6 +159,21 @@ fn split(secs: i64) -> (i64, i64, i64, i64, i64, i64) {
     (y, mo, d, rem / 3600, rem % 3600 / 60, rem % 60)
 }
 
+/// The wall clock, in milliseconds since 1970 (0 before 1970). For what is stamped with the time of day and is not under a
+/// service's clock (`doze_runtime::Clock`, which a test can stop): held resources, the console's records, the CLI's reports.
+#[must_use]
+pub fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
+/// The wall clock, in whole seconds since 1970 (a signature's date, a file's name).
+#[must_use]
+pub fn now_secs() -> i64 {
+    now_ms() / 1000
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]

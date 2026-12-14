@@ -19,7 +19,6 @@
 
 use std::collections::VecDeque;
 use std::sync::{Mutex, PoisonError};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use aws_gateway::{Finished, Observer};
 use aws_peers::summary::Summary;
@@ -394,21 +393,15 @@ fn is_console(call: &Call) -> bool {
     &*call.caller == crate::resources::bus::CONSOLE
 }
 
-pub(crate) fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
-}
-
 impl Observer for Recorder {
     fn finished(&self, call: &Finished<'_>) {
-        self.record(call, now_ms());
+        self.record(call, aws_core::time::now_ms().unsigned_abs());
     }
 }
 
 impl CallWatcher for Recorder {
     fn called(&self, call: &BusCall<'_>) {
-        self.record_bus(call, now_ms());
+        self.record_bus(call, aws_core::time::now_ms().unsigned_abs());
     }
 }
 

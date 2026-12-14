@@ -98,7 +98,7 @@ impl Client {
             .collect::<Vec<_>>()
             .join("&");
         let content_type = "application/x-www-form-urlencoded; charset=utf-8";
-        let amz_date = aws_core::time::format_amz_date(now_secs());
+        let amz_date = aws_core::time::format_amz_date(aws_core::time::now_secs());
         let auth = self.sign(service, content_type, &amz_date, body.as_bytes())?;
         let head = format!(
             "POST / HTTP/1.1\r\nHost: {}\r\nContent-Type: {content_type}\r\nX-Amz-Date: {amz_date}\r\nAuthorization: {auth}\r\n\
@@ -171,12 +171,6 @@ impl Client {
             .map_err(|e| format!("doze-cloud at {} did not answer: {e}", self.host))?;
         parse_response(&raw)
     }
-}
-
-fn now_secs() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0))
 }
 
 /// Form encoding as SigV4 and the Query protocol expect it (unreserved characters kept, the rest `%XX`).

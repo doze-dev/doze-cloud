@@ -10,8 +10,6 @@
 //! made with a key the console invents, which a doze-aws that trusts every key accepts (it judges the link's expiry); one that
 //! verifies signatures (`--auth verify`) refuses it, and `verified` says so, so the page can tell the person before they copy it.
 
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use aws_auth::canonical::string_to_sign;
 use aws_auth::key::SigningKey;
 use aws_core::{time, uri};
@@ -185,9 +183,7 @@ pub async fn presign(
     } else {
         &region
     };
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
+    let now = aws_core::time::now_secs();
     let url = sign(
         &s.facts.endpoint,
         (&name, &ask.key, ask.version_id.as_deref()),

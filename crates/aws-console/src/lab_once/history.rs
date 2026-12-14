@@ -7,7 +7,6 @@ use std::sync::PoisonError;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::model::LabOnce;
-use crate::ring::now_ms;
 
 /// What the Lab keeps of its forced events. A restart clears it.
 #[derive(Debug, Default)]
@@ -41,7 +40,7 @@ impl History {
     ) -> LabOnce {
         let once = LabOnce {
             id: self.next.fetch_add(1, Ordering::Relaxed) + 1,
-            at_ms: now_ms(),
+            at_ms: aws_core::time::now_ms().unsigned_abs(),
             kind: kind.to_owned(),
             sentence: sentence.to_owned(),
             ok,
@@ -81,8 +80,11 @@ impl History {
         kept.rested
             .retain(|(s, r, _)| !(s == service && r == region));
         if kept.rested.len() < MOST_RESTED {
-            kept.rested
-                .push((service.to_owned(), region.to_owned(), now_ms()));
+            kept.rested.push((
+                service.to_owned(),
+                region.to_owned(),
+                aws_core::time::now_ms().unsigned_abs(),
+            ));
         }
     }
 

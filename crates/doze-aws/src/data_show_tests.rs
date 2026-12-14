@@ -106,7 +106,7 @@ fn one_resource_shows_its_notes_and_the_ways_to_prune_it() {
 #[test]
 fn a_suggested_age_is_rounded_down_and_odd_names_are_quoted() {
     let r = json!({"name": "/aws/lambda/my fn"});
-    let p = json!({"before_ms": now_ms() - 7 * 86_400_000 - 5000});
+    let p = json!({"before_ms": aws_core::time::now_ms() - 7 * 86_400_000 - 5000});
     assert_eq!(
         suggestion("logs", &r, Some(&p)).unwrap(),
         "doze-aws data empty logs '/aws/lambda/my fn' --older-than 7d"
