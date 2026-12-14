@@ -11,6 +11,11 @@ use aws_schema::tables::{RangeRef, Tables};
 
 use crate::{ApiError, RequestId};
 
+/// The header that carries the ARN a service invokes for (`Invoke`'s `SourceArn`, doze's own; a function policy's
+/// `AWS:SourceArn` condition is checked against it). Only a call between services sets it, over the bus: the gateway drops it from
+/// every request from outside, so no plain HTTP caller can claim to come from a topic or a bucket.
+pub const SOURCE_ARN_HEADER: &str = "x-doze-source-arn";
+
 /// Who is calling.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Caller {

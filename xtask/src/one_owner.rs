@@ -149,6 +149,11 @@ mod tests {
             why: "a handler reads the decoded request through aws_wire::input::In; parsing the body again is a second reader",
         },
         Rule {
+            pattern: "x-doze-source-arn\"",
+            owners: &["crates/aws-wire/src/service.rs"],
+            why: "the source-ARN header is named by aws_wire::service::SOURCE_ARN_HEADER, which the gateway drops from outside requests",
+        },
+        Rule {
             pattern: "mod req;",
             // The three services whose request copy is not yet gone.
             owners: &[

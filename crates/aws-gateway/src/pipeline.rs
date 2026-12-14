@@ -185,6 +185,8 @@ pub(crate) type Fail = Box<Out>;
 pub(crate) async fn respond(shared: &Shared, req: http::Request<Incoming>) -> Response<RespBody> {
     let id = RequestId::new();
     let (mut parts, body) = req.into_parts();
+    // A source ARN is said only by a service over the bus, never by a request from outside.
+    parts.headers.remove(aws_wire::service::SOURCE_ARN_HEADER);
     if let Some(health) = crate::health::answer(shared, &parts) {
         return health;
     }
