@@ -4,9 +4,11 @@ use aws_wire::ApiError;
 use doze_store::record;
 use serde_json::{Value, json};
 
+use crate::answer::Put;
 use crate::core::Core;
+use crate::errors::invalid;
 use crate::model::{MAX_HASH, Record, SEQ_SHIFT, hash_of, row_key};
-use crate::req::{Put, Req, invalid};
+use aws_wire::input::In;
 
 /// Records one `PutRecords` may carry.
 const MAX_BATCH: usize = 500;
@@ -23,10 +25,10 @@ struct Entry {
 }
 
 impl Core {
-    pub(crate) fn put_record(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_record(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let max = self.stream(r)?.max_record_kib * 1024;
-        let entry = entry_of(&r.v, max)?;
-        let name = r.stream_name().unwrap_or_default();
+        let entry = entry_of(r, max)?;
+        let name = crate::names::stream_name(r).unwrap_or_default();
         let (shard, seq) = self.append(&name, entry)?;
         let mut out = json!({"ShardId": crate::model::shard_name(shard), "SequenceNumber": crate::model::seq_wire(seq)});
         if self.stream(r)?.kms_key.is_some() {
@@ -35,22 +37,18 @@ impl Core {
         Ok(out)
     }
 
-    pub(crate) fn put_records(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_records(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let max = self.stream(r)?.max_record_kib * 1024;
-        let items =
-            r.v.get("Records")
-                .and_then(Value::as_array)
-                .map(Vec::as_slice)
-                .unwrap_or_default();
+        let items = r.list("Records");
         if items.len() > MAX_BATCH {
             return Err(invalid(format!(
                 "Too many records in the request: {} (the most is {MAX_BATCH}).",
                 items.len()
             )));
         }
-        let name = r.stream_name().unwrap_or_default();
+        let name = crate::names::stream_name(r).unwrap_or_default();
         let (mut results, mut failed, mut total) = (Vec::new(), 0, 0usize);
-        for item in items {
+        for item in &items {
             let entry = entry_of(item, max);
             total += entry.as_ref().map_or(0, |e| e.data.len() + e.key.len());
             if total > MAX_BATCH_BYTES {
@@ -163,16 +161,10 @@ impl Core {
 }
 
 /// A record from a request member (`PutRecord`'s own members, or one entry of `PutRecords`).
-fn entry_of(v: &Value, max_bytes: i64) -> Result<Entry, ApiError> {
-    let key = v
-        .get("PartitionKey")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let data = v
-        .get("Data")
-        .and_then(Value::as_str)
-        .and_then(aws_core::base64::decode)
-        .unwrap_or_default();
+fn entry_of(v: &In<'_>, max_bytes: i64) -> Result<Entry, ApiError> {
+    let key = v.s("PartitionKey");
+    // The gateway decoded the blob from base64.
+    let data = v.bytes("Data").map(<[u8]>::to_vec).unwrap_or_default();
     if i64::try_from(data.len() + key.len()).unwrap_or(i64::MAX) > max_bytes {
         // (memory)
         return Err(ApiError::modeled(
@@ -182,7 +174,7 @@ fn entry_of(v: &Value, max_bytes: i64) -> Result<Entry, ApiError> {
             ),
         ));
     }
-    let hash = match v.get("ExplicitHashKey").and_then(Value::as_str) {
+    let hash = match v.opt("ExplicitHashKey") {
         Some(text) => match text.parse::<u128>() {
             Ok(h) => h,
             // (memory) a number past 2^128 - 1 matches the model's pattern and is not a key.

@@ -1,6 +1,7 @@
 //! Code signing configurations: accepted and stored, never enforced (a package is not checked against a signing profile locally).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
 use crate::config::stamp;
@@ -8,7 +9,6 @@ use crate::core::{Core, Out};
 use crate::errors::{invalid, not_found};
 use crate::functions::{page, uuid};
 use crate::model::Signing;
-use crate::req::Req;
 
 fn view(s: &Signing) -> Value {
     let mut cfg: Map<String, Value> = serde_json::from_str(&s.config).unwrap_or_default();
@@ -21,18 +21,18 @@ fn view(s: &Signing) -> Value {
     Value::Object(cfg)
 }
 
-fn members(r: &Req) -> String {
+fn members(r: &In<'_>) -> String {
     let mut cfg = Map::new();
     for k in ["Description", "AllowedPublishers", "CodeSigningPolicies"] {
-        if let Some(v) = r.value(k) {
-            cfg.insert(k.into(), v.clone());
+        if let Some(v) = r.json(k) {
+            cfg.insert(k.into(), v);
         }
     }
     Value::Object(cfg).to_string()
 }
 
 impl Core {
-    pub(crate) fn create_signing(&mut self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn create_signing(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
         let id = format!("csc-{}", &uuid()?.replace('-', "")[..17]);
         let arn = format!(
             "arn:aws:lambda:{}:{}:code-signing-config:{id}",
@@ -59,15 +59,15 @@ impl Core {
             .ok_or_else(|| not_found(format!("The code signing configuration cannot be found. Check that the provided configuration is not deleted: {arn}.")))
     }
 
-    pub(crate) fn get_signing(&self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn get_signing(&self, r: &In<'_>) -> Result<Out, ApiError> {
         Ok(
-            json!({"CodeSigningConfig": view(self.signing_of(r.text("CodeSigningConfigArn"))?)})
+            json!({"CodeSigningConfig": view(self.signing_of(r.s("CodeSigningConfigArn"))?)})
                 .into(),
         )
     }
 
-    pub(crate) fn update_signing(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let arn = r.text("CodeSigningConfigArn").to_owned();
+    pub(crate) fn update_signing(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let arn = r.s("CodeSigningConfigArn").to_owned();
         let mut s = self.signing_of(&arn)?.clone();
         let mut cfg: Map<String, Value> = serde_json::from_str(&s.config).unwrap_or_default();
         let given: Map<String, Value> = serde_json::from_str(&members(r)).unwrap_or_default();
@@ -79,8 +79,8 @@ impl Core {
         Ok(out.into())
     }
 
-    pub(crate) fn delete_signing(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let arn = r.text("CodeSigningConfigArn");
+    pub(crate) fn delete_signing(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let arn = r.s("CodeSigningConfigArn");
         self.signing_of(arn)?;
         if self.functions.iter().any(|(_, f)| {
             f.stored_settings
@@ -98,7 +98,7 @@ impl Core {
         })
     }
 
-    pub(crate) fn list_signing(&self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn list_signing(&self, r: &In<'_>) -> Result<Out, ApiError> {
         let mut rows: Vec<Value> = self.signing.iter().map(|(_, s)| view(s)).collect();
         rows.sort_by_key(|v| {
             v.get("CodeSigningConfigArn")
@@ -114,10 +114,10 @@ impl Core {
         .into())
     }
 
-    pub(crate) fn put_function_signing(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn put_function_signing(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         self.find(r, &f)?;
-        let arn = r.text("CodeSigningConfigArn");
+        let arn = r.s("CodeSigningConfigArn");
         self.signing_of(arn)?;
         self.find_mut(r, &f)?
             .stored_settings
@@ -125,16 +125,16 @@ impl Core {
         Ok(json!({"CodeSigningConfigArn": arn, "FunctionName": f.name}).into())
     }
 
-    pub(crate) fn get_function_signing(&self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn get_function_signing(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         Ok(json!({"CodeSigningConfigArn": function.stored_settings.get("CodeSigningConfigArn").cloned().unwrap_or_default(),
             "FunctionName": f.name})
         .into())
     }
 
-    pub(crate) fn delete_function_signing(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn delete_function_signing(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         self.find_mut(r, &f)?
             .stored_settings
             .remove("CodeSigningConfigArn");
@@ -144,8 +144,8 @@ impl Core {
         })
     }
 
-    pub(crate) fn functions_by_signing(&self, r: &Req) -> Result<Out, ApiError> {
-        let arn = r.text("CodeSigningConfigArn");
+    pub(crate) fn functions_by_signing(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let arn = r.s("CodeSigningConfigArn");
         self.signing_of(arn)
             .map_err(|_| invalid("The code signing configuration does not exist."))?;
         let mut names: Vec<Value> = self
@@ -156,7 +156,7 @@ impl Core {
                     .get("CodeSigningConfigArn")
                     .is_some_and(|a| a == arn)
             })
-            .map(|(n, _)| json!(self.arn(r, n, None)))
+            .map(|(n, _)| json!(self.arn(r.caller(), n, None)))
             .collect();
         names.sort_by_key(|v| v.as_str().map(str::to_owned));
         Ok(json!({"FunctionArns": names}).into())

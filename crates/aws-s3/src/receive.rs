@@ -6,15 +6,15 @@
 use std::sync::Arc;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::rest::Upload;
 use bytes::Bytes;
 use doze_fs::fs::{FsFile, RealFs};
-use serde_json::Value;
 
+use crate::ask::Staged;
 use crate::blob::{Blobs, Staging};
 use crate::checksum::{Algo, Done, Sums, b64};
 use crate::errors::{bad_digest, invalid_request, md5_mismatch};
-use crate::req::Staged;
 
 /// What the request declared about its body.
 pub(crate) struct Declared {
@@ -28,18 +28,14 @@ pub(crate) struct Declared {
 
 impl Declared {
     /// Reads the declarations out of the request's JSON.
-    pub(crate) fn of(v: &Value, x_amz_content_sha256: Option<&str>) -> Self {
+    pub(crate) fn of(v: &In<'_>, x_amz_content_sha256: Option<&str>) -> Self {
         let mut want = Vec::new();
         let mut values = Vec::new();
-        if let Some(a) = v
-            .get("ChecksumAlgorithm")
-            .and_then(Value::as_str)
-            .and_then(Algo::parse)
-        {
+        if let Some(a) = v.opt("ChecksumAlgorithm").and_then(Algo::parse) {
             want.push(a);
         }
         for a in Algo::ALL {
-            if let Some(s) = v.get(a.member()).and_then(Value::as_str) {
+            if let Some(s) = v.opt(a.member()) {
                 values.push((a, s.to_owned()));
                 if !want.contains(&a) {
                     want.push(a);
@@ -52,10 +48,7 @@ impl Declared {
         Self {
             want,
             values,
-            md5: v
-                .get("ContentMD5")
-                .and_then(Value::as_str)
-                .map(str::to_owned),
+            md5: v.opt("ContentMD5").map(str::to_owned),
             sha256_hex: x_amz_content_sha256
                 .filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()))
                 .map(str::to_ascii_lowercase),

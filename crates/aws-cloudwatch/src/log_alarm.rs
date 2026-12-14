@@ -3,11 +3,13 @@
 //! history is kept. It is evaluated on its schedule through Logs Insights (`log_eval`, `log_query`). The refusals' words are (memory).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::Value;
 
+use crate::answer::Put;
 use crate::core::Core;
+use crate::errors::validation;
 use crate::model::{Kind, Spec};
-use crate::req::{Put, Req, validation};
 
 /// The comparisons a log alarm takes (the model's documentation of `ComparisonOperator`).
 const COMPARISONS: [&str; 4] = [
@@ -21,7 +23,7 @@ const MAX_RESULTS: i64 = 100;
 const MAX_LOG_LINES: i64 = 50;
 
 impl Core {
-    pub(crate) fn put_log_alarm(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_log_alarm(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         check(r).map_err(validation)?;
         if self
             .alarms
@@ -41,7 +43,7 @@ impl Core {
     }
 }
 
-fn check(r: &Req<'_>) -> Result<(), String> {
+fn check(r: &In<'_>) -> Result<(), String> {
     let (n, m) = (
         r.int("QueryResultsToEvaluate").unwrap_or(1),
         r.int("QueryResultsToAlarm").unwrap_or(1),
@@ -84,8 +86,8 @@ fn check(r: &Req<'_>) -> Result<(), String> {
         );
     }
     schedule(
-        r.v.pointer("/ScheduledQueryConfiguration/ScheduleConfiguration")
-            .unwrap_or(&Value::Null),
+        &r.pointer("/ScheduledQueryConfiguration/ScheduleConfiguration")
+            .map_or(Value::Null, |v| v.to_json()),
     )
 }
 

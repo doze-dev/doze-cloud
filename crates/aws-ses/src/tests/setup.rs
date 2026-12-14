@@ -4,7 +4,7 @@
 use serde_json::json;
 
 use super::World;
-use crate::req::Api;
+use crate::api::Api;
 
 #[test]
 fn an_identity_made_through_one_api_is_seen_through_the_other() {

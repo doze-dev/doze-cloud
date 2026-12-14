@@ -148,7 +148,15 @@ async fn containers_start_after_what_they_depend_on_and_get_the_environment() {
     .await;
     let arn = run(&w, "two").await;
     let t = until(&w, &arn, "RUNNING").await;
-    let written = std::fs::read_to_string(&out).unwrap();
+    // RUNNING says the app's process started, not that its first line is written: under load the file is read too soon.
+    let mut written = String::new();
+    for _ in 0..100 {
+        written = std::fs::read_to_string(&out).unwrap_or_default();
+        if written.contains("app ") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
     assert_eq!(written, "init\napp hello us-east-1\n");
     let init = t["containers"]
         .as_array()

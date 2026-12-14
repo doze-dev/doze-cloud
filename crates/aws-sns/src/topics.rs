@@ -3,12 +3,13 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::arn;
 use crate::core::Core;
+use crate::errors::{invalid, invalid_because, no_topic};
 use crate::model::Topic;
-use crate::req::{Req, invalid, invalid_because, no_topic};
 use crate::topic_attrs;
 
 /// What a page of a list holds (AWS: 100).
@@ -56,7 +57,7 @@ impl Core {
         &self,
         text: &str,
         param: &str,
-        r: &Req<'_>,
+        r: &In<'_>,
     ) -> Result<&Topic, ApiError> {
         let name = arn::topic_name(text, param, r.region(), r.account())?.ok_or_else(no_topic)?;
         self.topics.get(name).ok_or_else(no_topic)
@@ -67,15 +68,15 @@ impl Core {
         &self,
         text: &str,
         param: &str,
-        r: &Req<'_>,
+        r: &In<'_>,
     ) -> Result<String, ApiError> {
         self.find_topic(text, param, r).map(|t| t.name.clone())
     }
 
     /// `CreateTopic`.
-    pub(crate) fn create_topic(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_topic(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("Name");
-        let mut attrs = r.map("Attributes");
+        let mut attrs = r.string_map("Attributes");
         let fifo = attrs.get("FifoTopic").map(String::as_str) == Some("true");
         // Recorded 2026-11-09: a `.fifo` name without the attribute, and the attribute without a `.fifo` name, are both this.
         if !valid_name(name, fifo) || (!fifo && name.ends_with(".fifo")) {
@@ -86,7 +87,7 @@ impl Core {
             *v = topic_attrs::kept(k, v);
         }
         attrs.remove("FifoTopic");
-        let tags = r.tags();
+        let tags = r.key_values("Tags", "Key", "Value");
         crate::tags::check_new(&tags)?;
         let policy = r.opt("DataProtectionPolicy");
         if policy.is_some_and(|p| p.len() > MAX_DATA_POLICY) {
@@ -128,7 +129,7 @@ impl Core {
     }
 
     /// `DeleteTopic`: a topic that is not there is not an error (recorded 2026-11-09), and its subscriptions go with it.
-    pub(crate) fn delete_topic(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_topic(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = match arn::topic_name(r.s("TopicArn"), "TopicArn", r.region(), r.account())? {
             Some(n) if self.topics.get(n).is_some() => n.to_owned(),
             _ => return Ok(Value::Null),
@@ -147,7 +148,7 @@ impl Core {
     }
 
     /// `ListTopics`.
-    pub(crate) fn list_topics(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_topics(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let all: Vec<Value> = self
             .topics
             .iter()
@@ -158,14 +159,14 @@ impl Core {
     }
 
     /// `GetTopicAttributes`.
-    pub(crate) fn get_topic_attributes(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_topic_attributes(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let topic = self.find_topic(r.s("TopicArn"), "TopicArn", r)?;
         let (confirmed, pending) = self.subscription_counts(&topic.name);
         Ok(json!({"Attributes": topic_attrs::describe(topic, confirmed, pending)}))
     }
 
     /// `SetTopicAttributes`.
-    pub(crate) fn set_topic_attributes(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn set_topic_attributes(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let key = self.topic_key(r.s("TopicArn"), "TopicArn", r)?;
         let (name, value) = (
             r.s("AttributeName"),
@@ -177,7 +178,7 @@ impl Core {
         if name == "FifoTopic" || (name == "ContentBasedDeduplication" && !fifo) {
             return Err(invalid("AttributeName"));
         }
-        topic_attrs::check(name, value, fifo).map_err(crate::req::as_set)?;
+        topic_attrs::check(name, value, fifo).map_err(crate::errors::as_set)?;
         let value = &topic_attrs::kept(name, value);
         if name == "MaximumMessageSize" {
             self.check_large(&key, value)?;
@@ -212,7 +213,7 @@ impl Core {
     }
 
     /// `PutDataProtectionPolicy`. The service is closed to new customers in AWS; the policy is kept and returned, nothing is masked.
-    pub(crate) fn put_data_protection_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_data_protection_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let key = self.topic_key(r.s("ResourceArn"), "ResourceArn", r)?;
         let text = r.s("DataProtectionPolicy");
         if text.len() > MAX_DATA_POLICY
@@ -228,7 +229,7 @@ impl Core {
     }
 
     /// `GetDataProtectionPolicy`: absent when none was put.
-    pub(crate) fn get_data_protection_policy(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_data_protection_policy(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let t = self.find_topic(r.s("ResourceArn"), "ResourceArn", r)?;
         Ok(json!({"DataProtectionPolicy": t.data_protection}))
     }

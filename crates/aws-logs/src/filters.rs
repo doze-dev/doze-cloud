@@ -2,13 +2,15 @@
 //! Lambda function or a Kinesis stream: `forward.rs`).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::Put;
 use crate::core::Core;
+use crate::errors::invalid;
 use crate::groups::paged;
 use crate::model::{MetricFilter, Subscription, Transformation};
 use crate::pattern::{self, PatternError};
-use crate::req::{Put, Req, invalid};
 
 /// Metric filters one group may have (AWS: 100).
 const MAX_METRIC_FILTERS: usize = 100;
@@ -63,37 +65,24 @@ fn limit_exceeded() -> ApiError {
 }
 
 impl Core {
-    pub(crate) fn put_metric_filter(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_metric_filter(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let other = self
             .group(r)
             .map_or(0, |g| regexes_besides(g, ("metric", r.s("filterName"))));
         checked(r.s("filterPattern"), other)?;
-        let t =
-            r.v.get("metricTransformations")
-                .and_then(Value::as_array)
-                .and_then(|a| a.first())
-                .ok_or_else(|| invalid("metricTransformations is required."))?;
-        let text = |k: &str| {
-            t.get(k)
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_owned()
-        };
+        let t = r
+            .list("metricTransformations")
+            .into_iter()
+            .next()
+            .ok_or_else(|| invalid("metricTransformations is required."))?;
+        let text = |k: &str| t.s(k).to_owned();
         let transformation = Transformation {
             name: text("metricName"),
             namespace: text("metricNamespace"),
             value: text("metricValue"),
-            default: t.get("defaultValue").and_then(Value::as_f64),
-            dimensions: t
-                .get("dimensions")
-                .and_then(Value::as_object)
-                .map(|m| {
-                    m.iter()
-                        .map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_owned()))
-                        .collect()
-                })
-                .unwrap_or_default(),
-            unit: t.get("unit").and_then(Value::as_str).map(str::to_owned),
+            default: t.num("defaultValue"),
+            dimensions: t.string_map("dimensions"),
+            unit: t.opt("unit").map(str::to_owned),
         };
         let filter = MetricFilter {
             name: r.s("filterName").to_owned(),
@@ -119,7 +108,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn delete_metric_filter(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_metric_filter(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("filterName").to_owned();
         let g = self.group_mut(r)?;
         let before = g.metric_filters.len();
@@ -133,8 +122,8 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn describe_metric_filters(&self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let groups: Vec<&crate::model::Group> = match r.group_name() {
+    pub(crate) fn describe_metric_filters(&self, r: &In<'_>) -> Result<Value, ApiError> {
+        let groups: Vec<&crate::model::Group> = match crate::names::group_name(r) {
             Some(_) => vec![self.group(r)?],
             None => self.groups.iter().map(|(_, g)| g).collect(),
         };
@@ -159,7 +148,7 @@ impl Core {
     }
 
     /// `TestMetricFilter` needs no group: it runs a pattern over some messages.
-    pub(crate) fn test_metric_filter(r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn test_metric_filter(r: &In<'_>) -> Result<Value, ApiError> {
         let p = pattern::parse(r.s("filterPattern")).map_err(refused)?;
         let matches: Vec<Value> = r
             .strings("logEventMessages")
@@ -178,7 +167,7 @@ impl Core {
         Ok(json!({ "matches": matches }))
     }
 
-    pub(crate) fn put_subscription(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_subscription(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let other = self.group(r).map_or(0, |g| {
             regexes_besides(g, ("subscription", r.s("filterName")))
         });
@@ -218,7 +207,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn delete_subscription(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_subscription(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("filterName").to_owned();
         let g = self.group_mut(r)?;
         let before = g.subscriptions.len();
@@ -232,7 +221,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn describe_subscriptions(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_subscriptions(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let g = self.group(r)?;
         let prefix = r.opt("filterNamePrefix");
         let all: Vec<&Subscription> = g

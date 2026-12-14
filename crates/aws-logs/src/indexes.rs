@@ -4,12 +4,15 @@
 //! of the first and last event that holds each field. `estimatedRecordsSkipped` in a query's statistics stays 0.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::Put;
 use crate::core::Core;
+use crate::errors::{invalid, no_group};
 use crate::insights::record::{self, Event as Seen};
 use crate::model::{Doc, doc_key, group_arn, stream_key};
-use crate::req::{Put, Req, invalid, name_of_identifier, no_group};
+use crate::names::name_of_identifier;
 
 pub(crate) const INDEX_POLICY: &str = "index-policy";
 /// The model: "As many as 20 fields can be included in the policy. Each field name can include as many as 100 characters."
@@ -83,7 +86,7 @@ fn fields_of(doc: &str) -> Result<Vec<(String, String)>, ApiError> {
 }
 
 impl Core {
-    pub(crate) fn put_index_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_index_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = self.identified(r)?;
         if self
             .groups
@@ -113,7 +116,7 @@ impl Core {
         Ok(json!({"indexPolicy": policy}))
     }
 
-    pub(crate) fn delete_index_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_index_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = self.identified(r)?;
         self.docs
             .remove(&doc_key(INDEX_POLICY, &name))
@@ -146,7 +149,7 @@ impl Core {
             })
     }
 
-    pub(crate) fn describe_index_policies(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_index_policies(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let mut out = Vec::new();
         for id in r.strings("logGroupIdentifiers") {
             let name = name_of_identifier(&id);
@@ -162,7 +165,7 @@ impl Core {
         Ok(json!({"indexPolicies": out}))
     }
 
-    pub(crate) fn describe_field_indexes(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_field_indexes(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let wanted = r.strings("indexCategories");
         let wants = |c: &str| {
             if wanted.is_empty() {

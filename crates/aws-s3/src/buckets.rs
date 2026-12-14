@@ -1,13 +1,14 @@
 //! Buckets: make, remove, look at, list, and say where one is.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::json;
 
 use crate::acl::Ownership;
+use crate::answer::{Answer, Out};
 use crate::core::{Core, HOME};
 use crate::errors::{already_owned, bucket_not_empty, invalid_bucket_name, no_such_bucket};
 use crate::model::Bucket;
-use crate::req::{Answer, Out, Req};
 
 /// Whether `name` follows the bucket naming rules (3 to 63 characters of lower-case letters, digits, hyphens and dots; starts and
 /// ends with a letter or digit; no `..`; not an IP address; none of the reserved prefixes and suffixes).
@@ -37,16 +38,15 @@ pub(crate) fn owner(account: &str) -> serde_json::Value {
 }
 
 impl Core {
-    pub(crate) fn create_bucket(&mut self, req: &Req<'_>) -> Answer {
-        let name = req.bucket();
+    pub(crate) fn create_bucket(&mut self, req: &In<'_>) -> Answer {
+        let name = req.s("Bucket");
         if !valid_name(name) {
             return Err(invalid_bucket_name(name));
         }
         let region = req.region();
         let constraint = req
             .get("CreateBucketConfiguration")
-            .and_then(|c| c.get("LocationConstraint"))
-            .and_then(serde_json::Value::as_str);
+            .and_then(|c| c.opt("LocationConstraint"));
         check_location(region, constraint)?;
         if self.buckets.get(name).is_some() {
             if region == HOME {
@@ -56,7 +56,7 @@ impl Core {
         }
         let created_ms = self.now_ms();
         let object_lock = req.flag("ObjectLockEnabledForBucket").unwrap_or(false);
-        let named = req.s("ObjectOwnership");
+        let named = req.opt("ObjectOwnership");
         let ownership = named
             .and_then(Ownership::parse)
             .unwrap_or(Ownership::Enforced);
@@ -94,8 +94,8 @@ impl Core {
         )
     }
 
-    pub(crate) fn delete_bucket(&mut self, req: &Req<'_>) -> Answer {
-        let name = req.bucket();
+    pub(crate) fn delete_bucket(&mut self, req: &In<'_>) -> Answer {
+        let name = req.s("Bucket");
         self.bucket(name)?;
         if self.has_objects(name)? {
             return Err(bucket_not_empty(name));
@@ -113,13 +113,13 @@ impl Core {
         Out::empty()
     }
 
-    pub(crate) fn head_bucket(&self, req: &Req<'_>) -> Answer {
-        self.bucket(req.bucket())?;
+    pub(crate) fn head_bucket(&self, req: &In<'_>) -> Answer {
+        self.bucket(req.s("Bucket"))?;
         Out::json(json!({"BucketRegion": req.region()}))
     }
 
-    pub(crate) fn list_buckets(&self, req: &Req<'_>) -> Answer {
-        let prefix = req.s("Prefix").unwrap_or_default();
+    pub(crate) fn list_buckets(&self, req: &In<'_>) -> Answer {
+        let prefix = req.opt("Prefix").unwrap_or_default();
         let buckets: Vec<_> = self
             .buckets
             .iter()
@@ -131,8 +131,8 @@ impl Core {
         Out::json(json!({"Buckets": buckets, "Owner": owner(req.account())}))
     }
 
-    pub(crate) fn get_bucket_location(&self, req: &Req<'_>) -> Answer {
-        self.bucket(req.bucket())?;
+    pub(crate) fn get_bucket_location(&self, req: &In<'_>) -> Answer {
+        self.bucket(req.s("Bucket"))?;
         if req.region() == HOME {
             return Out::empty();
         }

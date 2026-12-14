@@ -59,6 +59,40 @@ pub struct Call {
 }
 
 impl Call {
+    /// A call a service makes of itself from JSON it wrote (a `SubscribeURL` that confirms, a nested stack), decoded against the
+    /// model as the gateway decodes a request, so its handlers read it through [`crate::input::In`] like any other. Its constraints
+    /// are not held to: the handler checks what it reads, as it would for the caller that asked.
+    ///
+    /// # Errors
+    /// JSON that does not fit the operation's input shape.
+    pub fn of_json(
+        tables: &'static Tables,
+        op: u32,
+        id: RequestId,
+        caller: Caller,
+        body: String,
+    ) -> Result<Self, Violation> {
+        let mut arena = Arena::new();
+        let root = match tables.op(op).and_then(|o| o.input) {
+            Some(shape) => aws_schema::json::decode_lenient(
+                tables,
+                &aws_schema::patterns::Patterns::new(tables),
+                shape,
+                &body,
+                &mut arena,
+            )?,
+            None => aws_schema::arena::NIL,
+        };
+        Ok(Self {
+            op,
+            id,
+            caller,
+            body,
+            arena,
+            root,
+        })
+    }
+
     /// A second copy of the call, for a service that must ask again (a long poll re-asks until something arrives). The body
     /// and the tree are copied; a request is small.
     #[must_use]

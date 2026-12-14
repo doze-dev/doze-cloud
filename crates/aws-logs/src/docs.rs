@@ -4,11 +4,14 @@
 
 use aws_model_cloudwatch_logs::Operation;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::Put;
 use crate::core::Core;
+use crate::errors::no_group;
 use crate::model::{Doc, doc_key};
-use crate::req::{Put, Req, name_of_identifier, no_group};
+use crate::names::name_of_identifier;
 
 const RESOURCE_POLICY: &str = "resource-policy";
 const ACCOUNT_POLICY: &str = "account-policy";
@@ -16,7 +19,7 @@ const QUERY: &str = "query-definition";
 const PROTECTION: &str = "data-protection";
 
 impl Core {
-    pub(crate) fn run_docs(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn run_docs(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         use Operation as O;
         match op {
             O::PutResourcePolicy => self.put_resource_policy(r),
@@ -91,7 +94,7 @@ impl Core {
         &self,
         kind: &str,
         member: &str,
-        r: &Req<'_>,
+        r: &In<'_>,
         keep: impl Fn(&Value) -> bool,
     ) -> Value {
         let prefix = doc_key(kind, "");
@@ -123,7 +126,7 @@ impl Core {
         out
     }
 
-    fn put_resource_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn put_resource_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let id = r
             .opt("resourceArn")
             .or(r.opt("policyName"))
@@ -145,7 +148,7 @@ impl Core {
         Ok(json!({"resourcePolicy": policy, "revisionId": revision}))
     }
 
-    fn put_account_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn put_account_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let mut policy = json!({
             "policyName": r.s("policyName"),
             "policyDocument": r.s("policyDocument"),
@@ -162,7 +165,7 @@ impl Core {
         Ok(json!({"accountPolicy": policy}))
     }
 
-    fn put_query(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn put_query(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let id = r
             .opt("queryDefinitionId")
             .map_or_else(aws_seal::random::uuid_v4, |id| Ok(id.to_owned()))?;
@@ -173,17 +176,17 @@ impl Core {
             "lastModified": self.now_ms(),
             "queryLanguage": r.opt("queryLanguage").unwrap_or("CWLI"),
         });
-        if let Some(v) = r.v.get("logGroupNames") {
-            def.put("logGroupNames", v.clone());
+        if let Some(v) = r.json("logGroupNames") {
+            def.put("logGroupNames", v);
         }
-        if let Some(v) = r.v.get("parameters") {
-            def.put("parameters", v.clone());
+        if let Some(v) = r.json("parameters") {
+            def.put("parameters", v);
         }
         self.store(QUERY, &id, &def);
         Ok(json!({"queryDefinitionId": id}))
     }
 
-    fn put_protection(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn put_protection(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = name_of_identifier(r.s("logGroupIdentifier"));
         if self.groups.get(&name).is_none() {
             return Err(no_group());
@@ -197,7 +200,7 @@ impl Core {
         Ok(doc)
     }
 
-    fn get_protection(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn get_protection(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = name_of_identifier(r.s("logGroupIdentifier"));
         if self.groups.get(&name).is_none() {
             return Err(no_group());

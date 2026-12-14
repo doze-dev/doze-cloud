@@ -3,12 +3,13 @@
 
 use aws_iam_policy::Kind as Doc;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::{encoded, page};
 use crate::core::Core;
 use crate::errors::{limit, malformed, no_such, no_such_policy};
 use crate::model::Kind;
-use crate::req::{Req, encoded, page};
 
 const MAX_ATTACHED: usize = 10;
 
@@ -21,7 +22,7 @@ fn no_such_inline(kind: Kind, name: &str) -> ApiError {
 }
 
 impl Core {
-    pub(crate) fn put_inline(&mut self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_inline(&mut self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
         self.entity(kind, r.s(&name_key(kind)))?;
         let text = r.s("PolicyDocument");
         aws_iam_policy::check(text, Doc::Identity).map_err(|e| malformed(e.0))?;
@@ -31,7 +32,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn get_inline(&self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_inline(&self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
         let e = self.entity(kind, r.s(&name_key(kind)))?;
         let doc = e
             .inline
@@ -42,7 +43,7 @@ impl Core {
         )
     }
 
-    pub(crate) fn delete_inline(&mut self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_inline(&mut self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
         let e = self.entity_mut(kind, r.s(&name_key(kind)))?;
         e.inline
             .remove(r.s("PolicyName"))
@@ -50,7 +51,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn list_inline(&self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_inline(&self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
         let e = self.entity(kind, r.s(&name_key(kind)))?;
         page(
             r,
@@ -59,7 +60,7 @@ impl Core {
         )
     }
 
-    pub(crate) fn attach(&mut self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn attach(&mut self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
         self.entity(kind, r.s(&name_key(kind)))?;
         let arn = r.s("PolicyArn");
         self.known_policy(arn)?;
@@ -71,7 +72,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn detach(&mut self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn detach(&mut self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
         let arn = r.s("PolicyArn");
         let e = self.entity_mut(kind, r.s(&name_key(kind)))?;
         if !e.attached.remove(arn) {
@@ -80,7 +81,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn list_attached(&self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_attached(&self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
         let e = self.entity(kind, r.s(&name_key(kind)))?;
         let prefix = r.opt("PathPrefix").unwrap_or("/");
         let items = e
@@ -93,14 +94,14 @@ impl Core {
         page(r, items, "AttachedPolicies")
     }
 
-    pub(crate) fn put_boundary(&mut self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_boundary(&mut self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
         self.entity(kind, r.s(&name_key(kind)))?;
         let boundary = self.checked_boundary(Some(r.s("PermissionsBoundary")))?;
         self.entity_mut(kind, r.s(&name_key(kind)))?.boundary = boundary;
         Ok(Value::Null)
     }
 
-    pub(crate) fn delete_boundary(&mut self, kind: Kind, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_boundary(&mut self, kind: Kind, r: &In<'_>) -> Result<Value, ApiError> {
         self.entity_mut(kind, r.s(&name_key(kind)))?.boundary = None;
         Ok(Value::Null)
     }

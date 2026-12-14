@@ -17,11 +17,11 @@ use serde_json::{Value, json};
 
 use crate::core::Core;
 use crate::deliver::{Delivery, Outcome};
+use crate::errors::no_bus;
 use crate::event::Event;
 use crate::input::{self, Names};
 use crate::model::{Pending, Who, key};
 use crate::pattern;
-use crate::req::no_bus;
 
 /// How many buses one event may be forwarded across before the rest are dropped (a bus that targets itself would otherwise never end).
 const MAX_FORWARDS: usize = 32;

@@ -5,12 +5,13 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::{page, secs};
 use crate::core::Core;
 use crate::errors::{exists, limit};
 use crate::model::Provider;
-use crate::req::{Req, page, secs};
 
 const MAX_CLIENT_IDS: usize = 100;
 
@@ -37,13 +38,14 @@ impl Core {
             .ok_or_else(|| if saml { no_saml(arn) } else { no_provider(arn) })
     }
 
-    pub(crate) fn create_oidc_provider(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_oidc_provider(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let url = r.s("Url").trim_start_matches("https://").to_owned();
         let arn = format!("arn:aws:iam::{}:oidc-provider/{url}", r.account());
         if self.providers.get(&arn).is_some() {
             return Err(exists("Provider", &url));
         }
-        let tags: BTreeMap<String, String> = r.tags().into_iter().collect();
+        let tags: BTreeMap<String, String> =
+            r.key_values("Tags", "Key", "Value").into_iter().collect();
         let p = Provider {
             arn: arn.clone(),
             saml: false,
@@ -59,7 +61,7 @@ impl Core {
         Ok(json!({"OpenIDConnectProviderArn": arn, "Tags": shown}))
     }
 
-    pub(crate) fn get_oidc_provider(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_oidc_provider(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let p = self.provider(r.s("OpenIDConnectProviderArn"), false)?;
         Ok(json!({
             "Url": p.url, "ClientIDList": p.client_ids, "ThumbprintList": p.thumbprints,
@@ -77,7 +79,7 @@ impl Core {
         json!({ if saml { "SAMLProviderList" } else { "OpenIDConnectProviderList" }: items })
     }
 
-    pub(crate) fn delete_provider(&mut self, r: &Req<'_>, saml: bool) -> Result<Value, ApiError> {
+    pub(crate) fn delete_provider(&mut self, r: &In<'_>, saml: bool) -> Result<Value, ApiError> {
         let arn = r.s(if saml {
             "SAMLProviderArn"
         } else {
@@ -88,7 +90,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn add_client_id(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn add_client_id(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let arn = r.s("OpenIDConnectProviderArn");
         self.provider(arn, false)?;
         if let Some(p) = self.providers.get_mut(arn) {
@@ -104,7 +106,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn remove_client_id(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn remove_client_id(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let arn = r.s("OpenIDConnectProviderArn");
         self.provider(arn, false)?;
         if let Some(p) = self.providers.get_mut(arn) {
@@ -113,7 +115,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn update_thumbprint(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_thumbprint(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let arn = r.s("OpenIDConnectProviderArn");
         self.provider(arn, false)?;
         let list = r.strings("ThumbprintList");
@@ -123,7 +125,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn create_saml_provider(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_saml_provider(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let arn = format!("arn:aws:iam::{}:saml-provider/{}", r.account(), r.s("Name"));
         if self.providers.get(&arn).is_some() {
             return Err(exists("Provider", r.s("Name")));
@@ -136,21 +138,21 @@ impl Core {
             client_ids: Vec::new(),
             thumbprints: Vec::new(),
             metadata: r.s("SAMLMetadataDocument").to_owned(),
-            tags: r.tags().into_iter().collect(),
+            tags: r.key_values("Tags", "Key", "Value").into_iter().collect(),
         };
         let shown = aws_wire::tags::list(p.tags.iter());
         self.providers.insert(arn.clone(), p);
         Ok(json!({"SAMLProviderArn": arn, "Tags": shown}))
     }
 
-    pub(crate) fn get_saml_provider(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_saml_provider(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let p = self.provider(r.s("SAMLProviderArn"), true)?;
         Ok(
             json!({"SAMLMetadataDocument": p.metadata, "CreateDate": secs(p.created_ms), "Tags": aws_wire::tags::list(p.tags.iter())}),
         )
     }
 
-    pub(crate) fn update_saml_provider(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_saml_provider(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let arn = r.s("SAMLProviderArn");
         self.provider(arn, true)?;
         if let Some(p) = self.providers.get_mut(arn)
@@ -164,13 +166,13 @@ impl Core {
     /// Tag, untag and list tags of a provider; `arn_key` is the member that names it.
     pub(crate) fn tag_provider(
         &mut self,
-        r: &Req<'_>,
+        r: &In<'_>,
         arn_key: &str,
         saml: bool,
     ) -> Result<Value, ApiError> {
         let arn = r.s(arn_key);
         self.provider(arn, saml)?;
-        let new = r.tags();
+        let new = r.key_values("Tags", "Key", "Value");
         if let Some(p) = self.providers.get_mut(arn) {
             p.tags.extend(new);
         }
@@ -179,7 +181,7 @@ impl Core {
 
     pub(crate) fn untag_provider(
         &mut self,
-        r: &Req<'_>,
+        r: &In<'_>,
         arn_key: &str,
         saml: bool,
     ) -> Result<Value, ApiError> {
@@ -196,7 +198,7 @@ impl Core {
 
     pub(crate) fn list_provider_tags(
         &self,
-        r: &Req<'_>,
+        r: &In<'_>,
         arn_key: &str,
         saml: bool,
     ) -> Result<Value, ApiError> {

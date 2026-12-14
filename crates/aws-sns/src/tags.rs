@@ -3,10 +3,11 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::Core;
-use crate::req::{Req, invalid_because, no_resource};
+use crate::errors::{invalid_because, no_resource};
 
 /// A resource carries at most 50 tags.
 const MAX_TAGS: usize = 50;
@@ -42,9 +43,9 @@ pub(crate) fn check_new(tags: &[(String, String)]) -> Result<(), ApiError> {
 
 impl Core {
     /// `TagResource`: a key already there takes the new value.
-    pub(crate) fn tag_resource(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn tag_resource(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let key = self.tagged(r)?;
-        let tags = r.tags();
+        let tags = r.key_values("Tags", "Key", "Value");
         check_new(&tags)?;
         if let Some(t) = self.topics.get_mut(&key) {
             let mut next = t.tags.clone();
@@ -58,7 +59,7 @@ impl Core {
     }
 
     /// `UntagResource`: a key that is not there is not an error.
-    pub(crate) fn untag_resource(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn untag_resource(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let key = self.tagged(r)?;
         let keys = r.strings("TagKeys");
         if let Some(t) = self.topics.get_mut(&key) {
@@ -70,7 +71,7 @@ impl Core {
     }
 
     /// `ListTagsForResource`.
-    pub(crate) fn list_tags(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_tags(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let key = self.tagged(r)?;
         let tags: Vec<Value> = self
             .topics
@@ -81,7 +82,7 @@ impl Core {
     }
 
     /// The topic a `ResourceArn` names; anything else is a resource that does not exist.
-    fn tagged(&self, r: &Req<'_>) -> Result<String, ApiError> {
+    fn tagged(&self, r: &In<'_>) -> Result<String, ApiError> {
         let arn = r.s("ResourceArn");
         self.topics
             .iter()

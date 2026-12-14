@@ -2,10 +2,11 @@
 //! memory; AWS also checks that an account exists, which a laptop cannot, so any 12-digit id passes.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::Core;
-use crate::req::{Req, invalid};
+use crate::errors::invalid;
 
 /// The actions a statement of a topic's policy may name.
 const ACTIONS: &[&str] = &[
@@ -46,7 +47,7 @@ fn statement(label: &str, topic_arn: &str, accounts: &[String], actions: &[Strin
 
 impl Core {
     /// `AddPermission`.
-    pub(crate) fn add_permission(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn add_permission(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let key = self.topic_key(r.s("TopicArn"), "TopicArn", r)?;
         let (label, accounts, actions) = (
             r.s("Label"),
@@ -82,7 +83,7 @@ impl Core {
     }
 
     /// `RemovePermission`.
-    pub(crate) fn remove_permission(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn remove_permission(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let key = self.topic_key(r.s("TopicArn"), "TopicArn", r)?;
         let label = r.s("Label");
         let Some(topic) = self.topics.get_mut(&key) else {

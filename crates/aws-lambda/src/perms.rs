@@ -2,12 +2,12 @@
 //! service principal (S3, SNS, EventBridge) is checked against when it invokes the function.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
 use crate::core::{Core, Out};
 use crate::errors::{conflict, invalid, not_found, precondition};
 use crate::functions::uuid;
-use crate::req::Req;
 
 /// The `Principal` of a statement for the string a caller gave.
 fn principal(p: &str) -> Value {
@@ -23,12 +23,12 @@ fn principal(p: &str) -> Value {
 }
 
 /// One statement from an `AddPermission` request, naming `resource`.
-fn statement(r: &Req, resource: &str) -> Value {
+fn statement(r: &In<'_>, resource: &str) -> Value {
     let mut s = Map::new();
-    s.insert("Sid".into(), json!(r.text("StatementId")));
+    s.insert("Sid".into(), json!(r.s("StatementId")));
     s.insert("Effect".into(), json!("Allow"));
-    s.insert("Principal".into(), principal(r.text("Principal")));
-    s.insert("Action".into(), json!(r.text("Action")));
+    s.insert("Principal".into(), principal(r.s("Principal")));
+    s.insert("Action".into(), json!(r.s("Action")));
     s.insert("Resource".into(), json!(resource));
     let mut condition = Map::new();
     if let Some(arn) = r.opt("SourceArn") {
@@ -51,7 +51,7 @@ fn statement(r: &Req, resource: &str) -> Value {
         condition.insert("StringEquals".into(), Value::Object(equals));
     }
     // `InvokedViaFunctionUrl`: the grant holds only for a call through the function's URL (`--invoked-via-function-url`).
-    if r.body.get("InvokedViaFunctionUrl").and_then(Value::as_bool) == Some(true) {
+    if r.flag("InvokedViaFunctionUrl") == Some(true) {
         condition.insert(
             "Bool".into(),
             json!({"lambda:InvokedViaFunctionUrl": "true"}),
@@ -77,11 +77,11 @@ fn statements_of(doc: &str) -> Vec<Value> {
 const NO_POLICY: &str = "The resource you requested does not exist.";
 
 impl Core {
-    pub(crate) fn add_permission(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn add_permission(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         let key = f.qualifier.clone().unwrap_or_default();
-        let sid = r.text("StatementId");
+        let sid = r.s("StatementId");
         let mut statements = function
             .policies
             .get(&key)
@@ -102,7 +102,7 @@ impl Core {
                 "The Revision Id provided does not match the latest Revision Id. Call the GetPolicy API to retrieve the latest Revision Id",
             ));
         }
-        let resource = self.arn(r, &f.name, f.qualifier.as_deref());
+        let resource = self.arn(r.caller(), &f.name, f.qualifier.as_deref());
         let added = statement(r, &resource);
         statements.push(added.clone());
         self.find_mut(r, &f)?
@@ -114,8 +114,8 @@ impl Core {
         })
     }
 
-    pub(crate) fn remove_permission(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn remove_permission(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         let key = f.qualifier.clone().unwrap_or_default();
         let mut statements = function
@@ -123,7 +123,7 @@ impl Core {
             .get(&key)
             .map(|d| statements_of(d))
             .unwrap_or_default();
-        let sid = r.text("StatementId");
+        let sid = r.s("StatementId");
         if statements.is_empty() {
             return Err(not_found(
                 "No policy is associated with the given resource.",
@@ -150,8 +150,8 @@ impl Core {
         })
     }
 
-    pub(crate) fn get_policy(&self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn get_policy(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         let key = f.qualifier.clone().unwrap_or_default();
         let doc = function
@@ -162,14 +162,14 @@ impl Core {
     }
 
     /// The function an ARN in `ResourceArn` names.
-    fn function_of_arn(&self, r: &Req) -> Result<crate::arn::FnRef, ApiError> {
-        crate::arn::parse(r.text("ResourceArn"), None, r.region(), r.account())
+    fn function_of_arn(&self, r: &In<'_>) -> Result<crate::arn::FnRef, ApiError> {
+        crate::arn::parse(r.s("ResourceArn"), None, r.region(), r.account())
     }
 
-    pub(crate) fn put_resource_policy(&mut self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn put_resource_policy(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
         let f = self.function_of_arn(r)?;
         self.find(r, &f)?;
-        let policy = r.text("Policy");
+        let policy = r.s("Policy");
         let parsed: Value = serde_json::from_str(policy)
             .map_err(|_| invalid("The provided policy is not valid JSON."))?;
         if !parsed.is_object() {
@@ -184,7 +184,7 @@ impl Core {
         })
     }
 
-    pub(crate) fn get_resource_policy(&self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn get_resource_policy(&self, r: &In<'_>) -> Result<Out, ApiError> {
         let f = self.function_of_arn(r)?;
         let function = self.find(r, &f)?;
         let doc = function
@@ -194,7 +194,7 @@ impl Core {
         Ok(json!({"Policy": doc, "RevisionId": function.latest.revision}).into())
     }
 
-    pub(crate) fn delete_resource_policy(&mut self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn delete_resource_policy(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
         let f = self.function_of_arn(r)?;
         self.find(r, &f)?;
         self.find_mut(r, &f)?

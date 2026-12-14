@@ -2,6 +2,7 @@
 //! delivered), to a phone number, or to a device endpoint. A text message and a push message are **accepted and not sent** (decision D1).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::service::Caller;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -9,11 +10,11 @@ use sha2::{Digest, Sha256};
 use crate::arn;
 use crate::core::Core;
 use crate::deliver::Published;
+use crate::errors::{invalid_because, not_found};
 use crate::filter;
 use crate::filter_match::{passes_attributes, passes_body};
 use crate::message::{self, Message};
 use crate::model::{DEDUP_WINDOW_MS, Remembered, Subscription};
-use crate::req::{Req, invalid_because, not_found};
 
 /// The most entries one `PublishBatch` takes.
 const MAX_ENTRIES: usize = 10;
@@ -41,8 +42,8 @@ fn is_topic_arn(text: &str) -> bool {
 
 impl Core {
     /// `Publish`.
-    pub(crate) async fn publish(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let message = Message::from_json(&r.v);
+    pub(crate) async fn publish(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let message = Message::from_input(r);
         let target = r.opt("TargetArn").filter(|t| !t.is_empty());
         let topic_arn = r
             .opt("TopicArn")
@@ -55,7 +56,7 @@ impl Core {
                 "TargetArn"
             };
             let key = self.topic_key(text, param, r)?;
-            let a = self.publish_one(&key, &message, &r.call.caller).await?;
+            let a = self.publish_one(&key, &message, r.caller()).await?;
             return Ok(match a.sequence {
                 Some(n) => json!({"MessageId": a.message_id, "SequenceNumber": n}),
                 None => json!({"MessageId": a.message_id}),
@@ -123,7 +124,10 @@ impl Core {
         m: &Message,
     ) -> Result<(Accepted, Vec<Subscription>, Option<String>), ApiError> {
         let now = self.now_ms();
-        let topic = self.topics.get_mut(key).ok_or_else(crate::req::no_topic)?;
+        let topic = self
+            .topics
+            .get_mut(key)
+            .ok_or_else(crate::errors::no_topic)?;
         message::check(topic, m)?;
         let mut accepted = Accepted {
             message_id: id()?,
@@ -186,13 +190,9 @@ impl Core {
     }
 
     /// `PublishBatch`: the batch is refused whole for its shape, and each message otherwise answers for itself.
-    pub(crate) async fn publish_batch(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) async fn publish_batch(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let key = self.topic_key(r.s("TopicArn"), "TopicArn", r)?;
-        let entries =
-            r.v.get("PublishBatchRequestEntries")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default();
+        let entries = r.list("PublishBatchRequestEntries");
         let max = self
             .topics
             .get(&key)
@@ -200,9 +200,9 @@ impl Core {
         check_batch(&entries, max)?;
         let (mut done, mut failed) = (Vec::new(), Vec::new());
         for entry in &entries {
-            let name = entry.get("Id").and_then(Value::as_str).unwrap_or_default();
-            let m = Message::from_json(entry);
-            match self.publish_one(&key, &m, &r.call.caller).await {
+            let name = entry.s("Id");
+            let m = Message::from_input(entry);
+            match self.publish_one(&key, &m, r.caller()).await {
                 Ok(a) => done.push(match a.sequence {
                     Some(n) => json!({"Id": name, "MessageId": a.message_id, "SequenceNumber": n}),
                     None => json!({"Id": name, "MessageId": a.message_id}),
@@ -233,7 +233,7 @@ fn publish_to_phone(number: &str, m: &Message) -> Result<Value, ApiError> {
 }
 
 /// The refusals for the shape of a batch (the first three recorded 2026-11-09, the others from memory).
-fn check_batch(entries: &[Value], max_size: u64) -> Result<(), ApiError> {
+fn check_batch(entries: &[In<'_>], max_size: u64) -> Result<(), ApiError> {
     if entries.is_empty() {
         return Err(ApiError::modeled(
             "EmptyBatchRequestException",
@@ -246,10 +246,7 @@ fn check_batch(entries: &[Value], max_size: u64) -> Result<(), ApiError> {
             "The batch request contains more entries than permissible.",
         ));
     }
-    let ids: Vec<&str> = entries
-        .iter()
-        .map(|e| e.get("Id").and_then(Value::as_str).unwrap_or_default())
-        .collect();
+    let ids: Vec<&str> = entries.iter().map(|e| e.s("Id")).collect();
     let distinct: std::collections::BTreeSet<&&str> = ids.iter().collect();
     if distinct.len() != ids.len() {
         return Err(ApiError::modeled(
@@ -275,9 +272,9 @@ fn check_batch(entries: &[Value], max_size: u64) -> Result<(), ApiError> {
     }
     // An attribute AWS will not take refuses the whole batch, not the one entry (recorded 2026-11-15).
     for e in entries {
-        message::check_attrs(&Message::from_json(e).attrs)?;
+        message::check_attrs(&Message::from_input(e).attrs)?;
     }
-    let total: usize = entries.iter().map(|e| Message::from_json(e).size()).sum();
+    let total: usize = entries.iter().map(|e| Message::from_input(e).size()).sum();
     if total as u64 > max_size {
         return Err(ApiError::modeled(
             "BatchRequestTooLongException",

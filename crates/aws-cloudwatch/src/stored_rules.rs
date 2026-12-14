@@ -1,17 +1,18 @@
 //! Contributor Insights rules and alarm mute rules: stored, returned, tagged, and not active locally (see `stored.rs`).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::{Put, secs};
 use crate::core::Core;
-use crate::req::{Put, Req, secs};
 use crate::stored::{MUTE, RULE, arn, not_found, page, strip};
 
 /// What a rule's `Schema` says for a rule a caller made (the model's documentation of `InsightRule`).
 const LOG_RULE_SCHEMA: &str = r#"{"Name": "CloudWatchLogRule", "Version": 1}"#;
 
 impl Core {
-    pub(crate) fn put_insight_rule(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_insight_rule(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("RuleName").to_owned();
         let definition = r.s("RuleDefinition");
         if !serde_json::from_str::<Value>(definition).is_ok_and(|v| v.is_object()) {
@@ -31,7 +32,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn describe_insight_rules(&self, r: &Req<'_>) -> Value {
+    pub(crate) fn describe_insight_rules(&self, r: &In<'_>) -> Value {
         let rules: Vec<Value> = self
             .all(RULE)
             .into_iter()
@@ -50,7 +51,7 @@ impl Core {
     }
 
     /// `DeleteInsightRules`: the names not found are failures (memory).
-    pub(crate) fn delete_insight_rules(&mut self, r: &Req<'_>) -> Value {
+    pub(crate) fn delete_insight_rules(&mut self, r: &In<'_>) -> Value {
         let names = r.strings("RuleNames");
         let missing: Vec<String> = names
             .iter()
@@ -63,12 +64,12 @@ impl Core {
         json!({"Failures": crate::stored::failures(&missing)})
     }
 
-    pub(crate) fn put_alarm_mute_rule(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_alarm_mute_rule(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("Name").to_owned();
-        let expression =
-            r.v.pointer("/Rule/Schedule/Expression")
-                .and_then(Value::as_str)
-                .unwrap_or_default();
+        let expression = r
+            .pointer("/Rule/Schedule/Expression")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
         if !(expression.starts_with("cron(") || expression.starts_with("at(")) {
             // (memory)
             return Err(ApiError::modeled(
@@ -78,12 +79,12 @@ impl Core {
         }
         let mut body = json!({});
         for k in ["Description", "Rule", "MuteTargets"] {
-            if let Some(v) = r.v.get(k) {
-                body.put(k, v.clone());
+            if let Some(v) = r.json(k) {
+                body.put(k, v);
             }
         }
         for k in ["StartDate", "ExpireDate"] {
-            if let Some(ms) = r.time(k) {
+            if let Some(ms) = r.time_ms(k) {
                 body.put(&format!("_{k}"), json!(ms));
             }
         }
@@ -91,7 +92,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    fn mute_json(&self, r: &Req<'_>, name: &str, v: &Value, updated_ms: i64) -> Value {
+    fn mute_json(&self, r: &In<'_>, name: &str, v: &Value, updated_ms: i64) -> Value {
         let now = self.now_ms();
         let at = |k: &str| v.get(format!("_{k}")).and_then(Value::as_i64);
         let status = match (at("StartDate"), at("ExpireDate")) {
@@ -121,7 +122,7 @@ impl Core {
         out
     }
 
-    pub(crate) fn get_alarm_mute_rule(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_alarm_mute_rule(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("AlarmMuteRuleName");
         let (v, at) = self
             .one(MUTE, name)
@@ -129,7 +130,7 @@ impl Core {
         Ok(self.mute_json(r, name, &v, at))
     }
 
-    pub(crate) fn list_alarm_mute_rules(&self, r: &Req<'_>) -> Value {
+    pub(crate) fn list_alarm_mute_rules(&self, r: &In<'_>) -> Value {
         let alarm = r.opt("AlarmName");
         let statuses = r.strings("Statuses");
         let rules: Vec<Value> = self

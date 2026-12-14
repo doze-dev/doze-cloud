@@ -3,13 +3,13 @@
 
 use aws_model_iam::Operation as Op;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::Value;
 
 use crate::core::Core;
-use crate::req::Req;
 
 impl Core {
-    pub(crate) fn run_held(&mut self, op: Op, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn run_held(&mut self, op: Op, r: &In<'_>) -> Result<Value, ApiError> {
         match op {
             Op::ChangePassword => self.change_password(r),
             Op::SetSecurityTokenServicePreferences => Ok(self.set_sts_preferences(r)),
@@ -24,9 +24,7 @@ impl Core {
             Op::TagMFADevice => self.tag_mfa_device(r),
             Op::UntagMFADevice => self.untag_mfa_device(r),
             Op::ListMFADeviceTags => self.list_mfa_device_tags(r),
-            Op::GenerateCredentialReport => {
-                Ok(self.generate_credential_report(&r.call.caller.account_id))
-            }
+            Op::GenerateCredentialReport => Ok(self.generate_credential_report(r.account())),
             Op::GetCredentialReport => self.get_credential_report(),
             Op::GenerateServiceLastAccessedDetails => self.generate_service_last_accessed(r),
             Op::GetServiceLastAccessedDetails => self.get_service_last_accessed(r),
@@ -38,7 +36,7 @@ impl Core {
         }
     }
 
-    fn run_certificates(&mut self, op: Op, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run_certificates(&mut self, op: Op, r: &In<'_>) -> Result<Value, ApiError> {
         match op {
             Op::UploadServerCertificate => self.upload_server_certificate(r),
             Op::GetServerCertificate => self.get_server_certificate(r),
@@ -67,7 +65,7 @@ impl Core {
     }
 
     /// Outbound federation, delegation requests, account properties, and what an account outside an organization is told.
-    fn run_account(&mut self, op: Op, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run_account(&mut self, op: Op, r: &In<'_>) -> Result<Value, ApiError> {
         match op {
             Op::EnableOutboundWebIdentityFederation => self.enable_outbound(r),
             Op::DisableOutboundWebIdentityFederation => self.disable_outbound(),

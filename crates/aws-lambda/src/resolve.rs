@@ -14,7 +14,6 @@ use crate::core::Core;
 use crate::errors::no_function;
 use crate::functions::LATEST;
 use crate::model::Code;
-use crate::req::Req;
 
 /// A request to invoke.
 #[derive(Debug)]
@@ -84,13 +83,8 @@ impl Core {
             ),
             other => other.map(str::to_owned),
         };
-        let probe = Req {
-            body: Value::Null,
-            caller: ask.caller.clone(),
-            payload: None,
-        };
         let (snap, version) = self
-            .snap_of(&probe, function, qualifier.as_deref())
+            .snap_of(&ask.caller, function, qualifier.as_deref())
             .map_err(|_| no_function(&invoked))?;
         let config: Map<String, Value> = serde_json::from_str(&snap.config).unwrap_or_default();
         let layer_arns: Vec<String> = config

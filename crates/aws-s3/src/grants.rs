@@ -2,12 +2,12 @@
 //! answer `Get*Acl` gives, and what an `AllUsers` grant allows, as policy statements the authorizer can weigh.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::buckets::owner;
 use crate::errors::{invalid_argument, malformed_xml};
-use crate::req::Req;
 
 pub(crate) const ALL_USERS: &str = "http://acs.amazonaws.com/groups/global/AllUsers";
 const AUTHENTICATED_USERS: &str = "http://acs.amazonaws.com/groups/global/AuthenticatedUsers";
@@ -118,7 +118,7 @@ fn unresolvable_email() -> ApiError {
 }
 
 /// The grants a request's `x-amz-grant-*` headers name, in permission order.
-fn header_grants(req: &Req<'_>) -> Result<Vec<Grant>, ApiError> {
+fn header_grants(req: &In<'_>) -> Result<Vec<Grant>, ApiError> {
     let mut out = Vec::new();
     for (member, permission) in [
         ("GrantFullControl", "FULL_CONTROL"),
@@ -127,7 +127,7 @@ fn header_grants(req: &Req<'_>) -> Result<Vec<Grant>, ApiError> {
         ("GrantRead", "READ"),
         ("GrantReadACP", "READ_ACP"),
     ] {
-        if let Some(v) = req.s(member) {
+        if let Some(v) = req.opt(member) {
             out.extend(
                 header_grantees(v)?
                     .into_iter()
@@ -166,10 +166,10 @@ fn body_grants(policy: &Value) -> Result<Vec<Grant>, ApiError> {
 }
 
 /// The ACL a request asks for: a canned one (`x-amz-acl`), grant headers, or (for `Put*Acl`) a body. `None` when it names none.
-pub(crate) fn requested(req: &Req<'_>, owner: &str) -> Result<Option<Vec<Grant>>, ApiError> {
+pub(crate) fn requested(req: &In<'_>, owner: &str) -> Result<Option<Vec<Grant>>, ApiError> {
     let headers = header_grants(req)?;
-    let body = req.get("AccessControlPolicy");
-    let canned_name = req.s("ACL");
+    let body = req.json("AccessControlPolicy");
+    let canned_name = req.opt("ACL");
     if canned_name.is_some() && !headers.is_empty() {
         // (memory)
         return Err(ApiError::new(
@@ -192,7 +192,7 @@ pub(crate) fn requested(req: &Req<'_>, owner: &str) -> Result<Option<Vec<Grant>>
             .ok_or_else(|| invalid_argument("Invalid canned ACL"));
     }
     if let Some(policy) = body {
-        return body_grants(policy).map(Some);
+        return body_grants(&policy).map(Some);
     }
     Ok((!headers.is_empty()).then_some(headers))
 }

@@ -5,11 +5,12 @@
 
 use aws_model_s3::Operation;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{Answer, Out};
 use crate::core::Core;
 use crate::errors::{malformed_xml, no_config};
-use crate::req::{Answer, Out, Req};
 use crate::validate::{check, defaults};
 
 /// One kind of configuration and the operations that read and write it.
@@ -165,7 +166,7 @@ pub(crate) fn kind_of(op: Operation) -> Option<&'static Kind> {
 }
 
 impl Core {
-    pub(crate) async fn configuration(&mut self, req: &Req<'_>, op: Operation) -> Answer {
+    pub(crate) async fn configuration(&mut self, req: &In<'_>, op: Operation) -> Answer {
         let Some(k) = kind_of(op) else {
             return Err(ApiError::new(
                 501,
@@ -173,7 +174,7 @@ impl Core {
                 "This operation is not built in doze-cloud.",
             ));
         };
-        self.require(req.bucket())?;
+        self.require(req.s("Bucket"))?;
         if op == k.put {
             self.put_config(req, k).await
         } else if op == k.get {
@@ -183,9 +184,8 @@ impl Core {
         }
     }
 
-    async fn put_config(&mut self, req: &Req<'_>, k: &Kind) -> Answer {
-        let body = req.get(k.member).ok_or_else(malformed_xml)?;
-        let mut stored = body.clone();
+    async fn put_config(&mut self, req: &In<'_>, k: &Kind) -> Answer {
+        let mut stored = req.json(k.member).ok_or_else(malformed_xml)?;
         check(self, req, k.name, &mut stored)?;
         if k.name == "notification" {
             self.check_notification(req, &mut stored).await?;
@@ -197,7 +197,7 @@ impl Core {
         if k.name == "ownership" {
             self.check_ownership_change(req, &stored)?;
         }
-        if let Some(b) = self.buckets.get_mut(req.bucket()) {
+        if let Some(b) = self.buckets.get_mut(req.s("Bucket")) {
             b.configs.remove(&deleted(k.name));
             b.configs.insert(k.name.to_owned(), text);
             // Object Lock, once on, stays on (and with it versioning, which cannot then be suspended).
@@ -216,8 +216,8 @@ impl Core {
         }
     }
 
-    fn get_config(&self, req: &Req<'_>, k: &Kind) -> Answer {
-        let bucket = self.require(req.bucket())?;
+    fn get_config(&self, req: &In<'_>, k: &Kind) -> Answer {
+        let bucket = self.require(req.s("Bucket"))?;
         let value = match bucket.configs.get(k.name) {
             Some(text) if k.name == "policy" => Value::String(text.clone()),
             Some(text) => serde_json::from_str(text).unwrap_or(Value::Null),
@@ -250,7 +250,7 @@ impl Core {
     }
 
     /// Turning ACLs off (`BucketOwnerEnforced`) is refused while the bucket's own ACL grants anyone but the owner. (memory) AWS's words.
-    fn check_ownership_change(&self, req: &Req<'_>, stored: &Value) -> Result<(), ApiError> {
+    fn check_ownership_change(&self, req: &In<'_>, stored: &Value) -> Result<(), ApiError> {
         let enforcing = stored
             .pointer("/Rules/0/ObjectOwnership")
             .and_then(Value::as_str)
@@ -258,7 +258,7 @@ impl Core {
         let owner = crate::acl::owner_id(req.account());
         let shared = self
             .buckets
-            .get(req.bucket())
+            .get(req.s("Bucket"))
             .and_then(|b| b.configs.get("acl"))
             .and_then(|t| serde_json::from_str::<Vec<crate::acl::Grant>>(t).ok())
             .is_some_and(|g| !crate::acl::owner_only(&g, &owner));
@@ -272,8 +272,8 @@ impl Core {
         Ok(())
     }
 
-    fn delete_config(&mut self, req: &Req<'_>, k: &Kind) -> Answer {
-        if let Some(b) = self.buckets.get_mut(req.bucket()) {
+    fn delete_config(&mut self, req: &In<'_>, k: &Kind) -> Answer {
+        if let Some(b) = self.buckets.get_mut(req.s("Bucket")) {
             b.configs.remove(k.name);
             if matches!(k.name, "ownership" | "public-access-block") {
                 b.configs.insert(deleted(k.name), String::new());

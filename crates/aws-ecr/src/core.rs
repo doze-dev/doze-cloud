@@ -10,14 +10,15 @@ use std::sync::Arc;
 use aws_model_ecr::Operation;
 use aws_peers::{Mode, Peers};
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::service::Call;
 use doze_runtime::{Clock, Ctx};
 use doze_store::records::Records;
 use doze_store::{Ack, Db, StoreError};
 use serde_json::Value;
 
+use crate::errors::not_built;
 use crate::model::{Image, Repo};
-use crate::req::{Req, not_built};
 
 pub(crate) const FILE: &str = "ecr.redb";
 const REPOS: &str = "repositories";
@@ -269,7 +270,7 @@ impl Core {
         let Some(op) = Operation::from_index(call.op).filter(|op| built(*op)) else {
             return Err(not_built());
         };
-        self.run(op, &Req::new(call))
+        self.run(op, &In::of(&aws_model_ecr::tables::TABLES, call))
     }
 
     /// Sends what the last call changed to the writer; the [`Ack`] resolves when it is on disk.
@@ -278,7 +279,7 @@ impl Core {
         Ok(self.db.as_ref().and_then(|db| db.submit(changes)))
     }
 
-    fn run(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         use Operation as O;
         match op {
             O::CreateRepository => self.create_repository(r),

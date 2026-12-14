@@ -5,13 +5,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::secs;
 use crate::core::Core;
+use crate::errors::{bad_value, validation};
 use crate::math::{self, Body, Data, Query, Search, Stat, Ts, Val};
 use crate::model::{UNITS, series_key};
 use crate::read::{align, check_period};
-use crate::req::{Req, bad_value, secs, validation};
 use crate::stats::{Agg, is_percentile, known, value_of};
 
 /// The most queries one call may hold (the model: 500).
@@ -112,10 +114,10 @@ impl Core {
         Ok(Ts::new(s.metric.clone(), points))
     }
 
-    pub(crate) fn get_metric_data(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_metric_data(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let (start, end) = (
-            r.time("StartTime").unwrap_or(0),
-            r.time("EndTime").unwrap_or(0),
+            r.time_ms("StartTime").unwrap_or(0),
+            r.time_ms("EndTime").unwrap_or(0),
         );
         if start >= end {
             return Err(bad_value(
@@ -123,18 +125,19 @@ impl Core {
             ));
         }
         let newest_first = r.opt("ScanBy") != Some("TimestampAscending");
-        let raw =
-            r.v.get("MetricDataQueries")
-                .and_then(Value::as_array)
-                .map(Vec::as_slice)
-                .unwrap_or_default();
+        // The query language is read from JSON, as an alarm's stored queries are.
+        let raw: Vec<Value> = r
+            .list("MetricDataQueries")
+            .iter()
+            .map(In::to_json)
+            .collect();
         if raw.len() > MAX_QUERIES {
             // (memory)
             return Err(validation(format!(
                 "The collection MetricDataQueries must not have a size greater than {MAX_QUERIES}."
             )));
         }
-        let queries = math::read(raw).map_err(validation)?;
+        let queries = math::read(&raw).map_err(validation)?;
         let period_s = queries
             .iter()
             .filter_map(|q| match &q.body {

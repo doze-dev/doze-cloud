@@ -46,7 +46,7 @@ pub fn to_json(tables: &Tables, shape: u32, p: &Parts<'_>) -> Result<Value, Read
     };
     let mut out = Map::new();
     // The body's members first, so a bound member (a label, a header) of the same name is the bound one. A member the model does not
-    // know is kept: the decoder skips it, and a service that has a member of its own (Lambda's `Command`) reads it from the request.
+    // know is kept here and skipped by the decoder: a doze extension a service reads (Lambda's `Command`) is declared in its overlay.
     if let Some(map) = &body
         && !has_payload
     {

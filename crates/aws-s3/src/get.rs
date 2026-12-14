@@ -1,15 +1,16 @@
 //! Reading an object: which version, whether the conditions hold, which bytes, and the headers that describe them.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{Answer, Out, Slice};
 use crate::core::Core;
 use crate::errors::{
     invalid_range, no_such_key, no_such_version, not_modified, precondition_failed,
 };
 use crate::model::{Seg, Version, Versioning};
 use crate::put::add_checksum;
-use crate::req::{Answer, Out, Req, Slice};
 use crate::timeutil::parse_http_date;
 
 /// What a `Range` header asks of an object of a given size.
@@ -112,9 +113,9 @@ impl Core {
             .ok_or_else(|| no_such_key(key))
     }
 
-    pub(crate) fn get_object(&self, req: &Req<'_>, head: bool) -> Answer {
-        let (bucket, key) = (req.bucket(), req.key());
-        let v = self.readable(bucket, key, req.s("VersionId"))?;
+    pub(crate) fn get_object(&self, req: &In<'_>, head: bool) -> Answer {
+        let (bucket, key) = (req.s("Bucket"), req.s("Key"));
+        let v = self.readable(bucket, key, req.opt("VersionId"))?;
         if !head {
             check_readable(&v, self.now_ms())?;
         }
@@ -124,14 +125,14 @@ impl Core {
             Span::Whole => (0, v.size),
             Span::Bytes(a, b) => (a, b - a + 1),
             Span::Unsatisfiable => {
-                return Err(invalid_range(v.size, req.s("Range").unwrap_or_default()));
+                return Err(invalid_range(v.size, req.opt("Range").unwrap_or_default()));
             }
         };
         let ranged = !matches!(span, Span::Whole) || part.is_some();
         let mut out = self.object_headers(
             bucket,
             &v,
-            len == v.size && req.s("ChecksumMode") == Some("ENABLED"),
+            len == v.size && req.opt("ChecksumMode") == Some("ENABLED"),
         );
         out.insert("ContentLength".into(), json!(len));
         let status = if ranged {
@@ -157,7 +158,7 @@ impl Core {
     }
 
     /// The bytes asked for, and the part number if one was asked for.
-    fn span_of(&self, req: &Req<'_>, v: &Version) -> Result<(Span, Option<i64>), ApiError> {
+    fn span_of(&self, req: &In<'_>, v: &Version) -> Result<(Span, Option<i64>), ApiError> {
         if let Some(n) = req.int("PartNumber") {
             let mut start = 0;
             for p in &v.parts {
@@ -172,7 +173,7 @@ impl Core {
             return Err(invalid_range(v.size, &format!("partNumber={n}")));
         }
         Ok((
-            req.s("Range")
+            req.opt("Range")
                 .map_or(Span::Whole, |r| parse_range(r, v.size)),
             None,
         ))
@@ -258,7 +259,7 @@ pub(crate) fn check_readable(v: &Version, now: i64) -> Result<(), ApiError> {
 }
 
 /// `response-content-type` and the other query overrides of a read.
-fn override_headers(req: &Req<'_>, out: &mut Map<String, Value>) {
+fn override_headers(req: &In<'_>, out: &mut Map<String, Value>) {
     for (from, to) in [
         ("ResponseContentType", "ContentType"),
         ("ResponseCacheControl", "CacheControl"),
@@ -267,29 +268,29 @@ fn override_headers(req: &Req<'_>, out: &mut Map<String, Value>) {
         ("ResponseContentLanguage", "ContentLanguage"),
         ("ResponseExpires", "ExpiresString"),
     ] {
-        if let Some(x) = req.s(from) {
+        if let Some(x) = req.opt(from) {
             out.insert(to.into(), json!(x));
         }
     }
 }
 
 /// `If-Match`, `If-None-Match`, `If-Modified-Since` and `If-Unmodified-Since`, in RFC 9110's order.
-pub(crate) fn check_conditions(req: &Req<'_>, v: &Version) -> Result<(), ApiError> {
+pub(crate) fn check_conditions(req: &In<'_>, v: &Version) -> Result<(), ApiError> {
     let etag_in = |list: &str| {
         list.split(',')
             .map(|e| e.trim().trim_start_matches("W/").trim_matches('"'))
             .any(|e| e == "*" || e == v.etag)
     };
     let modified = v.modified_ms / 1000;
-    let since = |name: &str| req.s(name).and_then(parse_http_date);
-    if let Some(m) = req.s("IfMatch") {
+    let since = |name: &str| req.opt(name).and_then(parse_http_date);
+    if let Some(m) = req.opt("IfMatch") {
         if !etag_in(m) {
             return Err(precondition_failed("If-Match"));
         }
     } else if since("IfUnmodifiedSince").is_some_and(|t| modified > t) {
         return Err(precondition_failed("If-Unmodified-Since"));
     }
-    if let Some(n) = req.s("IfNoneMatch") {
+    if let Some(n) = req.opt("IfNoneMatch") {
         if etag_in(n) {
             return Err(not_modified());
         }

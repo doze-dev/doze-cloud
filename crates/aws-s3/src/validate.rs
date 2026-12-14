@@ -1,11 +1,11 @@
 //! The checks AWS makes of a configuration before it keeps it, and what a bucket answers for a configuration nobody set.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::Core;
 use crate::errors::{malformed_policy, malformed_xml};
-use crate::req::Req;
 
 /// What a bucket answers for a configuration nobody set, where AWS answers with something and not with an error. Wording and values
 /// come from the recordings for encryption and the public access block; the rest are the documented defaults (memory).
@@ -29,7 +29,7 @@ pub(crate) fn defaults(kind: &str) -> Option<Value> {
 /// Checks `body`, the configuration a request carries for `kind`, and may fill in what AWS fills in (notification ids).
 pub(crate) fn check(
     core: &Core,
-    req: &Req<'_>,
+    req: &In<'_>,
     kind: &str,
     body: &mut Value,
 ) -> Result<(), ApiError> {
@@ -103,7 +103,7 @@ fn cors(body: &Value) -> Result<(), ApiError> {
 
 /// A bucket policy: JSON, with statements that name a principal and only this bucket's resources; a public one is refused while
 /// the bucket blocks public policies.
-fn policy(core: &Core, req: &Req<'_>, body: &Value) -> Result<(), ApiError> {
+fn policy(core: &Core, req: &In<'_>, body: &Value) -> Result<(), ApiError> {
     let text = body.as_str().ok_or_else(malformed_xml)?;
     let doc: Value = serde_json::from_str(text)
         .map_err(|_| malformed_policy("This policy contains invalid Json"))?;
@@ -112,7 +112,7 @@ fn policy(core: &Core, req: &Req<'_>, body: &Value) -> Result<(), ApiError> {
         Some(o @ Value::Object(_)) => vec![o.clone()],
         _ => return Err(malformed_policy("Syntax error in policy.")),
     };
-    let arn = format!("arn:aws:s3:::{}", req.bucket());
+    let arn = format!("arn:aws:s3:::{}", req.s("Bucket"));
     for s in &statements {
         if s.get("Principal").is_none() && s.get("NotPrincipal").is_none() {
             return Err(malformed_policy("Missing required field Principal"));
@@ -129,8 +129,8 @@ fn policy(core: &Core, req: &Req<'_>, body: &Value) -> Result<(), ApiError> {
         }
     }
     let public = crate::public::is_public(&doc);
-    core.require(req.bucket())?;
-    let blocked = core.blocks(req.bucket(), "BlockPublicPolicy");
+    core.require(req.s("Bucket"))?;
+    let blocked = core.blocks(req.s("Bucket"), "BlockPublicPolicy");
     if public && blocked {
         // (memory) AWS's text for a public policy refused by the block.
         return Err(ApiError::new(

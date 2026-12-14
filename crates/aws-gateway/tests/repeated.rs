@@ -19,12 +19,12 @@ use std::sync::{Arc, Mutex};
 
 use aws_gateway::{Config, Gateway, Running};
 use aws_model_sns::keys::PublishInput as Pub;
-use aws_peers::input::In;
 use aws_schema::arena::{Arena, NIL};
 use aws_schema::meta::ServiceMeta;
 use aws_schema::tables::Tables;
 use aws_schema::view::View;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::rest::{RestReply, RestService, Upload};
 use aws_wire::service::{BoxFuture, Call, Output, Reply, Service};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -55,9 +55,7 @@ impl Fake {
     fn answer(&self, call: &Call) -> Reply {
         self.calls.fetch_add(1, Ordering::SeqCst);
         if self.meta.signing_name == "sns" {
-            let by_in = In::of(self.tables, call)
-                .text("TopicArn")
-                .map(str::to_owned);
+            let by_in = In::of(self.tables, call).opt("TopicArn").map(str::to_owned);
             let by_view = View::<Pub>::root(&call.arena, &call.body, call.root)
                 .and_then(|v| v.get(Pub::TOPIC_ARN))
                 .map(str::to_owned);

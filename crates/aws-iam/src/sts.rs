@@ -6,13 +6,14 @@
 
 use aws_model_sts::Operation;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 use sha1::{Digest, Sha1};
 
+use crate::answer::secs;
 use crate::core::Core;
 use crate::entity::new_id;
 use crate::model::Kind;
-use crate::req::{Req, secs};
 use crate::session::{Session, SessionKind};
 
 const MIN_SECS: i64 = 900;
@@ -44,15 +45,15 @@ fn validation(message: impl Into<String>) -> ApiError {
 
 impl Core {
     /// The identity behind a call: a session if it carried a good token, an IAM user if its key is one, else the account root.
-    pub(crate) fn identify(&self, r: &Req<'_>) -> Identity {
+    pub(crate) fn identify(&self, r: &In<'_>) -> Identity {
         let account = r.account().to_owned();
         let key = self.account().signing_key;
-        if let Some(token) = r.call.caller.session_token.as_deref()
+        if let Some(token) = r.caller().session_token.as_deref()
             && let Ok(s) = Session::verify(token, &key, self.now_ms())
         {
             return session_identity(&s);
         }
-        if let Some(k) = self.keys.get(&r.call.caller.access_key_id)
+        if let Some(k) = self.keys.get(&r.caller().access_key_id)
             && let Ok(u) = self.entity(Kind::User, &k.user)
         {
             return Identity {
@@ -68,7 +69,7 @@ impl Core {
         }
     }
 
-    pub(crate) fn run_sts(&mut self, op: u32, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn run_sts(&mut self, op: u32, r: &In<'_>) -> Result<Value, ApiError> {
         match Operation::from_index(op) {
             Some(Operation::GetCallerIdentity) => {
                 let i = self.identify(r);
@@ -106,7 +107,7 @@ impl Core {
         })
     }
 
-    fn session(&self, who: Who<'_>, r: &Req<'_>) -> Result<Session, ApiError> {
+    fn session(&self, who: Who<'_>, r: &In<'_>) -> Result<Session, ApiError> {
         Ok(Session {
             kind: who.kind,
             account: r.account().to_owned(),
@@ -115,7 +116,7 @@ impl Core {
             id: who.id,
             expires_ms: self.now_ms() + who.secs * 1000,
             policy: r.opt("Policy").map(str::to_owned),
-            tags: r.tags(),
+            tags: r.key_values("Tags", "Key", "Value"),
             source_identity: r.opt("SourceIdentity").map(str::to_owned),
             nonce: new_id("")?,
             mfa_ms: None,
@@ -123,14 +124,14 @@ impl Core {
     }
 
     /// The IAM user behind the call, by name: whose MFA device a `SerialNumber` must be.
-    fn calling_user(&self, r: &Req<'_>) -> Option<String> {
+    fn calling_user(&self, r: &In<'_>) -> Option<String> {
         let arn = self.identify(r).arn;
         arn.split_once(":user/")
             .and_then(|(_, rest)| rest.rsplit('/').next())
             .map(str::to_owned)
     }
 
-    fn assume_role(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn assume_role(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let arn = r.s("RoleArn");
         let name = role_name_of(arn)?;
         let known = self.entity(Kind::Role, name).ok();
@@ -172,7 +173,7 @@ impl Core {
 
     /// `AssumeRoot`: short-lived credentials (at most 900 seconds) for the root of the target account, to do one privileged task.
     /// Like the other soft-mode sessions it carries no policy of its own yet; the task policy is not evaluated.
-    fn assume_root(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn assume_root(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let target = r.s("TargetPrincipal");
         let duration = r.int("DurationSeconds").unwrap_or(MIN_SECS);
         let s = self.session(
@@ -190,7 +191,7 @@ impl Core {
 
     /// `AssumeRoleWithSAML`: the response's signature is verified against the provider's metadata (`samltrust`), and the signed
     /// assertion is read for its subject, issuer, recipient and AWS attributes, and echoed as AWS echoes them.
-    fn assume_with_saml(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn assume_with_saml(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let arn = r.s("RoleArn");
         let name = role_name_of(arn)?;
         let duration = r.int("DurationSeconds").unwrap_or(DEFAULT_ROLE_SECS);
@@ -241,7 +242,7 @@ impl Core {
 
     /// `AssumeRoleWithWebIdentity`: the token's signature was verified on the way in (`oidc::verify`); its provider, audience and
     /// expiry are checked here (`Core::claims`), and its subject, issuer and audience echoed.
-    fn assume_with_token(&self, r: &Req<'_>, member: &str) -> Result<Value, ApiError> {
+    fn assume_with_token(&self, r: &In<'_>, member: &str) -> Result<Value, ApiError> {
         let arn = r.s("RoleArn");
         let name = role_name_of(arn)?;
         let duration = r.int("DurationSeconds").unwrap_or(DEFAULT_ROLE_SECS);
@@ -276,7 +277,7 @@ impl Core {
         }))
     }
 
-    fn get_session_token(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn get_session_token(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let duration = r.int("DurationSeconds").unwrap_or(DEFAULT_USER_SECS);
         if !(MIN_SECS..=MAX_USER_SECS).contains(&duration) {
             return Err(validation(
@@ -300,7 +301,7 @@ impl Core {
         Ok(json!({"Credentials": self.credentials(&s)}))
     }
 
-    fn get_federation_token(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn get_federation_token(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let duration = r.int("DurationSeconds").unwrap_or(DEFAULT_USER_SECS);
         if !(MIN_SECS..=MAX_USER_SECS).contains(&duration) {
             return Err(validation(
@@ -324,7 +325,7 @@ impl Core {
         }))
     }
 
-    fn get_access_key_info(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn get_access_key_info(&self, r: &In<'_>) -> Result<Value, ApiError> {
         // Every key in this account belongs to it; a key doze-aws did not make is told the same.
         Ok(json!({"Account": r.account()}))
     }

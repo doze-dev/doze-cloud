@@ -7,12 +7,13 @@
 //! `RestoreAlreadyInProgress`. The expiry is the days added to when the copy is ready, rounded up to the next midnight UTC.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::{Answer, Out};
 use crate::core::Core;
 use crate::events::Kind;
 use crate::model::{Restore, Version};
-use crate::req::{Answer, Out, Req};
 
 const DAY_MS: i64 = 86_400_000;
 
@@ -59,8 +60,8 @@ impl Version {
 
 impl Core {
     /// `RestoreObject`. An object not in an archive class is refused as AWS refuses it (recorded 2026-11-15).
-    pub(crate) fn restore_object(&mut self, req: &Req<'_>) -> Answer {
-        let mut v = self.readable(req.bucket(), req.key(), req.s("VersionId"))?;
+    pub(crate) fn restore_object(&mut self, req: &In<'_>) -> Answer {
+        let mut v = self.readable(req.s("Bucket"), req.s("Key"), req.opt("VersionId"))?;
         if !archived(v.meta.storage_class.as_deref()) {
             return Err(ApiError::new(
                 403,
@@ -68,7 +69,7 @@ impl Core {
                 "Restore is not allowed for the object's current storage class",
             ));
         }
-        let ask = req.get("RestoreRequest").cloned().unwrap_or(Value::Null);
+        let ask = req.json("RestoreRequest").unwrap_or(Value::Null);
         if ask.get("Type").is_some() || ask.get("OutputLocation").is_some() {
             return Err(ApiError::new(
                 501,
@@ -104,7 +105,7 @@ impl Core {
             ready_ms: ready,
             expiry_ms: next_midnight(ready + days * DAY_MS),
         });
-        self.put_row(req.bucket(), &v)?;
+        self.put_row(req.s("Bucket"), &v)?;
         if status == 202 {
             self.note(req, Kind::Object("ObjectRestore:Post"), &v);
             if ready <= now {

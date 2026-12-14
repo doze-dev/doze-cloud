@@ -5,17 +5,19 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{put, secs};
 use crate::arn::{self, Target};
 use crate::core::Core;
+use crate::errors::{invalid_arn, invalid_definition, no_machine};
 use crate::model::{Machine, Version};
-use crate::req::{
-    Req, invalid_arn, invalid_definition, invalid_name, no_machine, put, secs, token, valid_name,
-};
+use crate::naming::{invalid_name, valid_name};
+use crate::page::token;
 
 impl Core {
-    pub(crate) async fn create_machine(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) async fn create_machine(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("name");
         if !valid_name(name) {
             return Err(invalid_name(name));
@@ -25,9 +27,9 @@ impl Core {
         let express = r.opt("type") == Some("EXPRESS");
         let text = r.s("definition");
         check_definition(text, express)?;
-        let logging = r.v.get("loggingConfiguration").map(Value::to_string);
+        let logging = r.json("loggingConfiguration").map(|v| v.to_string());
         check_logging(logging.as_deref(), express)?;
-        let tags = r.tags()?;
+        let tags = crate::tags::given_tags(r)?;
         let arn = arn::machine(r.region(), r.account(), name);
         if let Some(m) = self.machines.get(&arn) {
             if m.definition == text && m.role_arn == role && m.express == express {
@@ -38,7 +40,7 @@ impl Core {
                 format!("State Machine Already Exists: '{arn}'"),
             ));
         }
-        crate::role::check(self.peers.as_deref(), &r.call.caller, role).await?;
+        crate::role::check(self.peers.as_deref(), r.caller(), role).await?;
         let now = self.now_ms();
         let mut m = Machine {
             arn: arn.clone(),
@@ -48,8 +50,8 @@ impl Core {
             role_arn: role.to_owned(),
             description: None,
             logging,
-            tracing: r.v.get("tracingConfiguration").map(Value::to_string),
-            encryption: r.v.get("encryptionConfiguration").map(Value::to_string),
+            tracing: r.json("tracingConfiguration").map(|v| v.to_string()),
+            encryption: r.json("encryptionConfiguration").map(|v| v.to_string()),
             created_ms: now,
             updated_ms: now,
             revision: crate::util::uuid()?,
@@ -57,18 +59,18 @@ impl Core {
             versions: Vec::new(),
             next_version: 1,
             aliases: Vec::new(),
-            endpoint: r.call.caller.endpoint.clone(),
+            endpoint: r.caller().endpoint.clone(),
         };
         let mut out = json!({"stateMachineArn": arn, "creationDate": secs(now)});
-        if r.flag("publish") {
+        if r.flag("publish").unwrap_or(false) {
             let v = publish(&mut m, r.opt("versionDescription"), now);
-            crate::req::set(&mut out, "stateMachineVersionArn", json!(v));
+            crate::answer::set(&mut out, "stateMachineVersionArn", json!(v));
         }
         self.machines.insert(arn, m);
         Ok(out)
     }
 
-    pub(crate) async fn update_machine(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) async fn update_machine(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let given = r.s("stateMachineArn");
         let (_, t) = arn::target(given).ok_or_else(|| invalid_arn("Arn", given))?;
         let Target::Machine(_) = t else {
@@ -81,7 +83,7 @@ impl Core {
             "tracingConfiguration",
             "encryptionConfiguration",
         ];
-        if !changes.iter().any(|k| r.v.get(*k).is_some()) {
+        if !changes.iter().any(|k| r.get(k).is_some()) {
             // (memory)
             return Err(ApiError::modeled(
                 "MissingRequiredParameter",
@@ -95,9 +97,9 @@ impl Core {
         }
         if let Some(role) = r.opt("roleArn") {
             check_role(role)?;
-            crate::role::check(self.peers.as_deref(), &r.call.caller, role).await?;
+            crate::role::check(self.peers.as_deref(), r.caller(), role).await?;
         }
-        let logging = r.v.get("loggingConfiguration").map(Value::to_string);
+        let logging = r.json("loggingConfiguration").map(|v| v.to_string());
         check_logging(logging.as_deref(), express)?;
         let now = self.now_ms();
         let Some(m) = self.machines.get_mut(given) else {
@@ -112,23 +114,23 @@ impl Core {
         if logging.is_some() {
             m.logging = logging;
         }
-        if let Some(t) = r.v.get("tracingConfiguration") {
+        if let Some(t) = r.json("tracingConfiguration") {
             m.tracing = Some(t.to_string());
         }
-        if let Some(e) = r.v.get("encryptionConfiguration") {
+        if let Some(e) = r.json("encryptionConfiguration") {
             m.encryption = Some(e.to_string());
         }
         m.updated_ms = now;
         m.revision = crate::util::uuid()?;
         let mut out = json!({"updateDate": secs(now), "revisionId": m.revision});
-        if r.flag("publish") {
+        if r.flag("publish").unwrap_or(false) {
             let v = publish(m, r.opt("versionDescription"), now);
-            crate::req::set(&mut out, "stateMachineVersionArn", json!(v));
+            crate::answer::set(&mut out, "stateMachineVersionArn", json!(v));
         }
         Ok(out)
     }
 
-    pub(crate) fn describe_machine(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_machine(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let given = r.s("stateMachineArn");
         let (p, t) = arn::target(given).ok_or_else(|| invalid_arn("Arn", given))?;
         let key = arn::machine(p.region, p.account, t.machine());
@@ -147,12 +149,12 @@ impl Core {
         }
     }
 
-    pub(crate) fn delete_machine(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_machine(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let given = r.s("stateMachineArn");
         let (_, t) = arn::target(given).ok_or_else(|| invalid_arn("Arn", given))?;
         if !matches!(t, Target::Machine(_)) {
             // (memory)
-            return Err(crate::req::invalid(
+            return Err(crate::errors::invalid(
                 "The state machine ARN must not include a version or an alias: delete them with DeleteStateMachineVersion or DeleteStateMachineAlias",
             ));
         }
@@ -160,7 +162,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn list_machines(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_machines(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let mut all: Vec<&Machine> = self
             .machines
             .iter()
@@ -171,7 +173,7 @@ impl Core {
             })
             .collect();
         all.sort_by(|a, b| a.name.cmp(&b.name));
-        let (from, size) = (r.page_from()?, r.page_size(100));
+        let (from, size) = (crate::page::page_from(r)?, crate::page::page_size(r, 100));
         let page: Vec<Value> = all
             .iter()
             .skip(from)
@@ -182,18 +184,18 @@ impl Core {
             .collect();
         let mut out = json!({"stateMachines": page});
         if from + size < all.len() {
-            crate::req::set(&mut out, "nextToken", json!(token(from + size)));
+            crate::answer::set(&mut out, "nextToken", json!(token(from + size)));
         }
         Ok(out)
     }
 
     /// `ValidateStateMachineDefinition`: every diagnostic, in AWS's order.
-    pub(crate) fn validate(r: &Req<'_>) -> Value {
+    pub(crate) fn validate(r: &In<'_>) -> Value {
         let diags = match aws_asl::parse(r.s("definition")) {
             Ok(_) => Vec::new(),
             Err(d) => d,
         };
-        let most = r.page_size(100);
+        let most = crate::page::page_size(r, 100);
         let list: Vec<Value> = diags
             .iter()
             .take(most)
@@ -213,7 +215,7 @@ impl Core {
         json!({"result": if failed { "FAIL" } else { "OK" }, "diagnostics": list, "truncated": diags.len() > most})
     }
 
-    pub(crate) fn machine_for_execution(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn machine_for_execution(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let e = self.execution(r.s("executionArn"))?;
         let mut out = Map::new();
         out.insert(
@@ -292,21 +294,21 @@ fn describe(m: &Machine) -> Value {
 
 fn describe_version(m: &Machine, v: &Version) -> Value {
     let mut out = describe(m);
-    crate::req::set(
+    crate::answer::set(
         &mut out,
         "stateMachineArn",
         json!(format!("{}:{}", m.arn, v.number)),
     );
-    crate::req::set(&mut out, "definition", json!(v.definition));
-    crate::req::set(&mut out, "roleArn", json!(v.role_arn));
-    crate::req::set(&mut out, "creationDate", secs(v.created_ms));
-    crate::req::set(&mut out, "revisionId", json!(v.revision));
-    crate::req::set(
+    crate::answer::set(&mut out, "definition", json!(v.definition));
+    crate::answer::set(&mut out, "roleArn", json!(v.role_arn));
+    crate::answer::set(&mut out, "creationDate", secs(v.created_ms));
+    crate::answer::set(&mut out, "revisionId", json!(v.revision));
+    crate::answer::set(
         &mut out,
         "loggingConfiguration",
         block(v.logging.as_deref(), logging_default()),
     );
-    crate::req::set(
+    crate::answer::set(
         &mut out,
         "tracingConfiguration",
         block(v.tracing.as_deref(), json!({"enabled": false})),

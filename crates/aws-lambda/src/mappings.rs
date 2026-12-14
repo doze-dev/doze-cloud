@@ -2,6 +2,7 @@
 //! act on it are in `poll/`.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
 use crate::arn;
@@ -9,7 +10,6 @@ use crate::core::{Core, Out, Staged};
 use crate::errors::{invalid, not_found};
 use crate::functions::{page, uuid};
 use crate::model::Mapping;
-use crate::req::Req;
 
 /// The members a caller sets on a mapping (all of them kept; the ones a poller reads are in `poll/`).
 const SETTABLE: &[&str] = &[
@@ -83,22 +83,22 @@ impl Core {
         Value::Object(out)
     }
 
-    pub(crate) fn create_mapping(&mut self, r: &Req, _staged: &Staged) -> Result<Out, ApiError> {
+    pub(crate) fn create_mapping(&mut self, r: &In<'_>, _staged: &Staged) -> Result<Out, ApiError> {
         check_filters(r)?;
-        let source_arn = r.text("EventSourceArn");
+        let source_arn = r.s("EventSourceArn");
         let Some(source) = Source::of(source_arn) else {
             return Err(unsupported_source(
                 source_arn,
-                r.value("SelfManagedEventSource"),
+                r.get("SelfManagedEventSource").is_some(),
             ));
         };
-        let f = r.function()?;
+        let f = crate::arn::named(r)?;
         self.find(r, &f)?;
-        let target = self.arn(r, &f.name, f.qualifier.as_deref());
+        let target = self.arn(r.caller(), &f.name, f.qualifier.as_deref());
         let mut cfg: Map<String, Value> = Map::new();
         for k in SETTABLE {
-            if let Some(v) = r.value(k) {
-                cfg.insert((*k).to_owned(), v.clone());
+            if let Some(v) = r.json(k) {
+                cfg.insert((*k).to_owned(), v);
             }
         }
         cfg.insert("FunctionArn".into(), json!(target));
@@ -125,7 +125,7 @@ impl Core {
             enabled,
             modified_ms: self.now_ms(),
             last_result: None,
-            tags: crate::functions::tags_of(r.value("Tags")),
+            tags: r.string_map("Tags"),
         };
         let shown = self.mapping_json(&m, Some(if enabled { "Creating" } else { "Disabled" }));
         self.mappings.insert(id, m);
@@ -135,31 +135,31 @@ impl Core {
         })
     }
 
-    fn mapping_of(&self, r: &Req) -> Result<&Mapping, ApiError> {
+    fn mapping_of(&self, r: &In<'_>) -> Result<&Mapping, ApiError> {
         self.mappings
-            .get(r.text("UUID"))
+            .get(r.s("UUID"))
             .ok_or_else(|| not_found("The resource you requested does not exist."))
     }
 
-    pub(crate) fn get_mapping(&self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn get_mapping(&self, r: &In<'_>) -> Result<Out, ApiError> {
         Ok(self.mapping_json(self.mapping_of(r)?, None).into())
     }
 
-    pub(crate) fn update_mapping(&mut self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn update_mapping(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
         check_filters(r)?;
         let mut m = self.mapping_of(r)?.clone();
         let mut cfg: Map<String, Value> = serde_json::from_str(&m.config).unwrap_or_default();
         for k in SETTABLE {
-            if let Some(v) = r.value(k) {
-                cfg.insert((*k).to_owned(), v.clone());
+            if let Some(v) = r.json(k) {
+                cfg.insert((*k).to_owned(), v);
             }
         }
         if r.opt("FunctionName").is_some() {
-            let f = r.function()?;
+            let f = crate::arn::named(r)?;
             self.find(r, &f)?;
             cfg.insert(
                 "FunctionArn".into(),
-                json!(self.arn(r, &f.name, f.qualifier.as_deref())),
+                json!(self.arn(r.caller(), &f.name, f.qualifier.as_deref())),
             );
         }
         if let Some(e) = r.flag("Enabled") {
@@ -175,7 +175,7 @@ impl Core {
         })
     }
 
-    pub(crate) fn delete_mapping(&mut self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn delete_mapping(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
         let m = self.mapping_of(r)?.clone();
         self.mappings.remove(&m.uuid);
         let prefix = format!("{}/", m.uuid);
@@ -193,10 +193,10 @@ impl Core {
         })
     }
 
-    pub(crate) fn list_mappings(&self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn list_mappings(&self, r: &In<'_>) -> Result<Out, ApiError> {
         let (source, function) = (
             r.opt("EventSourceArn"),
-            r.function()
+            crate::arn::named(r)
                 .ok()
                 .filter(|_| r.opt("FunctionName").is_some()),
         );
@@ -247,7 +247,7 @@ impl Core {
 
     /// The checks of a mapping's source that need the source service: the queue exists and hides messages at least as long as the
     /// function runs (SQS); the stream exists.
-    pub(crate) async fn check_source(&self, r: &Req, update: bool) -> Result<(), ApiError> {
+    pub(crate) async fn check_source(&self, r: &In<'_>, update: bool) -> Result<(), ApiError> {
         let Some(peers) = self.peers.clone() else {
             return Ok(());
         };
@@ -267,14 +267,14 @@ impl Core {
             )
         } else {
             (
-                r.text("EventSourceArn").to_owned(),
-                r.text("FunctionName").to_owned(),
+                r.s("EventSourceArn").to_owned(),
+                r.s("FunctionName").to_owned(),
             )
         };
         let Some(source) = Source::of(&source_arn) else {
             return Err(unsupported_source(
                 &source_arn,
-                r.value("SelfManagedEventSource"),
+                r.get("SelfManagedEventSource").is_some(),
             ));
         };
         let f = arn::parse(&function_name, None, &self.region, r.account())?;
@@ -283,7 +283,7 @@ impl Core {
             .ok()
             .and_then(|c| c.get("Timeout").and_then(Value::as_i64))
             .unwrap_or(3);
-        let acting = &r.caller;
+        let acting = r.caller();
         let role = serde_json::from_str::<Value>(&function.latest.config)
             .ok()
             .and_then(|c| c.get("Role").and_then(Value::as_str).map(str::to_owned))
@@ -392,17 +392,10 @@ async fn role_may(
 }
 
 /// The filter patterns of a mapping must be valid patterns.
-fn check_filters(r: &Req) -> Result<(), ApiError> {
-    let filters = r
-        .value("FilterCriteria")
-        .and_then(|c| c.get("Filters"))
-        .and_then(Value::as_array);
+fn check_filters(r: &In<'_>) -> Result<(), ApiError> {
+    let filters = r.pointer("/FilterCriteria/Filters").map(|f| f.items());
     for f in filters.into_iter().flatten() {
-        if !f
-            .get("Pattern")
-            .and_then(Value::as_str)
-            .is_some_and(crate::poll::filter::valid)
-        {
+        if !f.opt("Pattern").is_some_and(crate::poll::filter::valid) {
             return Err(invalid("Invalid filter pattern definition."));
         }
     }
@@ -417,8 +410,8 @@ fn account_of(cfg: &Map<String, Value>) -> &str {
 
 /// A source Lambda has and doze-aws does not poll (Kafka, MQ, DocumentDB, self-managed): refused by name, never faked. A
 /// self-managed Kafka cluster is named by `SelfManagedEventSource` and has no ARN.
-fn unsupported_source(arn: &str, self_managed: Option<&Value>) -> ApiError {
-    if arn.is_empty() && self_managed.is_some() {
+fn unsupported_source(arn: &str, self_managed: bool) -> ApiError {
+    if arn.is_empty() && self_managed {
         ApiError::new(
             501,
             "NotImplemented",

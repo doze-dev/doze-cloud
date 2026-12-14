@@ -3,18 +3,17 @@
 
 use aws_model_lambda::Operation;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::service::Call;
-use serde_json::Value;
 
 use crate::core::{Core, Out, Staged, built};
-use crate::req::Req;
 
 impl Core {
     pub(crate) fn dispatch(&mut self, call: &Call, staged: &Staged) -> Result<Out, ApiError> {
         let Some(op) = Operation::from_index(call.op).filter(|op| built(*op)) else {
             return Err(crate::errors::refused("This operation"));
         };
-        let r = Req::new(call);
+        let r = In::of(&aws_model_lambda::tables::TABLES, call);
         match op {
             Operation::CreateFunction => self.create_function(&r, staged),
             Operation::UpdateFunctionCode => self.update_function_code(&r, staged),
@@ -35,7 +34,7 @@ impl Core {
     fn dispatch_access(
         &mut self,
         op: Operation,
-        r: &Req,
+        r: &In<'_>,
         staged: &Staged,
     ) -> Result<Out, ApiError> {
         match op {
@@ -62,7 +61,7 @@ impl Core {
     fn dispatch_layers(
         &mut self,
         op: Operation,
-        r: &Req,
+        r: &In<'_>,
         staged: &Staged,
     ) -> Result<Out, ApiError> {
         match op {
@@ -84,7 +83,7 @@ impl Core {
         }
     }
 
-    fn dispatch_settings(&mut self, op: Operation, r: &Req) -> Result<Out, ApiError> {
+    fn dispatch_settings(&mut self, op: Operation, r: &In<'_>) -> Result<Out, ApiError> {
         match op {
             Operation::PutFunctionConcurrency => self.put_concurrency(r),
             Operation::GetFunctionConcurrency => self.get_concurrency(r),
@@ -108,7 +107,7 @@ impl Core {
         }
     }
 
-    fn dispatch_stored(&mut self, op: Operation, r: &Req) -> Result<Out, ApiError> {
+    fn dispatch_stored(&mut self, op: Operation, r: &In<'_>) -> Result<Out, ApiError> {
         match op {
             Operation::PutRuntimeManagementConfig => {
                 self.put_stored_setting(r, "RuntimeManagementConfig")
@@ -129,7 +128,7 @@ impl Core {
         }
     }
 
-    fn dispatch_durable(&mut self, op: Operation, r: &Req) -> Result<Out, ApiError> {
+    fn dispatch_durable(&mut self, op: Operation, r: &In<'_>) -> Result<Out, ApiError> {
         use crate::durable::ops::Callback;
         match op {
             Operation::CheckpointDurableExecution => self.checkpoint_durable(r),
@@ -140,16 +139,15 @@ impl Core {
             Operation::StopDurableExecution => self.stop_durable_execution(r),
             Operation::SendDurableExecutionCallbackSuccess => {
                 let result = r
-                    .opt("Result")
-                    .and_then(aws_core::base64::decode)
+                    .bytes("Result")
                     .filter(|b| !b.is_empty())
-                    .map(|b| String::from_utf8_lossy(&b).into_owned());
+                    .map(|b| String::from_utf8_lossy(b).into_owned());
                 self.callback(r, Callback::Success(result))
             }
             Operation::SendDurableExecutionCallbackFailure => {
                 let err = r
-                    .value("Error")
-                    .map_or_else(|| "{}".to_owned(), Value::to_string);
+                    .json("Error")
+                    .map_or_else(|| "{}".to_owned(), |e| e.to_string());
                 self.callback(r, Callback::Failure(err))
             }
             Operation::SendDurableExecutionCallbackHeartbeat => {

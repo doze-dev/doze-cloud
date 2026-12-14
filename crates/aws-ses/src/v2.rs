@@ -4,11 +4,13 @@
 
 use aws_model_sesv2::Operation;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::service::Call;
 use serde_json::{Value, json};
 
+use crate::api::Api;
 use crate::core::Core;
-use crate::req::{Api, Req, not_built};
+use crate::errors::not_built;
 
 /// Whether doze-cloud serves `op`.
 pub(crate) const fn built(op: Operation) -> bool {
@@ -113,7 +115,7 @@ pub(crate) fn dispatch(core: &mut Core, call: &Call) -> Result<Value, ApiError> 
     let Some(op) = Operation::from_index(call.op).filter(|op| built(*op)) else {
         return Err(not_built());
     };
-    let r = Req::new(call);
+    let r = In::of(&aws_model_sesv2::tables::TABLES, call);
     match op {
         Operation::SendEmail => core.v2_send_email(&r),
         Operation::SendBulkEmail => core.v2_send_bulk(&r),
@@ -142,7 +144,7 @@ pub(crate) fn dispatch(core: &mut Core, call: &Call) -> Result<Value, ApiError> 
     }
 }
 
-fn identities(core: &mut Core, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+fn identities(core: &mut Core, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
     match op {
         Operation::CreateEmailIdentity => core.v2_create_identity(r),
         Operation::GetEmailIdentity => core.v2_get_identity(r),
@@ -171,7 +173,7 @@ fn identities(core: &mut Core, op: Operation, r: &Req<'_>) -> Result<Value, ApiE
     }
 }
 
-fn sets(core: &mut Core, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+fn sets(core: &mut Core, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
     match op {
         Operation::CreateConfigurationSet => core.v2_create_set(r),
         Operation::GetConfigurationSet => core.v2_get_set(r),

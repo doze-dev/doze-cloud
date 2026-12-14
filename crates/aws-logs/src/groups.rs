@@ -1,11 +1,14 @@
 //! Log groups: create, delete, describe, list, retention, tags, the KMS key and deletion protection.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::Put;
 use crate::core::Core;
+use crate::errors::{invalid, no_group};
 use crate::model::{Group, stream_key};
-use crate::req::{Put, Req, invalid, name_of_identifier, no_group};
+use crate::names::name_of_identifier;
 
 /// Tags one resource may have.
 pub(crate) const MAX_TAGS: usize = 50;
@@ -16,7 +19,7 @@ pub(crate) const RETENTION: [i64; 22] = [
 ];
 
 impl Core {
-    pub(crate) fn create_group(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_group(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("logGroupName").to_owned();
         if self.groups.get(&name).is_some() {
             // Recorded on AWS (2026-11-09), with no full stop.
@@ -29,7 +32,8 @@ impl Core {
             // (memory)
             return Err(invalid("Log group names can't start with 'aws/'"));
         }
-        let tags: std::collections::BTreeMap<String, String> = r.map("tags").into_iter().collect();
+        let tags: std::collections::BTreeMap<String, String> =
+            r.string_pairs("tags").into_iter().collect();
         if tags.len() > MAX_TAGS {
             return Err(too_many_tags());
         }
@@ -51,7 +55,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn delete_group(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_group(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let group = self.group(r)?;
         if group.deletion_protection {
             // (memory)
@@ -78,7 +82,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn describe_groups(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_groups(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let prefix = r.opt("logGroupNamePrefix");
         let pattern = r.opt("logGroupNamePattern").filter(|p| !p.is_empty());
         if prefix.is_some() && pattern.is_some() {
@@ -139,7 +143,7 @@ impl Core {
         v
     }
 
-    pub(crate) fn list_groups(&self, r: &Req<'_>) -> Value {
+    pub(crate) fn list_groups(&self, r: &In<'_>) -> Value {
         let class = r.opt("logGroupClass");
         let wanted: Vec<String> = r
             .opt("logGroupNamePattern")
@@ -172,7 +176,7 @@ impl Core {
         out
     }
 
-    pub(crate) fn put_retention(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_retention(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let days = r.int("retentionInDays").unwrap_or(0);
         let g = self.group_mut(r)?;
         if !RETENTION.contains(&days) {
@@ -187,30 +191,30 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn delete_retention(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_retention(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         self.group_mut(r)?.retention_days = None;
         Ok(json!({}))
     }
 
-    pub(crate) fn associate_key(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn associate_key(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let key = r.s("kmsKeyId").to_owned();
         self.group_mut(r)?.kms_key = Some(key);
         Ok(json!({}))
     }
 
-    pub(crate) fn disassociate_key(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn disassociate_key(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         self.group_mut(r)?.kms_key = None;
         Ok(json!({}))
     }
 
-    pub(crate) fn set_protection(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn set_protection(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let on = r.flag("deletionProtectionEnabled").unwrap_or(false);
         self.group_mut(r)?.deletion_protection = on;
         Ok(json!({}))
     }
 
     /// The group a tag call names: `logGroupName` (the older operations) or the log group in `resourceArn`.
-    fn tagged(&mut self, r: &Req<'_>) -> Result<&mut Group, ApiError> {
+    fn tagged(&mut self, r: &In<'_>) -> Result<&mut Group, ApiError> {
         let name = match r.opt("resourceArn") {
             Some(arn) if arn.contains(":log-group:") => name_of_identifier(arn),
             Some(_) => return Err(no_group()),
@@ -222,7 +226,7 @@ impl Core {
     /// A tag call on a resource that is not a log group (a destination, a scheduled query): its answer, or `None` for a log group.
     fn tag_non_group(
         &mut self,
-        r: &Req<'_>,
+        r: &In<'_>,
         change: impl FnOnce(&mut serde_json::Map<String, Value>),
     ) -> Option<Result<Value, ApiError>> {
         let arn = r.opt("resourceArn")?;
@@ -244,8 +248,8 @@ impl Core {
         })
     }
 
-    pub(crate) fn tag(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let new = r.map("tags");
+    pub(crate) fn tag(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let new = r.string_pairs("tags");
         let adding = new.clone();
         if let Some(done) = self.tag_non_group(r, |m| {
             m.extend(adding.into_iter().map(|(k, v)| (k, Value::String(v))));
@@ -261,7 +265,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn untag(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn untag(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let mut keys = r.strings("tagKeys");
         keys.extend(r.strings("tags"));
         let doomed = keys.clone();
@@ -276,7 +280,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn list_tags(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_tags(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         if let Some(done) = self.tag_non_group(r, |_| {}) {
             return done.map(|t| json!({"tags": t}));
         }
@@ -297,7 +301,7 @@ fn too_many_tags() -> ApiError {
 /// `limit` of them (default `default`). The token for the next page, if there is one.
 pub(crate) fn paged<'a, T>(
     items: &[&'a T],
-    r: &Req<'_>,
+    r: &In<'_>,
     default: usize,
     key: impl Fn(&T) -> &str,
 ) -> (Vec<&'a T>, Option<String>) {

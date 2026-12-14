@@ -51,6 +51,7 @@ export const EXTRA: { path: RegExp; members: string[]; jobs: string[]; why: stri
     why: "the console's sources: the console jobs build and test them, and aws-console's tests hash them against the committed bundle and compare the API's types",
   },
   { path: /^models\//, members: ["aws-modelcheck"], jobs: [], why: "aws-modelcheck's tests read the models to hold the generated tables to them" },
+  { path: /^codegen\/overlays\//, members: ["aws-modelcheck"], jobs: [], why: "aws-modelcheck's tests add the members an overlay declares to the model's" },
   {
     path: /^models\/aws-services\.tsv$/,
     members: ["aws-gateway", "codegen"],

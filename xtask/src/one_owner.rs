@@ -130,6 +130,34 @@ mod tests {
             owners: &["crates/aws-actor/src/store.rs"],
             why: "records are counted by aws_actor::store::tally",
         },
+        Rule {
+            pattern: "from_str(&call.body)",
+            // The gateway reads a held call's input back to answer it again. DynamoDB Streams, API Gateway and CloudFormation
+            // still parse the body a second time: they are the reader's remaining work, and leave this list as they move.
+            owners: &[
+                "crates/aws-gateway/src/held.rs",
+                "crates/aws-dynamodb-streams/src/lib.rs",
+                "crates/aws-apigateway/src/",
+                "crates/aws-cloudformation/src/",
+            ],
+            why: "a handler reads the decoded request through aws_wire::input::In; parsing the body again is a second reader",
+        },
+        Rule {
+            pattern: "body(&call.body)",
+            // DynamoDB still parses the body a second time; it leaves this list when it moves.
+            owners: &["crates/aws-dynamodb/src/core.rs"],
+            why: "a handler reads the decoded request through aws_wire::input::In; parsing the body again is a second reader",
+        },
+        Rule {
+            pattern: "mod req;",
+            // The three services whose request copy is not yet gone.
+            owners: &[
+                "crates/aws-dynamodb/src/lib.rs",
+                "crates/aws-apigateway/src/lib.rs",
+                "crates/aws-cloudformation/src/lib.rs",
+            ],
+            why: "a service's request is read through aws_wire::input::In, not a request type of its own",
+        },
     ];
 
     fn sources(dir: &Path, out: &mut Vec<PathBuf>) {

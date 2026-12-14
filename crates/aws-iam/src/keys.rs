@@ -1,13 +1,14 @@
 //! Access keys: a user's long-term credentials.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::{page, secs};
 use crate::core::Core;
 use crate::entity::new_key_id;
 use crate::errors::{limit, no_such};
 use crate::model::{AccessKey, Kind};
-use crate::req::{Req, page, secs};
 
 const MAX_KEYS: usize = 2;
 
@@ -21,18 +22,18 @@ fn new_secret() -> Result<String, ApiError> {
 
 impl Core {
     /// The user a key call is about: the one named, or the one whose key signed the call.
-    fn key_user(&self, r: &Req<'_>) -> Result<String, ApiError> {
+    fn key_user(&self, r: &In<'_>) -> Result<String, ApiError> {
         if let Some(name) = r.opt("UserName") {
             self.entity(Kind::User, name)?;
             return Ok(name.to_owned());
         }
         self.keys
-            .get(&r.call.caller.access_key_id)
+            .get(&r.caller().access_key_id)
             .map(|k| k.user.clone())
             .ok_or_else(|| no_such("user", ""))
     }
 
-    pub(crate) fn create_access_key(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_access_key(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let user = self.key_user(r)?;
         if self.keys.iter().filter(|(_, k)| k.user == user).count() >= MAX_KEYS {
             return Err(limit("Cannot exceed quota for AccessKeysPerUser: 2"));
@@ -51,7 +52,7 @@ impl Core {
         Ok(json!({"AccessKey": shown}))
     }
 
-    pub(crate) fn list_access_keys(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_access_keys(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let user = self.key_user(r)?;
         let items = self
             .keys
@@ -62,7 +63,7 @@ impl Core {
         page(r, items, "AccessKeyMetadata")
     }
 
-    fn own_key(&mut self, r: &Req<'_>) -> Result<&mut AccessKey, ApiError> {
+    fn own_key(&mut self, r: &In<'_>) -> Result<&mut AccessKey, ApiError> {
         let user = self.key_user(r)?;
         let id = r.s("AccessKeyId");
         match self.keys.get_mut(id) {
@@ -71,19 +72,19 @@ impl Core {
         }
     }
 
-    pub(crate) fn update_access_key(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_access_key(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let active = r.s("Status") == "Active";
         self.own_key(r)?.active = active;
         Ok(Value::Null)
     }
 
-    pub(crate) fn delete_access_key(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_access_key(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let id = self.own_key(r)?.id.clone();
         self.keys.remove(&id);
         Ok(Value::Null)
     }
 
-    pub(crate) fn get_access_key_last_used(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_access_key_last_used(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let k = self
             .keys
             .get(r.s("AccessKeyId"))

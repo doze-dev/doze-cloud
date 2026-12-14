@@ -6,9 +6,9 @@
 //! window over a day; a metric math query's period and a window over a week follow the same form (memory).
 
 use aws_wire::ApiError;
-use serde_json::Value;
+use aws_wire::input::In;
 
-use crate::req::{Req, validation};
+use crate::errors::validation;
 
 /// Whether `period` (seconds) is one an alarm may have.
 pub(crate) fn valid(period: i64) -> bool {
@@ -24,12 +24,10 @@ fn longest_window(period: i64) -> i64 {
 ///
 /// # Errors
 /// `ValidationError` naming the parameter.
-pub(crate) fn check(r: &Req<'_>, math: bool) -> Result<(), ApiError> {
+pub(crate) fn check(r: &In<'_>, math: bool) -> Result<(), ApiError> {
     let periods: Vec<(String, i64)> = if math {
-        r.v.get("Metrics")
-            .and_then(Value::as_array)
+        r.list("Metrics")
             .into_iter()
-            .flatten()
             .enumerate()
             .filter_map(|(i, m)| {
                 let p = m.pointer("/MetricStat/Period")?.as_i64()?;

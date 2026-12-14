@@ -14,6 +14,7 @@
 
 mod activities;
 mod aliases;
+mod answer;
 mod arn;
 mod authz;
 mod children;
@@ -22,6 +23,7 @@ mod core;
 mod deliver;
 mod drive;
 mod effects;
+mod errors;
 mod executions;
 mod finished;
 mod history;
@@ -31,8 +33,9 @@ mod logging;
 mod machines;
 mod mapruns;
 mod model;
+mod naming;
+mod page;
 mod redrive;
-mod req;
 mod role;
 mod shared;
 mod storage;
@@ -57,6 +60,7 @@ use aws_schema::patterns::Patterns;
 use aws_schema::tables::Tables;
 use aws_wire::ApiError;
 use aws_wire::handler::reply_json;
+use aws_wire::input::In;
 use aws_wire::service::{BoxFuture, Call, Caller, Reply, Service};
 use doze_runtime::Ctx;
 
@@ -135,13 +139,12 @@ impl Sfn {
             _ => {}
         }
         let included = (op == Some(Operation::StartSyncExecution))
-            .then(|| serde_json::from_str::<serde_json::Value>(&call.body).ok())
-            .flatten()
-            .and_then(|v| {
-                v.get("includedData")
-                    .and_then(|i| i.as_str())
+            .then(|| {
+                In::of(&TABLES, &call)
+                    .opt("includedData")
                     .map(str::to_owned)
-            });
+            })
+            .flatten();
         let (region, caller) = (call.caller.region.clone(), call.caller.clone());
         let answer = self
             .shared
@@ -174,8 +177,7 @@ impl Sfn {
         {
             peers.authorize(&call.caller, authz::needs(call)).await?;
         }
-        let r: serde_json::Value =
-            serde_json::from_str(&call.body).unwrap_or(serde_json::Value::Null);
+        let r = In::of(&TABLES, call).to_json();
         let value = teststate::run(&self.shared, &call.caller, &r).await?;
         reply_json(&TABLES, &self.patterns, call.op, &value)
     }
@@ -183,13 +185,9 @@ impl Sfn {
     /// `GetActivityTask`: asks for a task, and while there is none waits for one to be announced, for up to 60 seconds.
     async fn poll(&self, call: Call) -> Reply {
         let deadline = tokio::time::Instant::now() + POLL_LIMIT;
-        let activity = serde_json::from_str::<serde_json::Value>(&call.body)
-            .ok()
-            .and_then(|v| {
-                v.get("activityArn")
-                    .and_then(|a| a.as_str())
-                    .map(str::to_owned)
-            })
+        let activity = In::of(&TABLES, &call)
+            .opt("activityArn")
+            .map(str::to_owned)
             .unwrap_or_default();
         let (region, caller) = (call.caller.region.clone(), call.caller.clone());
         loop {

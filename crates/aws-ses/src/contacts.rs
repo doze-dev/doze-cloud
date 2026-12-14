@@ -3,12 +3,16 @@
 //! contact. Whether a contact opted out does not stop a send here (see the compatibility notes).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::secs;
+use crate::api::Api;
 use crate::core::Core;
+use crate::errors::{exists, invalid, not_found};
 use crate::ids::key;
 use crate::model::{Contact, ContactList};
-use crate::req::{Api, Req, exists, invalid, not_found, page, secs};
+use crate::page::page;
 use crate::send::Outgoing;
 
 /// (doc) An account has one contact list at most.
@@ -52,7 +56,7 @@ impl Core {
             .ok_or_else(|| no_list(name))
     }
 
-    pub(crate) fn v2_create_list(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_create_list(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("ContactListName").to_owned();
         let k = key(r.region(), &name);
         if self.lists.get(&k).is_some() {
@@ -72,20 +76,16 @@ impl Core {
         let list = ContactList {
             name,
             description: r.opt("Description").map(str::to_owned),
-            topics: r
-                .get("Topics")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default(),
+            topics: r.list("Topics").iter().map(In::to_json).collect(),
             created_ms: now,
             updated_ms: now,
-            tags: r.tags(),
+            tags: r.key_values("Tags", "Key", "Value").into_iter().collect(),
         };
         self.lists.insert(k, list);
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_get_list(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_get_list(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let l = self.list_or(r.region(), r.s("ContactListName"))?;
         Ok(json!({
             "ContactListName": l.name, "Topics": l.topics, "Description": l.description,
@@ -93,7 +93,7 @@ impl Core {
         }))
     }
 
-    pub(crate) fn v2_list_lists(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_list_lists(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let all: Vec<Value> = self
             .lists
             .with_prefix(&format!("{}/", r.region()))
@@ -103,15 +103,15 @@ impl Core {
         Ok(json!({"ContactLists": shown, "NextToken": next}))
     }
 
-    pub(crate) fn v2_update_list(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_update_list(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let now = self.now_ms();
         let k = key(r.region(), r.s("ContactListName"));
         let l = self
             .lists
             .get_mut(&k)
             .ok_or_else(|| no_list(r.s("ContactListName")))?;
-        if let Some(t) = r.get("Topics").and_then(Value::as_array) {
-            l.topics.clone_from(t);
+        if let Some(Value::Array(t)) = r.json("Topics") {
+            l.topics = t;
         }
         if let Some(d) = r.opt("Description") {
             l.description = Some(d.to_owned());
@@ -120,7 +120,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_delete_list(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_delete_list(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("ContactListName");
         self.lists
             .remove(&key(r.region(), name))
@@ -137,7 +137,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_put_contact(&mut self, r: &Req<'_>, create: bool) -> Result<Value, ApiError> {
+    pub(crate) fn v2_put_contact(&mut self, r: &In<'_>, create: bool) -> Result<Value, ApiError> {
         let list = r.s("ContactListName").to_owned();
         self.list_or(r.region(), &list)?;
         let address = r.s("EmailAddress").to_owned();
@@ -164,11 +164,7 @@ impl Core {
         let contact = Contact {
             list,
             address: crate::address::bare(&address),
-            preferences: r
-                .get("TopicPreferences")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default(),
+            preferences: r.list("TopicPreferences").iter().map(In::to_json).collect(),
             unsubscribe_all: r.flag("UnsubscribeAll").unwrap_or(false),
             attributes: r.opt("AttributesData").map(str::to_owned),
             created_ms: old.as_ref().map_or(now, |c| c.created_ms),
@@ -178,7 +174,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_get_contact(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_get_contact(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let list = self.list_or(r.region(), r.s("ContactListName"))?;
         let address = r.s("EmailAddress");
         let k = contact_key(r.region(), &list.name, address);
@@ -190,7 +186,7 @@ impl Core {
         }))
     }
 
-    pub(crate) fn v2_delete_contact(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_delete_contact(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let address = r.s("EmailAddress");
         let k = contact_key(r.region(), r.s("ContactListName"), address);
         self.contacts
@@ -199,14 +195,12 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_list_contacts(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_list_contacts(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let list = self.list_or(r.region(), r.s("ContactListName"))?;
-        let topic =
-            r.v.pointer("/Filter/TopicFilter/TopicName")
-                .and_then(Value::as_str);
-        let status =
-            r.v.pointer("/Filter/FilteredStatus")
-                .and_then(Value::as_str);
+        let topic = r
+            .pointer("/Filter/TopicFilter/TopicName")
+            .and_then(|v| v.as_str());
+        let status = r.pointer("/Filter/FilteredStatus").and_then(|v| v.as_str());
         let prefix = key(r.region(), &format!("{}/", list.name));
         let all: Vec<Value> = self
             .contacts

@@ -4,10 +4,12 @@ use aws_wire::ApiError;
 use doze_store::record;
 use serde_json::{Value, json};
 
+use crate::answer::{Put, secs};
 use crate::core::{Core, not_found, shard_missing};
+use crate::errors::invalid;
 use crate::model::{Record, Stream, ms_seq, row_key, seq_ms, shard_name, shard_number};
-use crate::req::{Put, Req, invalid, secs};
 use crate::streams::{child_shards_json, shard_json};
+use aws_wire::input::In;
 
 /// A shard iterator is good for this long (AWS: five minutes).
 const ITERATOR_MS: i64 = 300_000;
@@ -53,7 +55,7 @@ pub(crate) fn stream_of_iterator(text: &str) -> Option<String> {
 }
 
 impl Core {
-    pub(crate) fn get_shard_iterator(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_shard_iterator(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let s = self.stream(r)?;
         let id = r.s("ShardId");
         let shard = shard_number(id)
@@ -95,7 +97,7 @@ impl Core {
         Ok(json!({"ShardIterator": make_iterator(&cursor)}))
     }
 
-    pub(crate) fn get_records(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_records(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let cursor =
             read_iterator(r.s("ShardIterator")).ok_or_else(|| invalid("Invalid ShardIterator."))?;
         let now = self.now_ms();
@@ -220,7 +222,7 @@ impl Core {
         Ok((found, at, exhausted))
     }
 
-    pub(crate) fn list_shards(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_shards(&self, r: &In<'_>) -> Result<Value, ApiError> {
         // A token names the stream and where the last page stopped, and carries the filter the first page was asked with.
         let (s, token_after, token_filter) = match r.opt("NextToken") {
             Some(token) => {
@@ -239,7 +241,7 @@ impl Core {
                 (s, shard_number(after), filter)
             }
             None => {
-                if r.stream_name().is_none() {
+                if crate::names::stream_name(r).is_none() {
                     return Err(invalid("Either StreamName or NextToken must be specified."));
                 }
                 (self.stream(r)?, None, None)
@@ -291,19 +293,18 @@ pub(crate) fn record_json(seq: u128, rec: &Record, kms: bool) -> Value {
 }
 
 /// The sequence number of a timestamp member (seconds since the epoch), if it is one.
-pub(crate) fn seq_of_time(v: Option<&Value>) -> Option<u128> {
-    v.and_then(Value::as_f64).map(|s| ms_seq(millis_of(s)))
+pub(crate) fn seq_of_time(secs: Option<f64>) -> Option<u128> {
+    secs.map(|s| ms_seq(millis_of(s)))
 }
 
 /// The sequence number a timestamp stands for.
-fn at_timestamp(r: &Req<'_>) -> Result<u128, ApiError> {
-    let secs =
-        r.v.get("Timestamp")
-            .and_then(Value::as_f64)
-            // (memory)
-            .ok_or_else(|| {
-                invalid("Timestamp must be specified when ShardIteratorType is AT_TIMESTAMP.")
-            })?;
+fn at_timestamp(r: &In<'_>) -> Result<u128, ApiError> {
+    let secs = r
+        .num("Timestamp")
+        // (memory)
+        .ok_or_else(|| {
+            invalid("Timestamp must be specified when ShardIteratorType is AT_TIMESTAMP.")
+        })?;
     Ok(ms_seq(millis_of(secs)))
 }
 
@@ -331,25 +332,21 @@ enum Filter {
 
 impl Filter {
     /// The filter a request asks for, and the shard `AFTER_SHARD_ID` names.
-    fn of(r: &Req<'_>) -> Result<(Self, Option<u32>), ApiError> {
-        let Some(f) = r.v.get("ShardFilter") else {
+    fn of(r: &In<'_>) -> Result<(Self, Option<u32>), ApiError> {
+        let Some(f) = r.get("ShardFilter") else {
             return Ok((Self::All, None));
         };
         let ts = || {
-            f.get("Timestamp")
-                .and_then(Value::as_f64)
+            f.num("Timestamp")
                 .map(millis_of)
                 // (memory)
                 .ok_or_else(|| {
                     invalid("Timestamp must be specified when the ShardFilter type is AT_TIMESTAMP or FROM_TIMESTAMP.")
                 })
         };
-        match f.get("Type").and_then(Value::as_str).unwrap_or_default() {
+        match f.s("Type") {
             "AFTER_SHARD_ID" => {
-                let id = f
-                    .get("ShardId")
-                    .and_then(Value::as_str)
-                    .and_then(shard_number);
+                let id = f.opt("ShardId").and_then(shard_number);
                 // (memory)
                 id.map(|n| (Self::All, Some(n))).ok_or_else(|| {
                     invalid(

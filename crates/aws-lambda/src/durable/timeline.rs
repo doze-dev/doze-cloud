@@ -4,14 +4,15 @@
 
 use std::sync::Arc;
 
+use aws_model_lambda::tables::TABLES;
 use aws_testkit::TempDir;
-use aws_wire::service::Caller;
+use aws_wire::input::In;
+use aws_wire::service::{Call, Caller};
 use doze_runtime::ManualClock;
 use serde_json::{Value, json};
 
 use super::life::{DurableAsk, DurableReply, Finish, Outcome, Start};
 use crate::core::Core;
-use crate::req::Req;
 
 const T0: i64 = 1_800_000_000_000;
 
@@ -26,12 +27,11 @@ fn caller() -> Caller {
     }
 }
 
-fn req(body: Value) -> Req {
-    Req {
-        body,
-        caller: caller(),
-        payload: None,
-    }
+/// A request to `op`, decoded as the gateway decodes one, from the caller above.
+fn call(op: &str, body: &Value) -> Call {
+    let mut call = aws_testkit::decoded(&TABLES, op, body);
+    call.caller = caller();
+    call
 }
 
 fn open(dir: &TempDir, clock: &Arc<ManualClock>) -> Core {
@@ -109,16 +109,24 @@ async fn a_callback_times_out_then_the_execution_and_its_retention_end() {
 
     let updates = json!([{"Id": "cb", "Type": "CALLBACK", "Action": "START", "CallbackOptions": {"TimeoutSeconds": 3}}]);
     let out = core
-        .checkpoint_durable(&req(
-            json!({"DurableExecutionArn": arn, "CheckpointToken": token, "Updates": updates}),
+        .checkpoint_durable(&In::of(
+            &TABLES,
+            &call(
+                "CheckpointDurableExecution",
+                &json!({"DurableExecutionArn": arn, "CheckpointToken": token, "Updates": updates}),
+            ),
         ))
         .unwrap()
         .json;
     let op = &out["NewExecutionState"]["Operations"][0];
     assert_eq!(op["Status"], "STARTED");
     assert!(op["CallbackDetails"]["CallbackId"].as_str().is_some());
-    let stale = core.checkpoint_durable(&req(
-        json!({"DurableExecutionArn": arn, "CheckpointToken": token}),
+    let stale = core.checkpoint_durable(&In::of(
+        &TABLES,
+        &call(
+            "CheckpointDurableExecution",
+            &json!({"DurableExecutionArn": arn, "CheckpointToken": token}),
+        ),
     ));
     assert_eq!(stale.unwrap_err().code, "InvalidParameterValueException");
     assert!(
@@ -170,7 +178,8 @@ async fn the_execution_timeout_ends_a_wait_and_a_restart_keeps_the_state() {
         ]);
         let body =
             json!({"DurableExecutionArn": arn, "CheckpointToken": token, "Updates": updates});
-        core.checkpoint_durable(&req(body)).unwrap();
+        core.checkpoint_durable(&In::of(&TABLES, &call("CheckpointDurableExecution", &body)))
+            .unwrap();
         // The process stops mid-invocation.
         if let Ok(Some(ack)) = core.flush() {
             ack.await.unwrap();
@@ -201,7 +210,13 @@ async fn the_execution_timeout_ends_a_wait_and_a_restart_keeps_the_state() {
     assert_eq!(wake.closed, vec![arn.clone()]);
     assert_eq!(status(&core, &arn), "TIMED_OUT");
     let history = core
-        .get_durable_history(&req(json!({"DurableExecutionArn": arn})))
+        .get_durable_history(&In::of(
+            &TABLES,
+            &call(
+                "GetDurableExecutionHistory",
+                &json!({"DurableExecutionArn": arn}),
+            ),
+        ))
         .unwrap()
         .json;
     let last = history["Events"]

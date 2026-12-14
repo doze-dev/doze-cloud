@@ -1,12 +1,13 @@
 //! Tags on objects and on buckets.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::{Answer, Out};
 use crate::core::Core;
 use crate::errors::{malformed_xml, no_config, no_such_key};
 use crate::events::Kind;
-use crate::req::{Answer, Out, Req};
 
 /// S3's limits on tags: ten per object, keys to 128 characters, values to 256.
 const MAX_TAGS: usize = 10;
@@ -57,16 +58,16 @@ fn tags_json(tags: &[(String, String)]) -> Vec<Value> {
 }
 
 impl Core {
-    pub(crate) fn get_tagging(&self, req: &Req<'_>, bucket_level: bool) -> Answer {
+    pub(crate) fn get_tagging(&self, req: &In<'_>, bucket_level: bool) -> Answer {
         if bucket_level {
-            let b = self.require(req.bucket())?;
+            let b = self.require(req.s("Bucket"))?;
             let stored = b
                 .configs
                 .get("tagging")
                 .ok_or_else(|| no_config("tagging"))?;
             return Out::json(serde_json::from_str(stored).unwrap_or(Value::Null));
         }
-        let v = self.readable(req.bucket(), req.key(), req.s("VersionId"))?;
+        let v = self.readable(req.s("Bucket"), req.s("Key"), req.opt("VersionId"))?;
         let mut out = json!({"TagSet": tags_json(&v.tags)});
         if v.version_id != "null"
             && let Some(o) = out.as_object_mut()
@@ -76,21 +77,21 @@ impl Core {
         Out::json(out)
     }
 
-    pub(crate) fn put_tagging(&mut self, req: &Req<'_>, bucket_level: bool) -> Answer {
-        let tagging = req.get("Tagging").ok_or_else(malformed_xml)?;
+    pub(crate) fn put_tagging(&mut self, req: &In<'_>, bucket_level: bool) -> Answer {
+        let tagging = req.json("Tagging").ok_or_else(malformed_xml)?;
         if bucket_level {
-            let tags = tag_set(tagging, MAX_TAGS)?;
-            self.require(req.bucket())?;
+            let tags = tag_set(&tagging, MAX_TAGS)?;
+            self.require(req.s("Bucket"))?;
             let doc = json!({"TagSet": tags_json(&tags)}).to_string();
-            if let Some(b) = self.buckets.get_mut(req.bucket()) {
+            if let Some(b) = self.buckets.get_mut(req.s("Bucket")) {
                 b.configs.insert("tagging".into(), doc);
             }
             return Out::no_content();
         }
-        let tags = tag_set(tagging, MAX_TAGS)?;
-        let mut v = self.readable(req.bucket(), req.key(), req.s("VersionId"))?;
+        let tags = tag_set(&tagging, MAX_TAGS)?;
+        let mut v = self.readable(req.s("Bucket"), req.s("Key"), req.opt("VersionId"))?;
         v.tags = tags;
-        self.put_row(req.bucket(), &v)?;
+        self.put_row(req.s("Bucket"), &v)?;
         self.note(req, Kind::Object("ObjectTagging:Put"), &v);
         let mut out = json!({});
         if v.version_id != "null"
@@ -101,25 +102,25 @@ impl Core {
         Out::json(out)
     }
 
-    pub(crate) fn delete_tagging(&mut self, req: &Req<'_>, bucket_level: bool) -> Answer {
+    pub(crate) fn delete_tagging(&mut self, req: &In<'_>, bucket_level: bool) -> Answer {
         if bucket_level {
-            self.require(req.bucket())?;
-            if let Some(b) = self.buckets.get_mut(req.bucket()) {
+            self.require(req.s("Bucket"))?;
+            if let Some(b) = self.buckets.get_mut(req.s("Bucket")) {
                 b.configs.remove("tagging");
             }
             return Out::empty();
         }
         let mut v = self
-            .readable(req.bucket(), req.key(), req.s("VersionId"))
+            .readable(req.s("Bucket"), req.s("Key"), req.opt("VersionId"))
             .map_err(|e| {
                 if e.code == "NoSuchKey" {
-                    no_such_key(req.key())
+                    no_such_key(req.s("Key"))
                 } else {
                     e
                 }
             })?;
         v.tags.clear();
-        self.put_row(req.bucket(), &v)?;
+        self.put_row(req.s("Bucket"), &v)?;
         self.note(req, Kind::Object("ObjectTagging:Delete"), &v);
         Out::empty()
     }

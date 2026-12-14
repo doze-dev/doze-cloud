@@ -3,12 +3,13 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::Value;
 
 use crate::core::Core;
+use crate::errors::{invalid, no_bus, no_rule, not_found};
 use crate::model::key;
 use crate::names::Parts;
-use crate::req::{Req, invalid, no_bus, no_rule, not_found};
 use crate::util::Out;
 
 impl Core {
@@ -38,21 +39,21 @@ impl Core {
         }
     }
 
-    pub(crate) fn tag_resource(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let new = r.tags();
+    pub(crate) fn tag_resource(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let new = r.key_values("Tags", "Key", "Value");
         self.tags_of(r.account(), r.s("ResourceARN"))?.extend(new);
         Ok(Value::Null)
     }
 
-    pub(crate) fn untag_resource(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn untag_resource(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let tags = self.tags_of(r.account(), r.s("ResourceARN"))?;
-        for k in r.list("TagKeys").iter().filter_map(Value::as_str) {
+        for k in r.list("TagKeys").iter().filter_map(In::as_str) {
             tags.remove(k);
         }
         Ok(Value::Null)
     }
 
-    pub(crate) fn list_tags(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_tags(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let tags = self.tags_of(r.account(), r.s("ResourceARN"))?;
         Ok(Out::new().with("Tags", aws_wire::tags::list(&*tags)).done())
     }

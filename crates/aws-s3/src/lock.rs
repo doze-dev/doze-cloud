@@ -5,12 +5,13 @@
 //! Wording marked `(memory)` was not in a recording.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::{Answer, Out};
 use crate::core::Core;
 use crate::errors::{invalid_argument, invalid_request, malformed_xml, no_config};
 use crate::model::{Lock, Mode, Retention, Version};
-use crate::req::{Answer, Out, Req};
 use crate::timeutil::parse_http_date;
 
 const DAY_MS: i64 = 86_400_000;
@@ -85,7 +86,7 @@ fn add_years(ms: i64, years: i64) -> Option<i64> {
 }
 
 /// What the Object Lock headers of a request ask for, checked. Empty when it names none.
-pub(crate) fn requested(req: &Req<'_>, now_ms: i64) -> Result<Lock, ApiError> {
+pub(crate) fn requested(req: &In<'_>, now_ms: i64) -> Result<Lock, ApiError> {
     if [
         "ObjectLockEventHold",
         "ObjectLockEventHoldDurationDays",
@@ -96,7 +97,10 @@ pub(crate) fn requested(req: &Req<'_>, now_ms: i64) -> Result<Lock, ApiError> {
     {
         return Err(event_hold_not_built());
     }
-    let retention = match (req.s("ObjectLockMode"), req.s("ObjectLockRetainUntilDate")) {
+    let retention = match (
+        req.opt("ObjectLockMode"),
+        req.opt("ObjectLockRetainUntilDate"),
+    ) {
         (None, None) => None,
         (Some(mode), Some(date)) => {
             let until_ms = instant(date).ok_or_else(|| {
@@ -118,7 +122,7 @@ pub(crate) fn requested(req: &Req<'_>, now_ms: i64) -> Result<Lock, ApiError> {
             ));
         }
     };
-    let legal_hold = match req.s("ObjectLockLegalHoldStatus") {
+    let legal_hold = match req.opt("ObjectLockLegalHoldStatus") {
         None => None,
         Some("ON") => Some(true),
         Some("OFF") => Some(false),
@@ -198,19 +202,19 @@ impl Core {
         }
     }
 
-    pub(crate) fn get_retention(&self, req: &Req<'_>) -> Answer {
-        self.locking(req.bucket())?;
-        let v = self.readable(req.bucket(), req.key(), req.s("VersionId"))?;
+    pub(crate) fn get_retention(&self, req: &In<'_>) -> Answer {
+        self.locking(req.s("Bucket"))?;
+        let v = self.readable(req.s("Bucket"), req.s("Key"), req.opt("VersionId"))?;
         let r = v.lock.retention.ok_or_else(no_object_lock)?;
         Out::json(
             json!({"Retention": {"Mode": r.mode.name(), "RetainUntilDate": r.until_ms.div_euclid(1000)}}),
         )
     }
 
-    pub(crate) fn put_retention(&mut self, req: &Req<'_>) -> Answer {
-        let (bucket, key) = (req.bucket(), req.key());
+    pub(crate) fn put_retention(&mut self, req: &In<'_>) -> Answer {
+        let (bucket, key) = (req.s("Bucket"), req.s("Key"));
         self.locking(bucket)?;
-        let mut v = self.readable(bucket, key, req.s("VersionId"))?;
+        let mut v = self.readable(bucket, key, req.opt("VersionId"))?;
         let now = self.now_ms();
         let new = match req.get("Retention") {
             None => None,
@@ -218,10 +222,7 @@ impl Core {
                 if r.get("EventHold").is_some() || r.get("EventHoldDuration").is_some() {
                     return Err(event_hold_not_built());
                 }
-                match (
-                    r.get("Mode").and_then(Value::as_str),
-                    r.get("RetainUntilDate").and_then(Value::as_str),
-                ) {
+                match (r.opt("Mode"), r.opt("RetainUntilDate")) {
                     (None, None) => None,
                     (Some(mode), Some(date)) => {
                         let until_ms = instant(date).ok_or_else(malformed_xml)?;
@@ -254,22 +255,18 @@ impl Core {
         Out::empty()
     }
 
-    pub(crate) fn get_legal_hold(&self, req: &Req<'_>) -> Answer {
-        self.locking(req.bucket())?;
-        let v = self.readable(req.bucket(), req.key(), req.s("VersionId"))?;
+    pub(crate) fn get_legal_hold(&self, req: &In<'_>) -> Answer {
+        self.locking(req.s("Bucket"))?;
+        let v = self.readable(req.s("Bucket"), req.s("Key"), req.opt("VersionId"))?;
         let on = v.lock.legal_hold.ok_or_else(no_object_lock)?;
         Out::json(json!({"LegalHold": {"Status": if on { "ON" } else { "OFF" }}}))
     }
 
-    pub(crate) fn put_legal_hold(&mut self, req: &Req<'_>) -> Answer {
-        let (bucket, key) = (req.bucket(), req.key());
+    pub(crate) fn put_legal_hold(&mut self, req: &In<'_>) -> Answer {
+        let (bucket, key) = (req.s("Bucket"), req.s("Key"));
         self.locking(bucket)?;
-        let mut v = self.readable(bucket, key, req.s("VersionId"))?;
-        let on = match req
-            .get("LegalHold")
-            .and_then(|h| h.get("Status"))
-            .and_then(Value::as_str)
-        {
+        let mut v = self.readable(bucket, key, req.opt("VersionId"))?;
+        let on = match req.get("LegalHold").and_then(|h| h.opt("Status")) {
             Some("ON") => true,
             Some("OFF") => false,
             _ => return Err(malformed_xml()),
@@ -285,9 +282,9 @@ impl Core {
     }
 
     /// `GetBucketPolicyStatus`: whether the stored policy makes the bucket public.
-    pub(crate) fn get_policy_status(&self, req: &Req<'_>) -> Answer {
+    pub(crate) fn get_policy_status(&self, req: &In<'_>) -> Answer {
         let text = self
-            .require(req.bucket())?
+            .require(req.s("Bucket"))?
             .configs
             .get("policy")
             .ok_or_else(|| no_config("policy"))?;
@@ -316,12 +313,8 @@ pub(crate) fn describe(lock: &Lock, out: &mut serde_json::Map<String, Value>) {
 }
 
 /// The checks of a bucket's Object Lock configuration (`PutObjectLockConfiguration`).
-pub(crate) fn check_configuration(
-    core: &Core,
-    req: &Req<'_>,
-    body: &Value,
-) -> Result<(), ApiError> {
-    let b = core.require(req.bucket())?;
+pub(crate) fn check_configuration(core: &Core, req: &In<'_>, body: &Value) -> Result<(), ApiError> {
+    let b = core.require(req.s("Bucket"))?;
     if body.get("ObjectLockEnabled").and_then(Value::as_str) != Some("Enabled") {
         return Err(malformed_xml());
     }

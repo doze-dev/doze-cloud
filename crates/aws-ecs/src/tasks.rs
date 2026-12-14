@@ -2,13 +2,16 @@
 //! tells the actor how it goes (`Change`); `StopTask` asks the runner to stop one; `DescribeTasks` and `ListTasks` read them.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{page, secs, with_token};
 use crate::core::{Core, Effect, Launch};
+use crate::errors::{client, invalid};
 use crate::health_status::HealthStatus;
 use crate::model::{cluster_arn, def_arn};
-use crate::req::{Req, client, invalid, page, secs, tags_json, with_token};
 use crate::stop_code::StopCode;
+use crate::tags::tags_json;
 use crate::task_def_status::TaskDefStatus;
 use crate::task_status::TaskStatus;
 use crate::taskmodel::{Ctr, KEEP_STOPPED_MS, Task, task_arn, task_key};
@@ -18,7 +21,7 @@ const MAX_COUNT: i64 = 10;
 
 impl Core {
     /// The task a request names (an id or an ARN) in its cluster.
-    fn task_of(&self, r: &Req<'_>, text: &str) -> Option<(String, &Task)> {
+    fn task_of(&self, r: &In<'_>, text: &str) -> Option<(String, &Task)> {
         let cluster = Self::cluster_name(r);
         let id = text.rsplit('/').next().unwrap_or(text);
         let key = task_key(r.account(), &cluster, id);
@@ -99,7 +102,7 @@ impl Core {
         Value::Object(out)
     }
 
-    pub(crate) fn run_task(&mut self, r: &Req<'_>, per: usize) -> Result<Value, ApiError> {
+    pub(crate) fn run_task(&mut self, r: &In<'_>, per: usize) -> Result<Value, ApiError> {
         let cluster = self.cluster(r)?.name.clone();
         let d = self
             .find_def(r.account(), r.s("taskDefinition"))
@@ -137,13 +140,13 @@ impl Core {
     /// A new task's record.
     fn new_task(
         &self,
-        r: &Req<'_>,
+        r: &In<'_>,
         cluster: &str,
         d: &crate::model::TaskDef,
         body: &Map<String, Value>,
         launch_type: &str,
     ) -> Result<Task, aws_seal::random::NoRandomness> {
-        let overrides = r.v.get("overrides").cloned().unwrap_or_else(|| json!({}));
+        let overrides = r.json("overrides").unwrap_or_else(|| json!({}));
         let mut t = self.task_from(r.account(), cluster, d, body, launch_type)?;
         for k in ["cpu", "memory"] {
             if let Some(v) = overrides.get(k).and_then(Value::as_str) {
@@ -155,17 +158,14 @@ impl Core {
                 *slot = Some(v.to_owned());
             }
         }
-        if let Some(g) = r.opt("group") {
+        if let Some(g) = r.nonempty("group") {
             g.clone_into(&mut t.group);
         }
-        t.started_by = r.opt("startedBy").map(str::to_owned);
+        t.started_by = r.nonempty("startedBy").map(str::to_owned);
         t.overrides = overrides.to_string();
-        t.tags = r.tags();
-        t.exec =
-            r.v.get("enableExecuteCommand")
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
-        t.access_key.clone_from(&r.call.caller.access_key_id);
+        t.tags = r.key_values("tags", "key", "value");
+        t.exec = r.flag("enableExecuteCommand").unwrap_or(false);
+        t.access_key.clone_from(&r.caller().access_key_id);
         Ok(t)
     }
 
@@ -206,8 +206,8 @@ impl Core {
     }
 
     /// Keeps a new task and hands it to the runner.
-    pub(crate) fn launch(&mut self, r: &Req<'_>, t: Task, body: &Map<String, Value>) {
-        self.launch_with(r.region(), r.call.caller.clone(), t, body);
+    pub(crate) fn launch(&mut self, r: &In<'_>, t: Task, body: &Map<String, Value>) {
+        self.launch_with(r.region(), r.caller().clone(), t, body);
     }
 
     /// Keeps a new task and hands it to the runner, run for `caller`.
@@ -229,9 +229,12 @@ impl Core {
         self.tasks.insert(key, t);
     }
 
-    pub(crate) fn stop_task(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn stop_task(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         self.cluster(r)?;
-        let reason = r.opt("reason").unwrap_or("Task stopped by user").to_owned();
+        let reason = r
+            .nonempty("reason")
+            .unwrap_or("Task stopped by user")
+            .to_owned();
         let (key, _) = self
             .task_of(r, r.s("task"))
             // (memory)
@@ -265,12 +268,16 @@ impl Core {
         });
     }
 
-    pub(crate) fn describe_tasks(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_tasks(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let cluster = self.cluster(r)?.name.clone();
         let (mut found, mut failures) = (Vec::new(), Vec::new());
-        for asked in r.texts("tasks") {
+        for asked in r.strings("tasks") {
             match self.task_of(r, &asked) {
-                Some((_, t)) => found.push(Self::task_view(r.region(), t, r.includes("TAGS"))),
+                Some((_, t)) => found.push(Self::task_view(
+                    r.region(),
+                    t,
+                    crate::answer::includes(r, "TAGS"),
+                )),
                 None => {
                     let id = asked.rsplit('/').next().unwrap_or(&asked);
                     failures.push(json!({"arn": task_arn(r.region(), r.account(), &cluster, id), "reason": "MISSING"}));
@@ -280,16 +287,18 @@ impl Core {
         Ok(json!({"tasks": found, "failures": failures}))
     }
 
-    pub(crate) fn list_tasks(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_tasks(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let cluster = self.cluster(r)?.name.clone();
-        if r.opt("containerInstance").is_some() {
+        if r.nonempty("containerInstance").is_some() {
             return Ok(json!({"taskArns": []}));
         }
-        let want = r.opt("desiredStatus").and_then(TaskStatus::parse);
-        let family = r.opt("family");
-        let started_by = r.opt("startedBy");
-        let service = r.opt("serviceName").map(crate::clusters::name_of_service);
-        let launch = r.opt("launchType");
+        let want = r.nonempty("desiredStatus").and_then(TaskStatus::parse);
+        let family = r.nonempty("family");
+        let started_by = r.nonempty("startedBy");
+        let service = r
+            .nonempty("serviceName")
+            .map(crate::clusters::name_of_service);
+        let launch = r.nonempty("launchType");
         let prefix = format!("{}/{cluster}/", r.account());
         let items = self
             .tasks
@@ -362,18 +371,17 @@ pub(crate) fn new_id() -> Result<String, aws_seal::random::NoRandomness> {
 
 /// The launch type a task runs as: the one asked for, which the definition must allow; else `FARGATE` when the definition requires
 /// it, else `EC2`.
-pub(crate) fn launch_type(r: &Req<'_>, body: &Map<String, Value>) -> Result<String, ApiError> {
+pub(crate) fn launch_type(r: &In<'_>, body: &Map<String, Value>) -> Result<String, ApiError> {
     let requires = |what: &str| {
         body.get("requiresCompatibilities")
             .and_then(Value::as_array)
             .is_some_and(|a| a.iter().any(|c| c.as_str() == Some(what)))
     };
     let awsvpc = body.get("networkMode").and_then(Value::as_str) == Some("awsvpc");
-    let asked = r.opt("launchType").map(str::to_owned).or_else(|| {
+    let asked = r.nonempty("launchType").map(str::to_owned).or_else(|| {
         r.list("capacityProviderStrategy")
             .first()
-            .and_then(|s| s.get("capacityProvider"))
-            .and_then(Value::as_str)
+            .and_then(|s| s.opt("capacityProvider"))
             .filter(|p| p.starts_with("FARGATE"))
             .map(|_| "FARGATE".to_owned())
     });
@@ -390,7 +398,7 @@ pub(crate) fn launch_type(r: &Req<'_>, body: &Map<String, Value>) -> Result<Stri
             "Task definition does not support launch_type FARGATE.",
         ));
     }
-    if awsvpc && r.v.get("networkConfiguration").is_none() {
+    if awsvpc && r.get("networkConfiguration").is_none() {
         // (memory)
         return Err(invalid(
             "Network Configuration must be provided when networkMode 'awsvpc' is specified.",
@@ -400,7 +408,7 @@ pub(crate) fn launch_type(r: &Req<'_>, body: &Map<String, Value>) -> Result<Stri
 }
 
 /// Each container override names a container of the definition.
-fn check_overrides(r: &Req<'_>, body: &Map<String, Value>) -> Result<(), ApiError> {
+fn check_overrides(r: &In<'_>, body: &Map<String, Value>) -> Result<(), ApiError> {
     let names: Vec<&str> = body
         .get("containerDefinitions")
         .and_then(Value::as_array)
@@ -410,12 +418,12 @@ fn check_overrides(r: &Req<'_>, body: &Map<String, Value>) -> Result<(), ApiErro
                 .collect()
         })
         .unwrap_or_default();
-    let overrides =
-        r.v.pointer("/overrides/containerOverrides")
-            .and_then(Value::as_array)
-            .map_or(&[][..], Vec::as_slice);
-    for o in overrides {
-        let name = o.get("name").and_then(Value::as_str).unwrap_or_default();
+    let overrides = r
+        .pointer("/overrides/containerOverrides")
+        .map(|o| o.items())
+        .unwrap_or_default();
+    for o in &overrides {
+        let name = o.s("name");
         if !names.contains(&name) {
             // (memory)
             return Err(invalid(format!(

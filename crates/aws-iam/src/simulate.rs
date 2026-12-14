@@ -6,15 +6,16 @@
 
 use aws_iam_policy::{Context, Decision, Kind as Doc, Layer, Policies, Request, Subject, Verdict};
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::page;
 use crate::core::Core;
 use crate::errors::invalid_input;
 use crate::gather::{Docs, given};
-use crate::req::{Req, page};
 
 impl Core {
-    pub(crate) fn simulate_custom(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn simulate_custom(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let mut identity = Docs::default();
         given(
             &r.strings("PolicyInputList"),
@@ -38,7 +39,7 @@ impl Core {
         )
     }
 
-    pub(crate) fn simulate_principal(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn simulate_principal(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let source = r.s("PolicySourceArn");
         let entity = self.entity_of_arn(source)?;
         let (mut identity, mut boundary) = self.policies_of(entity);
@@ -69,7 +70,7 @@ impl Core {
 
     fn simulate(
         &self,
-        r: &Req<'_>,
+        r: &In<'_>,
         identity: Docs,
         boundary: Option<Docs>,
         caller: Option<String>,
@@ -141,7 +142,7 @@ impl Core {
         page(r, results, "EvaluationResults")
     }
 
-    pub(crate) fn context_keys_custom(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn context_keys_custom(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let mut docs = Docs::default();
         given(
             &r.strings("PolicyInputList"),
@@ -152,7 +153,7 @@ impl Core {
         Ok(keys_of(&docs))
     }
 
-    pub(crate) fn context_keys_principal(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn context_keys_principal(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let entity = self.entity_of_arn(r.s("PolicySourceArn"))?;
         let (mut docs, _) = self.policies_of(entity);
         given(
@@ -169,24 +170,10 @@ fn keys_of(docs: &Docs) -> Value {
     json!({"ContextKeyNames": aws_iam_policy::context_keys(&docs.refs())})
 }
 
-fn context_of(r: &Req<'_>) -> Context {
+fn context_of(r: &In<'_>) -> Context {
     let mut context = Context::new();
-    let entries = r.v.get("ContextEntries").and_then(Value::as_array);
-    for e in entries.into_iter().flatten() {
-        let name = e
-            .get("ContextKeyName")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let values = e
-            .get("ContextKeyValues")
-            .and_then(Value::as_array)
-            .map(|a| {
-                a.iter()
-                    .filter_map(|v| v.as_str().map(str::to_owned))
-                    .collect()
-            })
-            .unwrap_or_default();
-        context.set_many(name, values);
+    for e in r.list("ContextEntries") {
+        context.set_many(e.s("ContextKeyName"), e.strings("ContextKeyValues"));
     }
     context
 }

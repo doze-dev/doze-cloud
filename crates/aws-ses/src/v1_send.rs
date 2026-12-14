@@ -2,25 +2,30 @@
 //! `SendBulkTemplatedEmail`.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::api::Api;
 use crate::core::Core;
 use crate::mime::Simple;
-use crate::req::{Api, Req, invalid, strings_of, tags_of};
 use crate::send::{Body, Outgoing};
 use crate::templates::{data_of, no_template, render_parts};
 
 /// `{"ToAddresses": [...], "CcAddresses": [...], "BccAddresses": [...]}` into the send.
-pub(crate) fn destination(out: &mut Outgoing, d: Option<&Value>) {
-    let list = |k: &str| strings_of(d.and_then(|d| d.get(k)));
+pub(crate) fn destination(out: &mut Outgoing, d: Option<In<'_>>) {
+    let list = |k: &str| d.map(|d| d.strings(k)).unwrap_or_default();
     out.to = list("ToAddresses");
     out.cc = list("CcAddresses");
     out.bcc = list("BccAddresses");
 }
 
 /// Message tags (`[{"Name": .., "Value": ..}]`) in order.
-pub(crate) fn message_tags(v: Option<&Value>) -> Vec<(String, String)> {
-    tags_of(v, "Name").into_iter().collect()
+pub(crate) fn message_tags(r: &In<'_>, member: &str) -> Vec<(String, String)> {
+    r.key_values(member, "Name", "Value")
+        .into_iter()
+        .collect::<std::collections::BTreeMap<_, _>>()
+        .into_iter()
+        .collect()
 }
 
 /// `TemplateData` laid over `DefaultTemplateData` (a bulk entry's own values win).
@@ -40,19 +45,23 @@ pub(crate) fn merged(default: &Value, own: &Value) -> Value {
 
 impl Core {
     /// The common members of every v1 send.
-    fn v1_outgoing(r: &Req<'_>, op: &'static str, body: Body) -> Outgoing {
+    fn v1_outgoing(r: &In<'_>, op: &'static str, body: Body) -> Outgoing {
         let mut out = Outgoing::new(Api::V1, op, body);
         out.source = r.s("Source").to_owned();
         out.reply_to = r.strings("ReplyToAddresses");
         out.set = r.opt("ConfigurationSetName").map(str::to_owned);
-        out.tags = message_tags(r.get("Tags"));
+        out.tags = message_tags(r, "Tags");
         destination(&mut out, r.get("Destination"));
         out
     }
 
-    pub(crate) fn v1_send_email(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let m = r.get("Message").cloned().unwrap_or(Value::Null);
-        let data = |p: &str| m.pointer(p).and_then(Value::as_str).map(str::to_owned);
+    pub(crate) fn v1_send_email(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let m = r.get("Message");
+        let data = |p: &str| {
+            m.and_then(|m| m.pointer(p))
+                .and_then(|v| v.as_str())
+                .map(str::to_owned)
+        };
         let simple = Simple {
             subject: data("/Subject/Data").unwrap_or_default(),
             text: data("/Body/Text/Data"),
@@ -60,21 +69,20 @@ impl Core {
             ..Simple::default()
         };
         let out = Self::v1_outgoing(r, "SendEmail", Body::Simple(simple));
-        let id = self.send(&r.call.caller, out)?;
+        let id = self.send(r.caller(), out)?;
         Ok(json!({"MessageId": id}))
     }
 
-    pub(crate) fn v1_send_raw(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let data = r
-            .get("RawMessage")
-            .and_then(|m| m.get("Data"))
-            .and_then(Value::as_str)
+    pub(crate) fn v1_send_raw(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        // The gateway decoded RawMessage.Data from base64.
+        let raw = r
+            .pointer("/RawMessage/Data")
+            .and_then(|d| d.as_bytes())
+            .map(<[u8]>::to_vec)
             .unwrap_or_default();
-        let raw = aws_core::base64::decode(data)
-            .ok_or_else(|| invalid(Api::V1, "RawMessage.Data is not base64."))?;
         let mut out = Self::v1_outgoing(r, "SendRawEmail", Body::Raw(raw));
         out.to = r.strings("Destinations");
-        let id = self.send(&r.call.caller, out)?;
+        let id = self.send(r.caller(), out)?;
         Ok(json!({"MessageId": id}))
     }
 
@@ -93,36 +101,27 @@ impl Core {
         Ok(templated_body(t, &data))
     }
 
-    pub(crate) fn v1_send_templated(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_send_templated(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = template_name(r.s("Template"), r.opt("TemplateArn"));
         let body = self.templated(Api::V1, r.region(), &name, r.s("TemplateData"))?;
         let mut out = Self::v1_outgoing(r, "SendTemplatedEmail", body);
         out.template = Some(name);
-        let id = self.send(&r.call.caller, out)?;
+        let id = self.send(r.caller(), out)?;
         Ok(json!({"MessageId": id}))
     }
 
-    pub(crate) fn v1_send_bulk(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_send_bulk(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = template_name(r.s("Template"), r.opt("TemplateArn"));
         let t = self
             .template(r.region(), &name)
             .cloned()
             .ok_or_else(|| no_template(Api::V1, &name))?;
         let default = data_of(Api::V1, r.s("DefaultTemplateData"))?;
-        let defaults = message_tags(r.get("DefaultTags"));
-        let entries = r
-            .get("Destinations")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+        let defaults = message_tags(r, "DefaultTags");
+        let entries = r.list("Destinations");
         let mut status = Vec::new();
         for e in &entries {
-            let own = data_of(
-                Api::V1,
-                e.get("ReplacementTemplateData")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default(),
-            )?;
+            let own = data_of(Api::V1, e.s("ReplacementTemplateData"))?;
             let mut out = Self::v1_outgoing(
                 r,
                 "SendBulkTemplatedEmail",
@@ -130,8 +129,8 @@ impl Core {
             );
             destination(&mut out, e.get("Destination"));
             out.template = Some(name.clone());
-            out.tags = merged_tags(&defaults, &message_tags(e.get("ReplacementTags")));
-            status.push(match self.send(&r.call.caller, out) {
+            out.tags = merged_tags(&defaults, &message_tags(e, "ReplacementTags"));
+            status.push(match self.send(r.caller(), out) {
                 Ok(id) => json!({"Status": "Success", "MessageId": id}),
                 Err(err) => json!({"Status": bulk_status(&err, Api::V1), "Error": err.message}),
             });

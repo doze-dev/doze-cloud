@@ -5,14 +5,16 @@
 use std::sync::Arc;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::Core;
+use crate::errors::{backend_error, invalid};
 use crate::insights::job::{Job, Source};
 use crate::insights::{self};
 use crate::model::stream_key;
+use crate::names::name_of_identifier;
 use crate::queries::{MAX_CONCURRENT, QueryRun};
-use crate::req::{Req, backend_error, invalid, name_of_identifier};
 
 /// The most log groups one query reads (the model: "You can include up to 50 log groups").
 const MAX_GROUPS: usize = 50;
@@ -59,7 +61,7 @@ fn malformed(e: &insights::QueryError, query: &str, prefix: usize) -> ApiError {
 impl Core {
     /// The groups a `StartQuery` names, as named and as names: one of `logGroupName`, `logGroupNames` and
     /// `logGroupIdentifiers`, or none when the query names them itself (`SOURCE`, which doze-aws does not run).
-    fn query_groups(&self, r: &Req<'_>) -> Result<(Vec<String>, Vec<String>), ApiError> {
+    fn query_groups(&self, r: &In<'_>) -> Result<(Vec<String>, Vec<String>), ApiError> {
         let given = [
             (
                 "logGroupName",
@@ -67,11 +69,11 @@ impl Core {
             ),
             (
                 "logGroupNames",
-                r.v.get("logGroupNames").map(|_| r.strings("logGroupNames")),
+                r.get("logGroupNames").map(|_| r.strings("logGroupNames")),
             ),
             (
                 "logGroupIdentifiers",
-                r.v.get("logGroupIdentifiers")
+                r.get("logGroupIdentifiers")
                     .map(|_| r.strings("logGroupIdentifiers")),
             ),
         ];
@@ -110,7 +112,7 @@ impl Core {
         Ok((listed, names))
     }
 
-    pub(crate) fn start_query(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn start_query(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         if r.opt("queryLanguage").is_some_and(|l| l != "CWLI") {
             return Err(invalid(
                 "doze-cloud runs Logs Insights QL (CWLI) queries only; OpenSearch SQL and PPL are not built.",

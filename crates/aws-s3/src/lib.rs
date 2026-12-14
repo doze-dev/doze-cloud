@@ -13,6 +13,8 @@
 //! tables, access points) are refused by name.
 
 mod acl;
+mod answer;
+mod ask;
 mod attrs;
 mod authz;
 mod blob;
@@ -49,7 +51,6 @@ mod public;
 mod put;
 mod receive;
 mod regions;
-mod req;
 mod restore;
 mod storage;
 mod store;
@@ -69,11 +70,14 @@ use aws_model_s3::meta::META;
 use aws_model_s3::tables::TABLES;
 use aws_schema::json::Violation;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::rest::{RestReply, RestService, Upload};
 use aws_wire::service::{BoxFuture, Call, Reply, Service, Web, WebReply, WebRequest};
 use doze_fs::fs::RealFs;
 use doze_runtime::{Clock, Ctx, Tasks};
 
+use crate::answer::Answer;
+use crate::ask::Ask;
 use crate::blob::Blobs;
 /// Whether `name` is a bucket name S3 accepts: the rule `CreateBucket` holds a name to, for a caller (doze.hcl's check) that wants
 /// to refuse a bad one before anything is made.
@@ -82,7 +86,6 @@ use crate::checksum::Algo;
 use crate::core::Core;
 use crate::janitor::Janitor;
 use crate::receive::{Declared, receive};
-use crate::req::{Answer, Ask};
 
 /// The region whose files are kept in the service's directory itself.
 const HOME_REGION: &str = "us-east-1";
@@ -221,8 +224,10 @@ impl Inner {
     /// without the actor, then the actor keeps it.
     async fn stream_in(&self, region: &str, call: Call, upload: &mut dyn Upload) -> Answer {
         self.ask(region, Ask::Gate(call.duplicate())).await?;
-        let v: serde_json::Value = serde_json::from_str(&call.body).unwrap_or_default();
-        let mut declared = Declared::of(&v, upload.sha256().as_deref());
+        let mut declared = Declared::of(
+            &In::of(&aws_model_s3::tables::TABLES, &call),
+            upload.sha256().as_deref(),
+        );
         // A part's CRC64NVME gives the whole object its checksum when the upload is completed.
         if Operation::from_index(call.op) == Some(Operation::UploadPart)
             && !declared.want.contains(&Algo::Crc64Nvme)
@@ -254,7 +259,7 @@ impl Inner {
     /// Asks the actor to keep a blob made outside it. One it refuses (the bucket went, a condition failed: a 4xx, which comes before
     /// anything refers to the blob) is removed; after a 5xx it is left for the sweep at the next unclean start, in case a record
     /// already names it.
-    async fn keep(&self, region: &str, call: Call, staged: req::Staged) -> Answer {
+    async fn keep(&self, region: &str, call: Call, staged: crate::ask::Staged) -> Answer {
         let blob = staged.blob.clone();
         let kept = self.ask(region, Ask::Call(call, Some(staged))).await;
         if let Err(e) = &kept

@@ -3,10 +3,9 @@
 
 use aws_model_s3::Operation;
 use aws_peers::Need;
-use serde_json::Value;
+use aws_wire::input::In;
 
 use crate::core::Core;
-use crate::req::Req;
 
 /// The IAM action of `op`, with the version-specific form when the request names a version.
 fn action(op: Operation, versioned: bool) -> String {
@@ -84,10 +83,10 @@ fn action(op: Operation, versioned: bool) -> String {
 impl Core {
     /// Every thing `req` asks to do. A request that asks to bypass GOVERNANCE retention also needs `s3:BypassGovernanceRetention` on
     /// each object it acts on.
-    pub(crate) fn needs(&self, req: &Req<'_>) -> Vec<Need> {
+    pub(crate) fn needs(&self, req: &In<'_>) -> Vec<Need> {
         let mut needs = self.object_needs(req);
         let bypasses = matches!(
-            Operation::from_index(req.call.op),
+            Operation::from_index(req.call().op),
             Some(
                 Operation::DeleteObject | Operation::DeleteObjects | Operation::PutObjectRetention
             )
@@ -105,14 +104,14 @@ impl Core {
         needs
     }
 
-    fn object_needs(&self, req: &Req<'_>) -> Vec<Need> {
-        let Some(op) = Operation::from_index(req.call.op) else {
+    fn object_needs(&self, req: &In<'_>) -> Vec<Need> {
+        let Some(op) = Operation::from_index(req.call().op) else {
             return Vec::new();
         };
-        let bucket = req.bucket();
-        let anonymous = req.call.caller.is_anonymous();
+        let bucket = req.s("Bucket");
+        let anonymous = req.caller().is_anonymous();
         let bucket_arn = format!("arn:aws:s3:::{bucket}");
-        let version = req.s("VersionId");
+        let version = req.opt("VersionId");
         let on_bucket = |act: String| {
             Need::new(act, bucket_arn.clone())
                 .with_policy(self.resource_policy(anonymous, bucket, None))
@@ -131,23 +130,24 @@ impl Core {
             O::ListBuckets => vec![Need::new(act, "*")],
             O::CreateBucket => vec![Need::new(act, bucket_arn)],
             O::ListObjects | O::ListObjectsV2 | O::ListObjectVersions => {
-                let prefix = req.s("Prefix").unwrap_or_default().to_owned();
+                let prefix = req.opt("Prefix").unwrap_or_default().to_owned();
                 vec![on_bucket(act).with("s3:prefix", vec![prefix])]
             }
             O::DeleteObjects => req
                 .get("Delete")
                 .and_then(|d| d.get("Objects"))
-                .and_then(Value::as_array)
+                .and_then(|o| o.as_array())
                 .map(|o| {
                     o.iter()
-                        .filter_map(|x| x.get("Key").and_then(Value::as_str))
+                        .filter_map(|x| x.opt("Key"))
                         .map(|k| on_object(act.clone(), k))
                         .collect()
                 })
                 .unwrap_or_default(),
             O::CopyObject => {
-                let mut v = vec![on_object(act, req.key())];
-                if let Some((b, k, id)) = req.s("CopySource").and_then(crate::copy::parse_source) {
+                let mut v = vec![on_object(act, req.s("Key"))];
+                if let Some((b, k, id)) = req.opt("CopySource").and_then(crate::copy::parse_source)
+                {
                     let src_policy = self.resource_policy(anonymous, &b, Some((&k, id.as_deref())));
                     v.push(
                         Need::new("s3:GetObject", format!("arn:aws:s3:::{b}/{k}"))
@@ -156,7 +156,7 @@ impl Core {
                 }
                 v
             }
-            _ if req.get("Key").is_some() => vec![on_object(act, req.key())],
+            _ if req.get("Key").is_some() => vec![on_object(act, req.s("Key"))],
             _ => vec![on_bucket(act)],
         }
     }

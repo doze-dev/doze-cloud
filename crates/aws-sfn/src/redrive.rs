@@ -2,12 +2,13 @@
 //! it stopped. A `clientToken` makes a repeat answer the first redrive. The refusals are worded from memory.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::secs;
 use crate::core::Core;
 use crate::drive::Work;
 use crate::model::{Execution, Run};
-use crate::req::{Req, secs};
 
 /// How long after stopping an execution may be redriven.
 const WINDOW_MS: i64 = 14 * 86_400_000;
@@ -27,7 +28,7 @@ pub(crate) fn redrive_status(e: &Execution) -> (&'static str, Option<String>) {
 }
 
 impl Core {
-    pub(crate) fn redrive(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn redrive(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let mut e = self.execution(r.s("executionArn"))?.into_owned();
         self.defs.adopt(&mut e.definition);
         let token = r.opt("clientToken").map(str::to_owned);

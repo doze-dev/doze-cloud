@@ -1,0 +1,23 @@
+{
+  "members": {
+    "com.amazonaws.lambda#CreateFunctionRequest$Command": {
+      "target": "com.amazonaws.lambda#StringList",
+      "traits": {
+        "smithy.api#documentation": "<p>A doze extension, not AWS: the command that replaces the runtime's launch line (docs/port/aws/stages/a13-lambda.md). Declared here so the decoder keeps it; it skips members the model does not know.</p>"
+      }
+    },
+    "com.amazonaws.lambda#UpdateFunctionConfigurationRequest$Command": {
+      "target": "com.amazonaws.lambda#StringList",
+      "traits": {
+        "smithy.api#documentation": "<p>A doze extension, not AWS: the command that replaces the runtime's launch line (docs/port/aws/stages/a13-lambda.md). Declared here so the decoder keeps it; it skips members the model does not know.</p>"
+      }
+    },
+    "com.amazonaws.lambda#InvocationRequest$SourceArn": {
+      "target": "com.amazonaws.lambda#String",
+      "traits": {
+        "smithy.api#documentation": "<p>A doze extension, not AWS: the ARN of the resource on whose behalf a service invokes (an SNS topic, an S3 bucket, an alarm, an API), which a function policy's <code>AWS:SourceArn</code> condition is checked against. The services pass it in the request they make through the bus. Bound to a header because <code>Invoke</code>'s body is its payload: an unbound member would make the gateway read the body as an object.</p>",
+        "smithy.api#httpHeader": "X-Doze-Source-Arn"
+      }
+    }
+  }
+}

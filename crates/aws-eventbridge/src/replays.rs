@@ -9,14 +9,15 @@
 //! The wording of the refusals is from memory.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::Value;
 
 use crate::core::Core;
+use crate::errors::{exists, invalid, not_found};
 use crate::model::{Replay, Run, RunState, key};
 use crate::names::{Parts, replay_arn};
 use crate::page::{page, with_token};
 use crate::replay_run::STARTING_MS;
-use crate::req::{Req, exists, invalid, not_found};
 use crate::util::{Out, secs};
 
 /// A replay as the describe and list operations show it, whichever table it is in.
@@ -29,7 +30,7 @@ struct Shown<'a> {
 }
 
 impl Core {
-    pub(crate) fn start_replay(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn start_replay(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("ReplayName");
         let k = key(r.account(), &[name]);
         if self.replays.get(&k).is_some() || self.runs.get(&k).is_some() {
@@ -50,7 +51,7 @@ impl Core {
                 "Parameter EventEndTime must be after EventStartTime.",
             ));
         }
-        let destination = r.v.get("Destination").cloned().unwrap_or(Value::Null);
+        let destination = r.json("Destination").unwrap_or(Value::Null);
         let target = destination
             .get("Arn")
             .and_then(Value::as_str)
@@ -88,7 +89,7 @@ impl Core {
                 only,
                 cursor: None,
                 due_ms: now + STARTING_MS,
-                caller: (&r.call.caller).into(),
+                caller: (r.caller()).into(),
             },
         );
         Ok(Out::new()
@@ -100,7 +101,7 @@ impl Core {
 
     /// Stops a replay that is `STARTING` or `RUNNING` (the only states the model lets one be cancelled in). It is `CANCELLING` until
     /// its next step, which is made due now.
-    pub(crate) fn cancel_replay(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn cancel_replay(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("ReplayName");
         let k = key(r.account(), &[name]);
         let now = self.now_ms();
@@ -139,7 +140,7 @@ impl Core {
         })
     }
 
-    pub(crate) fn describe_replay(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_replay(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("ReplayName");
         let s = self
             .shown(&key(r.account(), &[name]))
@@ -161,7 +162,7 @@ impl Core {
             .done())
     }
 
-    pub(crate) fn list_replays(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_replays(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let prefix = r.opt("NamePrefix").unwrap_or_default();
         let source = r.opt("EventSourceArn");
         let state = r.opt("State");
@@ -225,8 +226,6 @@ fn filter_arns(destination: &Value) -> Vec<String> {
 }
 
 /// A time member of the request (epoch seconds) in milliseconds.
-fn secs_of(r: &Req<'_>, name: &str) -> i64 {
-    r.v.get(name)
-        .and_then(Value::as_f64)
-        .map_or(0, |s| (s * 1000.0).round() as i64)
+fn secs_of(r: &In<'_>, name: &str) -> i64 {
+    r.time_ms(name).unwrap_or(0)
 }

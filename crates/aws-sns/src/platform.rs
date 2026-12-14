@@ -4,12 +4,13 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::arn;
 use crate::core::Core;
+use crate::errors::{invalid, invalid_because, not_found};
 use crate::model::{Application, Endpoint};
-use crate::req::{Req, invalid, invalid_because, not_found};
 use crate::topics::page;
 
 const PLATFORMS: &[&str] = &[
@@ -82,9 +83,9 @@ fn check_endpoint_attrs(attrs: &BTreeMap<String, String>) -> Result<(), ApiError
 
 impl Core {
     /// `CreatePlatformApplication`: the same name and platform again is the same application, with the attributes laid over it.
-    pub(crate) fn create_platform_application(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_platform_application(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let (name, platform) = (r.s("Name"), r.s("Platform"));
-        let attrs = r.map("Attributes");
+        let attrs = r.string_map("Attributes");
         if !PLATFORMS.contains(&platform) {
             return Err(invalid_because(
                 "Platform",
@@ -116,7 +117,7 @@ impl Core {
         Ok(json!({"PlatformApplicationArn": arn}))
     }
 
-    fn application(&self, text: &str, r: &Req<'_>) -> Result<&Application, ApiError> {
+    fn application(&self, text: &str, r: &In<'_>) -> Result<&Application, ApiError> {
         let parts = arn::split(text, "PlatformApplicationArn")?;
         if parts.region != r.region() {
             return Err(no_application());
@@ -137,18 +138,18 @@ impl Core {
     }
 
     /// `GetPlatformApplicationAttributes`.
-    pub(crate) fn get_application_attributes(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_application_attributes(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let app = self.application(r.s("PlatformApplicationArn"), r)?;
         Ok(json!({"Attributes": Self::application_view(app)}))
     }
 
     /// `SetPlatformApplicationAttributes`.
-    pub(crate) fn set_application_attributes(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn set_application_attributes(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let key = self
             .application(r.s("PlatformApplicationArn"), r)?
             .arn
             .clone();
-        let attrs = r.map("Attributes");
+        let attrs = r.string_map("Attributes");
         check_app_attrs(&attrs)?;
         if let Some(app) = self.apps.get_mut(&key) {
             app.attrs.extend(attrs);
@@ -157,7 +158,7 @@ impl Core {
     }
 
     /// `ListPlatformApplications`.
-    pub(crate) fn list_platform_applications(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_platform_applications(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let all: Vec<Value> = self
             .apps
             .iter()
@@ -168,7 +169,7 @@ impl Core {
     }
 
     /// `DeletePlatformApplication`: its endpoints go with it; one that is not there is not an error.
-    pub(crate) fn delete_platform_application(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_platform_application(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let text = r.s("PlatformApplicationArn");
         arn::split(text, "PlatformApplicationArn")?;
         let gone: Vec<String> = self
@@ -185,9 +186,9 @@ impl Core {
     }
 
     /// `CreatePlatformEndpoint`: the same token again is the same endpoint, if the attributes agree (the sentence is AWS's, from memory).
-    pub(crate) fn create_platform_endpoint(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_platform_endpoint(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let app = self.application(r.s("PlatformApplicationArn"), r)?.clone();
-        let (token, mut attrs) = (r.s("Token"), r.map("Attributes"));
+        let (token, mut attrs) = (r.s("Token"), r.string_map("Attributes"));
         if token.is_empty() {
             return Err(invalid("Token"));
         }
@@ -234,7 +235,7 @@ impl Core {
     }
 
     /// `GetEndpointAttributes`.
-    pub(crate) fn get_endpoint_attributes(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_endpoint_attributes(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let e = self
             .endpoints
             .get(r.s("EndpointArn"))
@@ -243,8 +244,8 @@ impl Core {
     }
 
     /// `SetEndpointAttributes`.
-    pub(crate) fn set_endpoint_attributes(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let attrs = r.map("Attributes");
+    pub(crate) fn set_endpoint_attributes(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let attrs = r.string_map("Attributes");
         check_endpoint_attrs(&attrs)?;
         let e = self
             .endpoints
@@ -261,14 +262,14 @@ impl Core {
     }
 
     /// `DeleteEndpoint`: one that is not there is not an error.
-    pub(crate) fn delete_endpoint(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_endpoint(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         arn::split(r.s("EndpointArn"), "EndpointArn")?;
         self.endpoints.remove(r.s("EndpointArn"));
         Ok(Value::Null)
     }
 
     /// `ListEndpointsByPlatformApplication`.
-    pub(crate) fn list_endpoints(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_endpoints(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let app = self
             .application(r.s("PlatformApplicationArn"), r)?
             .arn

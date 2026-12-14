@@ -9,12 +9,13 @@
 //!
 //! The bucket's ACL is kept with its configurations (`acl`), an object's with its version.
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::{Answer, Out};
 use crate::core::Core;
 pub(crate) use crate::grants::{Grant, Ownership, owner_id, owner_only};
 use crate::grants::{describe, is_public, requested, statements};
-use crate::req::{Answer, Out, Req};
 
 /// A request that sets an ACL on a bucket whose ACLs are disabled. (memory) AWS's words.
 fn not_supported() -> ApiError {
@@ -28,11 +29,11 @@ fn not_supported() -> ApiError {
 /// A public ACL on a bucket whose public access block blocks them (recorded 2026-11-15 for `PutObject`, `PutObjectAcl` and
 /// `PutBucketAcl`). The caller is named as the account's root, the principal of the local keys; an IAM user's own ARN is not passed
 /// down to S3. (memory: AWS names the user)
-fn public_blocked(req: &Req<'_>, action: &str) -> ApiError {
+fn public_blocked(req: &In<'_>, action: &str) -> ApiError {
     let resource = if action == "PutBucketAcl" {
-        format!("arn:aws:s3:::{}", req.bucket())
+        format!("arn:aws:s3:::{}", req.s("Bucket"))
     } else {
-        format!("arn:aws:s3:::{}/{}", req.bucket(), req.key())
+        format!("arn:aws:s3:::{}/{}", req.s("Bucket"), req.s("Key"))
     };
     ApiError::new(
         403,
@@ -82,7 +83,7 @@ impl Core {
     /// The ACL an object write (`PutObject`, `CopyObject`, `CreateMultipartUpload`) asks for, checked against the bucket: refused
     /// when ACLs are disabled and it grants more than the owner's full control, or when it is public and public ACLs are blocked.
     /// What to keep: nothing when ACLs are disabled or none was asked for.
-    pub(crate) fn object_write_acl(&self, req: &Req<'_>) -> Result<Option<Vec<Grant>>, ApiError> {
+    pub(crate) fn object_write_acl(&self, req: &In<'_>) -> Result<Option<Vec<Grant>>, ApiError> {
         let owner = owner_id(req.account());
         let Some(grants) = requested(req, &owner)? else {
             return Ok(None);
@@ -95,12 +96,12 @@ impl Core {
     /// AccessDenied for those two and AccessControlListNotSupported for a `PutObject`).
     fn check_acl_write(
         &self,
-        req: &Req<'_>,
+        req: &In<'_>,
         grants: &[Grant],
         owner: &str,
         action: &str,
     ) -> Result<Option<Vec<Grant>>, ApiError> {
-        let bucket = req.bucket();
+        let bucket = req.s("Bucket");
         let blocked = is_public(grants) && self.blocks(bucket, "BlockPublicAcls");
         if blocked && action != "PutObject" {
             return Err(public_blocked(req, action));
@@ -119,7 +120,7 @@ impl Core {
 
     /// The ACL a new bucket is made with: under `BucketOwnerEnforced` (the default) only `private` or the owner's own grant.
     pub(crate) fn create_bucket_acl(
-        req: &Req<'_>,
+        req: &In<'_>,
         ownership: Ownership,
     ) -> Result<Option<Vec<Grant>>, ApiError> {
         let owner = owner_id(req.account());
@@ -148,40 +149,40 @@ impl Core {
             .and_then(|text| serde_json::from_str(text).ok())
     }
 
-    pub(crate) fn get_bucket_acl(&self, req: &Req<'_>) -> Answer {
-        self.require(req.bucket())?;
+    pub(crate) fn get_bucket_acl(&self, req: &In<'_>) -> Answer {
+        self.require(req.s("Bucket"))?;
         Out::json(describe(
-            self.bucket_acl(req.bucket()).as_deref(),
+            self.bucket_acl(req.s("Bucket")).as_deref(),
             req.account(),
         ))
     }
 
-    pub(crate) fn put_bucket_acl(&mut self, req: &Req<'_>) -> Answer {
-        self.require(req.bucket())?;
+    pub(crate) fn put_bucket_acl(&mut self, req: &In<'_>) -> Answer {
+        self.require(req.s("Bucket"))?;
         let owner = owner_id(req.account());
         let grants = requested(req, &owner)?.ok_or_else(missing_acl)?;
         let kept = self.check_acl_write(req, &grants, &owner, "PutBucketAcl")?;
         let text = serde_json::to_string(&kept).map_err(|e| ApiError::internal(e.to_string()))?;
-        if let Some(b) = self.buckets.get_mut(req.bucket()) {
+        if let Some(b) = self.buckets.get_mut(req.s("Bucket")) {
             b.configs.insert("acl".into(), text);
         }
         Out::empty()
     }
 
-    pub(crate) fn get_object_acl(&self, req: &Req<'_>) -> Answer {
-        let v = self.readable(req.bucket(), req.key(), req.s("VersionId"))?;
-        let enforced = self.ownership(req.bucket()) == Ownership::Enforced;
+    pub(crate) fn get_object_acl(&self, req: &In<'_>) -> Answer {
+        let v = self.readable(req.s("Bucket"), req.s("Key"), req.opt("VersionId"))?;
+        let enforced = self.ownership(req.s("Bucket")) == Ownership::Enforced;
         let grants = if enforced { None } else { v.acl.as_deref() };
         Out::json(describe(grants, req.account()))
     }
 
-    pub(crate) fn put_object_acl(&mut self, req: &Req<'_>) -> Answer {
-        let mut v = self.readable(req.bucket(), req.key(), req.s("VersionId"))?;
+    pub(crate) fn put_object_acl(&mut self, req: &In<'_>) -> Answer {
+        let mut v = self.readable(req.s("Bucket"), req.s("Key"), req.opt("VersionId"))?;
         let owner = owner_id(req.account());
         let grants = requested(req, &owner)?.ok_or_else(missing_acl)?;
         if let Some(kept) = self.check_acl_write(req, &grants, &owner, "PutObjectAcl")? {
             v.acl = Some(kept);
-            self.put_row(req.bucket(), &v)?;
+            self.put_row(req.s("Bucket"), &v)?;
         }
         Out::empty()
     }

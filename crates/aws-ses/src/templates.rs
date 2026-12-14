@@ -2,14 +2,18 @@
 //! makes. The parts are rendered as Handlebars (`render.rs`).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::secs;
+use crate::api::Api;
 use crate::core::Core;
+use crate::errors::{exists, invalid, not_found, v1_error};
 use crate::ids::key;
 use crate::mime::{Head, Simple};
 use crate::model::Template;
+use crate::page::page;
 use crate::render::{RenderError, check, render};
-use crate::req::{Api, Req, exists, invalid, not_found, page, secs, v1_error};
 
 /// Whether `name` is a template name: letters, digits, `_` and `-`, 1 to 64.
 fn valid_name(name: &str) -> bool {
@@ -125,7 +129,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    fn list_templates(&self, api: Api, r: &Req<'_>, size: Option<i64>) -> Result<Value, ApiError> {
+    fn list_templates(&self, api: Api, r: &In<'_>, size: Option<i64>) -> Result<Value, ApiError> {
         let prefix = format!("{}/", r.region());
         let names: Vec<Value> = self
             .templates
@@ -140,7 +144,7 @@ impl Core {
     }
 
     /// The test render: the whole MIME message the template makes with the data, or why it does not render.
-    fn test_render(&self, api: Api, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn test_render(&self, api: Api, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("TemplateName");
         let t = self
             .template(r.region(), name)
@@ -169,12 +173,8 @@ impl Core {
         Ok(json!({"RenderedTemplate": String::from_utf8_lossy(&raw)}))
     }
 
-    pub(crate) fn v1_put_template(
-        &mut self,
-        r: &Req<'_>,
-        replace: bool,
-    ) -> Result<Value, ApiError> {
-        let t = r.get("Template").cloned().unwrap_or(Value::Null);
+    pub(crate) fn v1_put_template(&mut self, r: &In<'_>, replace: bool) -> Result<Value, ApiError> {
+        let t = r.json("Template").unwrap_or(Value::Null);
         let text = |k: &str| t.get(k).and_then(Value::as_str).map(str::to_owned);
         let template = Template {
             name: text("TemplateName").unwrap_or_default(),
@@ -187,7 +187,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v1_get_template(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_get_template(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("TemplateName");
         let t = self
             .template(r.region(), name)
@@ -197,34 +197,30 @@ impl Core {
         )
     }
 
-    pub(crate) fn v1_list_templates(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_list_templates(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         self.list_templates(Api::V1, r, r.int("MaxItems"))
     }
 
-    pub(crate) fn v1_test_render(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_test_render(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         self.test_render(Api::V1, r)
     }
 
-    pub(crate) fn v2_put_template(
-        &mut self,
-        r: &Req<'_>,
-        replace: bool,
-    ) -> Result<Value, ApiError> {
-        let c = r.get("TemplateContent").cloned().unwrap_or(Value::Null);
+    pub(crate) fn v2_put_template(&mut self, r: &In<'_>, replace: bool) -> Result<Value, ApiError> {
+        let c = r.json("TemplateContent").unwrap_or(Value::Null);
         let text = |k: &str| c.get(k).and_then(Value::as_str).map(str::to_owned);
         let template = Template {
             name: r.s("TemplateName").to_owned(),
             subject: text("Subject"),
             text: text("Text"),
             html: text("Html"),
-            tags: r.tags(),
+            tags: r.key_values("Tags", "Key", "Value").into_iter().collect(),
             ..Template::default()
         };
         self.put_template(Api::V2, r.region(), template, replace)?;
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_get_template(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_get_template(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("TemplateName");
         let t = self
             .template(r.region(), name)
@@ -236,11 +232,11 @@ impl Core {
         }))
     }
 
-    pub(crate) fn v2_list_templates(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_list_templates(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         self.list_templates(Api::V2, r, r.int("PageSize"))
     }
 
-    pub(crate) fn v2_test_render(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_test_render(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         self.test_render(Api::V2, r)
     }
 }

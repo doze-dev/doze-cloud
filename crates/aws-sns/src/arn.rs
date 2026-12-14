@@ -2,7 +2,7 @@
 
 use aws_wire::ApiError;
 
-use crate::req::{invalid, invalid_because};
+use crate::errors::{invalid, invalid_because};
 
 /// An ARN split at its first five colons; `resource` keeps any colons after them.
 #[derive(Debug, PartialEq, Eq)]

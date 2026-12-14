@@ -4,25 +4,30 @@
 //! is read as naming it by the spelling it was made with, so every handler after this sees one spelling.
 
 use aws_model_iam::Operation as Op;
+use aws_model_iam::tables::TABLES;
+use aws_wire::input::In;
+use aws_wire::service::Call;
 
 use crate::core::{Core, entity_key};
 use crate::model::Kind;
-use crate::req::Req;
 
 impl Core {
-    /// Puts the stored spelling in place of a name typed in another case. The operations that make a name keep what was typed.
-    pub(crate) fn respell(&self, op: u32, r: &mut Req<'_>) {
+    /// The call with the stored spelling in place of a name typed in another case, when one was; the operations that make a name
+    /// keep what was typed.
+    pub(crate) fn respell(&self, call: &Call) -> Option<Call> {
         if matches!(
-            Op::from_index(op),
+            Op::from_index(call.op),
             Some(Op::CreateUser | Op::CreateGroup | Op::CreateRole)
         ) {
-            return;
+            return None;
         }
+        let mut respelled: Option<Call> = None;
         for (member, kind) in [
             ("UserName", Kind::User),
             ("GroupName", Kind::Group),
             ("RoleName", Kind::Role),
         ] {
+            let r = In::of(&TABLES, respelled.as_ref().unwrap_or(call));
             let Some(typed) = r.opt(member) else {
                 continue;
             };
@@ -35,9 +40,10 @@ impl Core {
                 .iter()
                 .find(|(key, e)| key.starts_with(&prefix) && e.name.eq_ignore_ascii_case(typed))
                 .map(|(_, e)| e.name.clone());
-            if let Some(stored) = stored {
-                r.set(member, stored);
+            if let Some(next) = stored.and_then(|s| r.with_text(member, &s)) {
+                respelled = Some(next);
             }
         }
+        respelled
     }
 }

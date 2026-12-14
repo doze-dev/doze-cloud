@@ -6,9 +6,9 @@ use std::collections::BTreeMap;
 use aws_wire::ApiError;
 use serde_json::Value;
 
+use crate::errors::invalid_because;
 use crate::filter;
 use crate::model::Subscription;
-use crate::req::invalid_because;
 
 /// The attributes a caller may give to `Subscribe` or `SetSubscriptionAttributes`.
 const SETTABLE: &[&str] = &[

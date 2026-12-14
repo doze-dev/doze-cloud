@@ -5,15 +5,16 @@
 //! Wording of refusals not in the recordings is from memory.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::Value;
 
 use crate::core::Core;
+use crate::errors::{exists, invalid_pattern, not_found};
 use crate::event::Event;
 use crate::model::{Archive, key};
 use crate::names::{Parts, archive_arn};
 use crate::page::{page, with_token};
 use crate::pattern;
-use crate::req::{Req, exists, invalid_pattern, not_found};
 use crate::util::{Out, secs};
 
 /// An hour: how often an archive's old events are looked for.
@@ -108,13 +109,13 @@ impl Core {
         }
     }
 
-    fn archive(&self, r: &Req<'_>, name: &str) -> Result<&Archive, ApiError> {
+    fn archive(&self, r: &In<'_>, name: &str) -> Result<&Archive, ApiError> {
         self.archives
             .get(&key(r.account(), &[name]))
             .ok_or_else(|| not_found(format!("Archive {name} does not exist.")))
     }
 
-    pub(crate) fn create_archive(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_archive(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("ArchiveName");
         let k = key(r.account(), &[name]);
         if self.archives.get(&k).is_some() {
@@ -124,7 +125,7 @@ impl Core {
         let bus = Parts::of(source)
             .filter(|p| p.kind == "event-bus")
             .map(|p| p.tail)
-            .ok_or_else(|| crate::req::invalid("Parameter EventSourceArn is not valid."))?;
+            .ok_or_else(|| crate::errors::invalid("Parameter EventSourceArn is not valid."))?;
         self.bus(r.account(), Some(bus))?;
         if let Some(text) = r.opt("EventPattern") {
             pattern::parse(text).map_err(|e| invalid_pattern(e.message(text)))?;
@@ -147,7 +148,7 @@ impl Core {
         Ok(out)
     }
 
-    pub(crate) fn describe_archive(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_archive(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let a = self.archive(r, r.s("ArchiveName"))?;
         Ok(Out::new()
             .with("ArchiveArn", a.arn.clone())
@@ -164,7 +165,7 @@ impl Core {
             .done())
     }
 
-    pub(crate) fn list_archives(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_archives(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let prefix = r.opt("NamePrefix").unwrap_or_default();
         let source = r.opt("EventSourceArn");
         let state = r.opt("State");
@@ -194,7 +195,7 @@ impl Core {
         Ok(with_token(Out::new().with("Archives", list).done(), token))
     }
 
-    pub(crate) fn update_archive(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_archive(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = self.archive(r, r.s("ArchiveName"))?.name.clone();
         if let Some(text) = r.opt("EventPattern") {
             pattern::parse(text).map_err(|e| invalid_pattern(e.message(text)))?;
@@ -217,7 +218,7 @@ impl Core {
         Ok(changed(a))
     }
 
-    pub(crate) fn delete_archive(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_archive(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = self.archive(r, r.s("ArchiveName"))?.name.clone();
         let k = key(r.account(), &[&name]);
         self.archives.remove(&k);

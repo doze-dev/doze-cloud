@@ -4,15 +4,17 @@
 use aws_wire::ApiError;
 use serde_json::{Value, json};
 
+use crate::answer::Put;
 use crate::core::Core;
-use crate::req::{Put, Req, invalid};
+use crate::errors::invalid;
+use aws_wire::input::In;
 
 /// Tags one stream may carry.
 const MAX_TAGS: usize = 50;
 
 impl Core {
-    pub(crate) fn add_tags(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let new = r.map("Tags");
+    pub(crate) fn add_tags(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let new = r.string_pairs("Tags");
         let s = self.stream_mut(r)?;
         let added = new.iter().filter(|(k, _)| !s.tags.contains_key(k)).count();
         if s.tags.len() + added > MAX_TAGS {
@@ -25,7 +27,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn remove_tags(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn remove_tags(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let keys = r.strings("TagKeys");
         let s = self.stream_mut(r)?;
         for key in keys {
@@ -34,7 +36,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn list_tags(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_tags(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let s = self.stream(r)?;
         let after = r.opt("ExclusiveStartTagKey");
         let limit = r

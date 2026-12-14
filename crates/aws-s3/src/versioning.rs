@@ -1,15 +1,16 @@
 //! A bucket's versioning state.
 
+use aws_wire::input::In;
 use serde_json::json;
 
+use crate::answer::{Answer, Out};
 use crate::core::Core;
 use crate::errors::{invalid_bucket_state, malformed_xml};
 use crate::model::Versioning;
-use crate::req::{Answer, Out, Req};
 
 impl Core {
-    pub(crate) fn get_versioning(&self, req: &Req<'_>) -> Answer {
-        let b = self.require(req.bucket())?;
+    pub(crate) fn get_versioning(&self, req: &In<'_>) -> Answer {
+        let b = self.require(req.s("Bucket"))?;
         Out::json(match b.versioning {
             Versioning::Off => json!({}),
             Versioning::Enabled => json!({"Status": "Enabled"}),
@@ -17,12 +18,11 @@ impl Core {
         })
     }
 
-    pub(crate) fn put_versioning(&mut self, req: &Req<'_>) -> Answer {
-        let b = self.require(req.bucket())?;
+    pub(crate) fn put_versioning(&mut self, req: &In<'_>) -> Answer {
+        let b = self.require(req.s("Bucket"))?;
         let status = req
             .get("VersioningConfiguration")
-            .and_then(|c| c.get("Status"))
-            .and_then(serde_json::Value::as_str);
+            .and_then(|c| c.opt("Status"));
         let next = match status {
             Some("Enabled") => Versioning::Enabled,
             Some("Suspended") => Versioning::Suspended,
@@ -33,7 +33,7 @@ impl Core {
                 "An Object Lock configuration is present on this bucket, so the versioning state cannot be changed.",
             ));
         }
-        self.set_versioning(req.bucket(), next);
+        self.set_versioning(req.s("Bucket"), next);
         Out::empty()
     }
 

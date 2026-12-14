@@ -1,12 +1,14 @@
 //! Writing events: `PutLogEvents`, and the data points metric filters and the Embedded Metric Format make (what is kept: `bounds`).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::Put;
 use crate::core::Core;
+use crate::errors::{invalid, no_stream};
 use crate::model::{Event, Stream, event_key, stream_key};
 use crate::pattern::Pattern;
-use crate::req::{Put, Req, invalid, no_stream};
 
 /// The most bytes a batch may hold: the messages in UTF-8 plus 26 for each event.
 const MAX_BATCH_BYTES: usize = 1_048_576;
@@ -35,13 +37,13 @@ pub(crate) struct Incoming {
 }
 
 impl Core {
-    pub(crate) fn put_events(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_events(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let group = self.group(r)?.name.clone();
         let key = stream_key(&group, r.s("logStreamName"));
         if self.streams.get(&key).is_none() {
             return Err(no_stream());
         }
-        let events = incoming(&r.v)?;
+        let events = incoming(r)?;
         self.sweep(&group);
         let now = self.now_ms();
         let retention = self.groups.get(&group).and_then(|g| g.retention_days);
@@ -57,7 +59,7 @@ impl Core {
             (accepted, as_transformed.as_deref().unwrap_or(accepted)),
             now,
         );
-        if r.call.caller.service.as_deref() == Some("lambda") {
+        if r.caller().service.as_deref() == Some("lambda") {
             self.emf_points(accepted, now);
         }
         self.forward_lines(r, &group, (accepted, &transformed));
@@ -96,7 +98,7 @@ impl Core {
     /// Queues for the group's subscription filters the lines of a write, with what the transformer made of each.
     fn forward_lines(
         &mut self,
-        r: &Req<'_>,
+        r: &In<'_>,
         group: &str,
         (accepted, transformed): (&[Incoming], &[Option<String>]),
     ) {
@@ -272,21 +274,13 @@ fn datum(pattern: &Pattern, t: &crate::model::Transformation, e: &Incoming) -> O
 }
 
 /// The events of a request, in the order sent, held to the size and order rules.
-fn incoming(v: &Value) -> Result<Vec<Incoming>, ApiError> {
-    let list = v
-        .get("logEvents")
-        .and_then(Value::as_array)
-        .map(Vec::as_slice)
-        .unwrap_or_default();
-    let events: Vec<Incoming> = list
+fn incoming(r: &In<'_>) -> Result<Vec<Incoming>, ApiError> {
+    let events: Vec<Incoming> = r
+        .list("logEvents")
         .iter()
         .map(|e| Incoming {
-            ts: e.get("timestamp").and_then(Value::as_i64).unwrap_or(0),
-            message: e
-                .get("message")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_owned(),
+            ts: e.int("timestamp").unwrap_or(0),
+            message: e.s("message").to_owned(),
         })
         .collect();
     let total: usize = events

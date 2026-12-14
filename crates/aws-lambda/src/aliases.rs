@@ -1,13 +1,13 @@
 //! Aliases: a name for a version, optionally splitting traffic between two.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
 use crate::core::{Core, Out};
 use crate::errors::{conflict, invalid, no_function, not_found, precondition};
 use crate::functions::{LATEST, page, uuid};
 use crate::model::Alias;
-use crate::req::Req;
 
 fn shown(arn: String, a: &Alias) -> Value {
     let mut out = Map::new();
@@ -29,45 +29,41 @@ fn shown(arn: String, a: &Alias) -> Value {
     Value::Object(out)
 }
 
-fn weights_of(r: &Req) -> Result<Option<String>, ApiError> {
+fn weights_of(r: &In<'_>) -> Result<Option<String>, ApiError> {
     let Some(w) = r
-        .value("RoutingConfig")
-        .and_then(|c| c.get("AdditionalVersionWeights"))
+        .pointer("/RoutingConfig/AdditionalVersionWeights")
+        .filter(In::is_map)
     else {
         return Ok(None);
     };
-    let total: f64 = w
-        .as_object()
-        .map_or(0.0, |o| o.values().filter_map(Value::as_f64).sum());
+    let total: f64 = w.pairs().filter_map(|(_, v)| v.as_f64()).sum();
     if total > 1.0 {
         return Err(invalid(
             "Additional version weights must total at most 1.0.",
         ));
     }
-    Ok(w.as_object()
-        .filter(|o| !o.is_empty())
-        .map(|_| w.to_string()))
+    Ok((w.keys().next().is_some()).then(|| w.to_json().to_string()))
 }
 
 impl Core {
     /// A version a caller names must exist: `$LATEST` or a published number.
-    fn require_version(&self, r: &Req, name: &str, version: &str) -> Result<(), ApiError> {
+    fn require_version(&self, r: &In<'_>, name: &str, version: &str) -> Result<(), ApiError> {
         let f = self.functions.get(name);
         let there = version == LATEST
             || f.is_some_and(|f| f.versions.iter().any(|v| v.number.to_string() == version));
         if there {
             Ok(())
         } else {
-            Err(no_function(&self.arn(r, name, Some(version))))
+            Err(no_function(&self.arn(r.caller(), name, Some(version))))
         }
     }
 
-    pub(crate) fn create_alias(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn create_alias(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         self.find(r, &f)?;
-        let (name, version) = (r.text("Name"), r.text("FunctionVersion"));
+        let (name, version) = (r.s("Name"), r.s("FunctionVersion"));
         self.require_version(r, &f.name, version)?;
-        let arn = self.arn(r, &f.name, Some(name));
+        let arn = self.arn(r.caller(), &f.name, Some(name));
         let alias = Alias {
             name: name.to_owned(),
             version: version.to_owned(),
@@ -76,9 +72,8 @@ impl Core {
             revision: uuid()?,
         };
         if let Some(w) = r
-            .value("RoutingConfig")
-            .and_then(|c| c.get("AdditionalVersionWeights"))
-            .and_then(Value::as_object)
+            .pointer("/RoutingConfig/AdditionalVersionWeights")
+            .filter(In::is_map)
         {
             for v in w.keys() {
                 self.require_version(r, &f.name, v)?;
@@ -96,11 +91,11 @@ impl Core {
         })
     }
 
-    fn alias_of<'a>(&'a self, r: &Req) -> Result<(&'a Alias, String), ApiError> {
-        let f = r.function()?;
+    fn alias_of<'a>(&'a self, r: &In<'_>) -> Result<(&'a Alias, String), ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
-        let name = r.text("Name");
-        let arn = self.arn(r, &f.name, Some(name));
+        let name = r.s("Name");
+        let arn = self.arn(r.caller(), &f.name, Some(name));
         function
             .aliases
             .iter()
@@ -109,12 +104,12 @@ impl Core {
             .ok_or_else(|| not_found(format!("Cannot find alias arn: {arn}")))
     }
 
-    pub(crate) fn get_alias(&self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn get_alias(&self, r: &In<'_>) -> Result<Out, ApiError> {
         let (alias, arn) = self.alias_of(r)?;
         Ok(shown(arn, alias).into())
     }
 
-    pub(crate) fn update_alias(&mut self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn update_alias(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
         let (current, arn) = self.alias_of(r)?;
         let mut next = current.clone();
         if let Some(rev) = r.opt("RevisionId")
@@ -124,7 +119,7 @@ impl Core {
                 "The Revision Id provided does not match the latest Revision Id. Call the GetFunction/GetAlias API to retrieve the latest Revision Id",
             ));
         }
-        let f = r.function()?;
+        let f = crate::arn::named(r)?;
         if let Some(v) = r.opt("FunctionVersion") {
             self.require_version(r, &f.name, v)?;
             v.clone_into(&mut next.version);
@@ -132,7 +127,7 @@ impl Core {
         if let Some(d) = r.opt("Description") {
             d.clone_into(&mut next.description);
         }
-        if r.value("RoutingConfig").is_some() {
+        if r.get("RoutingConfig").is_some() {
             next.weights = weights_of(r)?;
         }
         next.revision = uuid()?;
@@ -144,10 +139,10 @@ impl Core {
         Ok(out.into())
     }
 
-    pub(crate) fn delete_alias(&mut self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn delete_alias(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
         self.alias_of(r)?;
-        let f = r.function()?;
-        let name = r.text("Name").to_owned();
+        let f = crate::arn::named(r)?;
+        let name = r.s("Name").to_owned();
         let function = self.find_mut(r, &f)?;
         function.aliases.retain(|a| a.name != name);
         function.urls.retain(|u| u.qualifier != name);
@@ -160,8 +155,8 @@ impl Core {
         })
     }
 
-    pub(crate) fn list_aliases(&self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn list_aliases(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         let version = r.opt("FunctionVersion");
         let mut rows: Vec<&Alias> = function
@@ -172,7 +167,7 @@ impl Core {
         rows.sort_by(|a, b| a.name.cmp(&b.name));
         let rows = rows
             .into_iter()
-            .map(|a| shown(self.arn(r, &f.name, Some(&a.name)), a))
+            .map(|a| shown(self.arn(r.caller(), &f.name, Some(&a.name)), a))
             .collect();
         Ok(page(r, rows, "Aliases", |v| {
             v.get("Name")

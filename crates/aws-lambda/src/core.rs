@@ -8,7 +8,9 @@ use std::sync::Arc;
 use aws_model_lambda::Operation;
 use aws_peers::{Mode, Peers};
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::service::Call;
+use aws_wire::service::Caller;
 use doze_runtime::{Clock, Ctx};
 use doze_store::records::Records;
 use doze_store::{Ack, Db, StoreError};
@@ -17,7 +19,6 @@ use serde_json::Value;
 use crate::arn;
 use crate::durable::{self, Execution, Live, Wake};
 use crate::model::{Code, Function, Layer, Mapping, Signing};
-use crate::req::Req;
 use crate::resolve::{Resolved, Resolving};
 
 const FILE: &str = "lambda.redb";
@@ -274,7 +275,10 @@ impl Core {
         ) {
             let update =
                 Operation::from_index(call.op) == Some(Operation::UpdateEventSourceMapping);
-            if let Err(e) = self.check_source(&Req::new(&call), update).await {
+            if let Err(e) = self
+                .check_source(&In::of(&aws_model_lambda::tables::TABLES, &call), update)
+                .await
+            {
                 return Answer::Reply {
                     reply: Err(e),
                     durable: None,
@@ -307,8 +311,8 @@ impl Core {
     }
 
     /// The ARN of a function (or a version or alias of it).
-    pub(crate) fn arn(&self, r: &Req, name: &str, qualifier: Option<&str>) -> String {
-        arn::function(r.region(), r.account(), name, qualifier)
+    pub(crate) fn arn(&self, caller: &Caller, name: &str, qualifier: Option<&str>) -> String {
+        arn::function(&caller.region, &caller.account_id, name, qualifier)
     }
 
     /// The code ids any record still refers to.

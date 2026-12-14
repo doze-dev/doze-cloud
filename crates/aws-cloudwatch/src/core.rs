@@ -10,6 +10,7 @@ use aws_peers::{Mode, Peers};
 use aws_schema::patterns::Patterns;
 use aws_wire::ApiError;
 use aws_wire::handler::{empty, reply_json};
+use aws_wire::input::In;
 use aws_wire::service::{Call, Caller, Reply};
 use doze_runtime::{Clock, Ctx};
 use doze_store::records::Records;
@@ -18,7 +19,6 @@ use doze_store::{Ack, Db, StoreError};
 use serde_json::Value;
 
 use crate::model::{Alarm, Doc, History, Series};
-use crate::req::Req;
 
 pub(crate) const FILE: &str = "cloudwatch.redb";
 const SERIES: &str = "series";
@@ -361,12 +361,12 @@ impl Core {
         let Some(op) = Operation::from_index(call.op).filter(|op| built(*op)) else {
             return Err(refusal(Operation::from_index(call.op)));
         };
-        let r = Req::new(call);
+        let r = In::of(&TABLES, call);
         let value = self.run(op, &r)?;
         reply_json(&TABLES, &self.patterns, call.op, &value)
     }
 
-    fn run(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         use Operation as O;
         match op {
             O::PutMetricData => self.put_metric_data(r),

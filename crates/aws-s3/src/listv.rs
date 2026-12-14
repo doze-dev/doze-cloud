@@ -1,14 +1,15 @@
 //! ListObjectVersions: every version and delete marker, a key's newest first, paged by a key marker and a version marker.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{Answer, Out};
 use crate::buckets::owner;
 use crate::core::Core;
 use crate::list::{Enc, FOLD_ROWS, MAX_KEYS, Query, fold, past};
 use crate::model::{CKind, Version};
 use crate::put::algo_name;
-use crate::req::{Answer, Out, Req};
 
 /// What a page of versions held.
 #[derive(Default)]
@@ -61,17 +62,17 @@ fn version_entry(v: &Version, latest: bool, enc: Enc, account: &str) -> Value {
 }
 
 impl Core {
-    pub(crate) fn list_object_versions(&self, req: &Req<'_>) -> Answer {
-        let bucket = req.bucket();
+    pub(crate) fn list_object_versions(&self, req: &In<'_>) -> Answer {
+        let bucket = req.s("Bucket");
         self.require(bucket)?;
-        let prefix = req.s("Prefix").unwrap_or_default();
-        let delimiter = req.s("Delimiter").filter(|d| !d.is_empty());
+        let prefix = req.opt("Prefix").unwrap_or_default();
+        let delimiter = req.opt("Delimiter").filter(|d| !d.is_empty());
         let max = req
             .int("MaxKeys")
             .map_or(MAX_KEYS, |m| usize::try_from(m).unwrap_or(0).min(MAX_KEYS));
         let (key_marker, version_marker) = (
-            req.s("KeyMarker").unwrap_or_default(),
-            req.s("VersionIdMarker"),
+            req.opt("KeyMarker").unwrap_or_default(),
+            req.opt("VersionIdMarker"),
         );
         let q = Query {
             bucket,
@@ -95,7 +96,7 @@ impl Core {
         if let Some(d) = delimiter {
             out.insert("Delimiter".into(), json!(enc.text(d)));
         }
-        if req.s("EncodingType").is_some() {
+        if req.opt("EncodingType").is_some() {
             out.insert("EncodingType".into(), json!("url"));
         }
         if let Some((k, id)) = &found.next {

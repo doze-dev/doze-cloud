@@ -10,9 +10,9 @@ use aws_wire::service::Caller;
 use doze_runtime::{Ctx, ManualClock, SystemClock, Tasks};
 use serde_json::{Value, json};
 
+use crate::api::Api;
 use crate::core::Core;
 use crate::deliver::Outbound;
-use crate::req::Api;
 use crate::settings::Settings;
 use crate::{SesV1, SesV2};
 

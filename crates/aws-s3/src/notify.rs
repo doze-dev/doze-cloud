@@ -2,11 +2,11 @@
 //! S3 checks them; topic and function destinations are taken as named. Delivery to all three (and to EventBridge) is `events.rs`.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::Core;
 use crate::errors::{invalid_argument, malformed_xml};
-use crate::req::Req;
 
 /// The notification kinds and the member naming each one's destination.
 const TARGETS: [(&str, &str); 3] = [
@@ -24,7 +24,7 @@ impl Core {
     /// without an id get one.
     pub(crate) async fn check_notification(
         &self,
-        req: &Req<'_>,
+        req: &In<'_>,
         body: &mut Value,
     ) -> Result<(), ApiError> {
         for (list, arn_member) in TARGETS {
@@ -62,7 +62,7 @@ impl Core {
     }
 
     /// A queue destination must be a standard queue that exists.
-    async fn check_queue(&self, req: &Req<'_>, arn: &str) -> Result<(), ApiError> {
+    async fn check_queue(&self, req: &In<'_>, arn: &str) -> Result<(), ApiError> {
         let name = arn.rsplit(':').next().unwrap_or_default();
         if name.ends_with(".fifo") {
             return Err(invalid_argument("FIFO SQS queues are not supported."));
@@ -73,7 +73,7 @@ impl Core {
         let asked = peers
             .call(
                 "s3",
-                &req.call.caller,
+                req.caller(),
                 "sqs",
                 "GetQueueUrl",
                 &json!({"QueueName": name}),

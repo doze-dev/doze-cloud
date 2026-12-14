@@ -4,12 +4,12 @@
 
 use aws_asl::{Failure, Outcome};
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::Core;
 use crate::drive::Work;
 use crate::model::Run;
-use crate::req::Req;
 
 /// How many answered tokens are remembered (a second answer to an older one is `TaskDoesNotExist`).
 const SPENT: usize = 1024;
@@ -65,7 +65,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn task_success(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn task_success(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let output = r.s("output");
         let value = aws_asl::jackson::read(output).map_err(|e| {
             // (memory)
@@ -77,12 +77,12 @@ impl Core {
         self.answer(r.s("taskToken"), Outcome::Done(value))
     }
 
-    pub(crate) fn task_failure(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn task_failure(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let failure = Failure::new(r.s("error"), r.s("cause"));
         self.answer(r.s("taskToken"), Outcome::Failed(failure))
     }
 
-    pub(crate) fn task_heartbeat(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn task_heartbeat(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let (execution, frame, _) = self.by_token(r.s("taskToken"))?;
         let now = self.now_ms();
         if let Some(e) = self.executions.get_mut(&execution) {

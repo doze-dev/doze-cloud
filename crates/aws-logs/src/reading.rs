@@ -1,13 +1,15 @@
 //! Reading events: `GetLogEvents` and `FilterLogEvents`.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::Put;
 use crate::core::Core;
+use crate::errors::{invalid, no_group, no_stream};
 use crate::merge::SCAN_MAX;
 use crate::model::{Event, Stream, stream_key};
 use crate::pattern;
-use crate::req::{Put, Req, invalid, no_group, no_stream};
 
 /// Events one call returns at most (the API's own limit).
 const MAX_EVENTS: usize = 10_000;
@@ -89,8 +91,8 @@ impl Core {
         Ok(rows)
     }
 
-    pub(crate) fn get_events(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let group = r.group_name().unwrap_or_default();
+    pub(crate) fn get_events(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let group = crate::names::group_name(r).unwrap_or_default();
         if self.groups.get(&group).is_none() {
             return Err(no_group());
         }
@@ -135,8 +137,8 @@ impl Core {
         }))
     }
 
-    pub(crate) fn filter_events(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let group = r.group_name().unwrap_or_default();
+    pub(crate) fn filter_events(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let group = crate::names::group_name(r).unwrap_or_default();
         if self.groups.get(&group).is_none() {
             return Err(no_group());
         }
@@ -187,7 +189,7 @@ impl Core {
     }
 
     /// The streams a filter reads: those named, those with the prefix, or all of the group's.
-    fn selected_streams(&self, r: &Req<'_>, group: &str) -> Result<Vec<Stream>, ApiError> {
+    fn selected_streams(&self, r: &In<'_>, group: &str) -> Result<Vec<Stream>, ApiError> {
         let names = r.strings("logStreamNames");
         if !names.is_empty() {
             return names

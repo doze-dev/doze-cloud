@@ -6,10 +6,11 @@ use aws_wire::ApiError;
 use aws_wire::service::Caller;
 
 use crate::address::simulated;
+use crate::api::Api;
 use crate::core::Core;
+use crate::errors::{invalid, not_found, rejected, v1_error};
 use crate::mime::{Head, Simple};
 use crate::model::Mail;
-use crate::req::{Api, invalid, not_found, rejected, v1_error};
 
 /// (model, v2 `RawMessage`) The largest message SES takes, headers and attachments included, after encoding.
 pub(crate) const MAX_MESSAGE: usize = 40 * 1024 * 1024;

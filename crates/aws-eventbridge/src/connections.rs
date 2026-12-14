@@ -6,13 +6,14 @@
 //! a described connection is `AUTHORIZED` or `DEAUTHORIZED`. The wording of refusals is from memory.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value};
 
 use crate::core::Core;
+use crate::errors::{exists, invalid, not_found};
 use crate::model::{Connection, key};
 use crate::names::with_uuid;
 use crate::page::{page, with_token};
-use crate::req::{Req, exists, invalid, not_found};
 use crate::util::{Out, secs};
 
 /// The member of `AuthParameters` each authorization type must carry.
@@ -25,19 +26,19 @@ fn block_of(auth_type: &str) -> &'static str {
 }
 
 impl Core {
-    fn connection(&self, r: &Req<'_>, name: &str) -> Result<&Connection, ApiError> {
+    fn connection(&self, r: &In<'_>, name: &str) -> Result<&Connection, ApiError> {
         self.connections
             .get(&key(r.account(), &[name]))
             .ok_or_else(|| not_found(format!("Connection '{name}' does not exist.")))
     }
 
-    pub(crate) fn create_connection(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_connection(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("Name");
         if self.connections.get(&key(r.account(), &[name])).is_some() {
             return Err(exists(format!("Connection {name} already exists.")));
         }
         let auth_type = r.s("AuthorizationType");
-        let params = r.v.get("AuthParameters").cloned().unwrap_or(Value::Null);
+        let params = r.json("AuthParameters").unwrap_or(Value::Null);
         if params.get(block_of(auth_type)).is_none() {
             return Err(invalid(format!(
                 "AuthParameters must contain {} for AuthorizationType {auth_type}.",
@@ -53,7 +54,9 @@ impl Core {
             description: r.opt("Description").map(str::to_owned),
             auth_type: auth_type.to_owned(),
             auth_parameters: params.to_string(),
-            connectivity: r.json_text("InvocationConnectivityParameters"),
+            connectivity: r
+                .json("InvocationConnectivityParameters")
+                .map(|v| v.to_string()),
             kms_key: r.opt("KmsKeyIdentifier").map(str::to_owned),
             state: "AUTHORIZED".to_owned(),
             // AWS keeps the secret in Secrets Manager under this name; here it is in the record, and only the name is made.
@@ -72,7 +75,7 @@ impl Core {
         Ok(out)
     }
 
-    pub(crate) fn update_connection(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_connection(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = self.connection(r, r.s("Name"))?.name.clone();
         let now = self.now_ms();
         let Some(c) = self.connections.get_mut(&key(r.account(), &[&name])) else {
@@ -84,12 +87,15 @@ impl Core {
         if let Some(t) = r.opt("AuthorizationType") {
             t.clone_into(&mut c.auth_type);
         }
-        if let Some(new) = r.v.get("AuthParameters") {
+        if let Some(new) = r.json("AuthParameters") {
             let mut old: Value = serde_json::from_str(&c.auth_parameters).unwrap_or(Value::Null);
-            merge(&mut old, new);
+            merge(&mut old, &new);
             c.auth_parameters = old.to_string();
         }
-        if let Some(p) = r.json_text("InvocationConnectivityParameters") {
+        if let Some(p) = r
+            .json("InvocationConnectivityParameters")
+            .map(|v| v.to_string())
+        {
             c.connectivity = Some(p);
         }
         c.modified_ms = now;
@@ -97,7 +103,7 @@ impl Core {
         Ok(summary(c, "UPDATING"))
     }
 
-    pub(crate) fn deauthorize_connection(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn deauthorize_connection(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = self.connection(r, r.s("Name"))?.name.clone();
         let now = self.now_ms();
         let Some(c) = self.connections.get_mut(&key(r.account(), &[&name])) else {
@@ -108,7 +114,7 @@ impl Core {
         Ok(summary(c, "DEAUTHORIZING"))
     }
 
-    pub(crate) fn delete_connection(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_connection(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = self.connection(r, r.s("Name"))?.name.clone();
         let Some(c) = self.connections.remove(&key(r.account(), &[&name])) else {
             return Err(not_found(format!("Connection '{name}' does not exist.")));
@@ -116,7 +122,7 @@ impl Core {
         Ok(summary(&c, "DELETING"))
     }
 
-    pub(crate) fn describe_connection(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_connection(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let c = self.connection(r, r.s("Name"))?;
         let params: Value = serde_json::from_str(&c.auth_parameters).unwrap_or(Value::Null);
         Ok(Out::new()
@@ -135,7 +141,7 @@ impl Core {
             .done())
     }
 
-    pub(crate) fn list_connections(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_connections(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let prefix = r.opt("NamePrefix").unwrap_or_default();
         let state = r.opt("ConnectionState");
         let mine = key(r.account(), &[""]);

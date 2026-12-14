@@ -9,6 +9,7 @@ use aws_peers::{Mode, Peers};
 use aws_schema::patterns::Patterns;
 use aws_wire::ApiError;
 use aws_wire::handler::reply_json;
+use aws_wire::input::In;
 use aws_wire::service::{Call, Reply};
 use std::sync::atomic::AtomicUsize;
 
@@ -18,7 +19,6 @@ use doze_store::{Ack, Db, StoreError};
 use serde_json::Value;
 
 use crate::model::{Application, Endpoint, Sms, Subscription, Topic};
-use crate::req::Req;
 
 const FILE: &str = "sns.redb";
 const TOPICS: &str = "topics";
@@ -258,7 +258,7 @@ impl Core {
                 "This operation is not built in doze-cloud.",
             ));
         };
-        let r = Req::new(call);
+        let r = In::of(&TABLES, call);
         let value = match op {
             Operation::Publish => self.publish(&r).await?,
             Operation::PublishBatch => self.publish_batch(&r).await?,
@@ -267,7 +267,7 @@ impl Core {
         reply_json(&TABLES, &self.patterns, call.op, &value)
     }
 
-    fn run(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         match op {
             Operation::CreateTopic => self.create_topic(r),
             Operation::DeleteTopic => self.delete_topic(r),
@@ -285,7 +285,7 @@ impl Core {
         }
     }
 
-    fn run_subscriptions(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run_subscriptions(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         match op {
             Operation::Subscribe => self.subscribe(r),
             Operation::ConfirmSubscription => self.confirm_subscription(r),
@@ -299,7 +299,7 @@ impl Core {
     }
 
     /// Mobile push, SMS and the SMS sandbox: stored, nothing sent.
-    fn run_push(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run_push(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         match op {
             Operation::CreatePlatformApplication => self.create_platform_application(r),
             Operation::DeletePlatformApplication => self.delete_platform_application(r),

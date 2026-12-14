@@ -5,7 +5,7 @@
 use aws_wire::ApiError;
 
 use crate::Inner;
-use crate::req::Ask;
+use crate::ask::Ask;
 
 impl Inner {
     /// `error`, a `NoSuchBucket` for the Region `region`, with the other Regions that hold the bucket named in it. The lookup runs on

@@ -7,14 +7,16 @@ use std::sync::Arc;
 use aws_model_s3::Operation;
 use aws_peers::{Mode, Peers};
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use doze_fs::fs::{Fs, RealFs};
 use doze_runtime::{Clock, Ctx};
 use doze_store::records::{Changes, Records};
 use doze_store::{Db, StoreError};
 
+use crate::answer::{Answer, Out};
+use crate::ask::{Ask, Staged};
 use crate::blob::Blobs;
 use crate::model::{Bucket, Lock, PartRec, Upload};
-use crate::req::{Answer, Ask, Out, Req};
 use serde_json::json;
 
 pub(crate) const FILE: &str = "s3.redb";
@@ -163,7 +165,7 @@ impl doze_runtime::Service for Core {
             }
         };
         self.last_caller = Some(call.caller.clone());
-        let req = Req::new(&call, staged);
+        let req = In::of(&aws_model_s3::tables::TABLES, &call);
         self.authorize(&req).await?;
         match before {
             Some(Before::Gate) => return self.gate(&req),
@@ -175,7 +177,7 @@ impl doze_runtime::Service for Core {
             Some(Before::Plan) => return self.plan_copy_object(&req),
             None => {}
         }
-        let result = self.dispatch(req).await;
+        let result = self.dispatch(&req, staged).await;
         self.commit(result).await
     }
 
@@ -267,12 +269,12 @@ impl Core {
     }
 
     /// Asks the authorizer, when there is one and it is switched on.
-    async fn authorize(&self, req: &Req<'_>) -> Result<(), ApiError> {
+    async fn authorize(&self, req: &In<'_>) -> Result<(), ApiError> {
         let Some(peers) = self.peers.as_ref().filter(|p| p.mode() != Mode::Off) else {
             return Ok(());
         };
         peers
-            .authorize(&req.call.caller, self.needs(req))
+            .authorize(req.caller(), self.needs(req))
             .await
             .map_err(s3_refusal)
     }
@@ -351,9 +353,9 @@ impl Core {
     }
 
     /// Every operation of the model is either run here or refused by name.
-    async fn dispatch(&mut self, req: Req<'_>) -> Answer {
+    async fn dispatch(&mut self, req: &In<'_>, staged: Option<Staged>) -> Answer {
         use Operation as O;
-        let Some(op) = Operation::from_index(req.call.op).filter(|op| built(*op)) else {
+        let Some(op) = Operation::from_index(req.call().op).filter(|op| built(*op)) else {
             return Err(ApiError::new(
                 501,
                 "NotImplemented",
@@ -361,55 +363,55 @@ impl Core {
             ));
         };
         match op {
-            O::CreateBucket => self.create_bucket(&req),
-            O::DeleteBucket => self.delete_bucket(&req),
-            O::HeadBucket => self.head_bucket(&req),
-            O::ListBuckets => self.list_buckets(&req),
-            O::GetBucketLocation => self.get_bucket_location(&req),
-            O::PutObject => self.put_object(req).await,
-            O::GetObject | O::HeadObject => self.get_object(&req, op == O::HeadObject),
-            O::DeleteObject => self.delete_object(&req),
-            O::DeleteObjects => self.delete_objects(&req),
-            O::CopyObject => self.copy_object(req),
-            O::ListObjects | O::ListObjectsV2 => self.list_objects(&req, op == O::ListObjectsV2),
-            O::ListObjectVersions => self.list_object_versions(&req),
-            O::GetObjectAttributes => self.get_object_attributes(&req),
-            O::RestoreObject => self.restore_object(&req),
+            O::CreateBucket => self.create_bucket(req),
+            O::DeleteBucket => self.delete_bucket(req),
+            O::HeadBucket => self.head_bucket(req),
+            O::ListBuckets => self.list_buckets(req),
+            O::GetBucketLocation => self.get_bucket_location(req),
+            O::PutObject => self.put_object(req, staged).await,
+            O::GetObject | O::HeadObject => self.get_object(req, op == O::HeadObject),
+            O::DeleteObject => self.delete_object(req),
+            O::DeleteObjects => self.delete_objects(req),
+            O::CopyObject => self.copy_object(req, staged),
+            O::ListObjects | O::ListObjectsV2 => self.list_objects(req, op == O::ListObjectsV2),
+            O::ListObjectVersions => self.list_object_versions(req),
+            O::GetObjectAttributes => self.get_object_attributes(req),
+            O::RestoreObject => self.restore_object(req),
             O::GetObjectTagging | O::GetBucketTagging => {
-                self.get_tagging(&req, op == O::GetBucketTagging)
+                self.get_tagging(req, op == O::GetBucketTagging)
             }
             O::PutObjectTagging | O::PutBucketTagging => {
-                self.put_tagging(&req, op == O::PutBucketTagging)
+                self.put_tagging(req, op == O::PutBucketTagging)
             }
             O::DeleteObjectTagging | O::DeleteBucketTagging => {
-                self.delete_tagging(&req, op == O::DeleteBucketTagging)
+                self.delete_tagging(req, op == O::DeleteBucketTagging)
             }
-            O::GetBucketVersioning => self.get_versioning(&req),
-            O::PutBucketVersioning => self.put_versioning(&req),
-            O::GetObjectRetention => self.get_retention(&req),
-            O::PutObjectRetention => self.put_retention(&req),
-            O::GetObjectLegalHold => self.get_legal_hold(&req),
-            O::PutObjectLegalHold => self.put_legal_hold(&req),
-            O::GetBucketPolicyStatus => self.get_policy_status(&req),
-            O::GetBucketAcl => self.get_bucket_acl(&req),
-            O::PutBucketAcl => self.put_bucket_acl(&req),
-            O::GetObjectAcl => self.get_object_acl(&req),
-            O::PutObjectAcl => self.put_object_acl(&req),
-            O::CreateMultipartUpload => self.create_upload(&req),
-            O::UploadPart => self.upload_part(req),
-            O::UploadPartCopy => self.upload_part_copy(req),
-            O::CompleteMultipartUpload => self.complete_upload(&req),
-            O::AbortMultipartUpload => self.abort_upload(&req),
-            O::ListParts => self.list_parts(&req),
-            O::ListMultipartUploads => self.list_uploads(&req),
-            other if crate::idconfig::is_id_config(other) => self.id_config(&req, other),
-            other => self.configuration(&req, other).await,
+            O::GetBucketVersioning => self.get_versioning(req),
+            O::PutBucketVersioning => self.put_versioning(req),
+            O::GetObjectRetention => self.get_retention(req),
+            O::PutObjectRetention => self.put_retention(req),
+            O::GetObjectLegalHold => self.get_legal_hold(req),
+            O::PutObjectLegalHold => self.put_legal_hold(req),
+            O::GetBucketPolicyStatus => self.get_policy_status(req),
+            O::GetBucketAcl => self.get_bucket_acl(req),
+            O::PutBucketAcl => self.put_bucket_acl(req),
+            O::GetObjectAcl => self.get_object_acl(req),
+            O::PutObjectAcl => self.put_object_acl(req),
+            O::CreateMultipartUpload => self.create_upload(req),
+            O::UploadPart => self.upload_part(req, staged),
+            O::UploadPartCopy => self.upload_part_copy(req, staged),
+            O::CompleteMultipartUpload => self.complete_upload(req),
+            O::AbortMultipartUpload => self.abort_upload(req),
+            O::ListParts => self.list_parts(req),
+            O::ListMultipartUploads => self.list_uploads(req),
+            other if crate::idconfig::is_id_config(other) => self.id_config(req, other),
+            other => self.configuration(req, other).await,
         }
     }
 
     /// The checks that come before a body is read: the bucket is there, and the ACL the upload asks for is one it may have.
-    fn gate(&self, req: &Req<'_>) -> Answer {
-        self.bucket(req.bucket())?;
+    fn gate(&self, req: &In<'_>) -> Answer {
+        self.bucket(req.s("Bucket"))?;
         self.object_write_acl(req)?;
         Out::empty()
     }

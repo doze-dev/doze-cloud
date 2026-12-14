@@ -5,9 +5,9 @@ use aws_wire::service::WebRequest;
 use serde_json::{Value, json};
 
 use super::World;
+use crate::api::Api;
 use crate::local::LocalCall;
 use crate::mail::Filter;
-use crate::req::Api;
 use crate::settings::{Relay, Security, Settings};
 
 fn ask(w: &mut World, call: LocalCall) -> Value {

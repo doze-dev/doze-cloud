@@ -6,8 +6,9 @@ use aws_wire::ApiError;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::answer::{Put, secs};
 use crate::core::Core;
-use crate::req::{Put, Req, secs};
+use aws_wire::input::In;
 
 /// The key of the one row.
 const KEY: &str = "minimum-throughput-billing-commitment";
@@ -72,11 +73,11 @@ impl Core {
         json!({"MinimumThroughputBillingCommitment": self.commitment_json()})
     }
 
-    pub(crate) fn update_account_settings(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let enable =
-            r.v.pointer("/MinimumThroughputBillingCommitment/Status")
-                .and_then(Value::as_str)
-                == Some("ENABLED");
+    pub(crate) fn update_account_settings(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let enable = r
+            .pointer("/MinimumThroughputBillingCommitment/Status")
+            .and_then(|v| v.as_str())
+            == Some("ENABLED");
         let now = self.now_ms();
         let current = self.account.get(KEY).map(|c| c.at(now));
         let next = match (current, enable) {

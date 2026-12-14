@@ -1,13 +1,14 @@
 //! ListObjects and ListObjectsV2: the newest version of each key, in key order, cut at a prefix, folded at a delimiter, and paged.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{Answer, Out};
 use crate::buckets::owner;
 use crate::core::{Core, VERSIONS};
 use crate::model::Version;
 use crate::put::algo_name;
-use crate::req::{Answer, Out, Req};
 
 /// The most keys a page holds.
 pub(crate) const MAX_KEYS: usize = 1000;
@@ -17,8 +18,8 @@ pub(crate) const MAX_KEYS: usize = 1000;
 pub(crate) struct Enc(pub(crate) bool);
 
 impl Enc {
-    pub(crate) fn of(req: &Req<'_>) -> Self {
-        Self(req.s("EncodingType") == Some("url"))
+    pub(crate) fn of(req: &In<'_>) -> Self {
+        Self(req.opt("EncodingType") == Some("url"))
     }
 
     pub(crate) fn text(self, s: &str) -> String {
@@ -151,21 +152,21 @@ impl Core {
         })
     }
 
-    pub(crate) fn list_objects(&self, req: &Req<'_>, v2: bool) -> Answer {
-        let bucket = req.bucket();
+    pub(crate) fn list_objects(&self, req: &In<'_>, v2: bool) -> Answer {
+        let bucket = req.s("Bucket");
         self.require(bucket)?;
-        let prefix = req.s("Prefix").unwrap_or_default();
-        let delimiter = req.s("Delimiter").filter(|d| !d.is_empty());
+        let prefix = req.opt("Prefix").unwrap_or_default();
+        let delimiter = req.opt("Delimiter").filter(|d| !d.is_empty());
         let max = req
             .int("MaxKeys")
             .map_or(MAX_KEYS, |m| usize::try_from(m).unwrap_or(0).min(MAX_KEYS));
-        let token = req.s("ContinuationToken").and_then(decode_token);
+        let token = req.opt("ContinuationToken").and_then(decode_token);
         let after = if v2 {
             token
                 .clone()
-                .or_else(|| req.s("StartAfter").map(str::to_owned))
+                .or_else(|| req.opt("StartAfter").map(str::to_owned))
         } else {
-            req.s("Marker").map(str::to_owned)
+            req.opt("Marker").map(str::to_owned)
         };
         let q = Query {
             bucket,
@@ -193,7 +194,7 @@ impl Core {
         if let Some(d) = delimiter {
             out.insert("Delimiter".into(), json!(enc.text(d)));
         }
-        if req.s("EncodingType").is_some() {
+        if req.opt("EncodingType").is_some() {
             out.insert("EncodingType".into(), json!("url"));
         }
         let (contents, prefixes) = split(
@@ -209,7 +210,7 @@ impl Core {
         } else {
             out.insert(
                 "Marker".into(),
-                json!(enc.text(req.s("Marker").unwrap_or_default())),
+                json!(enc.text(req.opt("Marker").unwrap_or_default())),
             );
             if let (Some(next), Some(_)) = (&page.next, delimiter) {
                 out.insert("NextMarker".into(), json!(enc.text(next)));
@@ -219,16 +220,16 @@ impl Core {
     }
 }
 
-fn v2_fields(req: &Req<'_>, page: &Page, enc: Enc, out: &mut Map<String, Value>) {
+fn v2_fields(req: &In<'_>, page: &Page, enc: Enc, out: &mut Map<String, Value>) {
     let count = page.entries.len();
     out.insert("KeyCount".into(), json!(count));
-    if let Some(t) = req.s("ContinuationToken") {
+    if let Some(t) = req.opt("ContinuationToken") {
         out.insert("ContinuationToken".into(), json!(t));
     }
     if let Some(next) = &page.next {
         out.insert("NextContinuationToken".into(), json!(encode_token(next)));
     }
-    if let Some(s) = req.s("StartAfter") {
+    if let Some(s) = req.opt("StartAfter") {
         out.insert("StartAfter".into(), json!(enc.text(s)));
     }
 }

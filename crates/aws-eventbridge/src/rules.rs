@@ -1,14 +1,15 @@
 //! Rules: an event pattern or a schedule, a state, and the targets (`targets.rs`).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::Value;
 
 use crate::core::Core;
+use crate::errors::{invalid, invalid_pattern, no_rule};
 use crate::model::{Rule, key};
 use crate::names::{DEFAULT_BUS, rule_arn};
 use crate::page::{page, with_token};
 use crate::pattern::{self, Pattern};
-use crate::req::{Req, invalid, invalid_pattern, no_rule};
 use crate::util::Out;
 
 /// The members of an event that `TestEventPattern` insists on (documented).
@@ -24,12 +25,7 @@ const REQUIRED_EVENT_FIELDS: [&str; 7] = [
 
 impl Core {
     /// The rule `name` on the bus a request names.
-    pub(crate) fn rule(
-        &self,
-        r: &Req<'_>,
-        bus_member: &str,
-        name: &str,
-    ) -> Result<&Rule, ApiError> {
+    pub(crate) fn rule(&self, r: &In<'_>, bus_member: &str, name: &str) -> Result<&Rule, ApiError> {
         let bus = self.bus(r.account(), r.opt(bus_member))?.name.clone();
         self.rules
             .get(&key(r.account(), &[&bus, name]))
@@ -47,7 +43,7 @@ impl Core {
         self.compiled.get(rule_key)
     }
 
-    pub(crate) fn put_rule(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_rule(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let bus = self.bus(r.account(), r.opt("EventBusName"))?.name.clone();
         let (pattern, schedule) = (r.opt("EventPattern"), r.opt("ScheduleExpression"));
         if pattern.is_none() && schedule.is_none() {
@@ -81,7 +77,7 @@ impl Core {
         };
         let (targets, mut tags) =
             old.map_or_else(Default::default, |o| (o.targets.clone(), o.tags.clone()));
-        tags.extend(r.tags());
+        tags.extend(r.key_values("Tags", "Key", "Value"));
         let rule = Rule {
             account: r.account().to_owned(),
             bus,
@@ -108,7 +104,7 @@ impl Core {
         self.due.remove(rule_key);
     }
 
-    pub(crate) fn delete_rule(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_rule(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let Ok(bus) = self
             .bus(r.account(), r.opt("EventBusName"))
             .map(|b| b.name.clone())
@@ -127,7 +123,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn describe_rule(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_rule(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let rule = self.rule(r, "EventBusName", r.s("Name"))?;
         Ok(Out::new()
             .with("Name", rule.name.clone())
@@ -143,7 +139,7 @@ impl Core {
             .done())
     }
 
-    pub(crate) fn list_rules(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_rules(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let bus = self.bus(r.account(), r.opt("EventBusName"))?.name.clone();
         let prefix = r.opt("NamePrefix").unwrap_or_default();
         let mine = key(r.account(), &[&bus, ""]);
@@ -172,7 +168,7 @@ impl Core {
         Ok(with_token(Out::new().with("Rules", list).done(), token))
     }
 
-    pub(crate) fn set_enabled(&mut self, r: &Req<'_>, enabled: bool) -> Result<Value, ApiError> {
+    pub(crate) fn set_enabled(&mut self, r: &In<'_>, enabled: bool) -> Result<Value, ApiError> {
         let (bus, name) = {
             let rule = self.rule(r, "EventBusName", r.s("Name"))?;
             (rule.bus.clone(), rule.name.clone())
@@ -185,7 +181,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn test_event_pattern(r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn test_event_pattern(r: &In<'_>) -> Result<Value, ApiError> {
         let text = r.s("EventPattern");
         let pattern = pattern::parse(text).map_err(|e| invalid_pattern(e.message(text)))?;
         let event: Value = serde_json::from_str(r.s("Event"))

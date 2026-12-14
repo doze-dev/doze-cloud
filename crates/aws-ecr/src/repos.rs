@@ -3,11 +3,14 @@
 
 use aws_model_ecr::Operation;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{page, secs, with_token};
 use crate::core::{Core, Effect};
+use crate::errors::{invalid, no_repo};
 use crate::model::{Repo, images_of, repo_arn, repo_key};
-use crate::req::{Req, invalid, no_repo, page, secs, with_token};
+use crate::registry::registry;
 
 /// The most tags a repository holds (AWS's limit for tagged resources).
 const MAX_TAGS: usize = 50;
@@ -33,7 +36,7 @@ impl Core {
     }
 
     /// A repository as `DescribeRepositories` and the calls that answer one show it.
-    pub(crate) fn repo_view(&self, r: &Req<'_>, repo: &Repo) -> Value {
+    pub(crate) fn repo_view(&self, r: &In<'_>, repo: &Repo) -> Value {
         let mut out = Map::new();
         out.insert(
             "repositoryArn".into(),
@@ -41,7 +44,8 @@ impl Core {
         );
         out.insert("registryId".into(), json!(repo.account));
         out.insert("repositoryName".into(), json!(repo.name));
-        let uri = crate::uri::repository(r.endpoint(), &repo.account, r.region(), &repo.name);
+        let uri =
+            crate::uri::repository(&r.caller().endpoint, &repo.account, r.region(), &repo.name);
         out.insert("repositoryUri".into(), json!(uri));
         out.insert("createdAt".into(), secs(repo.created_ms));
         out.insert("imageTagMutability".into(), json!(repo.mutability));
@@ -68,8 +72,8 @@ impl Core {
         Value::Object(out)
     }
 
-    pub(crate) fn create_repository(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let (account, name) = (r.account().to_owned(), r.s("repositoryName").to_owned());
+    pub(crate) fn create_repository(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let (account, name) = (registry(r).to_owned(), r.s("repositoryName").to_owned());
         if !crate::uri::is_repository_name(&name) {
             return Err(invalid(
                 "Invalid parameter at 'repositoryName' failed to satisfy constraint: 'must satisfy regular expression '(?:[a-z0-9]+(?:[._-][a-z0-9]+)*/)*[a-z0-9]+(?:[._-][a-z0-9]+)*''",
@@ -85,14 +89,10 @@ impl Core {
             ));
         }
         let (mutability, exclusions) = mutability_of(r)?;
-        let tags = r.tags();
+        let tags = r.key_values("tags", "Key", "Value");
         check_tags(&tags)?;
-        let enc = r.v.get("encryptionConfiguration");
-        let text = |v: Option<&Value>, k: &str| {
-            v.and_then(|e| e.get(k))
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-        };
+        let enc = r.get("encryptionConfiguration");
+        let text = |v: Option<In<'_>>, k: &str| v.and_then(|e| e.opt(k)).map(str::to_owned);
         let repo = Repo {
             account: account.clone(),
             name: name.clone(),
@@ -100,9 +100,8 @@ impl Core {
             mutability,
             exclusions,
             scan_on_push: r
-                .v
                 .pointer("/imageScanningConfiguration/scanOnPush")
-                .and_then(Value::as_bool)
+                .and_then(|v| v.as_bool())
                 .unwrap_or(false),
             encryption: text(enc, "encryptionType").unwrap_or_else(|| "AES256".to_owned()),
             kms_key: text(enc, "kmsKey"),
@@ -120,12 +119,12 @@ impl Core {
         Ok(json!({ "repository": view }))
     }
 
-    pub(crate) fn describe_repositories(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let account = r.account().to_owned();
+    pub(crate) fn describe_repositories(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let account = registry(r).to_owned();
         let names: Vec<&str> = r
             .list("repositoryNames")
             .iter()
-            .filter_map(Value::as_str)
+            .filter_map(In::as_str)
             .collect();
         for name in &names {
             self.repo(&account, name)?;
@@ -141,8 +140,8 @@ impl Core {
         Ok(with_token(json!({ "repositories": views }), token))
     }
 
-    pub(crate) fn delete_repository(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let (account, name) = (r.account().to_owned(), r.s("repositoryName").to_owned());
+    pub(crate) fn delete_repository(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let (account, name) = (registry(r).to_owned(), r.s("repositoryName").to_owned());
         let repo = self.repo(&account, &name)?.clone();
         let prefix = images_of(&account, &name);
         let digests: Vec<String> = self
@@ -150,7 +149,7 @@ impl Core {
             .with_prefix(&prefix)
             .map(|(_, i)| i.digest.clone())
             .collect();
-        let force = r.v.get("force").and_then(Value::as_bool).unwrap_or(false);
+        let force = r.flag("force").unwrap_or(false);
         if !digests.is_empty() && !force {
             // (memory)
             return Err(ApiError::modeled(
@@ -175,36 +174,35 @@ impl Core {
         Ok(json!({ "repository": view }))
     }
 
-    pub(crate) fn put_mutability(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_mutability(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let (mutability, exclusions) = mutability_of(r)?;
-        let repo = self.repo_mut(r.account(), r.s("repositoryName"))?;
+        let repo = self.repo_mut(registry(r), r.s("repositoryName"))?;
         repo.mutability.clone_from(&mutability);
         repo.exclusions.clone_from(&exclusions);
         let mut out = json!({
-            "registryId": r.account(),
+            "registryId": registry(r),
             "repositoryName": r.s("repositoryName"),
             "imageTagMutability": mutability,
         });
         if let (false, Some(o)) = (exclusions.is_empty(), out.as_object_mut()) {
             o.insert(
                 "imageTagMutabilityExclusionFilters".into(),
-                r.v.get("imageTagMutabilityExclusionFilters")
-                    .cloned()
+                r.json("imageTagMutabilityExclusionFilters")
                     .unwrap_or(Value::Null),
             );
         }
         Ok(out)
     }
 
-    pub(crate) fn put_scanning(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let scan =
-            r.v.pointer("/imageScanningConfiguration/scanOnPush")
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
-        self.repo_mut(r.account(), r.s("repositoryName"))?
+    pub(crate) fn put_scanning(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let scan = r
+            .pointer("/imageScanningConfiguration/scanOnPush")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        self.repo_mut(registry(r), r.s("repositoryName"))?
             .scan_on_push = scan;
         Ok(json!({
-            "registryId": r.account(),
+            "registryId": registry(r),
             "repositoryName": r.s("repositoryName"),
             "imageScanningConfiguration": {"scanOnPush": scan},
         }))
@@ -213,9 +211,9 @@ impl Core {
     pub(crate) fn repository_policy(
         &mut self,
         op: Operation,
-        r: &Req<'_>,
+        r: &In<'_>,
     ) -> Result<Value, ApiError> {
-        let (account, name) = (r.account().to_owned(), r.s("repositoryName").to_owned());
+        let (account, name) = (registry(r).to_owned(), r.s("repositoryName").to_owned());
         let repo = self.repo_mut(&account, &name)?;
         let policy = match op {
             Operation::SetRepositoryPolicy => {
@@ -242,7 +240,7 @@ impl Core {
     }
 
     /// The repository an ARN names, in this region.
-    fn by_arn(&mut self, r: &Req<'_>) -> Result<&mut Repo, ApiError> {
+    fn by_arn(&mut self, r: &In<'_>) -> Result<&mut Repo, ApiError> {
         let arn = r.s("resourceArn");
         let prefix = format!("arn:aws:ecr:{}:", r.region());
         let found = arn
@@ -255,8 +253,8 @@ impl Core {
             .ok_or_else(|| invalid(format!("Invalid parameter at 'resourceArn' failed to satisfy constraint: 'Invalid ARN: {arn}'")))
     }
 
-    pub(crate) fn tag_resource(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let new = r.tags();
+    pub(crate) fn tag_resource(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let new = r.key_values("tags", "Key", "Value");
         let repo = self.by_arn(r)?;
         let mut tags = repo.tags.clone();
         for (k, v) in new {
@@ -270,18 +268,13 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn untag_resource(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let keys: Vec<String> = r
-            .list("tagKeys")
-            .iter()
-            .filter_map(Value::as_str)
-            .map(str::to_owned)
-            .collect();
+    pub(crate) fn untag_resource(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let keys = r.strings("tagKeys");
         self.by_arn(r)?.tags.retain(|(k, _)| !keys.contains(k));
         Ok(json!({}))
     }
 
-    pub(crate) fn list_tags(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_tags(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let tags: Vec<Value> = self
             .by_arn(r)?
             .tags
@@ -292,13 +285,13 @@ impl Core {
     }
 
     /// `GetAuthorizationToken`: one token for the caller's registry, good for 12 hours ([`crate::token`]).
-    pub(crate) fn authorization_token(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let account = r.call.caller.account_id.clone();
+    pub(crate) fn authorization_token(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let account = r.account();
         let (token, expires) = self
             .tokens
-            .mint(&account, self.now_ms())
+            .mint(account, self.now_ms())
             .map_err(ApiError::internal)?;
-        let proxy = crate::uri::proxy_endpoint(r.endpoint(), &account, r.region());
+        let proxy = crate::uri::proxy_endpoint(&r.caller().endpoint, account, r.region());
         Ok(json!({"authorizationData": [{
             "authorizationToken": token,
             "expiresAt": secs(expires),
@@ -318,7 +311,7 @@ fn no_policy(name: &str, account: &str) -> ApiError {
 }
 
 /// The tag mutability a create or `PutImageTagMutability` asks for, and its exclusion filters.
-fn mutability_of(r: &Req<'_>) -> Result<(String, Vec<String>), ApiError> {
+fn mutability_of(r: &In<'_>) -> Result<(String, Vec<String>), ApiError> {
     let mutability = r.opt("imageTagMutability").unwrap_or("MUTABLE").to_owned();
     if !MUTABILITY.contains(&mutability.as_str()) {
         return Err(invalid(format!(
@@ -329,7 +322,7 @@ fn mutability_of(r: &Req<'_>) -> Result<(String, Vec<String>), ApiError> {
     let exclusions: Vec<String> = r
         .list("imageTagMutabilityExclusionFilters")
         .iter()
-        .filter_map(|f| f.get("filter").and_then(Value::as_str))
+        .filter_map(|f| f.opt("filter"))
         .map(str::to_owned)
         .collect();
     let wants = mutability.ends_with("_WITH_EXCLUSION");

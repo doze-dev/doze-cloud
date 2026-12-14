@@ -11,10 +11,10 @@
 use aws_wire::ApiError;
 use serde_json::{Value, json};
 
+use crate::answer::{Answer, Out};
 use crate::core::Core;
 use crate::errors::no_such_bucket;
 use crate::get::slices;
-use crate::req::{Answer, Out};
 
 /// The redirect a page answers with: the status, and where to (a path is relative to the bucket's website root).
 fn redirect(status: u16, location: String) -> Answer {

@@ -3,10 +3,11 @@
 
 use aws_wire::ApiError;
 
+use crate::api::Api;
 use crate::core::Core;
+use crate::errors::{invalid, not_found};
 use crate::ids::{key, token};
 use crate::model::Identity;
-use crate::req::{Api, invalid, not_found};
 
 /// The status of a verified identity, as v2 spells it.
 pub(crate) const SUCCESS: &str = "SUCCESS";

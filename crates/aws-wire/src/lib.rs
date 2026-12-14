@@ -14,6 +14,7 @@ mod error;
 pub mod eventstream;
 pub mod forced;
 pub mod handler;
+pub mod input;
 pub mod json;
 pub mod local;
 pub mod located;

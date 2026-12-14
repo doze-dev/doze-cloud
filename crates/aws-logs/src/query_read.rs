@@ -4,18 +4,20 @@
 use std::sync::Arc;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::answer::Put;
 use crate::core::Core;
+use crate::errors::{backend_error, invalid};
 use crate::insights::{self, record};
 use crate::model::Event;
 use crate::queries::{QueryRun, Status};
 use crate::query_ops::{PAGE, no_query};
-use crate::req::{Put, Req, backend_error, invalid};
 
 impl Core {
-    pub(crate) fn get_query_results(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_query_results(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let run = self
             .queries
             .get(r.s("queryId"), r.region(), r.account())
@@ -67,7 +69,7 @@ impl Core {
         }))
     }
 
-    pub(crate) fn stop_query(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn stop_query(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let run = self
             .queries
             .get(r.s("queryId"), r.region(), r.account())
@@ -91,7 +93,7 @@ impl Core {
         Ok(json!({"success": true}))
     }
 
-    pub(crate) fn describe_queries(&self, r: &Req<'_>) -> Value {
+    pub(crate) fn describe_queries(&self, r: &In<'_>) -> Value {
         let (group, status) = (r.opt("logGroupName"), r.opt("status"));
         let all: Vec<Arc<QueryRun>> = self
             .queries
@@ -122,7 +124,7 @@ impl Core {
         out
     }
 
-    pub(crate) fn list_groups_for_query(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_groups_for_query(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let run = self
             .queries
             .get(r.s("queryId"), r.region(), r.account())
@@ -145,7 +147,7 @@ impl Core {
     }
 
     /// Every field of the event a `@ptr` names, `@timestamp` and `@ingestionTime` as milliseconds. (memory)
-    pub(crate) fn get_log_record(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_log_record(&self, r: &In<'_>) -> Result<Value, ApiError> {
         // Recorded 2026-11-19.
         let bad = || invalid("InvalidParameter Unable to deserialize token");
         let (region, group, key) =

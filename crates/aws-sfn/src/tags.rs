@@ -3,10 +3,11 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::Core;
-use crate::req::{Req, not_found};
+use crate::errors::not_found;
 
 /// AWS's quota of tags on one resource.
 const MOST_TAGS: usize = 50;
@@ -27,8 +28,8 @@ impl Core {
             .ok_or_else(missing)
     }
 
-    pub(crate) fn tag_resource(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let new = r.tags()?;
+    pub(crate) fn tag_resource(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let new = crate::tags::given_tags(r)?;
         let tags = self.tags_mut(r.s("resourceArn"))?;
         let mut next = tags.clone();
         next.extend(new);
@@ -43,14 +44,8 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn untag_resource(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let keys: Vec<String> =
-            r.v.get("tagKeys")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(|k| k.as_str().map(str::to_owned))
-                .collect();
+    pub(crate) fn untag_resource(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let keys = r.strings("tagKeys");
         let tags = self.tags_mut(r.s("resourceArn"))?;
         for k in keys {
             tags.remove(&k);
@@ -58,8 +53,23 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn list_tags(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_tags(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let tags = self.tags_mut(r.s("resourceArn"))?;
         Ok(json!({"tags": aws_wire::tags::list_lower_case(&*tags)}))
     }
+}
+
+/// `tags` as pairs, in the order given. A key that begins `aws:` is refused: AWS keeps that prefix for itself (not in the model; from
+/// the Step Functions tagging guide, and the code is the service's generic `ValidationException`; not a recording).
+pub(crate) fn given_tags(r: &In<'_>) -> Result<Vec<(String, String)>, ApiError> {
+    let tags = r.key_values("tags", "key", "value");
+    if let Some((key, _)) = tags
+        .iter()
+        .find(|(k, _)| k.get(..4).is_some_and(|p| p.eq_ignore_ascii_case("aws:")))
+    {
+        return Err(crate::errors::invalid(format!(
+            "Invalid Tag Key: '{key}'. The aws: prefix is reserved for AWS use"
+        )));
+    }
+    Ok(tags)
 }

@@ -4,7 +4,7 @@
 use aws_model_sfn::Operation;
 use aws_model_sfn::tables::TABLES;
 use aws_peers::Need;
-use aws_peers::input::In;
+use aws_wire::input::In;
 use aws_wire::service::Call;
 
 /// Every thing `call` asks to do.

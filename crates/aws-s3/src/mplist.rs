@@ -1,16 +1,17 @@
 //! Listing multipart uploads and the parts of one.
 
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{Answer, Out};
 use crate::buckets::owner;
 use crate::core::Core;
 use crate::list::{Enc, MAX_KEYS};
-use crate::req::{Answer, Out, Req};
 
 impl Core {
-    pub(crate) fn list_parts(&self, req: &Req<'_>) -> Answer {
-        let (bucket, key) = (req.bucket(), req.key());
-        let id = req.s("UploadId").unwrap_or_default();
+    pub(crate) fn list_parts(&self, req: &In<'_>) -> Answer {
+        let (bucket, key) = (req.s("Bucket"), req.s("Key"));
+        let id = req.opt("UploadId").unwrap_or_default();
         let upload = self.upload(bucket, key, id)?;
         let marker = req.int("PartNumberMarker").unwrap_or(0);
         let max = req
@@ -63,13 +64,13 @@ impl Core {
         Out::json(Value::Object(out))
     }
 
-    pub(crate) fn list_uploads(&self, req: &Req<'_>) -> Answer {
-        let bucket = req.bucket();
+    pub(crate) fn list_uploads(&self, req: &In<'_>) -> Answer {
+        let bucket = req.s("Bucket");
         self.require(bucket)?;
-        let prefix = req.s("Prefix").unwrap_or_default();
+        let prefix = req.opt("Prefix").unwrap_or_default();
         let (km, um) = (
-            req.s("KeyMarker").unwrap_or_default(),
-            req.s("UploadIdMarker").unwrap_or_default(),
+            req.opt("KeyMarker").unwrap_or_default(),
+            req.opt("UploadIdMarker").unwrap_or_default(),
         );
         let max = req
             .int("MaxUploads")
@@ -108,7 +109,7 @@ impl Core {
         if !prefix.is_empty() {
             out.insert("Prefix".into(), json!(enc.text(prefix)));
         }
-        if req.s("EncodingType").is_some() {
+        if req.opt("EncodingType").is_some() {
             out.insert("EncodingType".into(), json!("url"));
         }
         out.insert("Uploads".into(), Value::Array(uploads));

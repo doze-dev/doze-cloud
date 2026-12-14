@@ -6,8 +6,8 @@ use std::collections::HashSet;
 use aws_wire::ApiError;
 use serde_json::{Map, Value, json};
 
+use crate::errors::client;
 use crate::model::is_name;
-use crate::req::client;
 
 const NETWORK_MODES: [&str; 4] = ["bridge", "host", "awsvpc", "none"];
 const CONDITIONS: [&str; 4] = ["START", "COMPLETE", "SUCCESS", "HEALTHY"];

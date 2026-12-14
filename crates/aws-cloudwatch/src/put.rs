@@ -3,12 +3,13 @@
 use std::collections::HashMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use doze_store::record;
 use serde_json::{Value, json};
 
 use crate::core::Core;
+use crate::errors::bad_value;
 use crate::model::{BUCKET_VERSION, Bucket, Series, UNITS, sample_key, series_key};
-use crate::req::{Req, bad_value, dimensions};
 
 /// Metric data points one call may carry.
 const MAX_DATA: usize = 1000;
@@ -48,13 +49,9 @@ enum Contribution {
 }
 
 impl Core {
-    pub(crate) fn put_metric_data(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_metric_data(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let namespace = r.s("Namespace").to_owned();
-        let data =
-            r.v.get("MetricData")
-                .and_then(Value::as_array)
-                .map(Vec::as_slice)
-                .unwrap_or_default();
+        let data = r.list("MetricData");
         if data.len() > MAX_DATA {
             // (memory)
             return Err(ApiError::modeled(
@@ -189,12 +186,9 @@ impl Core {
 }
 
 /// A data point of a request, checked in AWS's words. `n` counts from 1, as AWS's messages do.
-fn point(d: &Value, n: usize, now: i64) -> Result<Point, ApiError> {
-    let name = d
-        .get("MetricName")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let has = |k: &str| d.get(k).is_some_and(|v| !v.is_null());
+fn point(d: &In<'_>, n: usize, now: i64) -> Result<Point, ApiError> {
+    let name = d.s("MetricName");
+    let has = |k: &str| d.get(k).is_some();
     // Recorded on AWS (2026-11-09).
     if has("Value") && has("StatisticValues") {
         return Err(ApiError::modeled(
@@ -204,10 +198,7 @@ fn point(d: &Value, n: usize, now: i64) -> Result<Point, ApiError> {
             ),
         ));
     }
-    let at_ms = d
-        .get("Timestamp")
-        .and_then(Value::as_f64)
-        .map_or(now, crate::req::secs_to_ms);
+    let at_ms = d.time_ms("Timestamp").unwrap_or(now);
     if at_ms < now - PAST_MS || at_ms > now + FUTURE_MS {
         // (memory)
         return Err(bad_value(format!(
@@ -215,23 +206,22 @@ fn point(d: &Value, n: usize, now: i64) -> Result<Point, ApiError> {
         )));
     }
     let unit = d
-        .get("Unit")
-        .and_then(Value::as_str)
+        .opt("Unit")
         .and_then(|u| UNITS.iter().position(|x| *x == u))
         .unwrap_or(0);
     Ok(Point {
         name: name.to_owned(),
-        dims: dimensions(d.get("Dimensions")),
+        dims: crate::dimensions::of(d),
         at_ms,
         unit,
-        high_res: d.get("StorageResolution").and_then(Value::as_i64) == Some(1),
+        high_res: d.int("StorageResolution") == Some(1),
         add: contribution(d, n)?,
     })
 }
 
-fn contribution(d: &Value, n: usize) -> Result<Contribution, ApiError> {
-    let number = |v: &Value, field: &str| -> Result<f64, ApiError> {
-        let f = v.as_f64().unwrap_or(f64::NAN);
+fn contribution(d: &In<'_>, n: usize) -> Result<Contribution, ApiError> {
+    let number = |v: Option<f64>, field: &str| -> Result<f64, ApiError> {
+        let f = v.unwrap_or(f64::NAN);
         if f.is_finite() {
             Ok(f)
         } else {
@@ -241,8 +231,8 @@ fn contribution(d: &Value, n: usize) -> Result<Contribution, ApiError> {
             )))
         }
     };
-    if let Some(set) = d.get("StatisticValues").filter(|v| v.is_object()) {
-        let get = |k: &str| number(set.get(k).unwrap_or(&Value::Null), "StatisticValues");
+    if let Some(set) = d.get("StatisticValues") {
+        let get = |k: &str| number(set.num(k), "StatisticValues");
         return Ok(Contribution::Set(Bucket {
             count: get("SampleCount")?,
             sum: get("Sum")?,
@@ -252,14 +242,13 @@ fn contribution(d: &Value, n: usize) -> Result<Contribution, ApiError> {
             seen: 0.0,
         }));
     }
-    if let Some(v) = d.get("Value").filter(|v| !v.is_null()) {
-        return Ok(Contribution::Values(vec![(number(v, "Value")?, 1.0)]));
+    if let Some(v) = d.get("Value") {
+        return Ok(Contribution::Values(vec![(
+            number(v.as_f64(), "Value")?,
+            1.0,
+        )]));
     }
-    let values = d
-        .get("Values")
-        .and_then(Value::as_array)
-        .map(Vec::as_slice)
-        .unwrap_or_default();
+    let values = d.list("Values");
     if values.is_empty() {
         // (memory)
         return Err(ApiError::modeled(
@@ -269,11 +258,7 @@ fn contribution(d: &Value, n: usize) -> Result<Contribution, ApiError> {
             ),
         ));
     }
-    let counts = d
-        .get("Counts")
-        .and_then(Value::as_array)
-        .map(Vec::as_slice)
-        .unwrap_or_default();
+    let counts = d.list("Counts");
     if !counts.is_empty() && counts.len() != values.len() {
         // (memory)
         return Err(ApiError::modeled(
@@ -285,8 +270,8 @@ fn contribution(d: &Value, n: usize) -> Result<Contribution, ApiError> {
     }
     let mut out = Vec::new();
     for (i, v) in values.iter().enumerate() {
-        let c = counts.get(i).and_then(Value::as_f64).unwrap_or(1.0);
-        out.push((number(v, "Values")?, c));
+        let c = counts.get(i).and_then(In::as_f64).unwrap_or(1.0);
+        out.push((number(v.as_f64(), "Values")?, c));
     }
     Ok(Contribution::Values(out))
 }

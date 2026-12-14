@@ -48,8 +48,8 @@ logs 28, kinesis 27, cloudwatch 28: unchanged.
 `query`, `header`, `prefixed`, `scalar`):
 
 - **In** (`jsonin::to_json`): path labels, query, headers and header prefixes come from where the model's `@http` binds them; the members with no
-  binding are the members of the JSON body, **including ones the model does not know** (the decoder skips them; Lambda's `Command` extension reads
-  its from the request); a payload member takes the body whole (a blob as base64 for the decoder, a string as text, a structure as the object).
+  binding are the members of the JSON body, **including ones the model does not know** (the decoder skips them; Lambda's `Command` extension is declared in
+  `codegen/overlays/lambda.json` so the decoder keeps it); a payload member takes the body whole (a blob as base64 for the decoder, a string as text, a structure as the object).
   A body that is not a JSON object where the model wants one is `Violation::Syntax`, which the service words (`InvalidRequestContentException`).
   Nesting is capped by `serde_json` (128). Fuzz target `fuzz_restjson` (two seeds; compile-checked, not run: no nightly), marked
   `// fuzz:parser fuzz_restjson` for `cargo xtask fuzz-check`. The fuzz crate's `Cargo.toml` had a damaged `[[bin]]` list after the A11 merge

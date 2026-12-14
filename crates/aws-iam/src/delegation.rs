@@ -13,12 +13,13 @@
 //! on the local SNS, and logged.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::answer::{page, secs};
 use crate::core::Core;
 use crate::errors::invalid_input;
-use crate::req::{Req, page, secs};
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 
@@ -123,7 +124,7 @@ fn wrong_state(id: &str, state: &str, op: &str) -> ApiError {
 
 impl Core {
     /// `CreateDelegationRequest`.
-    pub(crate) fn create_delegation(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_delegation(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let workflow = r.s("RequestorWorkflowId");
         if self
             .held
@@ -147,9 +148,8 @@ impl Core {
             approver: None,
             description: r.s("Description").to_owned(),
             permissions: r
-                .v
-                .get("Permissions")
-                .map_or_else(String::new, Value::to_string),
+                .json("Permissions")
+                .map_or_else(String::new, |p| p.to_string()),
             message: r.opt("RequestMessage").map(str::to_owned),
             workflow: workflow.to_owned(),
             redirect: r.opt("RedirectUrl").map(str::to_owned),
@@ -165,7 +165,7 @@ impl Core {
         self.held.delegations.insert(id.clone(), d);
         let link = format!(
             "{}/_doze/iam/DozeDelegationRequest?DelegationRequestId={id}",
-            r.call.caller.endpoint.trim_end_matches('/')
+            r.caller().endpoint.trim_end_matches('/')
         );
         Ok(json!({"ConsoleDeepLink": link, "DelegationRequestId": id}))
     }
@@ -181,7 +181,7 @@ impl Core {
     }
 
     /// `GetDelegationRequest`. A permission check finishes at once and is `UNSURE`: no policy template is resolved locally.
-    pub(crate) fn get_delegation(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_delegation(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let d = self.delegation(r.s("DelegationRequestId"))?;
         let mut out = json!({"DelegationRequest": d.view(self.now_ms())});
         if r.flag("DelegationPermissionCheck") == Some(true)
@@ -195,7 +195,7 @@ impl Core {
 
     /// `ListDelegationRequests`: the requests the account has taken ("If a delegation request has no owner, even if it is assigned
     /// to a specific account, it will not be part of the ListDelegationRequests output"), oldest first.
-    pub(crate) fn list_delegations(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_delegations(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let now = self.now_ms();
         let owner = r.opt("OwnerId");
         let mut found: Vec<&Delegation> = self
@@ -221,7 +221,7 @@ impl Core {
     /// Changes request `id` with `change` when its state (read at now) is one of `from`; the notification of its new state is queued.
     fn move_delegation(
         &mut self,
-        r: &Req<'_>,
+        r: &In<'_>,
         op: &str,
         from: &[State],
         change: impl FnOnce(&mut Delegation),
@@ -245,7 +245,7 @@ impl Core {
     }
 
     /// `AssociateDelegationRequest`: the caller becomes the owner, and its account the owner account.
-    pub(crate) fn associate_delegation(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn associate_delegation(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let who = self.identify(r);
         let d = self.delegation(r.s("DelegationRequestId"))?;
         if d.owner_account.as_deref().is_some_and(|a| a != who.account) {
@@ -262,7 +262,7 @@ impl Core {
     }
 
     /// `UpdateDelegationRequest`: notes for whoever approves; the request waits for approval.
-    pub(crate) fn update_delegation(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_delegation(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let notes = r.opt("Notes").map(str::to_owned);
         let from = [State::Assigned, State::PendingApproval];
         self.move_delegation(r, "UpdateDelegationRequest", &from, |d| {
@@ -274,7 +274,7 @@ impl Core {
     }
 
     /// `AcceptDelegationRequest`: the caller is recorded as the identity the delegated credentials stand for.
-    pub(crate) fn accept_delegation(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn accept_delegation(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let who = self.identify(r).arn;
         let from = [State::Assigned, State::PendingApproval];
         self.move_delegation(r, "AcceptDelegationRequest", &from, |d| {
@@ -284,7 +284,7 @@ impl Core {
     }
 
     /// `RejectDelegationRequest`: from any state before the token is released.
-    pub(crate) fn reject_delegation(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn reject_delegation(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let who = self.identify(r).arn;
         let notes = r.opt("Notes").map(str::to_owned);
         let from = [State::Assigned, State::PendingApproval, State::Accepted];
@@ -296,7 +296,7 @@ impl Core {
     }
 
     /// `SendDelegationToken`: the request is finalized and its exchange token sent to the requestor's topic.
-    pub(crate) fn send_delegation_token(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn send_delegation_token(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let who = self.identify(r).arn;
         let d = self.delegation(r.s("DelegationRequestId"))?;
         if d.only_owner_sends && d.owner.as_deref() != Some(who.as_str()) {

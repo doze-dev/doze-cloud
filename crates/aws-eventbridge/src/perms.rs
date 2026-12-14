@@ -4,14 +4,15 @@
 //! 2026-11-15); the wording of the refusals is from memory.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::Core;
+use crate::errors::{invalid, not_found};
 use crate::model::key;
-use crate::req::{Req, invalid, not_found};
 
 impl Core {
-    pub(crate) fn put_permission(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_permission(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = self.bus(r.account(), r.opt("EventBusName"))?.name.clone();
         let policy = match r.opt("Policy") {
             Some(text) => {
@@ -47,13 +48,13 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn remove_permission(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn remove_permission(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = self.bus(r.account(), r.opt("EventBusName"))?.name.clone();
         let now = self.now_ms();
         let Some(b) = self.buses.get_mut(&key(r.account(), &[&name])) else {
             return Ok(Value::Null);
         };
-        if r.flag("RemoveAllPermissions") {
+        if r.flag("RemoveAllPermissions").unwrap_or(false) {
             b.policy = None;
             b.modified_ms = now;
             return Ok(Value::Null);
@@ -84,7 +85,7 @@ fn missing() -> ApiError {
 }
 
 /// The statement for `StatementId`, `Principal`, `Action` and `Condition` on the bus.
-fn statement(r: &Req<'_>, bus_arn: &str) -> Result<Value, ApiError> {
+fn statement(r: &In<'_>, bus_arn: &str) -> Result<Value, ApiError> {
     let need = |m: &str| {
         r.opt(m)
             .ok_or_else(|| invalid(format!("Parameter {m} is required.")))
@@ -102,8 +103,8 @@ fn statement(r: &Req<'_>, bus_arn: &str) -> Result<Value, ApiError> {
     s.insert("Principal".into(), who);
     s.insert("Action".into(), json!(action));
     s.insert("Resource".into(), json!(bus_arn));
-    if let Some(c) = r.v.get("Condition") {
-        let get = |m: &str| c.get(m).and_then(Value::as_str).unwrap_or_default();
+    if let Some(c) = r.get("Condition") {
+        let get = |m: &str| c.s(m);
         s.insert(
             "Condition".into(),
             json!({ get("Type"): { get("Key"): get("Value") } }),

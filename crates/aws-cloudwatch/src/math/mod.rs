@@ -16,7 +16,7 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-use crate::req::dimensions;
+use crate::dimensions::dimensions;
 pub(crate) use eval::is_id;
 pub(crate) use funcs::MAX_SEARCH;
 pub(crate) use parse::Expr;

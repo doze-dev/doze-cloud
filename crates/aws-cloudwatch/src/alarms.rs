@@ -1,11 +1,13 @@
 //! Alarms as objects: put, describe, delete, force a state, switch their actions (their tags are `tags.rs`).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{Put, secs};
 use crate::core::Core;
+use crate::errors::validation;
 use crate::model::{Alarm, Kind, Spec};
-use crate::req::{Put, Req, secs, validation};
 
 /// Alarms one region may hold (AWS: 5,000).
 const MAX_ALARMS: usize = 5000;
@@ -22,13 +24,11 @@ pub(crate) fn no_alarm() -> ApiError {
 }
 
 impl Core {
-    pub(crate) fn put_metric_alarm(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let math =
-            r.v.get("Metrics")
-                .is_some_and(|m| m.as_array().is_some_and(|a| !a.is_empty()));
+    pub(crate) fn put_metric_alarm(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let math = r.get("Metrics").is_some_and(|m| m.is_nonempty_list());
         let mut spec = check_metric_alarm(r, math)?;
         if math {
-            spec = crate::math_alarm::read(&r.v).map_err(validation)?.0;
+            spec = crate::math_alarm::read(&r.to_json()).map_err(validation)?.0;
         }
         let kind = if math { Kind::Math } else { Kind::Metric };
         self.store_alarm(r, kind, spec)
@@ -37,13 +37,13 @@ impl Core {
     /// Makes or updates the alarm. An update replaces the configuration and leaves the state as it was.
     pub(crate) fn store_alarm(
         &mut self,
-        r: &Req<'_>,
+        r: &In<'_>,
         kind: Kind,
         spec: Spec,
     ) -> Result<Value, ApiError> {
         let name = r.s("AlarmName").to_owned();
         let now = self.now_ms();
-        let mut request = r.v.clone();
+        let mut request = r.to_json();
         if let Value::Object(m) = &mut request {
             m.remove("Tags");
         }
@@ -59,7 +59,10 @@ impl Core {
             kind,
             request: request.to_string(),
             spec,
-            tags: old.map_or_else(|| r.tags().into_iter().collect(), |a| a.tags.clone()),
+            tags: old.map_or_else(
+                || r.key_values("Tags", "Key", "Value").into_iter().collect(),
+                |a| a.tags.clone(),
+            ),
             state: old.map_or_else(|| "INSUFFICIENT_DATA".to_owned(), |a| a.state.clone()),
             // Every kind is evaluated, and says what AWS says before its first evaluation.
             reason: old.map_or_else(|| UNCHECKED.to_owned(), |a| a.reason.clone()),
@@ -94,7 +97,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn describe_alarms(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_alarms(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let names = r.strings("AlarmNames");
         let prefix = r.opt("AlarmNamePrefix");
         let types = r.strings("AlarmTypes");
@@ -139,8 +142,12 @@ impl Core {
         Ok(out)
     }
 
-    pub(crate) fn describe_alarms_for_metric(&self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let (ns, metric, dims) = (r.s("Namespace"), r.s("MetricName"), r.dimensions());
+    pub(crate) fn describe_alarms_for_metric(&self, r: &In<'_>) -> Result<Value, ApiError> {
+        let (ns, metric, dims) = (
+            r.s("Namespace"),
+            r.s("MetricName"),
+            crate::dimensions::of(r),
+        );
         let (stat, ext, period, unit) = (
             r.opt("Statistic"),
             r.opt("ExtendedStatistic"),
@@ -166,7 +173,7 @@ impl Core {
     }
 
     /// Deleting an alarm that is not there is accepted (recorded 2026-11-09). Its history stays.
-    pub(crate) fn delete_alarms(&mut self, r: &Req<'_>) -> Value {
+    pub(crate) fn delete_alarms(&mut self, r: &In<'_>) -> Value {
         for name in r.strings("AlarmNames") {
             if self.alarms.remove(&name).is_none() {
                 continue;
@@ -179,7 +186,7 @@ impl Core {
         json!({})
     }
 
-    pub(crate) fn set_alarm_state(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn set_alarm_state(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("AlarmName").to_owned();
         let now = self.now_ms();
         let reason_data = r.opt("StateReasonData").map(str::to_owned);
@@ -197,7 +204,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn alarm_actions_enabled(&mut self, r: &Req<'_>, on: bool) -> Value {
+    pub(crate) fn alarm_actions_enabled(&mut self, r: &In<'_>, on: bool) -> Value {
         for name in r.strings("AlarmNames") {
             if let Some(a) = self.alarms.get_mut(&name) {
                 a.actions_enabled = on;
@@ -206,9 +213,9 @@ impl Core {
         json!({})
     }
 
-    pub(crate) fn describe_alarm_history(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_alarm_history(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let (name, kind) = (r.opt("AlarmName"), r.opt("HistoryItemType"));
-        let (from, to) = (r.time("StartDate"), r.time("EndDate"));
+        let (from, to) = (r.time_ms("StartDate"), r.time_ms("EndDate"));
         let types = r.strings("AlarmTypes");
         let mut items: Vec<(&str, &crate::model::Item)> = self
             .history
@@ -314,7 +321,7 @@ fn no_dimensions_is_an_empty_list(v: &mut Map<String, Value>) {
 
 /// A metric alarm's request, held to the rules AWS holds it to (the messages are the recorded ones where they are marked so in
 /// the tests, otherwise from memory), and read into what an evaluation needs.
-fn check_metric_alarm(r: &Req<'_>, math: bool) -> Result<Spec, ApiError> {
+fn check_metric_alarm(r: &In<'_>, math: bool) -> Result<Spec, ApiError> {
     let (stat, ext) = (r.opt("Statistic"), r.opt("ExtendedStatistic"));
     if stat.is_some() && ext.is_some() {
         // Recorded on AWS (2026-11-09).
@@ -366,7 +373,7 @@ fn check_metric_alarm(r: &Req<'_>, math: bool) -> Result<Spec, ApiError> {
     Ok(Spec {
         namespace: r.s("Namespace").to_owned(),
         metric: r.s("MetricName").to_owned(),
-        dims: r.dimensions(),
+        dims: crate::dimensions::of(r),
         stat: stat.or(ext).unwrap_or_default().to_owned(),
         unit: r.opt("Unit").map(str::to_owned),
         period_s: r.int("Period").unwrap_or(60),

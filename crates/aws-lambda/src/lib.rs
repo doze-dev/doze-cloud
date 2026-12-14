@@ -36,7 +36,6 @@ mod metrics;
 mod model;
 mod perms;
 mod poll;
-mod req;
 mod resolve;
 mod role;
 mod rt;
@@ -65,12 +64,12 @@ use aws_schema::json::Violation;
 use aws_schema::patterns::Patterns;
 use aws_wire::ApiError;
 use aws_wire::handler::reply_json;
+use aws_wire::input::In;
 use aws_wire::rest::{RestReply, RestService, Upload};
 use aws_wire::service::{BoxFuture, Call, Reply, Service, Web};
 use doze_runtime::{Clock, Ctx, Tasks};
 
 use crate::core::{Answer, Ask, Core};
-use crate::req::Req;
 use crate::rt::Runtime;
 
 pub use crate::rt::RuntimeConfig;
@@ -280,7 +279,7 @@ impl Inner {
 
     async fn manage(self: &Arc<Self>, op: Operation, call: Call) -> Result<RestReply, ApiError> {
         let region = call.caller.region.clone();
-        let r = Req::new(&call);
+        let r = In::of(&aws_model_lambda::tables::TABLES, &call);
         let staged = self.stage(op, &r).await?;
         let checked = rt::check::checked(op, &call.caller, r.opt("FunctionName"));
         let answer = self

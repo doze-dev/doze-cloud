@@ -5,14 +5,15 @@ use std::collections::BTreeMap;
 
 use aws_iam_policy::Kind as Doc;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::{encoded, page, secs};
 use crate::awsmanaged;
 use crate::core::Core;
 use crate::entity::{arn_of, new_id};
 use crate::errors::{conflict, limit, malformed, no_such_policy};
 use crate::model::{Managed, Version};
-use crate::req::{Req, encoded, page, secs};
 use crate::view;
 
 const MAX_VERSIONS: usize = 5;
@@ -118,7 +119,7 @@ impl Core {
         (attached, bounded)
     }
 
-    pub(crate) fn create_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("PolicyName");
         let path = r.opt("Path").unwrap_or("/");
         let arn = arn_of(r.account(), "policy", path, name);
@@ -153,7 +154,7 @@ impl Core {
             }],
             default: "v1".into(),
             next_version: 2,
-            tags: r.tags().into_iter().collect(),
+            tags: r.key_values("Tags", "Key", "Value").into_iter().collect(),
             aws_managed: false,
         };
         let shown = view::policy(&p, 0, 0, false);
@@ -161,13 +162,13 @@ impl Core {
         Ok(json!({"Policy": shown}))
     }
 
-    pub(crate) fn get_policy(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_policy(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let p = self.policy_to_read(r.s("PolicyArn"))?;
         let (attached, bounded) = self.uses(&p.arn);
         Ok(json!({"Policy": view::policy(&p, attached, bounded, true)}))
     }
 
-    pub(crate) fn delete_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let p = self.policy_named(r.s("PolicyArn"))?;
         let (attached, bounded) = self.uses(&p.arn);
         if attached + bounded > 0 {
@@ -184,7 +185,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn list_policies(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_policies(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let scope = r.opt("Scope").unwrap_or("All");
         let prefix = r.opt("PathPrefix").unwrap_or("/");
         let only_attached = r.flag("OnlyAttached").unwrap_or(false);
@@ -205,7 +206,7 @@ impl Core {
         page(r, items, "Policies")
     }
 
-    pub(crate) fn create_policy_version(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_policy_version(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let p = self.policy_named(r.s("PolicyArn"))?;
         let text = r.s("PolicyDocument");
         aws_iam_policy::check(text, Doc::Identity).map_err(|e| malformed(e.0))?;
@@ -237,7 +238,7 @@ impl Core {
         )
     }
 
-    pub(crate) fn get_policy_version(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_policy_version(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let p = self.policy_to_read(r.s("PolicyArn"))?;
         let v = p
             .versions
@@ -249,7 +250,7 @@ impl Core {
         }}))
     }
 
-    pub(crate) fn list_policy_versions(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_policy_versions(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let p = self.policy_to_read(r.s("PolicyArn"))?;
         let items = p
             .versions
@@ -260,7 +261,7 @@ impl Core {
         page(r, items, "Versions")
     }
 
-    pub(crate) fn delete_policy_version(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_policy_version(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let arn = r.s("PolicyArn");
         let p = self.policy_named(arn)?;
         let id = r.s("VersionId");
@@ -276,7 +277,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn set_default_policy_version(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn set_default_policy_version(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let arn = r.s("PolicyArn");
         let p = self.policy_named(arn)?;
         let id = r.s("VersionId");
@@ -291,8 +292,8 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn tag_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let new = r.tags();
+    pub(crate) fn tag_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let new = r.key_values("Tags", "Key", "Value");
         self.policy_named(r.s("PolicyArn"))?;
         if let Some(p) = self.policies.get_mut(r.s("PolicyArn")) {
             p.tags.extend(new);
@@ -300,7 +301,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn untag_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn untag_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         self.policy_named(r.s("PolicyArn"))?;
         if let Some(p) = self.policies.get_mut(r.s("PolicyArn")) {
             for k in r.strings("TagKeys") {
@@ -310,7 +311,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn list_policy_tags(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_policy_tags(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let p = self.policy_to_read(r.s("PolicyArn"))?;
         let Value::Array(items) = aws_wire::tags::list(p.tags.iter()) else {
             return Ok(Value::Null);
@@ -318,7 +319,7 @@ impl Core {
         page(r, items, "Tags")
     }
 
-    pub(crate) fn list_entities_for_policy(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_entities_for_policy(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let arn = r.s("PolicyArn");
         self.policy_to_read(arn)?;
         let filter = r.opt("EntityFilter");

@@ -10,14 +10,16 @@
 use std::io::Write;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::service::Call;
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use serde_json::{Value, json};
 
+use crate::answer::Put;
 use crate::core::Core;
+use crate::errors::{invalid, no_group};
 use crate::model::{Doc, doc_key, stream_key};
-use crate::req::{Put, Req, invalid, no_group};
 
 pub(crate) const EXPORT: &str = "export-task";
 /// Rows read from a stream at a time.
@@ -75,7 +77,7 @@ impl Core {
         self.keep_task(id, &t);
     }
 
-    pub(crate) fn create_export(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_export(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let group = r.s("logGroupName").to_owned();
         if self.groups.get(&group).is_none() {
             return Err(no_group());
@@ -119,7 +121,7 @@ impl Core {
         Ok(json!({"taskId": id}))
     }
 
-    pub(crate) fn cancel_export(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn cancel_export(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let id = r.s("taskId");
         let t = self.task(id).ok_or_else(no_task)?;
         let code = t
@@ -137,7 +139,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn describe_exports(&self, r: &Req<'_>) -> Value {
+    pub(crate) fn describe_exports(&self, r: &In<'_>) -> Value {
         let (id, code) = (r.opt("taskId"), r.opt("statusCode"));
         let mut all: Vec<Value> = self
             .docs

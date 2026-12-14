@@ -4,11 +4,13 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::api::Api;
 use crate::core::Core;
+use crate::errors::{invalid, not_found};
 use crate::ids::key;
-use crate::req::{Api, Req, invalid, not_found, tags_of};
 
 /// (doc) The most tags a resource carries.
 const MAX_TAGS: usize = 50;
@@ -40,8 +42,9 @@ impl Core {
         tags.ok_or_else(|| no_resource(arn))
     }
 
-    pub(crate) fn v2_tag(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let given = tags_of(r.get("Tags"), "Key");
+    pub(crate) fn v2_tag(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let given: BTreeMap<String, String> =
+            r.key_values("Tags", "Key", "Value").into_iter().collect();
         let tags = self.tags_mut(r.s("ResourceArn"))?;
         let mut next = tags.clone();
         next.extend(given);
@@ -52,14 +55,14 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_untag(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_untag(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let keys = r.strings("TagKeys");
         let tags = self.tags_mut(r.s("ResourceArn"))?;
         tags.retain(|k, _| !keys.contains(k));
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_list_tags(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_list_tags(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let tags = self.tags_mut(r.s("ResourceArn"))?;
         Ok(json!({"Tags": aws_wire::tags::list(&*tags)}))
     }

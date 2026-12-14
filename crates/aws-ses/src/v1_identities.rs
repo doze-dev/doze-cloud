@@ -3,15 +3,18 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::api::Api;
 use crate::core::Core;
+use crate::errors::invalid;
 use crate::identities::{dkim_tokens, is_domain, v1_word, v2_word};
 use crate::model::Identity;
-use crate::req::{Api, Req, invalid, page};
+use crate::page::page;
 
 impl Core {
-    pub(crate) fn v1_verify_email(&mut self, r: &Req<'_>, field: &str) -> Result<Value, ApiError> {
+    pub(crate) fn v1_verify_email(&mut self, r: &In<'_>, field: &str) -> Result<Value, ApiError> {
         let name = r.s(field).to_owned();
         if is_domain(&name) {
             return Err(invalid(Api::V1, format!("Invalid email address<{name}>.")));
@@ -20,7 +23,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v1_verify_domain(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_verify_domain(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("Domain").to_owned();
         if !is_domain(&name) {
             return Err(invalid(Api::V1, format!("Invalid domain name <{name}>.")));
@@ -29,7 +32,7 @@ impl Core {
         Ok(json!({"VerificationToken": i.token}))
     }
 
-    pub(crate) fn v1_verify_dkim(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_verify_dkim(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("Domain").to_owned();
         if !is_domain(&name) {
             return Err(invalid(Api::V1, format!("Invalid domain name <{name}>.")));
@@ -43,7 +46,7 @@ impl Core {
 
     pub(crate) fn v1_delete_identity(
         &mut self,
-        r: &Req<'_>,
+        r: &In<'_>,
         field: &str,
     ) -> Result<Value, ApiError> {
         let k = crate::ids::key(r.region(), &r.s(field).trim().to_ascii_lowercase());
@@ -52,7 +55,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v1_list_identities(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_list_identities(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let kind = r.opt("IdentityType");
         let names: Vec<String> = self
             .identities_in(r.region())
@@ -68,7 +71,7 @@ impl Core {
         Ok(json!({"Identities": shown, "NextToken": next}))
     }
 
-    pub(crate) fn v1_list_verified(&mut self, r: &Req<'_>) -> Value {
+    pub(crate) fn v1_list_verified(&mut self, r: &In<'_>) -> Value {
         let names: Vec<String> = self
             .identities_in(r.region())
             .into_iter()
@@ -79,44 +82,44 @@ impl Core {
     }
 
     /// Each named identity that exists, through `f`, as a map by the name asked for.
-    fn per_identity(&self, r: &Req<'_>, f: impl Fn(&Identity) -> Value) -> Map<String, Value> {
+    fn per_identity(&self, r: &In<'_>, f: impl Fn(&Identity) -> Value) -> Map<String, Value> {
         r.strings("Identities")
             .into_iter()
             .filter_map(|n| self.identity(r.region(), &n).map(|i| (n, f(i))))
             .collect()
     }
 
-    pub(crate) fn v1_verification_attributes(&mut self, r: &Req<'_>) -> Value {
+    pub(crate) fn v1_verification_attributes(&mut self, r: &In<'_>) -> Value {
         let attrs = self.per_identity(r, |i| {
             let mut v = json!({"VerificationStatus": v1_word(&i.status)});
             if i.domain {
-                crate::req::put(&mut v, "VerificationToken", json!(i.token));
+                crate::answer::put(&mut v, "VerificationToken", json!(i.token));
             }
             v
         });
         json!({"VerificationAttributes": attrs})
     }
 
-    pub(crate) fn v1_dkim_attributes(&mut self, r: &Req<'_>) -> Value {
+    pub(crate) fn v1_dkim_attributes(&mut self, r: &In<'_>) -> Value {
         let attrs = self.per_identity(r, |i| {
             let status = if i.domain { "Success" } else { "NotStarted" };
             let mut v = json!({"DkimEnabled": i.dkim_enabled, "DkimVerificationStatus": status});
             if !i.dkim_tokens.is_empty() {
-                crate::req::put(&mut v, "DkimTokens", json!(i.dkim_tokens));
+                crate::answer::put(&mut v, "DkimTokens", json!(i.dkim_tokens));
             }
             v
         });
         json!({"DkimAttributes": attrs})
     }
 
-    pub(crate) fn v1_set_dkim(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_set_dkim(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let enabled = r.flag("DkimEnabled").unwrap_or(false);
         let i = self.identity_or(Api::V1, r.region(), r.s("Identity"))?;
         i.dkim_enabled = enabled;
         Ok(json!({}))
     }
 
-    pub(crate) fn v1_notification_attributes(&mut self, r: &Req<'_>) -> Value {
+    pub(crate) fn v1_notification_attributes(&mut self, r: &In<'_>) -> Value {
         let attrs = self.per_identity(r, |i| {
             let topic = |t: &str| i.topics.get(t).cloned().unwrap_or_default();
             let headers = |t: &str| i.headers_in.get(t).copied().unwrap_or(false);
@@ -131,7 +134,7 @@ impl Core {
         json!({"NotificationAttributes": attrs})
     }
 
-    pub(crate) fn v1_set_topic(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_set_topic(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let kind = r.s("NotificationType").to_owned();
         let topic = r
             .opt("SnsTopic")
@@ -150,7 +153,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v1_set_forwarding(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_set_forwarding(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let on = r.flag("ForwardingEnabled").unwrap_or(true);
         let i = self.identity_or(Api::V1, r.region(), r.s("Identity"))?;
         if !on && !i.topics.contains_key("Bounce") || !on && !i.topics.contains_key("Complaint") {
@@ -164,7 +167,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v1_set_headers_in(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_set_headers_in(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let (kind, on) = (
             r.s("NotificationType").to_owned(),
             r.flag("Enabled").unwrap_or(false),
@@ -174,7 +177,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v1_mail_from_attributes(&mut self, r: &Req<'_>) -> Value {
+    pub(crate) fn v1_mail_from_attributes(&mut self, r: &In<'_>) -> Value {
         let attrs = self.per_identity(r, |i| {
             json!({
                 "MailFromDomain": i.mail_from,
@@ -185,7 +188,7 @@ impl Core {
         json!({"MailFromDomainAttributes": attrs})
     }
 
-    pub(crate) fn v1_set_mail_from(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_set_mail_from(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let domain = r.s("MailFromDomain").to_owned();
         let behaviour = r.opt("BehaviorOnMXFailure").map(v2_word);
         let i = self.identity_or(Api::V1, r.region(), r.s("Identity"))?;
@@ -196,7 +199,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v1_put_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_put_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let (name, policy) = (r.s("PolicyName").to_owned(), r.s("Policy").to_owned());
         if serde_json::from_str::<Value>(&policy).map_or(true, |p| !p.is_object()) {
             return Err(ApiError::modeled(
@@ -209,14 +212,14 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v1_delete_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_delete_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("PolicyName").to_owned();
         let i = self.identity_or(Api::V1, r.region(), r.s("Identity"))?;
         i.policies.remove(&name);
         Ok(json!({}))
     }
 
-    pub(crate) fn v1_get_policies(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_get_policies(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let names = r.strings("PolicyNames");
         let i = self.identity_or(Api::V1, r.region(), r.s("Identity"))?;
         let found: BTreeMap<&String, &String> = i
@@ -227,7 +230,7 @@ impl Core {
         Ok(json!({"Policies": found}))
     }
 
-    pub(crate) fn v1_list_policies(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_list_policies(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let i = self.identity_or(Api::V1, r.region(), r.s("Identity"))?;
         let names: Vec<&String> = i.policies.keys().collect();
         Ok(json!({"PolicyNames": names}))

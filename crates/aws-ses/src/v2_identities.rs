@@ -1,13 +1,17 @@
 //! v2's identity operations: `CreateEmailIdentity` and the `PutEmailIdentity*` family, and identity policies.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::secs;
+use crate::api::Api;
 use crate::core::Core;
+use crate::errors::{exists, invalid, not_found};
 use crate::identities::dkim_tokens;
 use crate::ids::key;
 use crate::model::Identity;
-use crate::req::{Api, Req, exists, invalid, not_found, page, secs};
+use crate::page::page;
 
 /// v2's `DkimAttributes` of an identity.
 fn dkim(i: &Identity) -> Value {
@@ -18,10 +22,10 @@ fn dkim(i: &Identity) -> Value {
         "SigningAttributesOrigin": i.dkim_origin,
     });
     if !i.dkim_tokens.is_empty() {
-        crate::req::put(&mut v, "Tokens", json!(i.dkim_tokens));
-        crate::req::put(&mut v, "CurrentSigningKeyLength", json!("RSA_2048_BIT"));
-        crate::req::put(&mut v, "NextSigningKeyLength", json!("RSA_2048_BIT"));
-        crate::req::put(&mut v, "LastKeyGenerationTimestamp", secs(i.created_ms));
+        crate::answer::put(&mut v, "Tokens", json!(i.dkim_tokens));
+        crate::answer::put(&mut v, "CurrentSigningKeyLength", json!("RSA_2048_BIT"));
+        crate::answer::put(&mut v, "NextSigningKeyLength", json!("RSA_2048_BIT"));
+        crate::answer::put(&mut v, "LastKeyGenerationTimestamp", secs(i.created_ms));
     }
     v
 }
@@ -31,7 +35,7 @@ fn kind(i: &Identity) -> &'static str {
 }
 
 impl Core {
-    pub(crate) fn v2_create_identity(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_create_identity(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("EmailIdentity").to_owned();
         if self.identity(r.region(), &name).is_some() {
             return Err(exists(
@@ -49,7 +53,7 @@ impl Core {
                 format!("Configuration set <{set}> does not exist."),
             ));
         }
-        let tags = r.tags();
+        let tags = r.key_values("Tags", "Key", "Value").into_iter().collect();
         let set = r.opt("ConfigurationSetName").map(str::to_owned);
         let external = r
             .get("DkimSigningAttributes")
@@ -69,7 +73,7 @@ impl Core {
         }))
     }
 
-    pub(crate) fn v2_get_identity(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_get_identity(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let i = self.identity_or(Api::V2, r.region(), r.s("EmailIdentity"))?;
         let mut v = json!({
             "IdentityType": kind(i),
@@ -82,7 +86,7 @@ impl Core {
             "VerificationInfo": {"LastCheckedTimestamp": secs(i.created_ms), "LastSuccessTimestamp": secs(i.created_ms)},
         });
         if !i.mail_from.is_empty() {
-            crate::req::put(
+            crate::answer::put(
                 &mut v,
                 "MailFromAttributes",
                 json!({
@@ -92,12 +96,12 @@ impl Core {
             );
         }
         if let Some(set) = &i.configuration_set {
-            crate::req::put(&mut v, "ConfigurationSetName", json!(set));
+            crate::answer::put(&mut v, "ConfigurationSetName", json!(set));
         }
         Ok(v)
     }
 
-    pub(crate) fn v2_list_identities(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_list_identities(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let all: Vec<Value> = self
             .identities_in(r.region())
             .into_iter()
@@ -110,7 +114,7 @@ impl Core {
         Ok(json!({"EmailIdentities": shown, "NextToken": next}))
     }
 
-    pub(crate) fn v2_delete_identity(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_delete_identity(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("EmailIdentity");
         self.identity_or(Api::V2, r.region(), name)?;
         self.identities
@@ -118,14 +122,14 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_put_dkim(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_put_dkim(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let on = r.flag("SigningEnabled").unwrap_or(false);
         let i = self.identity_or(Api::V2, r.region(), r.s("EmailIdentity"))?;
         i.dkim_enabled = on;
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_put_dkim_signing(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_put_dkim_signing(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let origin = r.s("SigningAttributesOrigin").to_owned();
         let i = self.identity_or(Api::V2, r.region(), r.s("EmailIdentity"))?;
         if !i.domain {
@@ -142,19 +146,19 @@ impl Core {
         i.dkim_origin = origin;
         let mut v = json!({"DkimStatus": "SUCCESS"});
         if !i.dkim_tokens.is_empty() {
-            crate::req::put(&mut v, "DkimTokens", json!(i.dkim_tokens));
+            crate::answer::put(&mut v, "DkimTokens", json!(i.dkim_tokens));
         }
         Ok(v)
     }
 
-    pub(crate) fn v2_put_feedback(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_put_feedback(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let on = r.flag("EmailForwardingEnabled").unwrap_or(false);
         let i = self.identity_or(Api::V2, r.region(), r.s("EmailIdentity"))?;
         i.forwarding = on;
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_put_mail_from(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_put_mail_from(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let domain = r.s("MailFromDomain").to_owned();
         let behaviour = r.opt("BehaviorOnMxFailure").map(str::to_owned);
         let i = self.identity_or(Api::V2, r.region(), r.s("EmailIdentity"))?;
@@ -165,7 +169,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_put_identity_set(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_put_identity_set(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let set = r
             .opt("ConfigurationSetName")
             .filter(|s| !s.is_empty())
@@ -184,7 +188,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_put_policy(&mut self, r: &Req<'_>, create: bool) -> Result<Value, ApiError> {
+    pub(crate) fn v2_put_policy(&mut self, r: &In<'_>, create: bool) -> Result<Value, ApiError> {
         let (name, policy) = (r.s("PolicyName").to_owned(), r.s("Policy").to_owned());
         if serde_json::from_str::<Value>(&policy).map_or(true, |p| !p.is_object()) {
             return Err(invalid(Api::V2, "Policy is not valid JSON."));
@@ -208,7 +212,7 @@ impl Core {
         }
     }
 
-    pub(crate) fn v2_delete_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_delete_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("PolicyName").to_owned();
         let i = self.identity_or(Api::V2, r.region(), r.s("EmailIdentity"))?;
         i.policies
@@ -217,7 +221,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_get_policies(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_get_policies(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let i = self.identity_or(Api::V2, r.region(), r.s("EmailIdentity"))?;
         Ok(json!({"Policies": i.policies}))
     }

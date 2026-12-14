@@ -7,13 +7,14 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{page, secs};
 use crate::core::Core;
 use crate::entity::{arn_of, new_id};
 use crate::errors::{exists, limit, no_such};
 use crate::held::{CredKind, ServerCert, UserCred};
-use crate::req::{Req, page, secs};
 use crate::x509::{self, KeyCheck};
 
 /// `GetAccountSummary`'s quotas.
@@ -52,7 +53,7 @@ impl Core {
             .ok_or_else(|| no_such("Server Certificate", name))
     }
 
-    pub(crate) fn upload_server_certificate(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn upload_server_certificate(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("ServerCertificateName");
         if self.held.certs.get(name).is_some() {
             return Err(exists("The Server Certificate", name));
@@ -90,7 +91,7 @@ impl Core {
             chain: chain.map(str::to_owned),
             uploaded_ms: self.now_ms(),
             expires_ms: cert.not_after_s * 1000,
-            tags: r.tags().into_iter().collect(),
+            tags: r.key_values("Tags", "Key", "Value").into_iter().collect(),
         };
         let mut out = Map::new();
         out.insert("ServerCertificateMetadata".into(), metadata(&c));
@@ -101,7 +102,7 @@ impl Core {
         Ok(Value::Object(out))
     }
 
-    pub(crate) fn get_server_certificate(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_server_certificate(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let c = self.server_cert(r.s("ServerCertificateName"))?;
         let mut m = Map::new();
         m.insert("ServerCertificateMetadata".into(), metadata(c));
@@ -113,7 +114,7 @@ impl Core {
         Ok(json!({"ServerCertificate": m}))
     }
 
-    pub(crate) fn list_server_certificates(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_server_certificates(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let prefix = r.opt("PathPrefix").unwrap_or("/");
         let items = self
             .held
@@ -126,7 +127,7 @@ impl Core {
         page(r, items, "ServerCertificateMetadataList")
     }
 
-    pub(crate) fn update_server_certificate(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_server_certificate(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let old = r.s("ServerCertificateName");
         let mut c = self.server_cert(old)?.clone();
         if let Some(new) = r.opt("NewServerCertificateName")
@@ -146,15 +147,16 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn delete_server_certificate(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_server_certificate(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("ServerCertificateName");
         self.server_cert(name)?;
         self.held.certs.remove(name);
         Ok(Value::Null)
     }
 
-    pub(crate) fn tag_server_certificate(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let new: BTreeMap<String, String> = r.tags().into_iter().collect();
+    pub(crate) fn tag_server_certificate(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let new: BTreeMap<String, String> =
+            r.key_values("Tags", "Key", "Value").into_iter().collect();
         let name = r.s("ServerCertificateName");
         let c = self
             .held
@@ -171,7 +173,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn untag_server_certificate(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn untag_server_certificate(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("ServerCertificateName");
         let keys = r.strings("TagKeys");
         let c = self
@@ -185,7 +187,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn list_server_certificate_tags(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_server_certificate_tags(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let c = self.server_cert(r.s("ServerCertificateName"))?;
         let Value::Array(items) = aws_wire::tags::list(c.tags.iter()) else {
             return Ok(Value::Null);
@@ -197,7 +199,7 @@ impl Core {
 /// Signing certificates.
 impl Core {
     /// The IAM user a credential call is for: named, or the caller. The root's own credentials are not kept here.
-    pub(crate) fn credential_user(&self, r: &Req<'_>) -> Result<String, ApiError> {
+    pub(crate) fn credential_user(&self, r: &In<'_>) -> Result<String, ApiError> {
         self.named_or_caller(r)?.ok_or_else(|| {
             ApiError::modeled(
                 "NoSuchEntityException",
@@ -219,7 +221,7 @@ impl Core {
         }
     }
 
-    pub(crate) fn upload_signing_certificate(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn upload_signing_certificate(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let user = self.credential_user(r)?;
         let body = r.s("CertificateBody");
         read_certificate(body, self.now_ms())?;
@@ -277,13 +279,13 @@ impl Core {
         certs.into_iter()
     }
 
-    pub(crate) fn list_signing_certificates(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_signing_certificates(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let user = self.credential_user(r)?;
         let items = self.signing_of(&user).map(signing_json).collect();
         page(r, items, "Certificates")
     }
 
-    pub(crate) fn update_signing_certificate(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_signing_certificate(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let user = self.credential_user(r)?;
         let active = r.s("Status") == "Active";
         self.user_cred_mut(&user, r.s("CertificateId"), no_certificate)?
@@ -291,7 +293,7 @@ impl Core {
         Ok(Value::Null)
     }
 
-    pub(crate) fn delete_signing_certificate(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_signing_certificate(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let user = self.credential_user(r)?;
         let id = r.s("CertificateId");
         self.user_cred_mut(&user, id, no_certificate)?;

@@ -3,11 +3,12 @@
 
 use aws_model_cloudwatch::Operation;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::{Put, secs};
 use crate::core::Core;
 use crate::model::{Doc, doc_key};
-use crate::req::{Put, Req, secs};
 
 const DASHBOARD: &str = "dashboard";
 const DETECTOR: &str = "anomaly-detector";
@@ -20,7 +21,7 @@ fn dashboard_arn(account: &str, name: &str) -> String {
 
 impl Core {
     /// The tier-B families: stored, returned, not active locally (`stored.rs`).
-    fn run_stored(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run_stored(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         use crate::stored::{MUTE, RULE, STREAM};
         use Operation as O;
         match op {
@@ -45,7 +46,7 @@ impl Core {
         }
     }
 
-    pub(crate) fn run_docs(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn run_docs(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         use Operation as O;
         match op {
             O::PutDashboard => self.put_dashboard(r),
@@ -59,7 +60,7 @@ impl Core {
         }
     }
 
-    fn put_dashboard(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn put_dashboard(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("DashboardName").to_owned();
         let valid_name = !name.is_empty()
             && name.len() <= 255
@@ -91,7 +92,7 @@ impl Core {
                 "The maximum number of dashboards has been reached.",
             ));
         }
-        let tags = r.tags().into_iter().collect();
+        let tags = r.key_values("Tags", "Key", "Value").into_iter().collect();
         let existing_tags = self.docs.get(&key).map(|d| d.tags.clone());
         let updated_ms = self.now_ms();
         self.docs.insert(
@@ -105,7 +106,7 @@ impl Core {
         Ok(json!({"DashboardValidationMessages": []}))
     }
 
-    fn get_dashboard(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn get_dashboard(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("DashboardName");
         let d = self
             .docs
@@ -118,7 +119,7 @@ impl Core {
         }))
     }
 
-    fn list_dashboards(&self, r: &Req<'_>) -> Value {
+    fn list_dashboards(&self, r: &In<'_>) -> Value {
         let prefix = r.opt("DashboardNamePrefix").unwrap_or_default();
         let base = doc_key(DASHBOARD, "");
         let entries: Vec<Value> = self
@@ -137,7 +138,7 @@ impl Core {
         json!({ "DashboardEntries": entries })
     }
 
-    fn delete_dashboards(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn delete_dashboards(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let names = r.strings("DashboardNames");
         let missing: Vec<&String> = names
             .iter()
@@ -159,8 +160,8 @@ impl Core {
         Ok(json!({}))
     }
 
-    fn put_detector(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let mut request = r.v.clone();
+    fn put_detector(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let mut request = r.to_json();
         let wanted = detector_selector(&request);
         let existing = self
             .docs
@@ -188,7 +189,7 @@ impl Core {
         Ok(json!({"AnomalyDetectorId": id}))
     }
 
-    fn describe_detectors(&self, r: &Req<'_>) -> Value {
+    fn describe_detectors(&self, r: &In<'_>) -> Value {
         let ids = r.strings("AnomalyDetectorIds");
         let (ns, metric) = (r.opt("Namespace"), r.opt("MetricName"));
         let found: Vec<Value> = self
@@ -208,8 +209,8 @@ impl Core {
         json!({ "AnomalyDetectors": found })
     }
 
-    fn delete_detector(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let wanted = detector_selector(&r.v);
+    fn delete_detector(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let wanted = detector_selector(&r.to_json());
         let victims: Vec<String> = self
             .docs
             .with_prefix(&doc_key(DETECTOR, ""))

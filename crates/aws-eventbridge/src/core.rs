@@ -11,6 +11,7 @@ use aws_peers::{Mode, Peers};
 use aws_schema::patterns::Patterns;
 use aws_wire::ApiError;
 use aws_wire::handler::{empty, reply_json};
+use aws_wire::input::In;
 use aws_wire::service::{Call, Caller, Reply};
 use doze_runtime::{Clock, Ctx, Tasks};
 use doze_store::records::Records;
@@ -18,11 +19,11 @@ use doze_store::rows::RowTable;
 use doze_store::{Ack, Db, StoreError};
 use serde_json::Value;
 
+use crate::errors::not_built;
 use crate::model::{
     ApiDestination, Archive, Bus, Connection, Pending, Replay, Rule, Run, sequence_key,
 };
 use crate::pattern::Pattern;
-use crate::req::{Req, not_built};
 use crate::retry::Retry;
 
 pub(crate) const FILE: &str = "eventbridge.redb";
@@ -312,7 +313,7 @@ impl Core {
             return Err(not_built());
         };
         self.ensure_default(&call.caller.account_id, &call.caller.region);
-        let r = Req::new(call);
+        let r = In::of(&aws_model_eventbridge::tables::TABLES, call);
         let value = match op {
             Operation::PutEvents => self.put_events(&r)?,
             Operation::StartReplay => self.start_replay(&r)?,
@@ -321,7 +322,7 @@ impl Core {
         reply_json(&TABLES, &self.patterns, call.op, &value)
     }
 
-    fn run(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         use Operation as O;
         match op {
             O::CreateEventBus => self.create_bus(r),
@@ -350,7 +351,7 @@ impl Core {
     }
 
     /// Archives and the replays read from them.
-    fn run_archives_and_replays(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run_archives_and_replays(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         use Operation as O;
         match op {
             O::CreateArchive => self.create_archive(r),
@@ -369,7 +370,7 @@ impl Core {
     fn run_connections_and_destinations(
         &mut self,
         op: Operation,
-        r: &Req<'_>,
+        r: &In<'_>,
     ) -> Result<Value, ApiError> {
         use Operation as O;
         match op {

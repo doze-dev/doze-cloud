@@ -9,11 +9,14 @@
 
 use aws_model_ecr::Operation;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::secs;
 use crate::core::{Core, Effect};
+use crate::errors::invalid;
 use crate::model::{Image, repo_key, wildcard};
-use crate::req::{Req, invalid, secs};
+use crate::registry::registry;
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 
@@ -253,9 +256,9 @@ impl Core {
     pub(crate) fn lifecycle_policy(
         &mut self,
         op: Operation,
-        r: &Req<'_>,
+        r: &In<'_>,
     ) -> Result<Value, ApiError> {
-        let (account, name) = (r.account().to_owned(), r.s("repositoryName").to_owned());
+        let (account, name) = (registry(r).to_owned(), r.s("repositoryName").to_owned());
         let key = repo_key(&account, &name);
         let repo = self.repo_mut(&account, &name)?;
         let (text, ran) = match op {
@@ -280,8 +283,8 @@ impl Core {
         Ok(out)
     }
 
-    pub(crate) fn start_preview(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let (account, name) = (r.account().to_owned(), r.s("repositoryName").to_owned());
+    pub(crate) fn start_preview(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let (account, name) = (registry(r).to_owned(), r.s("repositoryName").to_owned());
         let repo = self.repo(&account, &name)?;
         let text = r
             .opt("lifecyclePolicyText")
@@ -308,8 +311,8 @@ impl Core {
         )
     }
 
-    pub(crate) fn get_preview(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let (account, name) = (r.account().to_owned(), r.s("repositoryName").to_owned());
+    pub(crate) fn get_preview(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let (account, name) = (registry(r).to_owned(), r.s("repositoryName").to_owned());
         self.repo(&account, &name)?;
         let preview = self.previews.get(&repo_key(&account, &name)).ok_or_else(|| {
             // (memory)

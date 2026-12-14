@@ -1,6 +1,7 @@
 //! Function references (`name`, `name:qualifier`, a full or partial ARN) and the ARNs Lambda makes.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 
 use crate::errors::invalid;
 
@@ -101,6 +102,22 @@ pub(crate) fn split_layer(arn: &str) -> Option<(&str, &str, &str, u32)> {
         }
         _ => None,
     }
+}
+
+/// The function a request names: `FunctionName` and, if given, `Qualifier`.
+///
+/// # Errors
+/// A reference that is not one of the forms, or names another region.
+pub(crate) fn named(r: &In<'_>) -> Result<FnRef, ApiError> {
+    named_in(r, "FunctionName")
+}
+
+/// The function a request names in `key`, with its `Qualifier` if given.
+///
+/// # Errors
+/// As [`named`].
+pub(crate) fn named_in(r: &In<'_>, key: &str) -> Result<FnRef, ApiError> {
+    parse(r.s(key), r.opt("Qualifier"), r.region(), r.account())
 }
 
 #[cfg(test)]

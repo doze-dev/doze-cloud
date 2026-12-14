@@ -14,16 +14,18 @@
 //! (`docs/aws/ecr.md`).
 
 mod admit;
+mod answer;
 mod authz;
 mod core;
 mod effects;
+mod errors;
 mod export;
 mod images;
 mod lifecycle;
 mod model;
 mod plane;
+mod registry;
 mod repos;
-mod req;
 mod storage;
 mod store;
 mod token;

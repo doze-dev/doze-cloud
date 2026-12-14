@@ -118,27 +118,27 @@ impl Core {
     /// Notes an event for delivery once the call's changes are on disk.
     pub(crate) fn note(
         &mut self,
-        req: &crate::req::Req<'_>,
+        req: &aws_wire::input::In<'_>,
         kind: Kind,
         v: &crate::model::Version,
     ) {
         self.events.push(Event {
             kind,
-            bucket: req.bucket().to_owned(),
+            bucket: req.s("Bucket").to_owned(),
             key: v.key.clone(),
             size: v.size,
             etag: v.etag.clone(),
             version_id: Some(v.version_id.clone()).filter(|v| v != "null"),
             at_ms: self.now_ms(),
-            request_id: req.call.id.as_str().to_owned(),
-            caller: req.call.caller.clone(),
+            request_id: req.call().id.as_str().to_owned(),
+            caller: req.caller().clone(),
         });
     }
 
     /// Notes an event about something that is not a stored version (a removal, the test event).
     pub(crate) fn note_raw(
         &mut self,
-        req: &crate::req::Req<'_>,
+        req: &aws_wire::input::In<'_>,
         kind: Kind,
         key: &str,
         size: u64,
@@ -146,14 +146,14 @@ impl Core {
     ) {
         self.events.push(Event {
             kind,
-            bucket: req.bucket().to_owned(),
+            bucket: req.s("Bucket").to_owned(),
             key: key.to_owned(),
             size,
             etag: String::new(),
             version_id: version.filter(|v| *v != "null").map(str::to_owned),
             at_ms: self.now_ms(),
-            request_id: req.call.id.as_str().to_owned(),
-            caller: req.call.caller.clone(),
+            request_id: req.call().id.as_str().to_owned(),
+            caller: req.caller().clone(),
         });
     }
 

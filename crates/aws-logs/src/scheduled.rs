@@ -6,12 +6,15 @@
 //! is not in the model). A lookup-table destination is refused: lookup tables are not built.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::Put;
 use crate::core::Core;
+use crate::errors::backend;
 use crate::model::{Doc, doc_key};
+use crate::names::name_of_identifier;
 use crate::queries::Status;
-use crate::req::{Put, Req, backend, name_of_identifier};
 
 pub(crate) const SCHEDULED: &str = "scheduled-query";
 /// Runs kept in a scheduled query's history.
@@ -60,7 +63,7 @@ impl Core {
     }
 
     /// The members `CreateScheduledQuery` and `UpdateScheduledQuery` share, checked.
-    fn scheduled_config(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn scheduled_config(&self, r: &In<'_>) -> Result<Value, ApiError> {
         if r.s("queryLanguage") != "CWLI" {
             return Err(validation(
                 "doze-cloud runs Logs Insights QL (CWLI) queries only; OpenSearch SQL and PPL are not built.",
@@ -85,18 +88,17 @@ impl Core {
         }
         for id in r.strings("logGroupIdentifiers") {
             if self.groups.get(&name_of_identifier(&id)).is_none() {
-                return Err(crate::req::no_group());
+                return Err(crate::errors::no_group());
             }
         }
         // Recorded 2026-11-19 (UpdateScheduledQuery); the model marks it optional. AWS checks the query
         // (a CreateScheduledQuery without groups got the snippet refusal, not this) before it.
-        if r.v.get("startTimeOffset").is_none() {
+        if r.get("startTimeOffset").is_none() {
             return Err(validation(
                 "1 validation errors detected: StartTimeOffset is required field",
             ));
         }
-        if r.v
-            .pointer("/destinationConfiguration/lookupTableConfiguration")
+        if r.pointer("/destinationConfiguration/lookupTableConfiguration")
             .is_some()
         {
             return Err(validation(
@@ -123,8 +125,8 @@ impl Core {
             "scheduleStartTime",
             "scheduleEndTime",
         ] {
-            if let Some(v) = r.v.get(k) {
-                c.put(k, v.clone());
+            if let Some(v) = r.json(k) {
+                c.put(k, v);
             }
         }
         if c.get("endTimeOffset").is_none() {
@@ -134,7 +136,7 @@ impl Core {
         Ok(c)
     }
 
-    pub(crate) fn create_scheduled(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_scheduled(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("name");
         // Recorded 2026-11-19: the request is checked before the name is.
         let mut v = self.scheduled_config(r)?;
@@ -165,22 +167,22 @@ impl Core {
         ] {
             v.put(k, x);
         }
-        if let Some(t) = r.v.get("tags") {
-            v.put("tags", t.clone());
+        if let Some(t) = r.json("tags") {
+            v.put("tags", t);
         }
         let state = v.get("state").cloned().unwrap_or_default();
         self.keep_scheduled(doc_key(SCHEDULED, &id), &v);
         Ok(json!({"scheduledQueryArn": arn, "state": state}))
     }
 
-    pub(crate) fn get_scheduled(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_scheduled(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let (_, v) = self
             .scheduled(r.s("identifier"))
             .ok_or_else(|| no_scheduled(r.s("identifier")))?;
         Ok(self.shown_scheduled(&v))
     }
 
-    pub(crate) fn update_scheduled(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_scheduled(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let (key, old) = self
             .scheduled(r.s("identifier"))
             .ok_or_else(|| no_scheduled(r.s("identifier")))?;
@@ -208,7 +210,7 @@ impl Core {
         Ok(self.shown_scheduled(&v))
     }
 
-    pub(crate) fn delete_scheduled(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_scheduled(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let (key, _) = self
             .scheduled(r.s("identifier"))
             .ok_or_else(|| no_scheduled(r.s("identifier")))?;
@@ -216,7 +218,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn list_scheduled(&self, r: &Req<'_>) -> Value {
+    pub(crate) fn list_scheduled(&self, r: &In<'_>) -> Value {
         let (state, kind) = (r.opt("state"), r.opt("scheduleType"));
         let all: Vec<Value> = self
             .docs
@@ -269,7 +271,7 @@ impl Core {
         out
     }
 
-    pub(crate) fn scheduled_history(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn scheduled_history(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let (_, v) = self
             .scheduled(r.s("identifier"))
             .ok_or_else(|| no_scheduled(r.s("identifier")))?;

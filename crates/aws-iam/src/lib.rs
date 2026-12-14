@@ -9,6 +9,7 @@
 mod accesslog;
 mod account;
 mod anonymous;
+mod answer;
 mod attached;
 mod authz;
 mod awsmanaged;
@@ -42,7 +43,6 @@ mod password;
 mod profiles;
 mod providers;
 mod report;
-mod req;
 mod saml;
 mod samltrust;
 mod session;

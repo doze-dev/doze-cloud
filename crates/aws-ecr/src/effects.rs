@@ -10,7 +10,7 @@ use doze_runtime::Ctx;
 use serde_json::Value;
 
 use crate::core::{Answer, Core, Effect, Pushed, Request};
-use crate::req;
+use crate::errors;
 use crate::store::Store;
 
 /// The actors and the content stores, as a task carrying out effects holds them.
@@ -189,11 +189,11 @@ fn refusal_of(text: &str, p: &Pushed) -> ApiError {
             "LayersNotFoundException",
             "The specified layers could not be found, or the specified layer is not valid for this repository.",
         ),
-        "NAME_UNKNOWN" => req::no_repo(&p.repo, &p.account),
+        "NAME_UNKNOWN" => errors::no_repo(&p.repo, &p.account),
         "DIGEST_INVALID" => {
             ApiError::modeled("ImageDigestDoesNotMatchException", message.to_owned())
         }
-        _ => req::invalid(format!(
+        _ => errors::invalid(format!(
             "Invalid parameter at 'imageManifest' failed to satisfy constraint: '{message}'"
         )),
     }

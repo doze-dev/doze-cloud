@@ -5,11 +5,12 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::{Core, SMS_KEY};
+use crate::errors::{invalid, invalid_because};
 use crate::model::Sms;
-use crate::req::{Req, invalid, invalid_because};
 
 /// The settings SNS has for SMS.
 const SETTINGS: &[&str] = &[
@@ -64,8 +65,8 @@ impl Core {
     }
 
     /// `SetSMSAttributes`.
-    pub(crate) fn set_sms_attributes(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let given = r.map("attributes");
+    pub(crate) fn set_sms_attributes(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let given = r.string_map("attributes");
         for (k, v) in &given {
             check_setting(k, v)?;
         }
@@ -76,7 +77,7 @@ impl Core {
     }
 
     /// `GetSMSAttributes`: those asked for, or all that were set.
-    pub(crate) fn get_sms_attributes(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_sms_attributes(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let wanted = r.strings("attributes");
         let attrs: BTreeMap<String, String> = self
             .sms_settings()
@@ -87,13 +88,13 @@ impl Core {
     }
 
     /// `CheckIfPhoneNumberIsOptedOut`: no number is.
-    pub(crate) fn check_opted_out(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn check_opted_out(&self, r: &In<'_>) -> Result<Value, ApiError> {
         check_number(r.s("phoneNumber"))?;
         Ok(json!({"isOptedOut": false}))
     }
 
     /// `OptInPhoneNumber`: a number that was never opted out is already in.
-    pub(crate) fn opt_in(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn opt_in(&self, r: &In<'_>) -> Result<Value, ApiError> {
         check_number(r.s("phoneNumber"))?;
         Ok(Value::Null)
     }

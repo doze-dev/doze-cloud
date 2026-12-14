@@ -16,6 +16,7 @@
 //! A group keeps its events forever unless it has a retention, as on AWS; the store itself is bounded by [`Settings`] (a week and
 //! 100,000 events per group by default), which is doze's bound and not reported through the API.
 
+mod answer;
 mod authz;
 mod bounds;
 mod core;
@@ -23,6 +24,7 @@ mod destinations;
 mod dispatch;
 mod docs;
 mod emf;
+mod errors;
 mod events;
 mod export;
 mod fields;
@@ -33,12 +35,12 @@ mod indexes;
 mod insights;
 mod merge;
 mod model;
+mod names;
 mod pattern;
 mod queries;
 mod query_ops;
 mod query_read;
 mod reading;
-mod req;
 mod scheduled;
 mod scheduled_run;
 mod storage;

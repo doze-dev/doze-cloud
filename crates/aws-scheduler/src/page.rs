@@ -2,9 +2,10 @@
 //! of the next page, so it stays right while things are added or removed between calls (AWS's tokens are opaque; ours are too).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::Value;
 
-use crate::req::{Req, invalid};
+use crate::errors::invalid;
 
 /// The most a page holds when the request names no `MaxResults` (the model allows 1 to 100).
 const DEFAULT_LIMIT: usize = 100;
@@ -15,7 +16,7 @@ const DEFAULT_LIMIT: usize = 100;
 /// `ValidationException` for a token that was not issued by this service.
 pub(crate) fn page<T>(
     items: impl Iterator<Item = (String, T)>,
-    r: &Req<'_>,
+    r: &In<'_>,
 ) -> Result<(Vec<T>, Option<String>), ApiError> {
     let after = match r.opt("NextToken") {
         Some(t) => Some(

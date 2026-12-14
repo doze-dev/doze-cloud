@@ -24,6 +24,7 @@ use aws_model_sts::Operation;
 use aws_webhook::jwks::Jwks;
 use aws_webhook::jwt::{RSA_OR_ECDSA, Refusal, decode};
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::service::Call;
 use serde_json::Value;
 
@@ -108,11 +109,7 @@ pub(crate) async fn verify(shared: &Shared, call: &Call) -> Result<(), ApiError>
     if aws_model_sts::Operation::from_index(call.op) != Some(Operation::AssumeRoleWithWebIdentity) {
         return Ok(());
     }
-    let body: Value = serde_json::from_str(&call.body).unwrap_or(Value::Null);
-    let raw = body
-        .get("WebIdentityToken")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
+    let raw = In::of(&aws_model_sts::tables::TABLES, call).s("WebIdentityToken");
     let Some(token) = decode(raw) else {
         return Ok(());
     };
