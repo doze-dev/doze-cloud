@@ -2,12 +2,15 @@
 //! and what a manifest that reached the content store becomes in them.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use doze_oci::Manifest;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{page, secs, with_token};
 use crate::core::{Core, Effect, Pushed};
+use crate::errors::invalid;
 use crate::model::{Image, image_key, images_of};
-use crate::req::{Req, invalid, page, secs, with_token};
+use crate::registry::registry;
 
 /// How an `imageIds` entry names an image.
 pub(crate) struct Wanted {
@@ -16,13 +19,8 @@ pub(crate) struct Wanted {
 }
 
 impl Wanted {
-    pub(crate) fn of(v: &Value) -> Self {
-        let text = |k: &str| {
-            v.get(k)
-                .and_then(Value::as_str)
-                .filter(|s| !s.is_empty())
-                .map(str::to_owned)
-        };
+    pub(crate) fn of(v: &In<'_>) -> Self {
+        let text = |k: &str| v.opt(k).filter(|s| !s.is_empty()).map(str::to_owned);
         Self {
             digest: text("imageDigest"),
             tag: text("imageTag"),
@@ -80,9 +78,9 @@ impl Core {
         }
     }
 
-    fn detail(&self, r: &Req<'_>, repo: &str, i: &Image) -> Value {
+    fn detail(&self, r: &In<'_>, repo: &str, i: &Image) -> Value {
         let mut out = Map::new();
-        out.insert("registryId".into(), json!(r.account()));
+        out.insert("registryId".into(), json!(registry(r)));
         out.insert("repositoryName".into(), json!(repo));
         out.insert("imageDigest".into(), json!(i.digest));
         if !i.tags.is_empty() {
@@ -104,14 +102,14 @@ impl Core {
         Value::Object(out)
     }
 
-    pub(crate) fn describe_images(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let (account, repo) = (r.account().to_owned(), r.s("repositoryName").to_owned());
+    pub(crate) fn describe_images(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let (account, repo) = (registry(r).to_owned(), r.s("repositoryName").to_owned());
         self.repo(&account, &repo)?;
         let ids = r.list("imageIds");
         if !ids.is_empty() {
             let mut details = Vec::new();
             for id in ids {
-                let wanted = Wanted::of(id);
+                let wanted = Wanted::of(&id);
                 let image = self
                     .find(&account, &repo, &wanted)
                     .map_err(|_| not_found(&wanted, &repo, &account))?;
@@ -119,10 +117,10 @@ impl Core {
             }
             return Ok(json!({ "imageDetails": details }));
         }
-        let status =
-            r.v.pointer("/filter/tagStatus")
-                .and_then(Value::as_str)
-                .unwrap_or("ANY");
+        let status = r
+            .pointer("/filter/tagStatus")
+            .and_then(|v| v.as_str())
+            .unwrap_or("ANY");
         let rows = self
             .images_in(&account, &repo)
             .into_iter()
@@ -132,13 +130,13 @@ impl Core {
         Ok(with_token(json!({ "imageDetails": details }), token))
     }
 
-    pub(crate) fn list_images(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let (account, repo) = (r.account().to_owned(), r.s("repositoryName").to_owned());
+    pub(crate) fn list_images(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let (account, repo) = (registry(r).to_owned(), r.s("repositoryName").to_owned());
         self.repo(&account, &repo)?;
-        let status =
-            r.v.pointer("/filter/tagStatus")
-                .and_then(Value::as_str)
-                .unwrap_or("ANY");
+        let status = r
+            .pointer("/filter/tagStatus")
+            .and_then(|v| v.as_str())
+            .unwrap_or("ANY");
         let mut rows = Vec::new();
         for (key, i) in self.images_in(&account, &repo) {
             if i.tags.is_empty() && status != "TAGGED" {
@@ -157,12 +155,12 @@ impl Core {
         Ok(with_token(json!({ "imageIds": ids }), token))
     }
 
-    pub(crate) fn batch_get_image(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let (account, repo) = (r.account().to_owned(), r.s("repositoryName").to_owned());
+    pub(crate) fn batch_get_image(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let (account, repo) = (registry(r).to_owned(), r.s("repositoryName").to_owned());
         self.repo(&account, &repo)?;
         let (mut images, mut failures) = (Vec::new(), Vec::new());
         for id in r.list("imageIds") {
-            let wanted = Wanted::of(id);
+            let wanted = Wanted::of(&id);
             match self.find(&account, &repo, &wanted) {
                 Ok(i) => {
                     let mut image_id = json!({"imageDigest": i.digest});
@@ -180,12 +178,12 @@ impl Core {
         Ok(json!({ "images": images, "failures": failures }))
     }
 
-    pub(crate) fn batch_delete_image(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let (account, repo) = (r.account().to_owned(), r.s("repositoryName").to_owned());
+    pub(crate) fn batch_delete_image(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let (account, repo) = (registry(r).to_owned(), r.s("repositoryName").to_owned());
         self.repo(&account, &repo)?;
         let (mut deleted, mut failures) = (Vec::new(), Vec::new());
         for id in r.list("imageIds") {
-            let wanted = Wanted::of(id);
+            let wanted = Wanted::of(&id);
             match self.delete_one(&account, &repo, &wanted) {
                 Ok(ids) => deleted.extend(ids),
                 Err(code) => failures.push(failure(&wanted, code)),
@@ -245,8 +243,8 @@ impl Core {
     }
 
     /// `PutImage`: checked here; the manifest goes to the content store as an [`Effect::Push`], and the answer waits for it.
-    pub(crate) fn put_image(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let (account, repo) = (r.account().to_owned(), r.s("repositoryName").to_owned());
+    pub(crate) fn put_image(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let (account, repo) = (registry(r).to_owned(), r.s("repositoryName").to_owned());
         let manifest = r.s("imageManifest").to_owned();
         let digest = doze_oci::Digest::of(manifest.as_bytes()).to_string();
         if let Some(claimed) = r.opt("imageDigest").filter(|d| !d.is_empty())
@@ -434,7 +432,7 @@ fn not_found(wanted: &Wanted, repo: &str, account: &str) -> ApiError {
 /// A refusal the data plane words as the registry API does, worded for the ECR API instead.
 fn api_of_plane(e: ApiError, repo: &str, account: &str) -> ApiError {
     match &*e.code {
-        "NAME_UNKNOWN" => crate::req::no_repo(repo, account),
+        "NAME_UNKNOWN" => crate::errors::no_repo(repo, account),
         "TAG_INVALID" => ApiError::modeled("ImageTagAlreadyExistsException", e.message),
         _ => e,
     }
