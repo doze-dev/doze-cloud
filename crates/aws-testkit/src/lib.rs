@@ -175,32 +175,14 @@ pub fn decoded(tables: &'static Tables, op: &str, request: &Value) -> Call {
     let op = tables
         .find_op(op)
         .unwrap_or_else(|| panic!("no operation {op}"));
-    let body = request.to_string();
-    let mut arena = Arena::new();
-    let root = match tables.op(op).unwrap().input {
-        Some(shape) => aws_schema::json::decode_lenient(
-            tables,
-            &Patterns::new(tables),
-            shape,
-            &body,
-            &mut arena,
-        )
-        .unwrap_or_else(|v| panic!("{request} does not fit {op}: {v:?}")),
-        None => NIL,
+    let caller = Caller {
+        access_key_id: "test".into(),
+        account_id: "000000000000".into(),
+        region: "us-east-1".into(),
+        endpoint: "http://localhost:4566".into(),
+        service: None,
+        session_token: None,
     };
-    Call {
-        op,
-        id: RequestId::new(),
-        caller: Caller {
-            access_key_id: "test".into(),
-            account_id: "000000000000".into(),
-            region: "us-east-1".into(),
-            endpoint: "http://localhost:4566".into(),
-            service: None,
-            session_token: None,
-        },
-        body,
-        arena,
-        root,
-    }
+    Call::of_json(tables, op, RequestId::new(), caller, request.to_string())
+        .unwrap_or_else(|v| panic!("{request} does not fit {op}: {v:?}"))
 }
