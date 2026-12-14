@@ -117,17 +117,6 @@ impl Ecs {
         drop(self.inner.runner.images.set(images));
     }
 
-    /// The gateway's address once it listens (`http://127.0.0.1:4566`): a task's containers reach it at its port.
-    pub fn set_endpoint(&self, endpoint: &str) {
-        let port = endpoint
-            .rsplit(':')
-            .next()
-            .unwrap_or_default()
-            .trim_end_matches('/')
-            .to_owned();
-        drop(self.inner.runner.endpoint.set((endpoint.to_owned(), port)));
-    }
-
     /// After a start: the tasks an earlier run left running are stopped (their containers went with it), and the networks of
     /// clusters with nothing running are removed; the containers it left are removed by the server's one sweep, after this
     /// (`Containers::sweep_leftovers`). Nothing is opened unless the server ever started a container. A region not resumed here is resumed by its

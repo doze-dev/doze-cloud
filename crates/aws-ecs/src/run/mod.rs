@@ -41,9 +41,6 @@ pub(crate) struct Runner {
     pub(crate) containers: Arc<Containers>,
     pub(crate) images: OnceLock<Arc<dyn Images>>,
     pub(crate) peers: Option<Arc<Peers>>,
-    /// The gateway's address as a container reaches it, once the server listens (`http://<host>:<port>` by the engine's route
-    /// otherwise).
-    pub(crate) endpoint: OnceLock<(String, String)>,
     pub(crate) tasks: Tasks,
     pub(crate) dir: PathBuf,
     pub(crate) clock: Arc<dyn Clock>,
@@ -63,7 +60,6 @@ impl Runner {
             containers,
             images: OnceLock::new(),
             peers,
-            endpoint: OnceLock::new(),
             tasks,
             dir,
             clock,

@@ -221,7 +221,6 @@ fn item_launch(parent: &Execution, machine: &str, input: &Value) -> crate::execu
         role_arn: parent.role_arn.clone(),
         express: text("ExecutionType") == "EXPRESS",
         logging: None,
-        endpoint: parent.endpoint.clone(),
     }
 }
 

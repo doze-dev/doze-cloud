@@ -53,8 +53,8 @@ pub(crate) struct Execution {
     /// `$LATEST` or a version number: the version every invocation of the execution runs.
     pub(crate) version: String,
     pub(crate) account: String,
-    /// Where the function's SDK reaches this server, as the invoking call saw it.
-    pub(crate) endpoint: String,
+    /// Where older records kept the invoking call's endpoint: never read. The SDK reaches the server at its own address.
+    pub(crate) endpoint: aws_actor::Forgotten,
     pub(crate) status: String,
     pub(crate) start_ms: i64,
     pub(crate) end_ms: Option<i64>,
@@ -141,7 +141,6 @@ pub(crate) struct Chained {
     pub(crate) function: String,
     pub(crate) payload: String,
     pub(crate) account: String,
-    pub(crate) endpoint: String,
 }
 
 /// What the actor keeps for durable executions beside the records: the executions with an invocation running, and what the call

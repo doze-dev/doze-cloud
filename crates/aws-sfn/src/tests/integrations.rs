@@ -210,3 +210,40 @@ async fn logging_writes_the_events_to_the_group() {
     }
     panic!("the log records never arrived");
 }
+
+/// A task's call is made at the server's address, whoever made the machine and by whatever address: a machine made through a
+/// private port (a template applied by doze, a script) still hands out queue URLs that work once the server moves.
+#[tokio::test]
+async fn a_task_makes_urls_at_the_servers_address_not_the_one_the_machine_was_made_through() {
+    let w = World::new();
+    w.peers
+        .set_address("http://127.0.0.1:52144", "http://aws.shop.doze");
+    queue(&w, "jobs").await;
+    let private = aws_wire::service::Caller {
+        endpoint: "http://127.0.0.1:1111".into(),
+        ..super::caller()
+    };
+    let definition = json!({"StartAt": "Find", "States": {
+        "Find": {"Type": "Task", "Resource": "arn:aws:states:::aws-sdk:sqs:getQueueUrl",
+            "Parameters": {"QueueName": "jobs"}, "End": true}}});
+    let made = w
+        .peers
+        .call(
+            "test",
+            &private,
+            "states",
+            "CreateStateMachine",
+            &json!({"name": "find", "definition": definition.to_string(), "roleArn": super::ROLE}),
+        )
+        .await
+        .unwrap();
+    let d = w
+        .run(made["stateMachineArn"].as_str().unwrap(), json!({}))
+        .await;
+    assert_eq!(
+        output(&d)["QueueUrl"],
+        "http://aws.shop.doze/000000000000/jobs",
+        "{d}"
+    );
+    w.stop().await;
+}

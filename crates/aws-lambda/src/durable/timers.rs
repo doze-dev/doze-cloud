@@ -124,7 +124,6 @@ fn in_flight_invokes(e: &Execution) -> Vec<super::Chained> {
             function: o.target.clone().unwrap_or_default(),
             payload: o.input.clone().unwrap_or_else(|| "{}".to_owned()),
             account: e.account.clone(),
-            endpoint: e.endpoint.clone(),
         })
         .collect()
 }

@@ -196,7 +196,6 @@ impl Inner {
             input: String::from_utf8_lossy(&payload).into_owned(),
             sync: kind != "Event",
             account: call.caller.account_id.clone(),
-            endpoint: self.endpoint(),
             scale: self.config.durable_wait_scale.unwrap_or(1.0),
             config: config.clone(),
         };
@@ -250,9 +249,8 @@ impl Inner {
             function,
             version,
             account,
-            endpoint,
         } = *begun;
-        let caller = lambda_caller(region, &account, &endpoint);
+        let caller = lambda_caller(region, &account, &self.endpoint());
         let ran = match self
             .resolve_internal(region, &caller, &function, Some(version))
             .await
@@ -307,7 +305,7 @@ impl Inner {
 
     /// A chained invoke: the function run (a durable one as an execution of its own, waited for), its result handed back.
     async fn chained(self: &Arc<Self>, region: &str, c: Chained) {
-        let caller = lambda_caller(region, &c.account, &c.endpoint);
+        let caller = lambda_caller(region, &c.account, &self.endpoint());
         let outcome = match self
             .resolve_internal(region, &caller, &c.function, None)
             .await
@@ -353,7 +351,6 @@ impl Inner {
             input: c.payload.clone(),
             sync: true,
             account: c.account.clone(),
-            endpoint: c.endpoint.clone(),
             scale: self.config.durable_wait_scale.unwrap_or(1.0),
             config: rs
                 .config

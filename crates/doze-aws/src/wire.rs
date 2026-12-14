@@ -139,7 +139,6 @@ pub(crate) fn gateway(
         logs: on.keep("logs", &logs),
         ecs: on.keep("ecs", &ecs),
         engine,
-        told: (Arc::clone(&lambda), Arc::clone(&ecs)),
     };
     (gateway, resumable, data, on.apis.into_inner())
 }

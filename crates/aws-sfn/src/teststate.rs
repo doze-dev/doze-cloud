@@ -256,7 +256,6 @@ async fn outcome(shared: &Arc<Shared>, caller: &Caller, r: &Value, d: &Dispatch)
         role_arn: role.to_owned(),
         region: caller.region.clone(),
         account: caller.account_id.clone(),
-        endpoint: caller.endpoint.clone(),
     };
     match crate::integ::call(&peers, &as_role, &job).await {
         Ok(v) => Outcome::Done(v),

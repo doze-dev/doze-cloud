@@ -266,7 +266,7 @@ impl World {
         let running = gateway.bind().await.expect("the gateway binds");
         self.endpoint = format!("http://{}", running.local_addr());
         // Told where it listens, as the binary tells it.
-        self.lambda.set_endpoint(&self.endpoint, "");
+        self.peers.set_address(&self.endpoint, "");
         self.gateway = Some(running);
     }
 

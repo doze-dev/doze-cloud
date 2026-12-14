@@ -104,7 +104,6 @@ impl World {
                 ..engine_settings(&fake, dir.path())
             })),
         );
-        ecs.set_endpoint("http://127.0.0.1:4566");
         let h = Harness::new(Ecs::new(
             ctx(&dir.path().join("unused"), clock.clone()),
             Arc::default(),

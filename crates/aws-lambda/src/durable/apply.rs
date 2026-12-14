@@ -171,7 +171,6 @@ impl Execution {
             function: target.clone(),
             payload: op.input.clone().unwrap_or_else(|| "{}".to_owned()),
             account: self.account.clone(),
-            endpoint: self.endpoint.clone(),
         };
         let started = json!({"FunctionName": target, "Input": payload(op.input.as_ref())});
         (chained, ("ChainedInvokeStarted", started))

@@ -268,6 +268,11 @@ impl Core {
         self.clock.now_ms()
     }
 
+    /// The server's address, which waiting work is delivered at: never the one it was accepted through.
+    pub(crate) fn endpoint(&self) -> String {
+        Peers::endpoint_of(self.peers.as_deref())
+    }
+
     /// The key of the next piece of waiting work (a pending event, a retry).
     pub(crate) fn next_key(&mut self) -> String {
         let key = sequence_key(self.sequence);

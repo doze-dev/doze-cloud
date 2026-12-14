@@ -130,7 +130,9 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     };
     me.endpoint = endpoint_of(running.local_addr());
     me.advertised = advertised(cfg, "advertise")?;
-    resumable.resume((&me.endpoint, &me.advertised), &tasks);
+    // Where the server is reached has one owner, the bus: every service asks it, none learns it from a call.
+    peers.set_address(&me.endpoint, &me.advertised);
+    resumable.resume(&tasks);
     // Refused here, with the gateway's, not found out when the console starts.
     let told_console = advertised(cfg, "advertise-console")?;
     // The line a supervisor (and the conformance harness) waits for.

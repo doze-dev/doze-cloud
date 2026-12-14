@@ -19,19 +19,13 @@ pub(crate) struct Resumable {
     /// The one container engine handle: what earlier runs left on the engines it noted is removed after the services resume
     /// (ECS first stops the tasks those containers were).
     pub(crate) engine: Arc<aws_containers::Containers>,
-    /// Lambda and ECS whether or not they are served: either can be reached over the bus (another service invokes a function,
-    /// CloudFormation runs a task), and each is told where the gateway is all the same.
-    pub(crate) told: (Arc<aws_lambda::Lambda>, Arc<aws_ecs::Ecs>),
 }
 
 impl Resumable {
     /// Wakes what was pending, in the services that are served, on a task beside the server: each opens its databases (on blocking
-    /// threads), the services at once, so neither the ready line nor the first calls wait for them. Lambda is told where the gateway
-    /// is first (where it listens, and the address clients are told), before anything can invoke a function.
-    pub(crate) fn resume(self, (bound, advertised): (&str, &str), tasks: &Tasks) {
-        let (lambda, ecs) = &self.told;
-        lambda.set_endpoint(bound, advertised);
-        ecs.set_endpoint(bound);
+    /// threads), the services at once, so neither the ready line nor the first calls wait for them. The bus is told where the gateway
+    /// is first (`aws_peers::Peers::set_address`), before anything can invoke a function.
+    pub(crate) fn resume(self, tasks: &Tasks) {
         tasks.spawn(async move {
             let Self {
                 cloudwatch,
@@ -44,7 +38,6 @@ impl Resumable {
                 logs,
                 ecs,
                 engine,
-                told: _,
             } = self;
             tokio::join!(
                 async {

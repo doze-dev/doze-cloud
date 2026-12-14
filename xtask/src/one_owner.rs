@@ -149,6 +149,11 @@ mod tests {
             why: "a handler reads the decoded request through aws_wire::input::In; parsing the body again is a second reader",
         },
         Rule {
+            pattern: "pub fn set_endpoint(",
+            owners: &[],
+            why: "where the server is reached is told once, to the bus (aws_peers::Peers::set_address), and every service asks it; none keeps its own, or learns it from a call",
+        },
+        Rule {
             pattern: "x-doze-source-arn\"",
             owners: &["crates/aws-wire/src/service.rs"],
             why: "the source-ARN header is named by aws_wire::service::SOURCE_ARN_HEADER, which the gateway drops from outside requests",

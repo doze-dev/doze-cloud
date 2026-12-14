@@ -28,10 +28,12 @@
 
 mod data;
 mod driver;
+mod forgotten;
 pub mod store;
 
 pub use data::{DataAsk, DataCall, DataReply};
 pub use driver::{Answered, Driver, SendData};
+pub use forgotten::Forgotten;
 
 use std::future::Future;
 use std::path::Path;

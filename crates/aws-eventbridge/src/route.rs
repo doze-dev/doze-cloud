@@ -67,7 +67,7 @@ impl Core {
             let Some(p) = self.pending.remove(&k) else {
                 continue;
             };
-            let caller = Caller::from(p.caller);
+            let caller = p.caller.caller(self.endpoint());
             self.publish(&caller, &p.account, &p.bus, p.event, None)
                 .await;
         }

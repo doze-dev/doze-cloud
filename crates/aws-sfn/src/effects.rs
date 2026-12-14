@@ -17,7 +17,6 @@ pub(crate) struct Job {
     pub(crate) role_arn: String,
     pub(crate) region: String,
     pub(crate) account: String,
-    pub(crate) endpoint: String,
 }
 
 /// An execution that ended, with what `StartSyncExecution` answers for it.

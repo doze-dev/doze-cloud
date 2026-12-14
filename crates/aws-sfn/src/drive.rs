@@ -239,7 +239,6 @@ impl Core {
             role_arn: e.role_arn.clone(),
             region,
             account,
-            endpoint: e.endpoint.clone(),
         });
     }
 

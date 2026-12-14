@@ -25,8 +25,8 @@ pub(crate) struct Machine {
     pub(crate) versions: Vec<Version>,
     pub(crate) next_version: u64,
     pub(crate) aliases: Vec<Alias>,
-    /// The endpoint the machine was made through, for the queue URLs its tasks make.
-    pub(crate) endpoint: String,
+    /// Where the machine was made through, which older records kept: never read. A task's call is made at the server's address.
+    pub(crate) endpoint: aws_actor::Forgotten,
 }
 
 /// A published version: the definition and role frozen.
@@ -109,7 +109,8 @@ pub(crate) struct Execution {
     pub(crate) definition: crate::finished::Def,
     pub(crate) role_arn: String,
     pub(crate) exec: aws_asl::Exec,
-    pub(crate) endpoint: String,
+    /// Older records kept the machine's endpoint here: never read.
+    pub(crate) endpoint: aws_actor::Forgotten,
     /// The Map Run whose item this execution runs.
     pub(crate) map_run: Option<String>,
     pub(crate) redrive_ms: Option<i64>,
