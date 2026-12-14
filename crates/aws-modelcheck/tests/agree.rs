@@ -26,6 +26,24 @@ fn model(name: &str) -> Value {
     serde_json::from_slice(&bytes).unwrap()
 }
 
+/// The members a service's overlay adds to the model's structures (`codegen/overlays/<name>.json`), by structure id.
+fn overlay_members(name: &str) -> BTreeMap<String, serde_json::Map<String, Value>> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../../codegen/overlays/{name}.json"));
+    let Ok(bytes) = std::fs::read(&path) else {
+        return BTreeMap::new();
+    };
+    let doc: Value = serde_json::from_slice(&bytes).unwrap();
+    let mut out: BTreeMap<String, serde_json::Map<String, Value>> = BTreeMap::new();
+    for (path, def) in doc["members"].as_object().cloned().unwrap_or_default() {
+        let (shape, member) = path.split_once('$').unwrap();
+        out.entry(shape.to_owned())
+            .or_default()
+            .insert(member.to_owned(), def);
+    }
+    out
+}
+
 fn local(id: &str) -> &str {
     id.split_once('#').map_or(id, |(_, n)| n)
 }
@@ -89,6 +107,7 @@ fn check_service(svc: &Service) -> (usize, usize) {
     let doc = model(svc.name);
     let shapes = &doc["shapes"];
     let ns = namespace(shapes);
+    let added = overlay_members(svc.name);
     let t = svc.tables;
     let (mut checked, mut skipped) = (0, 0);
     for i in 0..t.n_shapes() {
@@ -98,7 +117,10 @@ fn check_service(svc: &Service) -> (usize, usize) {
             continue;
         };
         assert_eq!(sh.union, is_union, "{}: {} union", svc.name, sh.name);
-        let members = mshape["members"].as_object().cloned().unwrap_or_default();
+        let mut members = mshape["members"].as_object().cloned().unwrap_or_default();
+        if let Some(more) = added.get(&format!("{ns}#{}", sh.name)) {
+            members.extend(more.clone());
+        }
         let table: BTreeMap<&str, _> = (sh.first..sh.first + sh.count)
             .filter_map(|j| t.member(j))
             .map(|m| (m.name, m))
