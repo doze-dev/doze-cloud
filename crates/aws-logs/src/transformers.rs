@@ -4,12 +4,14 @@
 //! transformed event; `GetLogEvents` and `FilterLogEvents` answer the original (memory). The processors are `transform`.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::Core;
+use crate::errors::no_group;
 use crate::events::Incoming;
 use crate::model::{Doc, doc_key};
-use crate::req::{Req, name_of_identifier, no_group};
+use crate::names::name_of_identifier;
 use crate::transform::{Meta, Transformer};
 
 pub(crate) const TRANSFORMER: &str = "transformer";
@@ -24,7 +26,7 @@ fn no_transformer() -> ApiError {
 
 impl Core {
     /// The name of the group a `logGroupIdentifier` names, which must exist.
-    pub(crate) fn identified(&self, r: &Req<'_>) -> Result<String, ApiError> {
+    pub(crate) fn identified(&self, r: &In<'_>) -> Result<String, ApiError> {
         let name = name_of_identifier(r.s("logGroupIdentifier"));
         self.groups
             .get(&name)
@@ -32,7 +34,7 @@ impl Core {
             .ok_or_else(no_group)
     }
 
-    pub(crate) fn put_transformer(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_transformer(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = self.identified(r)?;
         if self
             .groups
@@ -45,7 +47,7 @@ impl Core {
                 "Transformers can be created only for log groups in the Standard log class.",
             ));
         }
-        let config = r.v.get("transformerConfig").cloned().unwrap_or(Value::Null);
+        let config = r.json("transformerConfig").unwrap_or(Value::Null);
         Transformer::parse(&config)?;
         let now = self.now_ms();
         let created = self
@@ -70,7 +72,7 @@ impl Core {
             .and_then(|d| serde_json::from_str(&d.json).ok())
     }
 
-    pub(crate) fn get_transformer(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_transformer(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = self.identified(r)?;
         // Recorded 2026-11-19: after DeleteTransformer AWS answers an empty config, not a refusal (taken to hold for a group that
         // never had one too).
@@ -78,7 +80,7 @@ impl Core {
             return Ok(json!({"transformerConfig": []}));
         };
         // Recorded 2026-11-19: the identifier as the request gave it (a name stays a name).
-        crate::req::Put::put(
+        crate::answer::Put::put(
             &mut t,
             "logGroupIdentifier",
             json!(r.s("logGroupIdentifier")),
@@ -89,7 +91,7 @@ impl Core {
         Ok(t)
     }
 
-    pub(crate) fn delete_transformer(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_transformer(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = self.identified(r)?;
         self.docs
             .remove(&doc_key(TRANSFORMER, &name))
@@ -98,8 +100,8 @@ impl Core {
     }
 
     /// `TestTransformer` needs no group. An event the transformer makes nothing of is shown as it came. (memory)
-    pub(crate) fn test_transformer(r: &Req<'_>) -> Result<Value, ApiError> {
-        let config = r.v.get("transformerConfig").cloned().unwrap_or(Value::Null);
+    pub(crate) fn test_transformer(r: &In<'_>) -> Result<Value, ApiError> {
+        let config = r.json("transformerConfig").unwrap_or(Value::Null);
         let t = Transformer::parse(&config)?;
         let meta = Meta {
             group: "",
@@ -123,7 +125,7 @@ impl Core {
     pub(crate) fn transformed(
         &self,
         group: &str,
-        r: &Req<'_>,
+        r: &In<'_>,
         events: &[Incoming],
     ) -> Vec<Option<String>> {
         let t = self

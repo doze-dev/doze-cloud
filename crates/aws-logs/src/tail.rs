@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use aws_wire::ApiError;
 use aws_wire::eventstream::{event, exception};
+use aws_wire::input::In;
 use aws_wire::rest::{ByteStream, Download};
 use aws_wire::service::Call;
 use bytes::Bytes;
@@ -22,9 +23,10 @@ use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::core::Core;
+use crate::errors::{invalid, no_group};
 use crate::events::Incoming;
+use crate::names::name_of_identifier;
 use crate::pattern::{self, Pattern};
-use crate::req::{Req, invalid, name_of_identifier, no_group};
 
 /// The model: "can include as many as 500 log events".
 const PER_UPDATE: usize = 500;
@@ -60,7 +62,7 @@ impl Core {
         call: &Call,
         tx: mpsc::Sender<Vec<Value>>,
     ) -> Result<Value, ApiError> {
-        let r = Req::new(call);
+        let r = In::of(&aws_model_cloudwatch_logs::tables::TABLES, call);
         let ids = r.strings("logGroupIdentifiers");
         let (streams, prefixes) = (
             r.strings("logStreamNames"),
@@ -109,11 +111,11 @@ impl Core {
             ("logStreamNamePrefixes", &prefixes),
         ] {
             if !v.is_empty() {
-                crate::req::Put::put(&mut start, k, json!(v));
+                crate::answer::Put::put(&mut start, k, json!(v));
             }
         }
-        if r.v.get("logEventFilterPattern").is_some() {
-            crate::req::Put::put(&mut start, "logEventFilterPattern", json!(text));
+        if r.get("logEventFilterPattern").is_some() {
+            crate::answer::Put::put(&mut start, "logEventFilterPattern", json!(text));
         }
         self.tails.push(Tail {
             groups,

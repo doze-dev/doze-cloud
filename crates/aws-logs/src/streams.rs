@@ -1,15 +1,17 @@
 //! Log streams: create, delete, describe.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::Put;
 use crate::core::Core;
+use crate::errors::{invalid, no_group, no_stream};
 use crate::groups::paged;
 use crate::model::{Stream, stream_key};
-use crate::req::{Put, Req, invalid, no_group, no_stream};
 
 impl Core {
-    pub(crate) fn create_stream(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_stream(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let group = self.group(r)?.name.clone();
         let name = r.s("logStreamName").to_owned();
         let key = stream_key(&group, &name);
@@ -45,7 +47,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn delete_stream(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_stream(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let group = self.group(r)?.name.clone();
         let key = stream_key(&group, r.s("logStreamName"));
         let stream = self.streams.remove(&key).ok_or_else(no_stream)?;
@@ -57,8 +59,8 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn describe_streams(&self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let group = r.group_name().unwrap_or_default();
+    pub(crate) fn describe_streams(&self, r: &In<'_>) -> Result<Value, ApiError> {
+        let group = crate::names::group_name(r).unwrap_or_default();
         let g = self.groups.get(&group).ok_or_else(no_group)?;
         let by_time = r.opt("orderBy") == Some("LastEventTime");
         let prefix = r.opt("logStreamNamePrefix");

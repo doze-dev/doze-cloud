@@ -3,12 +3,13 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::Core;
+use crate::errors::{invalid, no_group};
 use crate::insights::record::{self, Event as Seen};
 use crate::model::stream_key;
-use crate::req::{Req, invalid, no_group};
 
 /// Events read, newest first across the window (a local bound; AWS samples too).
 const SCAN: usize = 10_000;
@@ -18,7 +19,7 @@ const AROUND_MS: i64 = 8 * 60_000;
 const RECENT_MS: i64 = 15 * 60_000;
 
 impl Core {
-    pub(crate) fn get_log_group_fields(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_log_group_fields(&self, r: &In<'_>) -> Result<Value, ApiError> {
         if r.opt("logGroupName").is_some() && r.opt("logGroupIdentifier").is_some() {
             // The model: "You must include either logGroupIdentifier or logGroupName, but not both." Wording (memory).
             return Err(invalid(

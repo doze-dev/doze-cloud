@@ -4,12 +4,12 @@ use aws_model_cloudwatch_logs::Operation;
 use aws_model_cloudwatch_logs::tables::TABLES;
 use aws_wire::ApiError;
 use aws_wire::handler::reply_json;
+use aws_wire::input::In;
 use aws_wire::service::{Call, Reply};
 use serde_json::Value;
 
 use crate::core::{Core, not_built};
 use crate::model::Group;
-use crate::req::Req;
 
 /// The operations this service runs. Every other is refused by name before its request is read.
 pub(crate) fn built(op: Operation) -> bool {
@@ -110,12 +110,12 @@ impl Core {
         let Some(op) = Operation::from_index(call.op).filter(|op| built(*op)) else {
             return Err(not_built());
         };
-        let r = Req::new(call);
+        let r = In::of(&aws_model_cloudwatch_logs::tables::TABLES, call);
         let value = self.run(op, &r)?;
         reply_json(&TABLES, &self.patterns, call.op, &value)
     }
 
-    fn run(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         use Operation as O;
         match op {
             O::CreateLogGroup => self.create_group(r),
@@ -148,7 +148,7 @@ impl Core {
         }
     }
 
-    fn run_later(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run_later(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         use Operation as O;
         match op {
             O::StartQuery => self.start_query(r),
@@ -185,13 +185,15 @@ impl Core {
     }
 
     /// The group the request names.
-    pub(crate) fn group(&self, r: &Req<'_>) -> Result<&Group, ApiError> {
-        let name = r.group_name().unwrap_or_default();
-        self.groups.get(&name).ok_or_else(crate::req::no_group)
+    pub(crate) fn group(&self, r: &In<'_>) -> Result<&Group, ApiError> {
+        let name = crate::names::group_name(r).unwrap_or_default();
+        self.groups.get(&name).ok_or_else(crate::errors::no_group)
     }
 
-    pub(crate) fn group_mut(&mut self, r: &Req<'_>) -> Result<&mut Group, ApiError> {
-        let name = r.group_name().unwrap_or_default();
-        self.groups.get_mut(&name).ok_or_else(crate::req::no_group)
+    pub(crate) fn group_mut(&mut self, r: &In<'_>) -> Result<&mut Group, ApiError> {
+        let name = crate::names::group_name(r).unwrap_or_default();
+        self.groups
+            .get_mut(&name)
+            .ok_or_else(crate::errors::no_group)
     }
 }

@@ -5,11 +5,12 @@ use std::sync::Arc;
 use aws_wire::service::Caller;
 use serde_json::{Value, json};
 
+use crate::answer::Put;
 use crate::core::Core;
 use crate::model::doc_key;
+use crate::names::name_of_identifier;
 use crate::queries::{Delivery, QueryRun};
 use crate::query_ops::{Deliver, Plan};
-use crate::req::{Put, name_of_identifier};
 use crate::scheduled::{MAX_HISTORY, SCHEDULED, epoch_ms};
 
 impl Core {

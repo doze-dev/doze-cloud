@@ -4,11 +4,13 @@
 //! subscription filters already make (`forward`). A Firehose target is kept and not delivered (doze-aws does not run Firehose).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::Put;
 use crate::core::Core;
+use crate::errors::invalid;
 use crate::model::{Doc, doc_key};
-use crate::req::{Put, Req, invalid};
 
 pub(crate) const DESTINATION: &str = "destination";
 
@@ -47,7 +49,7 @@ impl Core {
         );
     }
 
-    pub(crate) fn put_destination(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_destination(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("destinationName").to_owned();
         let target = r.s("targetArn");
         let stream = target.starts_with("arn:aws:kinesis:") && target.contains(":stream/");
@@ -76,8 +78,8 @@ impl Core {
                 d.put(kept, v.clone());
             }
         }
-        if let Some(tags) = r.v.get("tags").filter(|t| t.is_object()) {
-            d.put("tags", tags.clone());
+        if let Some(tags) = r.json("tags").filter(Value::is_object) {
+            d.put("tags", tags);
         }
         self.keep_destination(&name, &d);
         if stream {
@@ -138,7 +140,7 @@ impl Core {
         ));
     }
 
-    pub(crate) fn put_destination_policy(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_destination_policy(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("destinationName");
         // The model gives this operation no ResourceNotFoundException. (memory)
         let mut d = self
@@ -158,14 +160,14 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn delete_destination(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_destination(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         self.docs
             .remove(&doc_key(DESTINATION, r.s("destinationName")))
             .ok_or_else(no_destination)?;
         Ok(json!({}))
     }
 
-    pub(crate) fn describe_destinations(&self, r: &Req<'_>) -> Value {
+    pub(crate) fn describe_destinations(&self, r: &In<'_>) -> Value {
         let prefix = r.opt("DestinationNamePrefix").unwrap_or_default();
         let all: Vec<(String, Value)> = self
             .docs

@@ -7,7 +7,7 @@ use aws_wire::input::In;
 use aws_wire::service::Call;
 
 use crate::model::group_arn;
-use crate::req::name_of_identifier;
+use crate::names::name_of_identifier;
 
 /// Every thing `call` asks to do.
 pub(crate) fn needs(call: &Call) -> Vec<Need> {
