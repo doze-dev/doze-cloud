@@ -2,6 +2,7 @@
 //! callbacks an outside system answers, and reading and stopping executions.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use super::apply::replayed;
@@ -9,7 +10,6 @@ use super::shown::{self, Ts, secs};
 use super::{Execution, RUNNING, closed, key_of, token, token_key};
 use crate::core::{Core, Out};
 use crate::errors::{invalid, no_function, not_found};
-use crate::req::Req;
 
 /// The page size when `MaxItems` is 0 or absent (the model: "The default is 100").
 const PAGE: usize = 100;
@@ -35,7 +35,7 @@ fn callback_closed() -> ApiError {
     )
 }
 
-fn page_size(r: &Req) -> usize {
+fn page_size(r: &In<'_>) -> usize {
     r.int("MaxItems")
         .and_then(|n| usize::try_from(n).ok())
         .filter(|n| *n > 0)
@@ -43,7 +43,7 @@ fn page_size(r: &Req) -> usize {
 }
 
 /// One page of `items` from `Marker` (the index to start at).
-fn page(r: &Req, items: Vec<Value>) -> (Vec<Value>, Option<String>) {
+fn page(r: &In<'_>, items: Vec<Value>) -> (Vec<Value>, Option<String>) {
     let from = r
         .opt("Marker")
         .and_then(|m| m.parse::<usize>().ok())
@@ -69,13 +69,13 @@ impl Core {
             .ok_or_else(no_execution)
     }
 
-    pub(crate) fn get_durable_execution(&self, r: &Req) -> Result<Out, ApiError> {
-        let e = self.execution(r.text("DurableExecutionArn"))?;
+    pub(crate) fn get_durable_execution(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let e = self.execution(r.s("DurableExecutionArn"))?;
         Ok(shown::execution(e, r.flag("IncludeExecutionData").unwrap_or(true)).into())
     }
 
-    pub(crate) fn get_durable_history(&self, r: &Req) -> Result<Out, ApiError> {
-        let e = self.execution(r.text("DurableExecutionArn"))?;
+    pub(crate) fn get_durable_history(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let e = self.execution(r.s("DurableExecutionArn"))?;
         let data = r.flag("IncludeExecutionData").unwrap_or(true);
         let mut events: Vec<Value> = e
             .events
@@ -94,10 +94,10 @@ impl Core {
         Ok(out.into())
     }
 
-    pub(crate) fn get_durable_state(&self, r: &Req) -> Result<Out, ApiError> {
-        let arn = r.text("DurableExecutionArn");
+    pub(crate) fn get_durable_state(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let arn = r.s("DurableExecutionArn");
         let e = self.execution(arn)?;
-        if token_key(r.text("CheckpointToken")) != key_of(arn) {
+        if token_key(r.s("CheckpointToken")) != key_of(arn) {
             return Err(bad_token());
         }
         let ops: Vec<Value> = replayed(&e.ops)
@@ -112,12 +112,12 @@ impl Core {
         Ok(out.into())
     }
 
-    pub(crate) fn list_durable_executions(&self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn list_durable_executions(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self
             .functions
             .get(&f.name)
-            .ok_or_else(|| no_function(&self.arn(r, &f.name, None)))?;
+            .ok_or_else(|| no_function(&self.arn(r.caller(), &f.name, None)))?;
         let version = f.qualifier.as_deref().map(|q| {
             function
                 .aliases
@@ -125,14 +125,10 @@ impl Core {
                 .find(|a| a.name == q)
                 .map_or_else(|| q.to_owned(), |a| a.version.clone())
         });
-        let statuses: Vec<&str> = r
-            .value("Statuses")
-            .and_then(Value::as_array)
-            .map(|a| a.iter().filter_map(Value::as_str).collect())
-            .unwrap_or_default();
+        let statuses: Vec<&str> = r.list("Statuses").iter().filter_map(In::as_str).collect();
         let (after, before) = (
-            time_of(r.value("StartedAfter")),
-            time_of(r.value("StartedBefore")),
+            time_of(r.json("StartedAfter").as_ref()),
+            time_of(r.json("StartedBefore").as_ref()),
         );
         let prefix = format!("{}/", f.name);
         let mut found: Vec<&Execution> = self
@@ -159,10 +155,10 @@ impl Core {
         Ok(out.into())
     }
 
-    pub(crate) fn stop_durable_execution(&mut self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn stop_durable_execution(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
         let now = self.now_ms();
-        let err = r.value("Error").map(Value::to_string);
-        let e = self.execution_mut(r.text("DurableExecutionArn"))?;
+        let err = r.json("Error").map(|e| e.to_string());
+        let e = self.execution_mut(r.s("DurableExecutionArn"))?;
         // Recorded 2026-11-19: stopping a stopped execution again is answered with the time it stopped.
         if e.status == "STOPPED"
             && let Some(at) = e.end_ms
@@ -182,15 +178,11 @@ impl Core {
         Ok(json!({"StopTimestamp": secs(now)}).into())
     }
 
-    pub(crate) fn checkpoint_durable(&mut self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn checkpoint_durable(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
         let now = self.now_ms();
-        let updates: Vec<Value> = r
-            .value("Updates")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        let e = self.execution_mut(r.text("DurableExecutionArn"))?;
-        if e.status != RUNNING || r.text("CheckpointToken") != e.token {
+        let updates: Vec<Value> = r.list("Updates").iter().map(In::to_json).collect();
+        let e = self.execution_mut(r.s("DurableExecutionArn"))?;
+        if e.status != RUNNING || r.s("CheckpointToken") != e.token {
             return Err(bad_token());
         }
         super::check::updates(&updates, &e.ops, e.sync)?;
@@ -220,9 +212,9 @@ impl Core {
     }
 
     /// `SendDurableExecutionCallbackSuccess`, `...Failure` and `...Heartbeat`.
-    pub(crate) fn callback(&mut self, r: &Req, outcome: Callback) -> Result<Out, ApiError> {
+    pub(crate) fn callback(&mut self, r: &In<'_>, outcome: Callback) -> Result<Out, ApiError> {
         let now = self.now_ms();
-        let id = r.text("CallbackId");
+        let id = r.s("CallbackId");
         // Memory: what AWS answers for a callback id it never issued is not recorded; it is taken as not found.
         let (arn, op_id) = super::callback_target(id)
             .ok_or_else(|| not_found(format!("Callback not found: {id}")))?;

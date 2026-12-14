@@ -1,6 +1,7 @@
 //! Changing a function: publishing a version, replacing its code, changing its configuration.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
 use crate::config;
@@ -8,7 +9,6 @@ use crate::core::{Core, Out, Staged};
 use crate::errors::{invalid, precondition};
 use crate::functions::{LATEST, uuid};
 use crate::model::{Function, Published, Snap};
-use crate::req::Req;
 
 impl Core {
     /// Publishes the current `$LATEST` of `function` as a new version, or answers the version that already holds the same
@@ -51,8 +51,8 @@ impl Core {
         Ok(number)
     }
 
-    pub(crate) fn publish_version(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn publish_version(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         if let Some(want) = r.opt("CodeSha256")
             && want != function.latest.code.sha256
@@ -89,10 +89,10 @@ impl Core {
 
     pub(crate) fn update_function_code(
         &mut self,
-        r: &Req,
+        r: &In<'_>,
         staged: &Staged,
     ) -> Result<Out, ApiError> {
-        let f = r.function()?;
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         if f.qualifier.as_deref().is_some_and(|q| q != LATEST) {
             return Err(invalid(
@@ -122,10 +122,10 @@ impl Core {
         function.latest.code = code;
         function.latest.revision = revision;
         function.latest.modified_ms = now;
-        if let Some(archs) = r.value("Architectures") {
+        if let Some(archs) = r.json("Architectures") {
             let mut cfg: Map<String, Value> =
                 serde_json::from_str(&function.latest.config).unwrap_or_default();
-            cfg.insert("Architectures".into(), archs.clone());
+            cfg.insert("Architectures".into(), archs);
             function.latest.config = Value::Object(cfg).to_string();
         }
         let version = if publish {
@@ -144,10 +144,10 @@ impl Core {
 
     pub(crate) fn update_function_configuration(
         &mut self,
-        r: &Req,
+        r: &In<'_>,
         staged: &Staged,
     ) -> Result<Out, ApiError> {
-        let f = r.function()?;
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         if f.qualifier.as_deref().is_some_and(|q| q != LATEST) {
             return Err(invalid(

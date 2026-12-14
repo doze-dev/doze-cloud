@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use aws_core::time::format_iso8601;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::rest::RestReply;
 use aws_wire::service::{Call, Caller};
 use bytes::Bytes;
@@ -21,7 +22,6 @@ use crate::answer::{
 use crate::core::{Answer, Ask};
 use crate::errors::{not_runnable, throttled};
 use crate::livelog::Live;
-use crate::req::Req;
 use crate::resolve::{Resolved, Resolving};
 use crate::rt::api::Chunk;
 use crate::rt::logs::{Report, events};
@@ -68,10 +68,10 @@ impl Inner {
     pub(crate) async fn resolve(
         &self,
         call: &Call,
-        r: &Req,
+        r: &In<'_>,
         url: bool,
     ) -> Result<Box<Resolved>, ApiError> {
-        let f = r.function()?;
+        let f = crate::arn::named(r)?;
         let draw = aws_seal::random::below(1_000_000)? as f64 / 1_000_000.0;
         let ask = Resolving {
             caller: call.caller.clone(),
@@ -421,12 +421,12 @@ impl Inner {
 
     /// `Invoke`.
     pub(crate) async fn invoke(self: &Arc<Self>, call: Call) -> Result<RestReply, ApiError> {
-        let r = Req::new(&call);
+        let r = In::of(&aws_model_lambda::tables::TABLES, &call);
         let kind = r
             .opt("InvocationType")
             .unwrap_or("RequestResponse")
             .to_owned();
-        let payload = payload_of(&r)?;
+        let payload = payload_of(r.bytes("Payload"))?;
         let rs = self.resolve(&call, &r, false).await?;
         if rs.config.contains_key("DurableConfig") {
             return self.durable_invoke(&call, &r, rs, payload).await;

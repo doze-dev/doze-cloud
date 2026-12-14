@@ -3,20 +3,20 @@
 //! concurrency, runtime management and recursion are accepted and stored (nothing is pre-warmed or updated locally).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
 use crate::core::{Core, Out};
 use crate::errors::{invalid, not_found};
 use crate::functions::{LATEST, page};
-use crate::req::Req;
 
 /// Lambda's default account concurrency, of which 100 must stay unreserved.
 const ACCOUNT_CONCURRENCY: i64 = 1000;
 const MIN_UNRESERVED: i64 = 100;
 
 impl Core {
-    pub(crate) fn put_concurrency(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn put_concurrency(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         self.find(r, &f)?;
         let n = r.int("ReservedConcurrentExecutions").unwrap_or(0);
         let others: i64 = self
@@ -34,8 +34,8 @@ impl Core {
         Ok(json!({"ReservedConcurrentExecutions": n}).into())
     }
 
-    pub(crate) fn get_concurrency(&self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn get_concurrency(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         Ok(function
             .reserved
@@ -43,8 +43,8 @@ impl Core {
             .into())
     }
 
-    pub(crate) fn delete_concurrency(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn delete_concurrency(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         self.find_mut(r, &f)?.reserved = None;
         Ok(Out {
             json: json!({}),
@@ -52,7 +52,7 @@ impl Core {
         })
     }
 
-    fn provisioned_view(&self, r: &Req, name: &str, qualifier: &str, stored: &str) -> Value {
+    fn provisioned_view(&self, r: &In<'_>, name: &str, qualifier: &str, stored: &str) -> Value {
         let cfg: Value = serde_json::from_str(stored).unwrap_or(Value::Null);
         let n = cfg
             .get("ProvisionedConcurrentExecutions")
@@ -65,12 +65,12 @@ impl Core {
             "Status": "READY",
             "StatusReason": "Accepted by doze-cloud: nothing is pre-warmed locally.",
             "LastModified": cfg.get("LastModified").cloned().unwrap_or(Value::Null),
-            "FunctionArn": self.arn(r, name, Some(qualifier)),
+            "FunctionArn": self.arn(r.caller(), name, Some(qualifier)),
         })
     }
 
-    fn provisioned_qualifier(r: &Req) -> Result<String, ApiError> {
-        let q = r.function()?.qualifier;
+    fn provisioned_qualifier(r: &In<'_>) -> Result<String, ApiError> {
+        let q = crate::arn::named(r)?.qualifier;
         match q {
             Some(q) if q != LATEST => Ok(q),
             _ => Err(invalid(
@@ -79,11 +79,11 @@ impl Core {
         }
     }
 
-    pub(crate) fn put_provisioned(&mut self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn put_provisioned(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
         let q = Self::provisioned_qualifier(r)?;
-        let f = r.function()?;
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
-        self.snap_of(r, function, Some(&q))?;
+        self.snap_of(r.caller(), function, Some(&q))?;
         let stored = json!({
             "ProvisionedConcurrentExecutions": r.int("ProvisionedConcurrentExecutions").unwrap_or(0),
             "LastModified": crate::config::stamp(self.now_ms()),
@@ -97,22 +97,22 @@ impl Core {
         })
     }
 
-    pub(crate) fn get_provisioned(&self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn get_provisioned(&self, r: &In<'_>) -> Result<Out, ApiError> {
         let q = Self::provisioned_qualifier(r)?;
-        let f = r.function()?;
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         let stored = function.provisioned.get(&q).ok_or_else(|| {
             not_found(format!(
                 "No Provisioned Concurrency Config found for this function: {}",
-                self.arn(r, &f.name, Some(&q))
+                self.arn(r.caller(), &f.name, Some(&q))
             ))
         })?;
         Ok(self.provisioned_view(r, &f.name, &q, stored).into())
     }
 
-    pub(crate) fn delete_provisioned(&mut self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn delete_provisioned(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
         let q = Self::provisioned_qualifier(r)?;
-        let f = r.function()?;
+        let f = crate::arn::named(r)?;
         let there = self.find_mut(r, &f)?.provisioned.remove(&q).is_some();
         if !there {
             return Err(not_found(
@@ -125,8 +125,8 @@ impl Core {
         })
     }
 
-    pub(crate) fn list_provisioned(&self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn list_provisioned(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         let rows = function
             .provisioned
@@ -146,25 +146,25 @@ impl Core {
         f.qualifier.clone().unwrap_or_else(|| LATEST.to_owned())
     }
 
-    fn event_invoke_view(&self, r: &Req, name: &str, key: &str, stored: &str) -> Value {
+    fn event_invoke_view(&self, r: &In<'_>, name: &str, key: &str, stored: &str) -> Value {
         let mut cfg: Map<String, Value> = serde_json::from_str(stored).unwrap_or_default();
         cfg.insert(
             "FunctionArn".into(),
-            json!(self.arn(r, name, (key != LATEST).then_some(key))),
+            json!(self.arn(r.caller(), name, (key != LATEST).then_some(key))),
         );
         Value::Object(cfg)
     }
 
-    pub(crate) fn put_event_invoke(&mut self, r: &Req, merge: bool) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn put_event_invoke(&mut self, r: &In<'_>, merge: bool) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         let key = Self::event_invoke_key(&f);
-        self.snap_of(r, function, f.qualifier.as_deref())?;
+        self.snap_of(r.caller(), function, f.qualifier.as_deref())?;
         let mut cfg: Map<String, Value> = if merge {
             let current = function.event_invoke.get(&key).ok_or_else(|| {
                 not_found(format!(
                     "The function {} doesn't have an EventInvokeConfig",
-                    self.arn(r, &f.name, f.qualifier.as_deref())
+                    self.arn(r.caller(), &f.name, f.qualifier.as_deref())
                 ))
             })?;
             serde_json::from_str(current).unwrap_or_default()
@@ -176,8 +176,8 @@ impl Core {
             "MaximumEventAgeInSeconds",
             "DestinationConfig",
         ] {
-            if let Some(v) = r.value(k) {
-                cfg.insert(k.into(), v.clone());
+            if let Some(v) = r.json(k) {
+                cfg.insert(k.into(), v);
             }
         }
         cfg.insert("LastModified".into(), json!(self.now_ms() / 1000));
@@ -187,27 +187,27 @@ impl Core {
         Ok(view.into())
     }
 
-    pub(crate) fn get_event_invoke(&self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn get_event_invoke(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         let key = Self::event_invoke_key(&f);
         let stored = function.event_invoke.get(&key).ok_or_else(|| {
             not_found(format!(
                 "The function {} doesn't have an EventInvokeConfig",
-                self.arn(r, &f.name, f.qualifier.as_deref())
+                self.arn(r.caller(), &f.name, f.qualifier.as_deref())
             ))
         })?;
         Ok(self.event_invoke_view(r, &f.name, &key, stored).into())
     }
 
-    pub(crate) fn delete_event_invoke(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn delete_event_invoke(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let key = Self::event_invoke_key(&f);
         let gone = self.find_mut(r, &f)?.event_invoke.remove(&key).is_some();
         if !gone {
             return Err(not_found(format!(
                 "The function {} doesn't have an EventInvokeConfig",
-                self.arn(r, &f.name, f.qualifier.as_deref())
+                self.arn(r.caller(), &f.name, f.qualifier.as_deref())
             )));
         }
         Ok(Out {
@@ -216,8 +216,8 @@ impl Core {
         })
     }
 
-    pub(crate) fn list_event_invoke(&self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn list_event_invoke(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         let rows = function
             .event_invoke
@@ -234,8 +234,8 @@ impl Core {
     }
 
     /// The function or mapping a tagging ARN names.
-    fn tag_target(&mut self, r: &Req) -> Result<Tagged, ApiError> {
-        let resource = r.text("Resource");
+    fn tag_target(&mut self, r: &In<'_>) -> Result<Tagged, ApiError> {
+        let resource = r.s("Resource");
         if resource.contains(":event-source-mapping:") {
             let uuid = resource.rsplit(':').next().unwrap_or_default();
             return self
@@ -253,8 +253,8 @@ impl Core {
         Ok(Tagged::Function(f.name))
     }
 
-    pub(crate) fn tag_resource(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let tags = crate::functions::tags_of(r.value("Tags"));
+    pub(crate) fn tag_resource(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let tags = r.string_map("Tags");
         match self.tag_target(r)? {
             Tagged::Function(n) => self.functions.get_mut(&n).map(|f| f.tags.extend(tags)),
             Tagged::Mapping(u) => self.mappings.get_mut(&u).map(|m| m.tags.extend(tags)),
@@ -265,17 +265,12 @@ impl Core {
         })
     }
 
-    pub(crate) fn untag_resource(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let keys: Vec<String> = r
-            .value("tagKeys")
-            .or_else(|| r.value("TagKeys"))
-            .and_then(Value::as_array)
-            .map(|a| {
-                a.iter()
-                    .filter_map(|k| k.as_str().map(str::to_owned))
-                    .collect()
-            })
-            .unwrap_or_default();
+    pub(crate) fn untag_resource(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let keys: Vec<String> = if r.get("tagKeys").is_some() {
+            r.strings("tagKeys")
+        } else {
+            r.strings("TagKeys")
+        };
         match self.tag_target(r)? {
             Tagged::Function(n) => self
                 .functions
@@ -292,7 +287,7 @@ impl Core {
         })
     }
 
-    pub(crate) fn list_tags(&mut self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn list_tags(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
         let tags = match self.tag_target(r)? {
             Tagged::Function(n) => self.functions.get(&n).map(|f| f.tags.clone()),
             Tagged::Mapping(u) => self.mappings.get(&u).map(|m| m.tags.clone()),
@@ -300,7 +295,7 @@ impl Core {
         Ok(json!({"Tags": tags.unwrap_or_default()}).into())
     }
 
-    pub(crate) fn account_settings(&self, _r: &Req) -> Out {
+    pub(crate) fn account_settings(&self, _r: &In<'_>) -> Out {
         let reserved: i64 = self.functions.iter().filter_map(|(_, f)| f.reserved).sum();
         let size: u64 = self.functions.iter().map(|(_, f)| f.latest.code.size).sum();
         json!({
@@ -317,16 +312,16 @@ impl Core {
     }
 
     /// A setting accepted and stored as sent: runtime management and recursion.
-    pub(crate) fn put_stored_setting(&mut self, r: &Req, key: &str) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn put_stored_setting(&mut self, r: &In<'_>, key: &str) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         self.find(r, &f)?;
-        let arn = self.arn(r, &f.name, None);
-        let stored = Value::Object(r.members().clone()).to_string();
+        let arn = self.arn(r.caller(), &f.name, None);
+        let stored = r.to_json().to_string();
         self.find_mut(r, &f)?
             .stored_settings
             .insert(key.to_owned(), stored);
         Ok(if key == "RecursiveLoop" {
-            json!({"RecursiveLoop": r.text("RecursiveLoop")}).into()
+            json!({"RecursiveLoop": r.s("RecursiveLoop")}).into()
         } else {
             json!({"UpdateRuntimeOn": r.opt("UpdateRuntimeOn").unwrap_or("Auto"), "FunctionArn": arn,
                 "RuntimeVersionArn": r.opt("RuntimeVersionArn")})
@@ -334,8 +329,8 @@ impl Core {
         })
     }
 
-    pub(crate) fn get_runtime_management(&self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn get_runtime_management(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         let stored: Value = function
             .stored_settings
@@ -344,14 +339,14 @@ impl Core {
             .unwrap_or(Value::Null);
         Ok(json!({
             "UpdateRuntimeOn": stored.get("UpdateRuntimeOn").and_then(Value::as_str).unwrap_or("Auto"),
-            "FunctionArn": self.arn(r, &f.name, None),
+            "FunctionArn": self.arn(r.caller(), &f.name, None),
             "RuntimeVersionArn": stored.get("RuntimeVersionArn"),
         })
         .into())
     }
 
-    pub(crate) fn get_recursion(&self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn get_recursion(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         let stored: Value = function
             .stored_settings

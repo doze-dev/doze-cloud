@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Duration;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::rest::RestReply;
 use aws_wire::service::{Call, Caller};
 use bytes::Bytes;
@@ -20,7 +21,6 @@ use crate::Inner;
 use crate::core::{Answer, Ask, Core};
 use crate::errors::invalid;
 use crate::invoke::Input;
-use crate::req::Req;
 use crate::resolve::{Resolved, Resolving};
 
 /// Who is waiting for an execution to end (synchronous invokes, chained invokes of a durable function).
@@ -166,11 +166,11 @@ impl Inner {
     pub(crate) async fn durable_invoke(
         self: &Arc<Self>,
         call: &Call,
-        r: &Req,
+        r: &In<'_>,
         rs: Box<Resolved>,
         payload: Bytes,
     ) -> Result<RestReply, ApiError> {
-        if r.function()?.qualifier.is_none() {
+        if crate::arn::named(r)?.qualifier.is_none() {
             // Recorded 2026-11-19.
             return Err(invalid(
                 "You cannot invoke a durable function using an unqualified ARN.",

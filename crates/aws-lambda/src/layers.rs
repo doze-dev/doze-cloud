@@ -1,6 +1,7 @@
 //! Layers: published archives that a function's runtime finds on its search paths.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
 use crate::arn;
@@ -9,7 +10,6 @@ use crate::core::{Core, Out, Staged};
 use crate::errors::{conflict, invalid, not_found};
 use crate::functions::{page, uuid};
 use crate::model::{Layer, LayerVersion};
-use crate::req::Req;
 
 /// A layer name from a name or an ARN.
 fn name_of(text: &str) -> &str {
@@ -19,7 +19,7 @@ fn name_of(text: &str) -> &str {
     }
 }
 
-fn version_view(r: &Req, name: &str, v: &LayerVersion) -> Value {
+fn version_view(r: &In<'_>, name: &str, v: &LayerVersion) -> Value {
     let mut out = Map::new();
     out.insert(
         "LayerVersionArn".into(),
@@ -36,7 +36,7 @@ fn version_view(r: &Req, name: &str, v: &LayerVersion) -> Value {
     Value::Object(out)
 }
 
-fn full_view(r: &Req, name: &str, v: &LayerVersion) -> Value {
+fn full_view(r: &In<'_>, name: &str, v: &LayerVersion) -> Value {
     let mut out = version_view(r, name, v);
     if let Value::Object(o) = &mut out {
         o.insert(
@@ -46,7 +46,7 @@ fn full_view(r: &Req, name: &str, v: &LayerVersion) -> Value {
         o.insert(
             "Content".into(),
             json!({
-                "Location": format!("{}/_aws/lambda/code/{}/{}", r.caller.endpoint, r.region(), v.code.id),
+                "Location": format!("{}/_aws/lambda/code/{}/{}", r.caller().endpoint, r.region(), v.code.id),
                 "CodeSha256": v.code.sha256,
                 "CodeSize": v.code.size,
             }),
@@ -56,23 +56,14 @@ fn full_view(r: &Req, name: &str, v: &LayerVersion) -> Value {
 }
 
 impl Core {
-    pub(crate) fn publish_layer(&mut self, r: &Req, staged: &Staged) -> Result<Out, ApiError> {
-        let name = name_of(r.text("LayerName")).to_owned();
+    pub(crate) fn publish_layer(&mut self, r: &In<'_>, staged: &Staged) -> Result<Out, ApiError> {
+        let name = name_of(r.s("LayerName")).to_owned();
         let code = staged
             .code
             .clone()
             .ok_or_else(|| invalid("Please provide a source for the layer content."))?;
         let now = self.now_ms();
-        let list = |k: &str| -> Vec<String> {
-            r.value(k)
-                .and_then(Value::as_array)
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|x| x.as_str().map(str::to_owned))
-                        .collect()
-                })
-                .unwrap_or_default()
-        };
+        let list = |k: &str| -> Vec<String> { r.strings(k) };
         let layer = self.layers.get(&name).cloned().unwrap_or(Layer {
             name: name.clone(),
             versions: Vec::new(),
@@ -99,7 +90,12 @@ impl Core {
         })
     }
 
-    fn layer_version(&self, r: &Req, name: &str, number: i64) -> Result<&LayerVersion, ApiError> {
+    fn layer_version(
+        &self,
+        r: &In<'_>,
+        name: &str,
+        number: i64,
+    ) -> Result<&LayerVersion, ApiError> {
         let missing = || {
             not_found(format!(
                 "Layer Version Not Found: {}",
@@ -112,14 +108,14 @@ impl Core {
             .ok_or_else(missing)
     }
 
-    pub(crate) fn get_layer_version(&self, r: &Req) -> Result<Out, ApiError> {
-        let name = name_of(r.text("LayerName"));
+    pub(crate) fn get_layer_version(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let name = name_of(r.s("LayerName"));
         let v = self.layer_version(r, name, r.int("VersionNumber").unwrap_or(0))?;
         Ok(full_view(r, name, v).into())
     }
 
-    pub(crate) fn get_layer_version_by_arn(&self, r: &Req) -> Result<Out, ApiError> {
-        let text = r.text("Arn");
+    pub(crate) fn get_layer_version_by_arn(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let text = r.s("Arn");
         let (_, _, name, number) = arn::split_layer(text)
             .ok_or_else(|| invalid(format!("Invalid layer version ARN: {text}")))?;
         let v = self.layer_version(r, name, i64::from(number))?;
@@ -131,7 +127,7 @@ impl Core {
             && arch.is_none_or(|x| v.architectures.iter().any(|y| y == x))
     }
 
-    pub(crate) fn list_layers(&self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn list_layers(&self, r: &In<'_>) -> Result<Out, ApiError> {
         let (rt, arch) = (r.opt("CompatibleRuntime"), r.opt("CompatibleArchitecture"));
         let mut rows = Vec::new();
         let mut names: Vec<&str> = self.layers.iter().map(|(n, _)| n).collect();
@@ -161,8 +157,8 @@ impl Core {
         .into())
     }
 
-    pub(crate) fn list_layer_versions(&self, r: &Req) -> Result<Out, ApiError> {
-        let name = name_of(r.text("LayerName"));
+    pub(crate) fn list_layer_versions(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let name = name_of(r.s("LayerName"));
         let (rt, arch) = (r.opt("CompatibleRuntime"), r.opt("CompatibleArchitecture"));
         let rows: Vec<Value> = self
             .layers
@@ -193,8 +189,8 @@ impl Core {
         Ok(Value::Object(out).into())
     }
 
-    pub(crate) fn delete_layer_version(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let name = name_of(r.text("LayerName")).to_owned();
+    pub(crate) fn delete_layer_version(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let name = name_of(r.s("LayerName")).to_owned();
         let number = r.int("VersionNumber").unwrap_or(0);
         if let Some(l) = self.layers.get_mut(&name) {
             l.versions.retain(|v| i64::from(v.number) != number);
@@ -206,8 +202,8 @@ impl Core {
         })
     }
 
-    fn layer_version_mut(&mut self, r: &Req) -> Result<&mut LayerVersion, ApiError> {
-        let name = name_of(r.text("LayerName")).to_owned();
+    fn layer_version_mut(&mut self, r: &In<'_>) -> Result<&mut LayerVersion, ApiError> {
+        let name = name_of(r.s("LayerName")).to_owned();
         let number = r.int("VersionNumber").unwrap_or(0);
         self.layer_version(r, &name, number)?;
         self.layers
@@ -220,21 +216,21 @@ impl Core {
             .ok_or_else(|| not_found("Layer Version Not Found"))
     }
 
-    pub(crate) fn add_layer_permission(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let name = name_of(r.text("LayerName")).to_owned();
+    pub(crate) fn add_layer_permission(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let name = name_of(r.s("LayerName")).to_owned();
         let resource = arn::layer(
             r.region(),
             r.account(),
             &name,
             u32::try_from(r.int("VersionNumber").unwrap_or(0)).ok(),
         );
-        let sid = r.text("StatementId").to_owned();
-        let principal = if r.text("Principal") == "*" {
+        let sid = r.s("StatementId").to_owned();
+        let principal = if r.s("Principal") == "*" {
             json!("*")
         } else {
-            json!({"AWS": format!("arn:aws:iam::{}:root", r.text("Principal"))})
+            json!({"AWS": format!("arn:aws:iam::{}:root", r.s("Principal"))})
         };
-        let mut s = json!({"Sid": sid, "Effect": "Allow", "Principal": principal, "Action": r.text("Action"), "Resource": resource});
+        let mut s = json!({"Sid": sid, "Effect": "Allow", "Principal": principal, "Action": r.s("Action"), "Resource": resource});
         if let Some(org) = r.opt("OrganizationId") {
             crate::set(
                 &mut s,
@@ -255,8 +251,8 @@ impl Core {
         })
     }
 
-    pub(crate) fn remove_layer_permission(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let sid = r.text("StatementId").to_owned();
+    pub(crate) fn remove_layer_permission(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let sid = r.s("StatementId").to_owned();
         let v = self.layer_version_mut(r)?;
         if v.statements.remove(&sid).is_none() {
             return Err(not_found(format!(
@@ -269,8 +265,8 @@ impl Core {
         })
     }
 
-    pub(crate) fn get_layer_policy(&self, r: &Req) -> Result<Out, ApiError> {
-        let name = name_of(r.text("LayerName"));
+    pub(crate) fn get_layer_policy(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let name = name_of(r.s("LayerName"));
         let v = self.layer_version(r, name, r.int("VersionNumber").unwrap_or(0))?;
         if v.statements.is_empty() {
             return Err(not_found(

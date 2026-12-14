@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::task::{Context, Poll};
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::rest::{ByteStream, RestReply};
 use aws_wire::service::Call;
 use bytes::Bytes;
@@ -17,7 +18,6 @@ use tokio::sync::mpsc;
 use crate::Inner;
 use crate::answer::payload_of;
 use crate::invoke::Input;
-use crate::req::Req;
 
 /// The body of the answer: what the driving task sends.
 struct Frames(mpsc::Receiver<io::Result<Bytes>>);
@@ -33,8 +33,8 @@ impl ByteStream for Frames {
 
 impl Inner {
     pub(crate) async fn invoke_stream(self: &Arc<Self>, call: Call) -> Result<RestReply, ApiError> {
-        let r = Req::new(&call);
-        let payload = payload_of(&r)?;
+        let r = In::of(&aws_model_lambda::tables::TABLES, &call);
+        let payload = payload_of(r.bytes("Payload"))?;
         let rs = self.resolve(&call, &r, false).await?;
         let executed = rs.version.clone();
         if r.opt("InvocationType") == Some("DryRun") {

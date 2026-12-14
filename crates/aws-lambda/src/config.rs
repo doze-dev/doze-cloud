@@ -2,11 +2,11 @@
 
 use aws_core::time::format_iso8601;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
 use crate::errors::invalid;
 use crate::model::{Code, Snap};
-use crate::req::Req;
 
 /// The runtimes AWS accepts for a new function, in the order its validation message lists them (recorded 2026-11-09). The model also
 /// lists the runtimes AWS has since retired; creating or updating a function with one of those is refused.
@@ -61,18 +61,18 @@ const RESERVED: &[&str] = &[
 ];
 
 /// The settable members of a request, as a configuration object.
-pub(crate) fn from_request(r: &Req) -> Map<String, Value> {
+pub(crate) fn from_request(r: &In<'_>) -> Map<String, Value> {
     let mut out = Map::new();
     for key in SETTABLE {
-        if let Some(v) = r.value(key) {
-            out.insert((*key).to_owned(), v.clone());
+        if let Some(v) = r.json(key) {
+            out.insert((*key).to_owned(), v);
         }
     }
     out
 }
 
 /// Applies the settable members of an update to `config`: each member given replaces the one stored.
-pub(crate) fn merge(config: &mut Map<String, Value>, r: &Req) {
+pub(crate) fn merge(config: &mut Map<String, Value>, r: &In<'_>) {
     for (k, v) in from_request(r) {
         config.insert(k, v);
     }
@@ -127,8 +127,11 @@ fn check_durable(config: &Map<String, Value>) -> Result<(), ApiError> {
 
 /// Durability is chosen when a function is made (developer guide: "You can only enable durable execution when creating a function.
 /// You cannot enable it on existing functions.").
-pub(crate) fn check_durable_update(stored: &Map<String, Value>, r: &Req) -> Result<(), ApiError> {
-    if r.value("DurableConfig").is_some() && !stored.contains_key("DurableConfig") {
+pub(crate) fn check_durable_update(
+    stored: &Map<String, Value>,
+    r: &In<'_>,
+) -> Result<(), ApiError> {
+    if r.get("DurableConfig").is_some() && !stored.contains_key("DurableConfig") {
         // Recorded 2026-11-19.
         return Err(invalid(
             "You cannot add a durable configuration to a function that was originally created with no durable configuration",

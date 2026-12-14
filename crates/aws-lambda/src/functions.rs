@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
+use aws_wire::service::Caller;
 use serde_json::{Map, Value, json};
 
 use crate::arn::{self, FnRef};
@@ -10,7 +12,6 @@ use crate::config::{self, Shown};
 use crate::core::{Core, Out, Staged};
 use crate::errors::{conflict, invalid, no_function};
 use crate::model::{Function, Snap};
-use crate::req::Req;
 
 /// How a function is shown when it is the unqualified `$LATEST`.
 pub(crate) const LATEST: &str = "$LATEST";
@@ -21,14 +22,14 @@ pub(crate) fn uuid() -> Result<String, ApiError> {
 }
 
 impl Core {
-    pub(crate) fn find(&self, r: &Req, f: &FnRef) -> Result<&Function, ApiError> {
+    pub(crate) fn find(&self, r: &In<'_>, f: &FnRef) -> Result<&Function, ApiError> {
         self.functions
             .get(&f.name)
-            .ok_or_else(|| no_function(&self.arn(r, &f.name, f.qualifier.as_deref())))
+            .ok_or_else(|| no_function(&self.arn(r.caller(), &f.name, f.qualifier.as_deref())))
     }
 
     /// The function the request names, mutably.
-    pub(crate) fn find_mut(&mut self, r: &Req, f: &FnRef) -> Result<&mut Function, ApiError> {
+    pub(crate) fn find_mut(&mut self, r: &In<'_>, f: &FnRef) -> Result<&mut Function, ApiError> {
         let missing = no_function(&arn::function(
             r.region(),
             r.account(),
@@ -52,16 +53,16 @@ impl Core {
     /// The configuration of `snap` as shown.
     pub(crate) fn shown(
         &self,
-        r: &Req,
+        r: &In<'_>,
         name: &str,
         snap: &Snap,
         version: &str,
         qualifier: Option<&str>,
     ) -> Value {
         let shown_arn = match (qualifier, version) {
-            (Some(q), _) => self.arn(r, name, Some(q)),
-            (None, LATEST) => self.arn(r, name, None),
-            (None, v) => self.arn(r, name, Some(v)),
+            (Some(q), _) => self.arn(r.caller(), name, Some(q)),
+            (None, LATEST) => self.arn(r.caller(), name, None),
+            (None, v) => self.arn(r.caller(), name, Some(v)),
         };
         config::render(&Shown {
             name,
@@ -75,11 +76,11 @@ impl Core {
     /// The snapshot a version or alias names, and the version it is: `$LATEST`, a number, or the version an alias points to.
     pub(crate) fn snap_of<'a>(
         &self,
-        r: &Req,
+        caller: &Caller,
         f: &'a Function,
         qualifier: Option<&str>,
     ) -> Result<(&'a Snap, String), ApiError> {
-        let missing = || no_function(&self.arn(r, &f.name, qualifier));
+        let missing = || no_function(&self.arn(caller, &f.name, qualifier));
         match qualifier {
             None | Some(LATEST) => Ok((&f.latest, LATEST.to_owned())),
             Some(q) => {
@@ -100,8 +101,8 @@ impl Core {
         }
     }
 
-    pub(crate) fn create_function(&mut self, r: &Req, staged: &Staged) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn create_function(&mut self, r: &In<'_>, staged: &Staged) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         if f.qualifier.is_some() {
             return Err(invalid("The function name cannot have a qualifier."));
         }
@@ -117,9 +118,9 @@ impl Core {
         config::check(&cfg)?;
         self.check_layers(r, &cfg)?;
         self.check_runtime(&cfg, code.image.is_some())?;
-        cfg.insert("Role".into(), json!(r.text("Role")));
+        cfg.insert("Role".into(), json!(r.s("Role")));
         let now = self.now_ms();
-        let tags = tags_of(r.value("Tags"));
+        let tags = r.string_map("Tags");
         let mut function = Function {
             name: f.name.clone(),
             latest: Snap {
@@ -199,7 +200,11 @@ impl Core {
     }
 
     /// The layers a function names must be layer versions that exist, or belong to another account (kept, and flagged when it runs).
-    pub(crate) fn check_layers(&self, r: &Req, cfg: &Map<String, Value>) -> Result<(), ApiError> {
+    pub(crate) fn check_layers(
+        &self,
+        r: &In<'_>,
+        cfg: &Map<String, Value>,
+    ) -> Result<(), ApiError> {
         let Some(layers) = cfg.get("Layers").and_then(Value::as_array) else {
             return Ok(());
         };
@@ -221,10 +226,10 @@ impl Core {
         Ok(())
     }
 
-    pub(crate) fn get_function(&self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn get_function(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
-        let (snap, version) = self.snap_of(r, function, f.qualifier.as_deref())?;
+        let (snap, version) = self.snap_of(r.caller(), function, f.qualifier.as_deref())?;
         let mut out = Map::new();
         out.insert(
             "Configuration".into(),
@@ -244,7 +249,7 @@ impl Core {
     }
 
     /// Where the code can be fetched (a URL on this server), or the image.
-    fn code_location(&self, r: &Req, snap: &Snap) -> Value {
+    fn code_location(&self, r: &In<'_>, snap: &Snap) -> Value {
         if let Some(image) = &snap.code.image {
             return json!({"RepositoryType": "ECR", "ImageUri": image, "ResolvedImageUri": image});
         }
@@ -255,20 +260,20 @@ impl Core {
         };
         json!({
             "RepositoryType": "S3",
-            "Location": format!("{}/_aws/lambda/code/{}/{id}", r.caller.endpoint, r.region()),
+            "Location": format!("{}/_aws/lambda/code/{}/{id}", r.caller().endpoint, r.region()),
         })
     }
 
-    pub(crate) fn get_function_configuration(&self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn get_function_configuration(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
-        let (snap, version) = self.snap_of(r, function, f.qualifier.as_deref())?;
+        let (snap, version) = self.snap_of(r.caller(), function, f.qualifier.as_deref())?;
         Ok(self
             .shown(r, &f.name, snap, &version, f.qualifier.as_deref())
             .into())
     }
 
-    pub(crate) fn list_functions(&self, r: &Req) -> Result<Out, ApiError> {
+    pub(crate) fn list_functions(&self, r: &In<'_>) -> Result<Out, ApiError> {
         let all = r.opt("FunctionVersion") == Some("ALL");
         let mut rows: Vec<Value> = Vec::new();
         let mut names: Vec<&str> = self.functions.iter().map(|(n, _)| n).collect();
@@ -296,8 +301,8 @@ impl Core {
         .into())
     }
 
-    pub(crate) fn list_versions(&self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn list_versions(&self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         // AWS lists `$LATEST` with its own qualifier on the ARN (the CLI reference's example shows `...:function:my-function:$LATEST`), where
         // GetFunctionConfiguration of the unqualified name has none.
@@ -314,8 +319,8 @@ impl Core {
         .into())
     }
 
-    pub(crate) fn delete_function(&mut self, r: &Req) -> Result<Out, ApiError> {
-        let f = r.function()?;
+    pub(crate) fn delete_function(&mut self, r: &In<'_>) -> Result<Out, ApiError> {
+        let f = crate::arn::named(r)?;
         let function = self.find(r, &f)?;
         match f.qualifier.as_deref() {
             None => {
@@ -343,7 +348,7 @@ impl Core {
                     invalid("Deletion of aliases is not supported using DeleteFunction. To delete an alias, use DeleteAlias API.")
                 })?;
                 if !function.versions.iter().any(|v| v.number == number) {
-                    return Err(no_function(&self.arn(r, &f.name, Some(q))));
+                    return Err(no_function(&self.arn(r.caller(), &f.name, Some(q))));
                 }
                 if function.aliases.iter().any(|a| a.version == q) {
                     return Err(conflict(format!(
@@ -363,20 +368,9 @@ impl Core {
     }
 }
 
-/// Tags given as a JSON object of strings.
-pub(crate) fn tags_of(v: Option<&Value>) -> BTreeMap<String, String> {
-    v.and_then(Value::as_object)
-        .map(|o| {
-            o.iter()
-                .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned())))
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
 /// A page of `rows` under the key `key`: `Marker` is the sort key of the last row sent, `MaxItems` the page size.
 pub(crate) fn page(
-    r: &Req,
+    r: &In<'_>,
     rows: Vec<Value>,
     key: &str,
     sort_key: impl Fn(&Value) -> String,

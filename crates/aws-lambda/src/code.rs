@@ -8,8 +8,9 @@ use std::time::Duration;
 use aws_core::base64;
 use aws_peers::{Need, Peers};
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::service::Caller;
-use serde_json::{Value, json};
+use serde_json::json;
 use sha2::{Digest, Sha256};
 
 use crate::errors::{invalid, not_found};
@@ -48,13 +49,9 @@ pub(crate) async fn stage(
     base: &Path,
     peers: Option<&Peers>,
     caller: &Caller,
-    spec: &Value,
+    spec: In<'_>,
 ) -> Result<Code, ApiError> {
-    let text = |k: &str| {
-        spec.get(k)
-            .and_then(Value::as_str)
-            .filter(|s| !s.is_empty())
-    };
+    let text = |k: &str| spec.opt(k).filter(|s| !s.is_empty());
     if let Some(image) = text("ImageUri") {
         return Ok(Code {
             id: String::new(),
@@ -64,11 +61,11 @@ pub(crate) async fn stage(
             image: Some(image.to_owned()),
         });
     }
-    let package = if let Some(zip) = text("ZipFile") {
-        // Decoded on the blocking thread: up to 50 MB of base64 (the copy here is a memcpy, the decode is not).
-        Package::Inline(zip.to_owned())
+    let package = if let Some(zip) = spec.bytes("ZipFile").filter(|z| !z.is_empty()) {
+        // The gateway decoded the base64 when it read the request; the copy here is a memcpy.
+        zip.to_vec()
     } else if let (Some(bucket), Some(key)) = (text("S3Bucket"), text("S3Key")) {
-        Package::Bytes(fetch(peers, caller, bucket, key, text("S3ObjectVersion")).await?)
+        fetch(peers, caller, bucket, key, text("S3ObjectVersion")).await?
     } else {
         return Err(invalid(
             "Please provide a source for function code. Zip file, S3 bucket and key, or an image URI.",
@@ -77,25 +74,11 @@ pub(crate) async fn stage(
     unpack(base, package).await
 }
 
-/// An archive as it arrived.
-enum Package {
-    /// The base64 of an inline `ZipFile`.
-    Inline(String),
-    /// The bytes of an S3 object.
-    Bytes(Vec<u8>),
-}
-
 /// Decodes, hashes, unpacks and writes the archive, all on one blocking thread: a 250 MB package is seconds of work.
-async fn unpack(base: &Path, package: Package) -> Result<Code, ApiError> {
+async fn unpack(base: &Path, bytes: Vec<u8>) -> Result<Code, ApiError> {
     let id = aws_seal::random::uuid_v4()?;
     let dir = base.join("code").join(&id);
     let (sha256, size) = doze_runtime::heavy(move || {
-        let bytes = match package {
-            Package::Inline(text) => {
-                base64::decode(&text).ok_or_else(|| invalid("Could not decode the ZipFile."))?
-            }
-            Package::Bytes(bytes) => bytes,
-        };
         if bytes.len() > MAX_ZIPPED {
             return Err(invalid("Zipped size must be smaller than 262144000 bytes"));
         }
@@ -228,26 +211,26 @@ impl crate::Inner {
     pub(crate) async fn stage(
         &self,
         op: aws_model_lambda::Operation,
-        r: &crate::req::Req,
+        r: &In<'_>,
     ) -> Result<crate::core::Staged, ApiError> {
         use aws_model_lambda::Operation;
         let mut staged = crate::core::Staged::default();
         let base = self.region_dir(r.region());
         let spec = match op {
-            Operation::CreateFunction => r.value("Code"),
-            Operation::PublishLayerVersion => r.value("Content"),
-            Operation::UpdateFunctionCode if r.flag("DryRun") != Some(true) => Some(&r.body),
+            Operation::CreateFunction => r.get("Code"),
+            Operation::PublishLayerVersion => r.get("Content"),
+            Operation::UpdateFunctionCode if r.flag("DryRun") != Some(true) => Some(*r),
             _ => None,
         };
         if let Some(spec) = spec {
-            staged.code = Some(stage(&base, self.peers.as_deref(), &r.caller, spec).await?);
+            staged.code = Some(stage(&base, self.peers.as_deref(), r.caller(), spec).await?);
         }
         if matches!(
             op,
             Operation::CreateFunction | Operation::UpdateFunctionConfiguration
         ) && let Some(role) = r.opt("Role")
         {
-            staged.role = crate::role::check(self.peers.as_deref(), &r.caller, role).await;
+            staged.role = crate::role::check(self.peers.as_deref(), r.caller(), role).await;
         }
         Ok(staged)
     }

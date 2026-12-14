@@ -3,6 +3,7 @@
 
 use aws_core::base64;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::rest::RestReply;
 use aws_wire::service::Call;
 use bytes::Bytes;
@@ -10,7 +11,6 @@ use serde_json::{Map, Value, json};
 
 use crate::errors::invalid_content;
 use crate::invoke::RunOut;
-use crate::req::Req;
 use crate::rt::InitFailure;
 
 /// Jackson's complaint about a payload that is not JSON, as AWS words it (recorded 2026-11-09 for a key that is not quoted).
@@ -43,10 +43,11 @@ pub(crate) fn parse_failure(payload: &[u8]) -> ApiError {
 
 /// The payload of an invoke request: absent is `{}`; what is there must be JSON. The bytes are the decoded tree's (no base64 here),
 /// and they are only checked, not built into a value.
-pub(crate) fn payload_of(r: &Req) -> Result<Bytes, ApiError> {
-    let Some(bytes) = r.payload.clone().filter(|b| !b.is_empty()) else {
+pub(crate) fn payload_of(payload: Option<&[u8]>) -> Result<Bytes, ApiError> {
+    let Some(bytes) = payload.filter(|b| !b.is_empty()) else {
         return Ok(Bytes::from_static(b"{}"));
     };
+    let bytes = Bytes::copy_from_slice(bytes);
     // Skipping a string does not check its UTF-8, as reading it into a value did: that is checked first, whole.
     if std::str::from_utf8(&bytes).is_err()
         || serde_json::from_slice::<serde::de::IgnoredAny>(&bytes).is_err()
@@ -56,7 +57,7 @@ pub(crate) fn payload_of(r: &Req) -> Result<Bytes, ApiError> {
     Ok(bytes)
 }
 
-pub(crate) fn client_context_of(r: &Req) -> Option<String> {
+pub(crate) fn client_context_of(r: &In<'_>) -> Option<String> {
     let raw = r.opt("ClientContext")?;
     let bytes = base64::decode(raw)?;
     String::from_utf8(bytes).ok()
@@ -158,37 +159,16 @@ pub(crate) fn exit_document(id: &str, status: Option<&str>) -> Bytes {
 mod tests {
     use super::*;
 
-    fn req(payload: Option<&[u8]>) -> Req {
-        Req {
-            body: Value::Null,
-            caller: aws_wire::service::Caller {
-                access_key_id: "test".into(),
-                account_id: "000000000000".into(),
-                region: "us-east-1".into(),
-                endpoint: String::new(),
-                service: None,
-                session_token: None,
-            },
-            payload: payload.map(Bytes::copy_from_slice),
-        }
-    }
-
     #[test]
     fn the_payload_is_the_trees_bytes_checked_as_json() {
-        assert_eq!(payload_of(&req(None)).unwrap(), Bytes::from_static(b"{}"));
-        assert_eq!(
-            payload_of(&req(Some(b""))).unwrap(),
-            Bytes::from_static(b"{}")
-        );
+        assert_eq!(payload_of(None).unwrap(), Bytes::from_static(b"{}"));
+        assert_eq!(payload_of(Some(b"")).unwrap(), Bytes::from_static(b"{}"));
         let json = br#"{"a":[1,"\u00e9",{"b":null}]}"#;
-        assert_eq!(
-            payload_of(&req(Some(json))).unwrap(),
-            Bytes::from_static(json)
-        );
-        assert!(payload_of(&req(Some(b"{not json"))).is_err());
-        assert!(payload_of(&req(Some(b"{} trailing"))).is_err());
+        assert_eq!(payload_of(Some(json)).unwrap(), Bytes::from_static(json));
+        assert!(payload_of(Some(b"{not json")).is_err());
+        assert!(payload_of(Some(b"{} trailing")).is_err());
         // Text that is not UTF-8 is not JSON, even inside a string a check that skips strings would pass.
-        assert!(payload_of(&req(Some(b"\"\xff\""))).is_err());
+        assert!(payload_of(Some(b"\"\xff\"")).is_err());
     }
 
     #[test]
