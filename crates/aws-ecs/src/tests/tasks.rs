@@ -158,14 +158,26 @@ async fn containers_start_after_what_they_depend_on_and_get_the_environment() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     assert_eq!(written, "init\napp hello us-east-1\n");
-    let init = t["containers"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|c| c["name"] == "init")
-        .unwrap()
-        .clone();
-    assert_eq!(init["exitCode"], 0, "{t}");
+    let init_of = |t: &Value| {
+        t["containers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == "init")
+            .unwrap()
+            .clone()
+    };
+    // The app starts once the runner sees init succeed; the task's record of init's exit comes from the engine's watch, which
+    // under load lands after the task is RUNNING.
+    let mut t = t;
+    for _ in 0..100 {
+        if !init_of(&t)["exitCode"].is_null() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        t = until(&w, &arn, "RUNNING").await;
+    }
+    assert_eq!(init_of(&t)["exitCode"], 0, "{t}");
     w.ok("StopTask", json!({"task": arn})).await;
     until(&w, &arn, "STOPPED").await;
 }
