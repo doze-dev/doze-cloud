@@ -99,6 +99,21 @@ impl Book {
         }
     }
 
+    /// How many resources are held, and the bytes of what they were given.
+    pub(crate) fn tally(&self) -> (u64, u64) {
+        self.records.iter().fold((0, 0), |(n, bytes), (k, h)| {
+            (n + 1, bytes + (k.len() + h.fields.len()) as u64)
+        })
+    }
+
+    /// Forgets every held resource; [`Book::commit`] writes it.
+    pub(crate) fn clear(&mut self) {
+        let keys: Vec<String> = self.records.iter().map(|(k, _)| k.to_owned()).collect();
+        for k in keys {
+            self.records.remove(&k);
+        }
+    }
+
     /// How many resources are held.
     #[must_use]
     pub fn len(&self) -> usize {

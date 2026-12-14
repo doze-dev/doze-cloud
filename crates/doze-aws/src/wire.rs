@@ -117,6 +117,7 @@ pub(crate) fn gateway(
     services.extend(containers);
     // The data engine sees every service, served or not: what one keeps on disk is the person's whatever `--services` says today.
     let mut kept = catalogued(&services);
+    let held = Arc::clone(&gw.held);
     let mut gateway = Gateway::new(gw);
     for (name, service) in services {
         // The bus carries the service itself: one that is served leans on the others (Lambda writes to CloudWatch Logs) whether or
@@ -126,7 +127,7 @@ pub(crate) fn gateway(
     }
     let (gateway, shared) = paired(gateway, (&on, cfg), peers, &dynamodb, &ctx);
     kept.extend(catalogued(&shared));
-    let data = Arc::new(crate::data::Data::new(cfg.data_dir(), kept));
+    let data = Arc::new(crate::data::Data::new(cfg.data_dir(), kept, held));
     hook.set(Arc::clone(&data));
     let resumable = Resumable {
         cloudwatch: on.keep("cloudwatch", &cloudwatch),

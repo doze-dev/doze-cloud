@@ -14,10 +14,16 @@ use serde_json::{Value, json};
 
 use crate::services::Svc;
 
-/// The engine: the data directory and every service that may keep something in it.
+/// The engine: the data directory, every service that may keep something in it, and the gateway's held book.
 pub(crate) struct Data {
     dir: PathBuf,
     services: Vec<(&'static Svc, Arc<dyn Service>)>,
+    held: Arc<aws_gateway::held::Held>,
+}
+
+/// The gateway's held book (`aws_gateway::held`), in `<data>/held`: what held operations accepted and stored.
+pub(crate) fn held_book(data: &Path) -> Arc<aws_gateway::held::Held> {
+    Arc::new(aws_gateway::held::Held::new(Some(data.join("held"))))
 }
 
 /// One service's part.
@@ -61,8 +67,16 @@ fn refuse(status: u16, message: impl Into<String>) -> Refusal {
 }
 
 impl Data {
-    pub(crate) fn new(dir: PathBuf, services: Vec<(&'static Svc, Arc<dyn Service>)>) -> Self {
-        Self { dir, services }
+    pub(crate) fn new(
+        dir: PathBuf,
+        services: Vec<(&'static Svc, Arc<dyn Service>)>,
+        held: Arc<aws_gateway::held::Held>,
+    ) -> Self {
+        Self {
+            dir,
+            services,
+            held,
+        }
     }
 
     /// Every service with something on disk, or only `only`. Each one asked wakes (its regions with files only).
@@ -214,6 +228,17 @@ impl Data {
                 done.freed = before.saturating_sub(dir_bytes(&dir));
             }
             out.push((svc.name, done));
+        }
+        // What held operations kept is no service's: it goes with everything, not with one service.
+        if only.is_none() {
+            let done = self
+                .held
+                .reset(dry_run)
+                .await
+                .map_err(|e| refuse(500, format!("held operations: {e}")))?;
+            if done.items > 0 {
+                out.push(("held", done));
+            }
         }
         Ok(out)
     }

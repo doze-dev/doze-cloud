@@ -105,7 +105,7 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     let mut gw = aws_gateway::Config::new(listen);
     gw.account_id = cfg.text("account");
     gw.default_region = cfg.text("region");
-    let held = std::sync::Arc::new(aws_gateway::held::Held::new(Some(data.join("held"))));
+    let held = crate::data::held_book(&data);
     gw.held = std::sync::Arc::clone(&held);
     gw.auth = crate::wire::auth_of(cfg);
     gw.known_keys = crate::wire::configured_keys(cfg);

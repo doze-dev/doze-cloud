@@ -40,7 +40,8 @@ impl Via {
             .map_err(|e| e.to_string())?;
         let tasks = doze_runtime::Tasks::new();
         let all: Vec<&'static crate::services::Svc> = crate::services::ALL.iter().collect();
-        let gw = aws_gateway::Config::new(std::net::SocketAddr::from(([127, 0, 0, 1], 0)));
+        let mut gw = aws_gateway::Config::new(std::net::SocketAddr::from(([127, 0, 0, 1], 0)));
+        gw.held = data::held_book(&dir);
         let (_gateway, _resume, data, _apis) =
             crate::wire::gateway(cfg, (gw, &aws_peers::Peers::new()), &all, &tasks, None);
         Ok(Self::Local(Local {
