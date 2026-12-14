@@ -77,12 +77,8 @@ async fn every_line_a_node_handler_writes_is_in_its_own_invocation() {
     let node = std::env::var("DOZE_LAMBDA_NODE")
         .ok()
         .filter(|n| !n.is_empty());
-    let runs = std::process::Command::new(node.as_deref().unwrap_or("node"))
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success());
-    if !runs {
-        eprintln!("skipped: Node is not on PATH or in DOZE_LAMBDA_NODE");
+    // Node is a tool CI requires (DOZE_REQUIRE_TOOLS); it must run, not only be on PATH (a version manager's shim may not).
+    if !aws_testkit::runs(node.as_deref().unwrap_or("node")) {
         return;
     }
     let w = World::with_config(crate::Config {

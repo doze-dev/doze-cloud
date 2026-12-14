@@ -138,13 +138,34 @@ pub fn have(program: &str) -> bool {
         })
     });
     if !found {
-        assert!(
-            std::env::var_os("DOZE_REQUIRE_TOOLS").is_none_or(|v| v != "1"),
-            "DOZE_REQUIRE_TOOLS=1 and {program} is not on PATH"
-        );
-        eprintln!("skipped: {program} is not on PATH");
+        missing(&format!("{program} is not on PATH"));
     }
     found
+}
+
+/// Whether `program --version` runs and succeeds: for a program found through a shim or a setting, which can be on `PATH` and
+/// still not run (a version manager with no version chosen). A test without it passes, under the rule of [`have`].
+///
+/// # Panics
+/// When `DOZE_REQUIRE_TOOLS=1` and `program` does not run.
+pub fn runs(program: &str) -> bool {
+    let ran = std::process::Command::new(program)
+        .arg("--version")
+        .output()
+        .is_ok_and(|o| o.status.success());
+    if !ran {
+        missing(&format!("{program} does not run"));
+    }
+    ran
+}
+
+/// A tool a test needs is missing: fails under `DOZE_REQUIRE_TOOLS=1`, else says the test is skipped.
+fn missing(why: &str) {
+    assert!(
+        std::env::var_os("DOZE_REQUIRE_TOOLS").is_none_or(|v| v != "1"),
+        "DOZE_REQUIRE_TOOLS=1 and {why}"
+    );
+    eprintln!("skipped: {why}");
 }
 
 /// `request` read as the input of operation `op` of the model `tables`, as the gateway leaves it, for a test of code that reads a
