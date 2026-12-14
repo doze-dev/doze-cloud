@@ -1,7 +1,7 @@
 // The EventBridge boards of the event buses and the rules, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "market"
 // world with the real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR to be set beside the board. The flows run in the order the boards
 // tell them: a bus is made and refused, rules are listed, events are sent, a rule is made through all five steps and deleted, a bus is deleted with its rules.
-// The archives, replays and API destinations are eventbridge-boards-more.spec.ts.
+// The archives, replays and API destinations are eventbridge-boards-archives-destinations.spec.ts.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";

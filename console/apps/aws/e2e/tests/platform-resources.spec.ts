@@ -1,4 +1,4 @@
-// Resources' second part against a real doze-aws: an IAM role made in three steps from the service it is for and deleted, a log
+// The platform services' resources against a real doze-aws: an IAM role made in three steps from the service it is for and deleted, a log
 // group's streams, a state machine's executions (newest first), a CloudFormation stack's resources and outputs made with the
 // AWS CLI, and Live hiding this console's own calls until asked.
 import { advance, calls, CONSOLE, expect, expectNoErrorAnswers, open, openLive, rows, test, unique } from "./fixtures";
