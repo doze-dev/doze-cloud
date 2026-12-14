@@ -38,7 +38,9 @@ impl Core {
                 DataReply::Usage(Ok((all, self.file(region))))
             }
             DataAsk::Empty { name, prune } => DataReply::Emptied(self.empty(&name, &prune).await),
-            DataAsk::Reset { dry_run } => DataReply::Emptied(Ok(self.reset(dry_run).await)),
+            DataAsk::Reset { dry_run } => {
+                DataReply::Emptied(self.reset(dry_run).await.map_err(StorageError::Failed))
+            }
             DataAsk::Compact => {
                 DataReply::Compacted(aws_actor::store::compact(self.db.as_mut()).await)
             }
@@ -96,7 +98,13 @@ impl Core {
         {
             let mut done = self.empty_document(doc, prune)?;
             if !prune.dry_run && done.items > 0 {
-                done.freed = self.settle_data().await.map_err(StorageError::Failed)?;
+                done.freed = aws_actor::store::settle(
+                    None,
+                    self.flush(),
+                    aws_actor::store::compact(self.db.as_mut()),
+                )
+                .await
+                .map_err(StorageError::Failed)?;
             }
             return Ok(done);
         }
@@ -112,11 +120,17 @@ impl Core {
         if let Some(p) = self.params.get_mut(name) {
             p.older.retain(|v| !v.labels.is_empty());
         }
-        done.freed = self.settle_data().await.map_err(StorageError::Failed)?;
+        done.freed = aws_actor::store::settle(
+            None,
+            self.flush(),
+            aws_actor::store::compact(self.db.as_mut()),
+        )
+        .await
+        .map_err(StorageError::Failed)?;
         Ok(done)
     }
 
-    async fn reset(&mut self, dry_run: bool) -> Emptied {
+    async fn reset(&mut self, dry_run: bool) -> Result<Emptied, String> {
         let mut done = Emptied::default();
         for (name, p) in self.params.iter() {
             done.items += p.older.len() as u64 + 1;
@@ -124,23 +138,20 @@ impl Core {
         }
         self.reset_documents(dry_run, &mut done);
         if dry_run {
-            return done;
+            return Ok(done);
         }
         let names: Vec<String> = self.params.iter().map(|(k, _)| k.to_owned()).collect();
         for name in names {
             self.params.remove(&name);
         }
         self.forget_expiry();
-        // WHY: a failed write is the writer's to report on the next call; the counts say what was asked.
-        done.freed = self.settle_data().await.unwrap_or(0);
-        done
-    }
-
-    /// Writes what changed, waits for it to be on disk, and compacts; answers the bytes the disk got back.
-    async fn settle_data(&mut self) -> Result<u64, String> {
-        // WHY: the writer finishes what it was handed before compaction pauses it, so the deletes are on disk first.
-        drop(self.flush().map_err(|e| e.to_string())?);
-        aws_actor::store::compact(self.db.as_mut()).await
+        done.freed = aws_actor::store::settle(
+            None,
+            self.flush(),
+            aws_actor::store::compact(self.db.as_mut()),
+        )
+        .await?;
+        Ok(done)
     }
 }
 

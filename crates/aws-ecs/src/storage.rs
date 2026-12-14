@@ -31,7 +31,9 @@ impl Core {
             DataAsk::Empty { name, prune } => {
                 DataReply::Emptied(self.empty_family(&name, prune.dry_run))
             }
-            DataAsk::Reset { dry_run } => DataReply::Emptied(Ok(self.reset(dry_run))),
+            DataAsk::Reset { dry_run } => {
+                DataReply::Emptied(self.reset(dry_run).await.map_err(StorageError::Failed))
+            }
             DataAsk::Compact => {
                 DataReply::Compacted(aws_actor::store::compact(self.db.as_mut()).await)
             }
@@ -95,15 +97,16 @@ impl Core {
 
     /// Everything goes: definitions, families, clusters, tasks and services. The running tasks' supervisors are stopped and the
     /// clusters' networks removed once that is on disk ([`Effect::Forget`]), so nothing of ECS is left running.
-    fn reset(&mut self, dry_run: bool) -> Emptied {
-        let done = Emptied {
+    /// Removes everything and answers once it is on disk (the actor's own flush comes after the answer).
+    async fn reset(&mut self, dry_run: bool) -> Result<Emptied, String> {
+        let mut done = Emptied {
             items: (self.defs.len() + self.clusters.len() + self.tasks.len() + self.services.len())
                 as u64,
             bytes: self.defs.iter().map(|(_, d)| d.body.len() as u64).sum(),
             freed: 0,
         };
         if dry_run {
-            return done;
+            return Ok(done);
         }
         let tasks: Vec<String> = self.tasks.iter().map(|(k, _)| k.to_owned()).collect();
         let clusters: Vec<String> = self.clusters.iter().map(|(_, c)| c.name.clone()).collect();
@@ -113,7 +116,13 @@ impl Core {
         clear(&mut self.tasks);
         clear(&mut self.services);
         self.effects.push(Effect::Forget { tasks, clusters });
-        done
+        done.freed = aws_actor::store::settle(
+            None,
+            self.flush(),
+            aws_actor::store::compact(self.db.as_mut()),
+        )
+        .await?;
+        Ok(done)
     }
 }
 

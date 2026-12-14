@@ -195,7 +195,8 @@ impl Core {
     }
 
     /// Removes every API, key, usage plan, domain name and the account settings: API Gateway as a fresh data directory has it.
-    pub(crate) fn wipe(&mut self) -> Result<(), StoreError> {
+    /// Answers the write, which the writer orders after any earlier one: once it is on disk, so is everything before it.
+    pub(crate) fn wipe(&mut self) -> Result<Option<doze_store::Ack>, StoreError> {
         use aws_actor::store::clear;
         clear(&mut self.rest);
         clear(&mut self.http);
@@ -207,8 +208,7 @@ impl Core {
         clear(&mut self.links);
         clear(&mut self.usage);
         self.buckets.clear();
-        drop(self.flush()?);
-        Ok(())
+        self.flush()
     }
 
     fn flush(&mut self) -> Result<Option<Ack>, StoreError> {

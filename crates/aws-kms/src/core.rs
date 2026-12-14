@@ -288,7 +288,8 @@ impl Core {
     }
 
     /// Removes every key, alias and the sealing key, and makes a new sealing key: KMS as a fresh data directory has it.
-    pub(crate) fn wipe(&mut self) -> Result<(), StoreError> {
+    /// Answers the write, which the writer orders after any earlier one: once it is on disk, so is everything before it.
+    pub(crate) fn wipe(&mut self) -> Result<Option<doze_store::Ack>, StoreError> {
         aws_actor::store::clear(&mut self.keys);
         aws_actor::store::clear(&mut self.aliases);
         aws_actor::store::clear(&mut self.meta);
@@ -300,8 +301,7 @@ impl Core {
             .ok_or_else(|| StoreError::Corrupt("the sealing key is unreadable".into()))?;
         self.meta.insert(SEAL_KEY.to_owned(), key);
         self.next_purge_ms = None;
-        drop(self.flush()?);
-        Ok(())
+        self.flush()
     }
 
     /// Notes that a key is due to be removed at `at_ms`.

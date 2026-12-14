@@ -126,6 +126,22 @@ mod tests {
             why: "a service's file is compacted by aws_actor::store::compact",
         },
         Rule {
+            pattern: "fn settle_data(",
+            owners: &[],
+            why: "a data question's write is waited for and its file compacted by aws_actor::store::settle",
+        },
+        Rule {
+            pattern: "fn write_and_compact(",
+            // DynamoDB stages its pending writes and its tables' records into one write first.
+            owners: &["crates/aws-dynamodb/src/storage.rs"],
+            why: "a data question's write is waited for and its file compacted by aws_actor::store::settle",
+        },
+        Rule {
+            pattern: "a failed write is the writer's to report",
+            owners: &[],
+            why: "a reset or an emptying answers only once it is on disk (aws_actor::store::settle): a failed write is its answer",
+        },
+        Rule {
             pattern: "fn tally<",
             owners: &["crates/aws-actor/src/store.rs"],
             why: "records are counted by aws_actor::store::tally",

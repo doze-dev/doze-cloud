@@ -294,15 +294,15 @@ impl Core {
         Ok(done)
     }
 
-    /// Writes what changed and compacts; answers the bytes the disk got back.
+    /// Writes what changed (the pending writes, and the tables' records), waits for it to be on disk, and compacts; answers the
+    /// bytes the disk got back.
     async fn write_and_compact(&mut self) -> Result<u64, String> {
         let mut writes = std::mem::take(&mut self.pending);
         writes
             .meta
             .extend(self.stage_meta().map_err(|e| e.to_string())?);
-        // WHY: the writer finishes what it was handed before compaction pauses it, so the deletes are on disk first.
-        drop(self.disk.submit(writes));
-        self.compact_file().await
+        let submitted: Result<_, String> = Ok(self.disk.submit(writes));
+        aws_actor::store::settle(None, submitted, self.compact_file()).await
     }
 
     /// Compacts on a blocking thread: the region's calls wait, the rest of the server does not.

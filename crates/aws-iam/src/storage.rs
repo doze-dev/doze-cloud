@@ -24,14 +24,16 @@ impl Core {
             DataAsk::Empty { .. } => {
                 DataReply::Emptied(Err(StorageError::Unsupported(KEEPS_NO_DATA.to_owned())))
             }
-            DataAsk::Reset { dry_run } => DataReply::Emptied(Ok(self.reset(dry_run).await)),
+            DataAsk::Reset { dry_run } => {
+                DataReply::Emptied(self.reset(dry_run).await.map_err(StorageError::Failed))
+            }
             DataAsk::Compact => {
                 DataReply::Compacted(aws_actor::store::compact(self.db.as_mut()).await)
             }
         }
     }
 
-    async fn reset(&mut self, dry_run: bool) -> Emptied {
+    async fn reset(&mut self, dry_run: bool) -> Result<Emptied, String> {
         let (items, bytes) = self.count();
         let mut done = Emptied {
             items,
@@ -39,20 +41,21 @@ impl Core {
             freed: 0,
         };
         if dry_run {
-            return done;
+            return Ok(done);
         }
         self.clear_all();
-        // WHY: a failed write is the writer's to report on the next call; the counts say what was asked.
-        drop(self.flush());
+        aws_actor::Reopen::saved(None, self.flush()).await?;
         let db = self.db.take();
         let mode = self.mode;
         *self = Self::fresh(std::sync::Arc::clone(&self.clock), db);
         self.mode = mode;
-        drop(self.flush());
-        done.freed = aws_actor::store::compact(self.db.as_mut())
-            .await
-            .unwrap_or(0);
-        done
+        done.freed = aws_actor::store::settle(
+            None,
+            self.flush(),
+            aws_actor::store::compact(self.db.as_mut()),
+        )
+        .await?;
+        Ok(done)
     }
 }
 

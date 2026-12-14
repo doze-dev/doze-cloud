@@ -49,3 +49,19 @@ pub fn tally<T: serde::Serialize + serde::de::DeserializeOwned>(
         (n + 1, bytes + (k.len() + row) as u64)
     })
 }
+
+/// Finishes a data question that removed something (a reset, an emptying): waits until what the actor flushed (`flushed`) is on
+/// disk, then gives the space the deletes left back to the disk (`compacting`, the actor's compaction); the bytes freed. A removal
+/// is answered only once it is kept: a write that failed is the answer, never the counts of what was asked, and the actor reopens
+/// from disk when it has a `reopen` (otherwise its next write fails behind this one and rests it).
+///
+/// # Errors
+/// The flush, the write or the compaction failed.
+pub async fn settle<E: std::fmt::Display>(
+    reopen: Option<&crate::Reopen>,
+    flushed: Result<Option<doze_store::Ack>, E>,
+    compacting: impl std::future::Future<Output = Result<u64, String>>,
+) -> Result<u64, String> {
+    crate::Reopen::saved(reopen, flushed).await?;
+    compacting.await
+}

@@ -201,12 +201,12 @@ impl Core {
     }
 
     /// Removes every group and schedule: Scheduler as a fresh data directory has it.
-    pub(crate) fn wipe(&mut self) -> Result<(), StoreError> {
+    /// Answers the write, which the writer orders after any earlier one: once it is on disk, so is everything before it.
+    pub(crate) fn wipe(&mut self) -> Result<Option<doze_store::Ack>, StoreError> {
         aws_actor::store::clear(&mut self.groups);
         aws_actor::store::clear(&mut self.schedules);
         self.fired.clear();
-        drop(self.flush()?);
-        Ok(())
+        self.flush()
     }
 
     pub(crate) fn now_ms(&self) -> i64 {

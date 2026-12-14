@@ -174,7 +174,8 @@ impl Core {
     }
 
     /// Removes every topic, subscription, application, endpoint and the SMS settings: SNS as a fresh data directory has it.
-    pub(crate) fn wipe(&mut self) -> Result<(), StoreError> {
+    /// Answers the write, which the writer orders after any earlier one: once it is on disk, so is everything before it.
+    pub(crate) fn wipe(&mut self) -> Result<Option<doze_store::Ack>, StoreError> {
         use aws_actor::store::clear;
         clear(&mut self.topics);
         clear(&mut self.subs);
@@ -182,8 +183,7 @@ impl Core {
         clear(&mut self.endpoints);
         clear(&mut self.sms);
         clear(&mut self.sandbox);
-        drop(self.flush()?);
-        Ok(())
+        self.flush()
     }
 
     /// SNS with no disk) (the rules alone are under test).
