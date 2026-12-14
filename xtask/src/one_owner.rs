@@ -192,11 +192,10 @@ mod tests {
         },
         Rule {
             pattern: "from_str(&call.body)",
-            // The gateway reads a held call's input back to answer it again. DynamoDB Streams, API Gateway and CloudFormation
-            // still parse the body a second time: they are the reader's remaining work, and leave this list as they move.
+            // The gateway reads a held call's input back to answer it again. API Gateway and CloudFormation still parse the body a
+            // second time: they are the reader's remaining work, and leave this list as they move.
             owners: &[
                 "crates/aws-gateway/src/held.rs",
-                "crates/aws-dynamodb-streams/src/lib.rs",
                 "crates/aws-apigateway/src/",
                 "crates/aws-cloudformation/src/",
             ],
