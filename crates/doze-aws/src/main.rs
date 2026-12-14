@@ -19,6 +19,8 @@ mod doctor;
 mod env;
 mod events;
 mod export;
+#[cfg(feature = "module")]
+mod health;
 #[cfg(test)]
 mod held_tests;
 mod instance;
