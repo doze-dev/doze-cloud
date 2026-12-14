@@ -13,6 +13,7 @@ mod streams;
 mod tests;
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -29,10 +30,31 @@ use crate::resolve::Resolving;
 
 const ARMED: &str = "mappings.armed";
 
-/// The pollers running, by `region/uuid`, with the generation of the mapping each was started for.
+/// The pollers running, by `region/uuid`, with the generation of the mapping each was started for; and the number of the last
+/// reading of each region's mappings applied to them. Syncs of one region run side by side (each after a mapping call settles), so
+/// a reading taken before a change can arrive after one taken since. The actor numbers each reading as it makes it, and a reading
+/// older than the last applied changes nothing:
+///
+/// | Last applied | Reading | Next |
+/// |---|---|---|
+/// | none, or older | any | pollers made the reading's mappings, the marker kept or removed to match, the reading the last applied |
+/// | newer | older | nothing: neither a poller nor the marker moves |
+/// | the same reading | applied again | nothing (it is not newer) |
+///
+/// The check, the marker and the pollers change under the one `applied` lock, so two readings never interleave.
 #[derive(Debug, Default)]
 pub(crate) struct Pollers {
     running: Mutex<HashMap<String, (String, CancellationToken)>>,
+    applied: Mutex<HashMap<String, u64>>,
+}
+
+/// Readings of the enabled mappings made so far in this process. A region's actor answers one call at a time, so a later reading
+/// of a region has a larger number; the count is the process's, so that stays so when the actor is reopened.
+static READINGS: AtomicU64 = AtomicU64::new(0);
+
+/// The number of a new reading of the enabled mappings, taken by the actor as it reads them.
+pub(crate) fn reading() -> u64 {
+    READINGS.fetch_add(1, Ordering::Relaxed) + 1
 }
 
 /// Everything one poller works with.
@@ -236,9 +258,42 @@ impl Run {
 
 /// Starts and stops pollers so they are the enabled mappings of `region`.
 pub(crate) async fn sync(inner: &Arc<Inner>, region: &str) {
-    let Ok(Answer::Many(list)) = inner.ask(region, Ask::Enabled).await else {
+    let Some(snapshot) = snapshot(inner, region).await else {
         return;
     };
+    for run in apply(inner, region, snapshot) {
+        let run = streams::prepare(run).await;
+        inner.tasks.spawn(poller(run));
+    }
+}
+
+/// The enabled mappings of a region, as its actor held them, and the number of that reading.
+pub(crate) struct Snapshot {
+    number: u64,
+    list: Vec<Value>,
+}
+
+/// Asks the actor of `region` for its enabled mappings.
+pub(crate) async fn snapshot(inner: &Arc<Inner>, region: &str) -> Option<Snapshot> {
+    match inner.ask(region, Ask::Enabled).await {
+        Ok(Answer::Enabled(number, list)) => Some(Snapshot { number, list }),
+        _ => None,
+    }
+}
+
+/// Makes the pollers and the marker what `snapshot` says, and returns the pollers to start; nothing when a newer reading of the
+/// region was applied already ([`Pollers`]).
+pub(crate) fn apply(inner: &Arc<Inner>, region: &str, snapshot: Snapshot) -> Vec<Run> {
+    let mut applied = inner
+        .pollers
+        .applied
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if applied.get(region).is_some_and(|&n| n >= snapshot.number) {
+        return Vec::new();
+    }
+    applied.insert(region.to_owned(), snapshot.number);
+    let list = snapshot.list;
     let marker = inner.region_dir(region).join(ARMED);
     // The marker is what a restart resumes the pollers by: a failure to keep it is said.
     let kept = if list.is_empty() {
@@ -260,11 +315,7 @@ pub(crate) async fn sync(inner: &Arc<Inner>, region: &str) {
         .into_iter()
         .filter_map(|m| Some((format!("{region}/{}", m.get("UUID")?.as_str()?), m)))
         .collect();
-    let starts = reconcile(inner, region, wanted);
-    for run in starts {
-        let run = streams::prepare(run).await;
-        inner.tasks.spawn(poller(run));
-    }
+    reconcile(inner, region, wanted)
 }
 
 /// Stops the pollers that are no longer wanted (or are for an older version of their mapping), and returns the ones to start.
@@ -334,11 +385,14 @@ pub(crate) fn filters_of(mapping: &Value) -> Arc<[Value]> {
         .unwrap_or_default()
 }
 
+/// What a poller was started for: the mapping as shown, without what its last invocation did. `LastModified` alone is a millisecond,
+/// so two changes in one millisecond would look like one; the settings themselves tell them apart.
 fn generation_of(mapping: &Value) -> String {
-    mapping
-        .get("LastModified")
-        .map(Value::to_string)
-        .unwrap_or_default()
+    let mut settings = mapping.clone();
+    if let Some(m) = settings.as_object_mut() {
+        m.remove("LastProcessingResult");
+    }
+    settings.to_string()
 }
 
 /// Resumes the regions whose files say a mapping was enabled.

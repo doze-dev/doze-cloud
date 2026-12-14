@@ -97,7 +97,8 @@ pub(crate) enum Answer {
     },
     Resolved(Result<Box<Resolved>, ApiError>),
     Value(Option<Value>),
-    Many(Vec<Value>),
+    /// The enabled mappings, and the number of this reading of them (`poll::reading`).
+    Enabled(u64, Vec<Value>),
     Durable(Box<crate::durable::life::Answered>),
 }
 
@@ -161,7 +162,7 @@ impl doze_runtime::Service for Core {
         match ask {
             Ask::Call { call, staged } => self.call(*call, staged).await,
             Ask::Resolve(r) => Answer::Resolved(self.resolve(&r).await),
-            Ask::Enabled => Answer::Many(self.enabled_mappings()),
+            Ask::Enabled => Answer::Enabled(crate::poll::reading(), self.enabled_mappings()),
             Ask::Url(id) => Answer::Value(self.url_target(&id)),
             Ask::Checkpoint { key, value, run } if !run.is_cancelled() => {
                 self.checkpoint(&key, value)

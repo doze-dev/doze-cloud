@@ -86,3 +86,71 @@ async fn an_idle_mapping_on_an_empty_queue_makes_no_calls() {
     assert!(settled < 20, "starting took {settled} calls");
     w.stop().await;
 }
+
+/// Whether a poller runs for mapping `uuid` of us-east-1.
+fn polling(w: &World, uuid: &str) -> bool {
+    w.lambda
+        .inner
+        .pollers
+        .running
+        .lock()
+        .unwrap()
+        .contains_key(&format!("us-east-1/{uuid}"))
+}
+
+/// A sync that read the mappings before one was deleted, and applies them after a sync that read them since, changes nothing:
+/// it neither starts the deleted mapping's poller again nor marks the region as having mappings (a restart would resume them).
+#[tokio::test]
+async fn an_older_reading_of_the_mappings_never_undoes_a_newer_one() {
+    let w = World::new();
+    w.create(
+        "p",
+        "python3.12",
+        "index.handler",
+        &[("index.py", b"", 0o644)],
+    )
+    .await;
+    w.peer("sqs", "CreateQueue", json!({"QueueName": "q"}))
+        .await;
+    let arn = format!("arn:aws:sqs:us-east-1:{ACCOUNT}:q");
+    let made = w
+        .ok(
+            "CreateEventSourceMapping",
+            json!({"FunctionName": "p", "EventSourceArn": arn}),
+        )
+        .await;
+    let uuid = made["UUID"].as_str().unwrap().to_owned();
+    let inner = &w.lambda.inner;
+    super::sync(inner, "us-east-1").await;
+    assert!(polling(&w, &uuid));
+    let older = super::snapshot(inner, "us-east-1").await.unwrap();
+    w.ok("DeleteEventSourceMapping", json!({"UUID": uuid}))
+        .await;
+    let newer = super::snapshot(inner, "us-east-1").await.unwrap();
+    assert!(super::apply(inner, "us-east-1", newer).is_empty());
+    assert!(!polling(&w, &uuid));
+    let started = super::apply(inner, "us-east-1", older);
+    assert!(
+        started.is_empty(),
+        "the deleted mapping's poller started again"
+    );
+    assert!(!polling(&w, &uuid));
+    let marker = inner.region_dir("us-east-1").join(super::ARMED);
+    assert!(!marker.exists(), "the region is marked as having mappings");
+    w.stop().await;
+}
+
+/// A mapping's generation changes with any change of its settings, also two in one millisecond (`LastModified` is the same), and
+/// not with what its last invocation did.
+#[test]
+fn a_change_in_the_same_millisecond_is_a_new_generation() {
+    let at = |batch: u64, result: &str| json!({"UUID": "u", "LastModified": 1_797_000_000.123, "BatchSize": batch, "LastProcessingResult": result});
+    assert_ne!(
+        super::generation_of(&at(10, "OK")),
+        super::generation_of(&at(5, "OK"))
+    );
+    assert_eq!(
+        super::generation_of(&at(10, "OK")),
+        super::generation_of(&at(10, "PROBLEM: the function failed"))
+    );
+}
