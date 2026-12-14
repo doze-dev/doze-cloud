@@ -2,15 +2,18 @@
 //! is decided in `reconcile.rs`.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{page, secs, with_token};
 use crate::core::Core;
 use crate::deployment_status::DeploymentStatus;
+use crate::errors::{client, invalid};
 use crate::model::{cluster_arn, def_arn};
-use crate::req::{Req, client, invalid, page, secs, tags_json, with_token};
 use crate::rollout_state::RolloutState;
 use crate::service_status::ServiceStatus;
 use crate::svcmodel::{Deployment, Service, service_arn, service_key};
+use crate::tags::tags_json;
 use crate::task_def_status::TaskDefStatus;
 use crate::task_status::TaskStatus;
 
@@ -51,7 +54,7 @@ pub(crate) fn deployment_id() -> Result<String, aws_seal::random::NoRandomness> 
 }
 
 impl Core {
-    fn service_of(&self, r: &Req<'_>, text: &str) -> Option<(String, &Service)> {
+    fn service_of(&self, r: &In<'_>, text: &str) -> Option<(String, &Service)> {
         let cluster = Self::cluster_name(r);
         let name = crate::clusters::name_of_service(text);
         let key = service_key(r.account(), &cluster, &name);
@@ -143,7 +146,7 @@ impl Core {
         (running, pending)
     }
 
-    pub(crate) fn create_service(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_service(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let cluster = self.cluster(r)?.name.clone();
         let name = r.s("serviceName").to_owned();
         if !crate::model::is_name(&name) {
@@ -178,9 +181,9 @@ impl Core {
             desired,
             launch_type,
             created_ms: now,
-            created_by: r.call.caller.access_key_id.clone(),
+            created_by: r.caller().access_key_id.clone(),
             body: kept(r, &Map::new()),
-            tags: r.tags(),
+            tags: r.key_values("tags", "key", "value"),
             ..Service::default()
         };
         s.deployments.push(Deployment {
@@ -200,13 +203,13 @@ impl Core {
         Ok(json!({"service": self.service_view(r.region(), s, true)}))
     }
 
-    pub(crate) fn update_service(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_service(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         self.cluster(r)?;
         let (key, s) = self.service_of(r, r.s("service")).ok_or_else(not_found)?;
         if s.status != ServiceStatus::Active {
             return Err(not_active());
         }
-        let next = match r.opt("taskDefinition") {
+        let next = match r.nonempty("taskDefinition") {
             Some(text) => Some(
                 self.find_def(r.account(), text)
                     .filter(|d| d.status == TaskDefStatus::Active)
@@ -215,10 +218,7 @@ impl Core {
             ),
             None => None,
         };
-        let force =
-            r.v.get("forceNewDeployment")
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
+        let force = r.flag("forceNewDeployment").unwrap_or(false);
         let now = self.now_ms();
         let region = r.region().to_owned();
         let Some(s) = self.services.get_mut(&key) else {
@@ -272,12 +272,14 @@ impl Core {
         Ok(json!({"service": self.service_view(&region, s, false)}))
     }
 
-    pub(crate) fn describe_services(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_services(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let cluster = self.cluster(r)?.name.clone();
         let (mut found, mut failures) = (Vec::new(), Vec::new());
-        for asked in r.texts("services") {
+        for asked in r.strings("services") {
             match self.service_of(r, &asked) {
-                Some((_, s)) => found.push(self.service_view(r.region(), s, r.includes("TAGS"))),
+                Some((_, s)) => {
+                    found.push(self.service_view(r.region(), s, crate::answer::includes(r, "TAGS")))
+                }
                 None => {
                     let name = crate::clusters::name_of_service(&asked);
                     failures.push(json!({"arn": service_arn(r.region(), r.account(), &cluster, &name), "reason": "MISSING"}));
@@ -287,9 +289,9 @@ impl Core {
         Ok(json!({"services": found, "failures": failures}))
     }
 
-    pub(crate) fn list_services(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_services(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let cluster = self.cluster(r)?.name.clone();
-        let launch = r.opt("launchType");
+        let launch = r.nonempty("launchType");
         let prefix = format!("{}/{cluster}/", r.account());
         let items = self
             .services
@@ -306,13 +308,13 @@ impl Core {
         Ok(with_token(json!({"serviceArns": arns}), token))
     }
 
-    pub(crate) fn delete_service(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_service(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         self.cluster(r)?;
         let (key, s) = self.service_of(r, r.s("service")).ok_or_else(not_found)?;
         if s.status == ServiceStatus::Inactive {
             return Err(not_active());
         }
-        let force = r.v.get("force").and_then(Value::as_bool).unwrap_or(false);
+        let force = r.flag("force").unwrap_or(false);
         if s.desired > 0 && !force {
             // (memory)
             return Err(invalid(
@@ -331,11 +333,11 @@ impl Core {
 }
 
 /// The members a request gives that are answered as given, over what was kept before.
-fn kept(r: &Req<'_>, old: &Map<String, Value>) -> String {
+fn kept(r: &In<'_>, old: &Map<String, Value>) -> String {
     let mut out = old.clone();
     for k in KEPT {
-        if let Some(v) = r.v.get(*k) {
-            out.insert((*k).to_owned(), v.clone());
+        if let Some(v) = r.json(k) {
+            out.insert((*k).to_owned(), v);
         }
     }
     Value::Object(out).to_string()

@@ -3,11 +3,14 @@
 //! once inactive). What a definition says is checked as ECS checks it before anything runs (`defcheck.rs`).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{page, secs, with_token};
 use crate::core::Core;
+use crate::errors::client;
 use crate::model::{Family, TaskDef, arn_parts, def_arn, def_key, family_prefix, is_name};
-use crate::req::{Req, client, page, secs, tags_json, with_token};
+use crate::tags::tags_json;
 use crate::task_def_status::TaskDefStatus;
 
 /// The members of `RegisterTaskDefinition` that are not the definition itself.
@@ -59,7 +62,7 @@ impl Core {
         Value::Object(out)
     }
 
-    pub(crate) fn register(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn register(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let family = r.s("family").to_owned();
         if !is_name(&family) {
             // (memory)
@@ -67,7 +70,9 @@ impl Core {
                 "Family contains invalid characters or is too long. Up to 255 letters (uppercase and lowercase), numbers, hyphens, and underscores are allowed.",
             ));
         }
-        let mut body: Map<String, Value> = r.v.as_object().cloned().unwrap_or_default();
+        let Value::Object(mut body) = r.to_json() else {
+            return Err(client("The task definition is not an object."));
+        };
         for k in NOT_BODY {
             body.remove(k);
         }
@@ -86,7 +91,7 @@ impl Core {
             deregistered_ms: None,
             registered_by: format!("arn:aws:iam::{account}:root"),
             body: Value::Object(body).to_string(),
-            tags: r.tags(),
+            tags: r.key_values("tags", "key", "value"),
         };
         let view = Self::def_view(r.region(), &d);
         let tags = tags_json(&d.tags);
@@ -94,13 +99,13 @@ impl Core {
         Ok(json!({"taskDefinition": view, "tags": tags}))
     }
 
-    pub(crate) fn describe_def(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_def(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let d = self
             .find_def(r.account(), r.s("taskDefinition"))
             // (memory)
             .ok_or_else(|| client("Unable to describe task definition."))?;
         let mut out = json!({"taskDefinition": Self::def_view(r.region(), d)});
-        if r.includes("TAGS")
+        if crate::answer::includes(r, "TAGS")
             && let Some(o) = out.as_object_mut()
         {
             o.insert("tags".into(), tags_json(&d.tags));
@@ -108,9 +113,9 @@ impl Core {
         Ok(out)
     }
 
-    pub(crate) fn list_defs(&self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let status = r.opt("status").unwrap_or("ACTIVE");
-        let prefix = r.opt("familyPrefix");
+    pub(crate) fn list_defs(&self, r: &In<'_>) -> Result<Value, ApiError> {
+        let status = r.nonempty("status").unwrap_or("ACTIVE");
+        let prefix = r.nonempty("familyPrefix");
         let mut arns: Vec<String> = self
             .defs
             .with_prefix(&format!("{}/", r.account()))
@@ -119,7 +124,7 @@ impl Core {
             .filter(|d| prefix.is_none_or(|p| d.family == p))
             .map(|d| def_arn(r.region(), &d.account, &d.family, d.revision))
             .collect();
-        if r.opt("sort") == Some("DESC") {
+        if r.nonempty("sort") == Some("DESC") {
             arns.reverse();
         }
         let items = arns
@@ -130,9 +135,9 @@ impl Core {
         Ok(with_token(json!({"taskDefinitionArns": arns}), token))
     }
 
-    pub(crate) fn list_families(&self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let status = r.opt("status").unwrap_or("ACTIVE");
-        let prefix = r.opt("familyPrefix").unwrap_or_default();
+    pub(crate) fn list_families(&self, r: &In<'_>) -> Result<Value, ApiError> {
+        let status = r.nonempty("status").unwrap_or("ACTIVE");
+        let prefix = r.nonempty("familyPrefix").unwrap_or_default();
         let mut families: Vec<(String, bool)> = Vec::new();
         for (_, d) in self.defs.with_prefix(&format!("{}/", r.account())) {
             if !d.family.starts_with(prefix) || d.status == TaskDefStatus::DeleteInProgress {
@@ -155,7 +160,7 @@ impl Core {
         Ok(with_token(json!({"families": families}), token))
     }
 
-    pub(crate) fn deregister(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn deregister(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let text = r.s("taskDefinition");
         let key = self
             .exact_def(r.account(), text)
@@ -173,9 +178,9 @@ impl Core {
         Ok(json!({"taskDefinition": Self::def_view(r.region(), d)}))
     }
 
-    pub(crate) fn delete_defs(&mut self, r: &Req<'_>) -> Value {
+    pub(crate) fn delete_defs(&mut self, r: &In<'_>) -> Value {
         let (mut done, mut failures) = (Vec::new(), Vec::new());
-        for text in r.texts("taskDefinitions") {
+        for text in r.strings("taskDefinitions") {
             let failed = |reason: &str| json!({"arn": text, "reason": reason});
             let Some(key) = self.exact_def(r.account(), &text) else {
                 // (memory)

@@ -2,11 +2,12 @@
 //! `ExecuteCommand`, which is refused with what to do instead.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::Value;
 
 use crate::cluster_status::ClusterStatus;
 use crate::core::{Core, Effect};
-use crate::req::{Req, invalid};
+use crate::errors::invalid;
 use crate::stop_code::StopCode;
 use crate::taskmodel::{Change, task_arn};
 
@@ -98,7 +99,7 @@ impl Core {
     }
 
     /// `ExecuteCommand`: there is no Session Manager agent in a task here, so it is refused, saying how to get a shell instead.
-    pub(crate) fn execute_command(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn execute_command(&self, r: &In<'_>) -> Result<Value, ApiError> {
         self.cluster(r)?;
         let task = r.s("task");
         let id = task.rsplit('/').next().unwrap_or(task);
@@ -107,7 +108,7 @@ impl Core {
             .tasks
             .get(&crate::taskmodel::task_key(r.account(), &cluster, id))
             .and_then(|t| {
-                let want = r.opt("container");
+                let want = r.nonempty("container");
                 t.containers
                     .iter()
                     .find(|c| want.is_none_or(|w| c.name == w))

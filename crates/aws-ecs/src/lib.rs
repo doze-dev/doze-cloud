@@ -4,6 +4,7 @@
 //! Nothing runs, and no file is opened, until the first request; no engine is looked for until the first task. Operations not
 //! built are held (accepted and stored) or refused by name by the gateway (`docs/aws/ecs.md`, `docs/aws/COMPATIBILITY.md`).
 
+mod answer;
 mod authz;
 mod changes;
 mod cluster_status;
@@ -11,10 +12,10 @@ mod clusters;
 mod core;
 mod defcheck;
 mod deployment_status;
+mod errors;
 mod health_status;
 mod model;
 mod reconcile;
-mod req;
 mod rollout_state;
 mod run;
 mod service_status;

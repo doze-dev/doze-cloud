@@ -278,6 +278,12 @@ impl<'a> In<'a> {
         self.opt(key).unwrap_or_default()
     }
 
+    /// The text of string member `key` when it is not empty (ECS reads an empty name as none given).
+    #[must_use]
+    pub fn nonempty(&self, key: &str) -> Option<&'a str> {
+        self.opt(key).filter(|s| !s.is_empty())
+    }
+
     /// Integer member `key`.
     #[must_use]
     pub fn int(&self, key: &str) -> Option<i64> {

@@ -2,17 +2,20 @@
 //! services or tasks are active; the cluster is then `INACTIVE` and still described).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{page, with_token};
 use crate::cluster_status::ClusterStatus;
 use crate::core::Core;
+use crate::errors::{client, invalid, no_cluster};
 use crate::model::{Cluster, arn_parts, cluster_arn, cluster_key, is_name};
-use crate::req::{Req, client, invalid, no_cluster, page, tags_json, with_token};
 use crate::service_status::ServiceStatus;
+use crate::tags::tags_json;
 use crate::task_status::TaskStatus;
 
 impl Core {
-    fn cluster_mut(&mut self, r: &Req<'_>, member: &str) -> Result<&mut Cluster, ApiError> {
+    fn cluster_mut(&mut self, r: &In<'_>, member: &str) -> Result<&mut Cluster, ApiError> {
         let name = name_of(r.s(member));
         self.clusters
             .get_mut(&cluster_key(r.account(), &name))
@@ -21,7 +24,7 @@ impl Core {
     }
 
     /// A cluster as `DescribeClusters` and the calls that answer one show it.
-    pub(crate) fn cluster_view(&self, region: &str, c: &Cluster, r: &Req<'_>) -> Value {
+    pub(crate) fn cluster_view(&self, region: &str, c: &Cluster, r: &In<'_>) -> Value {
         let (running, pending, services) = self.counts(c);
         let mut out = Map::new();
         out.insert(
@@ -55,14 +58,14 @@ impl Core {
             out.insert("serviceConnectDefaults".into(), json!({"namespace": ns}));
         }
         // Tags only when asked for, as AWS answers.
-        if !r.includes("TAGS") && r.call.op != create_op() {
+        if !crate::answer::includes(r, "TAGS") && r.call().op != create_op() {
             out.remove("tags");
         }
         Value::Object(out)
     }
 
-    pub(crate) fn create_cluster(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let name = r.opt("clusterName").unwrap_or("default").to_owned();
+    pub(crate) fn create_cluster(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let name = r.nonempty("clusterName").unwrap_or("default").to_owned();
         if !is_name(&name) {
             // (memory)
             return Err(invalid(
@@ -83,15 +86,14 @@ impl Core {
             name,
             status: ClusterStatus::Active,
             created_ms: self.now_ms(),
-            tags: r.tags(),
+            tags: r.key_values("tags", "key", "value"),
             settings: settings_of(r)
                 .unwrap_or_else(|| vec![("containerInsights".into(), "disabled".into())]),
-            configuration: r.v.get("configuration").map(Value::to_string),
+            configuration: r.json("configuration").map(|v| v.to_string()),
             capacity_providers: providers,
             strategy: r
-                .v
-                .get("defaultCapacityProviderStrategy")
-                .map(Value::to_string),
+                .json("defaultCapacityProviderStrategy")
+                .map(|v| v.to_string()),
             namespace: namespace_of(r),
         };
         let view = self.cluster_view(r.region(), &c, r);
@@ -99,8 +101,8 @@ impl Core {
         Ok(json!({"cluster": view}))
     }
 
-    pub(crate) fn describe_clusters(&self, r: &Req<'_>) -> Value {
-        let mut names = r.texts("clusters");
+    pub(crate) fn describe_clusters(&self, r: &In<'_>) -> Value {
+        let mut names = r.strings("clusters");
         if names.is_empty() {
             names.push("default".into());
         }
@@ -118,7 +120,7 @@ impl Core {
         json!({"clusters": found, "failures": failures})
     }
 
-    pub(crate) fn list_clusters(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_clusters(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let prefix = format!("{}/", r.account());
         let items = self
             .clusters
@@ -129,7 +131,7 @@ impl Core {
         Ok(with_token(json!({"clusterArns": arns}), token))
     }
 
-    pub(crate) fn delete_cluster(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_cluster(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let (running, pending, services) = {
             let c = self.cluster_mut(r, "cluster")?.clone();
             self.counts(&c)
@@ -156,10 +158,10 @@ impl Core {
         Ok(json!({"cluster": self.cluster_view(r.region(), &c, r)}))
     }
 
-    pub(crate) fn update_cluster(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_cluster(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let settings = settings_of(r);
         let (conf, ns) = (
-            r.v.get("configuration").map(Value::to_string),
+            r.json("configuration").map(|v| v.to_string()),
             namespace_of(r),
         );
         let c = self.cluster_mut(r, "cluster")?;
@@ -176,7 +178,7 @@ impl Core {
         Ok(json!({"cluster": self.cluster_view(r.region(), &c, r)}))
     }
 
-    pub(crate) fn update_cluster_settings(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_cluster_settings(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let settings = settings_of(r).unwrap_or_default();
         let c = self.cluster_mut(r, "cluster")?;
         merge_settings(&mut c.settings, settings);
@@ -184,11 +186,11 @@ impl Core {
         Ok(json!({"cluster": self.cluster_view(r.region(), &c, r)}))
     }
 
-    pub(crate) fn put_capacity_providers(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_capacity_providers(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let providers = providers_of(r)?;
-        let strategy =
-            r.v.get("defaultCapacityProviderStrategy")
-                .map(Value::to_string);
+        let strategy = r
+            .json("defaultCapacityProviderStrategy")
+            .map(|v| v.to_string());
         let c = self.cluster_mut(r, "cluster")?;
         c.capacity_providers = providers;
         c.strategy = strategy;
@@ -218,13 +220,13 @@ impl Core {
     }
 
     /// The cluster a request names in `cluster` (`default` when it names none).
-    pub(crate) fn cluster_name(r: &Req<'_>) -> String {
-        r.opt("cluster")
+    pub(crate) fn cluster_name(r: &In<'_>) -> String {
+        r.nonempty("cluster")
             .map_or_else(|| "default".to_owned(), name_of)
     }
 
     /// The active cluster a request names.
-    pub(crate) fn cluster(&self, r: &Req<'_>) -> Result<&Cluster, ApiError> {
+    pub(crate) fn cluster(&self, r: &In<'_>) -> Result<&Cluster, ApiError> {
         self.clusters
             .get(&cluster_key(r.account(), &Self::cluster_name(r)))
             .filter(|c| c.status == ClusterStatus::Active)
@@ -250,15 +252,10 @@ pub(crate) fn name_of(text: &str) -> String {
     }
 }
 
-fn settings_of(r: &Req<'_>) -> Option<Vec<(String, String)>> {
-    r.v.get("settings").and_then(Value::as_array).map(|a| {
-        a.iter()
-            .map(|s| {
-                let get = |k: &str| s.get(k).and_then(Value::as_str).unwrap_or_default();
-                (get("name").to_owned(), get("value").to_owned())
-            })
-            .collect()
-    })
+fn settings_of(r: &In<'_>) -> Option<Vec<(String, String)>> {
+    r.get("settings")
+        .filter(|s| s.as_array().is_some())
+        .map(|_| r.key_values("settings", "name", "value"))
 }
 
 fn merge_settings(into: &mut Vec<(String, String)>, settings: Vec<(String, String)>) {
@@ -270,16 +267,15 @@ fn merge_settings(into: &mut Vec<(String, String)>, settings: Vec<(String, Strin
     }
 }
 
-fn namespace_of(r: &Req<'_>) -> Option<String> {
-    r.v.get("serviceConnectDefaults")
-        .and_then(|d| d.get("namespace"))
-        .and_then(Value::as_str)
+fn namespace_of(r: &In<'_>) -> Option<String> {
+    r.get("serviceConnectDefaults")
+        .and_then(|d| d.opt("namespace"))
         .map(str::to_owned)
 }
 
 /// The capacity providers named, kept as given (`FARGATE`, `FARGATE_SPOT` and any other: every task runs on the engine).
-fn providers_of(r: &Req<'_>) -> Result<Vec<String>, ApiError> {
-    let list = r.texts("capacityProviders");
+fn providers_of(r: &In<'_>) -> Result<Vec<String>, ApiError> {
+    let list = r.strings("capacityProviders");
     if list.iter().any(String::is_empty) {
         // (memory)
         return Err(client("The specified capacity provider is not valid."));

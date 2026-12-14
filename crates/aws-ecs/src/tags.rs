@@ -1,12 +1,13 @@
 //! Tags on clusters, task definitions, tasks and services, named by ARN.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::cluster_status::ClusterStatus;
 use crate::core::Core;
+use crate::errors::invalid;
 use crate::model::{arn_parts, cluster_key, def_key};
-use crate::req::{Req, invalid, merge_tags, tags_json, tags_of};
 use crate::service_status::ServiceStatus;
 
 /// The most tags a resource holds.
@@ -24,7 +25,7 @@ impl Core {
                 .get_mut(&cluster_key(&account, &name))
                 .filter(|c| c.status == ClusterStatus::Active)
                 .map(|c| &mut c.tags)
-                .ok_or_else(crate::req::no_cluster),
+                .ok_or_else(crate::errors::no_cluster),
             "task-definition" => {
                 let (family, rev) = name.rsplit_once(':').ok_or_else(missing)?;
                 let rev: u32 = rev.parse().map_err(|_| missing())?;
@@ -61,8 +62,8 @@ impl Core {
         }
     }
 
-    pub(crate) fn tag_resource(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let given = tags_of(r.list("tags"));
+    pub(crate) fn tag_resource(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let given = r.key_values("tags", "key", "value");
         if given.iter().any(|(k, _)| k.starts_with("aws:")) {
             // (memory)
             return Err(invalid(
@@ -80,15 +81,30 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn untag_resource(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let keys = r.texts("tagKeys");
+    pub(crate) fn untag_resource(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let keys = r.strings("tagKeys");
         let tags = self.tags_mut(r.s("resourceArn"))?;
         tags.retain(|(k, _)| !keys.contains(k));
         Ok(json!({}))
     }
 
-    pub(crate) fn list_tags(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_tags(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let tags = self.tags_mut(r.s("resourceArn"))?;
         Ok(json!({"tags": tags_json(tags)}))
+    }
+}
+
+/// Pairs as `[{"key":..,"value":..}]`.
+pub(crate) fn tags_json(tags: &[(String, String)]) -> Value {
+    aws_wire::tags::list_lower_case(tags)
+}
+
+/// Adds `tags` to `into`, replacing a key already there.
+pub(crate) fn merge_tags(into: &mut Vec<(String, String)>, tags: Vec<(String, String)>) {
+    for (k, v) in tags {
+        match into.iter_mut().find(|(have, _)| *have == k) {
+            Some(slot) => slot.1 = v,
+            None => into.push((k, v)),
+        }
     }
 }
