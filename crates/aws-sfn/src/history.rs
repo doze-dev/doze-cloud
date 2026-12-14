@@ -2,19 +2,20 @@
 //! `includeExecutionData: false` the payloads (`input`, `output`, `parameters`) are left out of the details.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::Core;
 use crate::drive::history_key;
-use crate::req::{Req, token};
+use crate::page::token;
 
 impl Core {
-    pub(crate) fn history_of(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn history_of(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let arn = r.s("executionArn").to_owned();
         self.execution_known(&arn)?;
-        let size = r.page_size(100);
-        let after = r.page_from()?;
-        let reverse = r.flag("reverseOrder");
+        let size = crate::page::page_size(r, 100);
+        let after = crate::page::page_from(r)?;
+        let reverse = r.flag("reverseOrder").unwrap_or(false);
         let (from, to) = if reverse {
             let to = if after == 0 {
                 format!("{arn}0")
@@ -29,10 +30,7 @@ impl Core {
             .history
             .scan(self.db.as_ref(), &from, &to, size + 1, reverse)
             .map_err(|e| ApiError::internal(format!("could not read the history: {e}")))?;
-        let data =
-            r.v.get("includeExecutionData")
-                .and_then(Value::as_bool)
-                .unwrap_or(true);
+        let data = r.flag("includeExecutionData").unwrap_or(true);
         let mut events = Vec::with_capacity(size);
         let mut last = 0;
         for (_, bytes) in rows.iter().take(size) {

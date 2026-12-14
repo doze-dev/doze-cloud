@@ -2,15 +2,18 @@
 //! cannot be deleted.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::secs;
 use crate::arn::{self, Target};
 use crate::core::Core;
+use crate::errors::{conflict, invalid_arn, no_machine};
 use crate::machines::publish;
-use crate::req::{Req, conflict, invalid_arn, no_machine, secs, token};
+use crate::page::token;
 
 impl Core {
-    pub(crate) fn publish_version(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn publish_version(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let given = r.s("stateMachineArn");
         let now = self.now_ms();
         let m = self
@@ -31,7 +34,7 @@ impl Core {
         Ok(json!({"stateMachineVersionArn": v, "creationDate": secs(created)}))
     }
 
-    pub(crate) fn delete_version(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_version(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let given = r.s("stateMachineVersionArn");
         let Some((p, Target::Version(name, n))) = arn::target(given) else {
             return Err(invalid_arn("Arn", given));
@@ -57,7 +60,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn list_versions(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_versions(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let given = r.s("stateMachineArn");
         let m = self.machines.get(given).ok_or_else(|| no_machine(given))?;
         let all: Vec<Value> = m
@@ -66,10 +69,10 @@ impl Core {
             .rev()
             .map(|v| json!({"stateMachineVersionArn": format!("{}:{}", m.arn, v.number), "creationDate": secs(v.created_ms)}))
             .collect();
-        let (from, size) = (r.page_from()?, r.page_size(100));
+        let (from, size) = (crate::page::page_from(r)?, crate::page::page_size(r, 100));
         let mut out = json!({"stateMachineVersions": all.iter().skip(from).take(size).cloned().collect::<Vec<_>>()});
         if from + size < all.len() {
-            crate::req::set(&mut out, "nextToken", json!(token(from + size)));
+            crate::answer::set(&mut out, "nextToken", json!(token(from + size)));
         }
         Ok(out)
     }

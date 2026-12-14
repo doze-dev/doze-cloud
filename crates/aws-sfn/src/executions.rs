@@ -5,14 +5,17 @@ use std::borrow::Cow;
 
 use aws_asl::{Exec, Start};
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{put, secs};
 use crate::arn::{self, Target};
 use crate::core::Core;
 use crate::drive::Work;
+use crate::errors::{invalid_arn, no_execution, no_machine};
 use crate::finished::Def;
 use crate::model::{Execution, Run};
-use crate::req::{Req, invalid_arn, invalid_name, no_execution, no_machine, put, secs, valid_name};
+use crate::naming::{invalid_name, valid_name};
 
 /// The largest input (AWS's 256 KiB payload quota).
 const MOST_INPUT: usize = 262_144;
@@ -115,7 +118,7 @@ impl Core {
         Ok(l)
     }
 
-    pub(crate) fn start_execution(&mut self, r: &Req<'_>, sync: bool) -> Result<Value, ApiError> {
+    pub(crate) fn start_execution(&mut self, r: &In<'_>, sync: bool) -> Result<Value, ApiError> {
         // `<machine ARN>#<case>` runs a test case of the mock configuration (Step Functions Local's convention).
         let (given, case) = match r.s("stateMachineArn").split_once('#') {
             Some((a, c)) => (a, Some(c.to_owned())),
@@ -281,12 +284,12 @@ impl Core {
         }
     }
 
-    pub(crate) fn describe_execution(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_execution(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let e = self.execution(r.s("executionArn"))?;
         Ok(describe(&e))
     }
 
-    pub(crate) fn stop_execution(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn stop_execution(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let mut e = self.execution(r.s("executionArn"))?.into_owned();
         if e.status != Run::Running {
             return Ok(json!({"stopDate": secs(e.stop_ms.unwrap_or(e.start_ms))}));

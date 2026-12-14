@@ -4,21 +4,25 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{put, secs};
 use crate::arn;
 use crate::core::Core;
 use crate::drive::Work;
+use crate::errors::{invalid_arn, no_activity};
 use crate::model::{Activity, Run};
-use crate::req::{Req, invalid_arn, invalid_name, no_activity, put, secs, token, valid_name};
+use crate::naming::{invalid_name, valid_name};
+use crate::page::token;
 
 impl Core {
-    pub(crate) fn create_activity(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_activity(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("name");
         if !valid_name(name) {
             return Err(invalid_name(name));
         }
-        let tags = r.tags()?;
+        let tags = crate::tags::given_tags(r)?;
         let arn = arn::activity(r.region(), r.account(), name);
         if let Some(a) = self.activities.get(&arn) {
             return Ok(json!({"activityArn": arn, "creationDate": secs(a.created_ms)}));
@@ -30,7 +34,7 @@ impl Core {
                 arn: arn.clone(),
                 name: name.to_owned(),
                 created_ms: now,
-                encryption: r.v.get("encryptionConfiguration").map(Value::to_string),
+                encryption: r.json("encryptionConfiguration").map(|v| v.to_string()),
                 tags: tags.into_iter().collect::<BTreeMap<_, _>>(),
             },
         );
@@ -45,7 +49,7 @@ impl Core {
         self.activities.get(given).ok_or_else(|| no_activity(given))
     }
 
-    pub(crate) fn describe_activity(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_activity(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let a = self.activity(r.s("activityArn"))?;
         let mut out = Map::new();
         out.insert("activityArn".into(), json!(a.arn));
@@ -60,7 +64,7 @@ impl Core {
         Ok(Value::Object(out))
     }
 
-    pub(crate) fn delete_activity(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_activity(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let given = r.s("activityArn");
         if arn::parts(given).is_none_or(|p| p.kind != "activity") {
             return Err(invalid_arn("Arn", given));
@@ -69,7 +73,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn list_activities(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_activities(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let mut all: Vec<&Activity> = self
             .activities
             .iter()
@@ -80,7 +84,7 @@ impl Core {
             })
             .collect();
         all.sort_by(|a, b| a.name.cmp(&b.name));
-        let (from, size) = (r.page_from()?, r.page_size(100));
+        let (from, size) = (crate::page::page_from(r)?, crate::page::page_size(r, 100));
         let page: Vec<Value> = all
             .iter()
             .skip(from)
@@ -96,7 +100,7 @@ impl Core {
     }
 
     /// The oldest task waiting for the activity, marked taken; `{}` when there is none.
-    pub(crate) fn take_activity_task(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn take_activity_task(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let given = r.s("activityArn").to_owned();
         self.activity(&given)?;
         let mut oldest: Option<(i64, String)> = None;

@@ -2,12 +2,16 @@
 //! and records both ARNs.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{put, secs};
 use crate::arn::{self, Target};
 use crate::core::Core;
+use crate::errors::{conflict, invalid, invalid_arn, not_found};
 use crate::model::{Alias, Machine};
-use crate::req::{Req, conflict, invalid, invalid_arn, not_found, put, secs, token, valid_name};
+use crate::naming::valid_name;
+use crate::page::token;
 
 /// The version an alias sends an execution to: a weighted pick (`seed` varies it).
 pub(crate) fn pick(routes: &[(u64, u32)], seed: i64) -> u64 {
@@ -37,19 +41,15 @@ fn alias_of(given: &str) -> Result<(String, String), ApiError> {
 }
 
 /// Reads `routingConfiguration` against the machine's versions.
-fn routes(m: &Machine, r: &Req<'_>) -> Result<Vec<(u64, u32)>, ApiError> {
-    let list =
-        r.v.get("routingConfiguration")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
+fn routes(m: &Machine, r: &In<'_>) -> Result<Vec<(u64, u32)>, ApiError> {
+    let list = r.list("routingConfiguration");
     let mut out = Vec::new();
     for item in &list {
-        let v = item
-            .get("stateMachineVersionArn")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let w = item.get("weight").and_then(Value::as_u64).unwrap_or(0);
+        let v = item.s("stateMachineVersionArn");
+        let w = item
+            .int("weight")
+            .and_then(|w| u64::try_from(w).ok())
+            .unwrap_or(0);
         let Some((_, Target::Version(name, n))) = arn::target(v) else {
             return Err(invalid_arn("Arn", v));
         };
@@ -86,15 +86,15 @@ fn routing(m: &Machine, a: &Alias) -> Value {
 }
 
 impl Core {
-    pub(crate) fn create_alias(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn create_alias(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("name");
         if !valid_name(name) || name.parse::<u64>().is_ok() {
-            return Err(crate::req::invalid_name(name));
+            return Err(crate::naming::invalid_name(name));
         }
-        let first =
-            r.v.pointer("/routingConfiguration/0/stateMachineVersionArn")
-                .and_then(Value::as_str)
-                .unwrap_or_default();
+        let first = r
+            .pointer("/routingConfiguration/0/stateMachineVersionArn")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
         let key = arn::target(first)
             .map(|(p, t)| arn::machine(p.region, p.account, t.machine()))
             .ok_or_else(|| invalid_arn("Arn", first))?;
@@ -102,7 +102,7 @@ impl Core {
         let m = self
             .machines
             .get(&key)
-            .ok_or_else(|| crate::req::no_machine(&key))?;
+            .ok_or_else(|| crate::errors::no_machine(&key))?;
         let rs = routes(m, r)?;
         let arn = format!("{key}:{name}");
         if let Some(a) = m.aliases.iter().find(|a| a.name == name) {
@@ -114,7 +114,7 @@ impl Core {
             return Err(conflict(format!("Alias already exists: '{arn}'"))); // (memory)
         }
         let Some(m) = self.machines.get_mut(&key) else {
-            return Err(crate::req::no_machine(&key));
+            return Err(crate::errors::no_machine(&key));
         };
         m.aliases.push(Alias {
             name: name.to_owned(),
@@ -126,7 +126,7 @@ impl Core {
         Ok(json!({"stateMachineAliasArn": arn, "creationDate": secs(now)}))
     }
 
-    pub(crate) fn describe_alias(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_alias(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let given = r.s("stateMachineAliasArn");
         let (key, name) = alias_of(given)?;
         let missing = || not_found(format!("Resource not found: '{given}'"));
@@ -153,12 +153,12 @@ impl Core {
         Ok(Value::Object(out))
     }
 
-    pub(crate) fn update_alias(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_alias(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let given = r.s("stateMachineAliasArn");
         let (key, name) = alias_of(given)?;
         let missing = || not_found(format!("Resource not found: '{given}'"));
         let m = self.machines.get(&key).ok_or_else(missing)?;
-        let rs = if r.v.get("routingConfiguration").is_some() {
+        let rs = if r.get("routingConfiguration").is_some() {
             Some(routes(m, r)?)
         } else {
             None
@@ -181,7 +181,7 @@ impl Core {
         Ok(json!({"updateDate": secs(a.updated_ms)}))
     }
 
-    pub(crate) fn delete_alias(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn delete_alias(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let given = r.s("stateMachineAliasArn");
         let (key, name) = alias_of(given)?;
         if let Some(m) = self.machines.get_mut(&key) {
@@ -190,21 +190,21 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn list_aliases(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_aliases(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let given = r.s("stateMachineArn");
         let m = self
             .machines
             .get(given)
-            .ok_or_else(|| crate::req::no_machine(given))?;
+            .ok_or_else(|| crate::errors::no_machine(given))?;
         let all: Vec<Value> = m
             .aliases
             .iter()
             .map(|a| json!({"stateMachineAliasArn": format!("{}:{}", m.arn, a.name), "creationDate": secs(a.created_ms)}))
             .collect();
-        let (from, size) = (r.page_from()?, r.page_size(100));
+        let (from, size) = (crate::page::page_from(r)?, crate::page::page_size(r, 100));
         let mut out = json!({"stateMachineAliases": all.iter().skip(from).take(size).cloned().collect::<Vec<_>>()});
         if from + size < all.len() {
-            crate::req::set(&mut out, "nextToken", json!(token(from + size)));
+            crate::answer::set(&mut out, "nextToken", json!(token(from + size)));
         }
         Ok(out)
     }

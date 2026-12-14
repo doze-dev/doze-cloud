@@ -12,7 +12,7 @@ use aws_wire::service::Caller;
 use serde_json::{Map, Value, json};
 
 use crate::effects::Job;
-use crate::req::invalid_definition;
+use crate::errors::invalid_definition;
 use crate::shared::Shared;
 
 /// A state no run gets past.
@@ -36,7 +36,7 @@ fn machine(r: &Value) -> Result<(String, String), ApiError> {
                 .pointer(&format!("/States/{n}"))
                 .cloned()
                 .ok_or_else(|| {
-                    crate::req::invalid(format!("The state '{n}' is not in the definition")) // (memory)
+                    crate::errors::invalid(format!("The state '{n}' is not in the definition")) // (memory)
                 })?;
             (s, n.to_owned(), doc.get("QueryLanguage").cloned())
         }

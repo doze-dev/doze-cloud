@@ -11,6 +11,7 @@ use aws_peers::{Mode, Peers};
 use aws_schema::patterns::Patterns;
 use aws_wire::ApiError;
 use aws_wire::handler::reply_json;
+use aws_wire::input::In;
 use aws_wire::service::{Call, Caller, Reply};
 use doze_runtime::{Clock, Ctx};
 use doze_store::records::Records;
@@ -26,8 +27,8 @@ pub(crate) struct Asked {
     pub(crate) config: Arc<crate::Config>,
     pub(crate) req: Request,
 }
+use crate::errors::not_built;
 use crate::model::{Activity, Execution, Machine, MapRun, Run};
-use crate::req::{Req, not_built};
 
 pub(crate) const FILE: &str = "states.redb";
 const MACHINES: &str = "machines";
@@ -273,7 +274,7 @@ impl Core {
         let Some(op) = Operation::from_index(call.op).filter(|op| built(*op)) else {
             return Err(not_built());
         };
-        let r = Req::new(&call);
+        let r = In::of(&TABLES, &call);
         let value = self.run(op, &r).await?;
         reply_json(&TABLES, &self.patterns, call.op, &value)
     }
@@ -328,7 +329,7 @@ impl Core {
         self.finished_now.extend(again);
     }
 
-    async fn run(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    async fn run(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         use Operation as O;
         match op {
             O::CreateStateMachine => self.create_machine(r).await,
@@ -351,7 +352,7 @@ impl Core {
     }
 
     /// Executions and the map runs inside them.
-    fn run_executions(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run_executions(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         use Operation as O;
         match op {
             O::StartExecution => self.start_execution(r, false),
@@ -369,7 +370,7 @@ impl Core {
     }
 
     /// Activities, the task tokens workers answer with, and the tags of machines and activities.
-    fn run_activities_and_tags(&mut self, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+    fn run_activities_and_tags(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
         use Operation as O;
         match op {
             O::CreateActivity => self.create_activity(r),

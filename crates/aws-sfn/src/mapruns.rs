@@ -3,11 +3,14 @@
 //! run ends. `UpdateMapRun` changes the concurrency and the tolerance of a run in flight.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::secs;
 use crate::core::Core;
+use crate::errors::{invalid_arn, not_found};
 use crate::model::{Execution, MapRun, Run};
-use crate::req::{Req, invalid_arn, not_found, secs, token};
+use crate::page::token;
 
 impl Core {
     /// Makes and ends Map Run records from a step's events.
@@ -88,7 +91,7 @@ impl Core {
             .ok_or_else(|| not_found(format!("Resource not found: '{given}'")))
     }
 
-    pub(crate) fn describe_map_run(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn describe_map_run(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let m = self.map_run(r.s("mapRunArn"))?;
         let live = self
             .executions
@@ -111,7 +114,7 @@ impl Core {
         Ok(out)
     }
 
-    pub(crate) fn list_map_runs(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_map_runs(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let e = r.s("executionArn").to_owned();
         self.execution_known(&e)?;
         let mut all: Vec<&MapRun> = self
@@ -121,7 +124,7 @@ impl Core {
             .filter(|m| m.execution == e)
             .collect();
         all.sort_by_key(|m| std::cmp::Reverse(m.start_ms));
-        let (from, size) = (r.page_from()?, r.page_size(100));
+        let (from, size) = (crate::page::page_from(r)?, crate::page::page_size(r, 100));
         let page: Vec<Value> = all
             .iter()
             .skip(from)
@@ -142,15 +145,13 @@ impl Core {
         Ok(Value::Object(out))
     }
 
-    pub(crate) fn update_map_run(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn update_map_run(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let m = self.map_run(r.s("mapRunArn"))?.clone();
         let limit = r
             .int("maxConcurrency")
             .map(|n| u32::try_from(n).unwrap_or(0));
         let count = r.int("toleratedFailureCount").map(|n| n as f64);
-        let pct =
-            r.v.get("toleratedFailurePercentage")
-                .and_then(Value::as_f64);
+        let pct = r.num("toleratedFailurePercentage");
         if let Some(rec) = self.map_runs.get_mut(&m.arn) {
             if let Some(l) = limit {
                 rec.max_concurrency = l;

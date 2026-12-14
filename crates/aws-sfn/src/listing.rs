@@ -3,16 +3,18 @@
 use std::borrow::Cow;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::{put, secs};
 use crate::arn::{self, Target};
 use crate::core::Core;
 use crate::finished::Summary;
 use crate::model::Run;
-use crate::req::{Req, put, secs, token};
+use crate::page::token;
 
 impl Core {
-    pub(crate) fn list_executions(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_executions(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let by_run = r.opt("mapRunArn").filter(|s| !s.is_empty());
         let given = r.s("stateMachineArn");
         let filter_machine = if by_run.is_none() {
@@ -58,7 +60,7 @@ impl Core {
             })
             .collect();
         all.sort_by(|(a, x), (b, y)| y.start_ms.cmp(&x.start_ms).then_with(|| b.cmp(a)));
-        let (from, size) = (r.page_from()?, r.page_size(100));
+        let (from, size) = (crate::page::page_from(r)?, crate::page::page_size(r, 100));
         let page: Vec<Value> = all
             .iter()
             .skip(from)
@@ -67,7 +69,7 @@ impl Core {
             .collect();
         let mut out = json!({"executions": page});
         if from + size < all.len() {
-            crate::req::set(&mut out, "nextToken", json!(token(from + size)));
+            crate::answer::set(&mut out, "nextToken", json!(token(from + size)));
         }
         Ok(out)
     }
