@@ -9,11 +9,12 @@
 //! Insights rules (`PutManagedInsightRules`, `ListManagedInsightRules`) belong to other services' resources and stay refused by name.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::{Put, secs};
 use crate::core::Core;
 use crate::model::{Doc, doc_key};
-use crate::req::{Put, Req, secs};
 
 pub(crate) const STREAM: &str = "metric-stream";
 pub(crate) const RULE: &str = "insight-rule";
@@ -31,7 +32,7 @@ pub(crate) fn key_of_arn(arn: &str) -> Option<String> {
     Some(doc_key(kind, name))
 }
 
-pub(crate) fn arn(r: &Req<'_>, kind: &str, name: &str) -> String {
+pub(crate) fn arn(r: &In<'_>, kind: &str, name: &str) -> String {
     let sep = if kind == MUTE { ':' } else { '/' };
     format!(
         "arn:aws:cloudwatch:{}:{}:{kind}{sep}{name}",
@@ -57,12 +58,15 @@ fn flag(kind: &str, name: &str) {
 impl Core {
     /// Keeps `body` (the resource in its output shape, timestamps in milliseconds) under `kind`/`name`; tags only when it is new,
     /// as `Tags` on a Put of an existing resource is ignored by AWS (memory).
-    pub(crate) fn keep(&mut self, kind: &str, name: &str, mut body: Value, r: &Req<'_>) {
+    pub(crate) fn keep(&mut self, kind: &str, name: &str, mut body: Value, r: &In<'_>) {
         let key = doc_key(kind, name);
         let now = self.now_ms();
         let (tags, created) = match self.docs.get(&key) {
             Some(d) => (d.tags.clone(), stored(d).get("_created").cloned()),
-            None => (r.tags().into_iter().collect(), None),
+            None => (
+                r.key_values("Tags", "Key", "Value").into_iter().collect(),
+                None,
+            ),
         };
         body.put("_created", created.unwrap_or_else(|| json!(now)));
         self.docs.insert(
@@ -90,14 +94,12 @@ impl Core {
             .map(|d| (stored(d), d.updated_ms))
     }
 
-    pub(crate) fn put_metric_stream(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_metric_stream(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("Name").to_owned();
-        if r.v
-            .get("IncludeFilters")
-            .is_some_and(|v| v.as_array().is_some_and(|a| !a.is_empty()))
-            && r.v
-                .get("ExcludeFilters")
-                .is_some_and(|v| v.as_array().is_some_and(|a| !a.is_empty()))
+        if r.get("IncludeFilters")
+            .is_some_and(|v| v.is_nonempty_list())
+            && r.get("ExcludeFilters")
+                .is_some_and(|v| v.is_nonempty_list())
         {
             // (memory)
             return Err(ApiError::modeled(
@@ -118,15 +120,15 @@ impl Core {
             "StatisticsConfigurations",
             "IncludeLinkedAccountsMetrics",
         ] {
-            if let Some(v) = r.v.get(k) {
-                body.put(k, v.clone());
+            if let Some(v) = r.json(k) {
+                body.put(k, v);
             }
         }
         self.keep(STREAM, &name, body, r);
         Ok(json!({"Arn": arn(r, STREAM, &name)}))
     }
 
-    fn stream_json(r: &Req<'_>, name: &str, v: &Value, updated_ms: i64) -> Value {
+    fn stream_json(r: &In<'_>, name: &str, v: &Value, updated_ms: i64) -> Value {
         let mut out = v.clone();
         strip(&mut out);
         out.put("Name", json!(name));
@@ -140,7 +142,7 @@ impl Core {
         out
     }
 
-    pub(crate) fn get_metric_stream(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_metric_stream(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("Name");
         let (v, at) = self
             .one(STREAM, name)
@@ -148,7 +150,7 @@ impl Core {
         Ok(Self::stream_json(r, name, &v, at))
     }
 
-    pub(crate) fn list_metric_streams(&self, r: &Req<'_>) -> Value {
+    pub(crate) fn list_metric_streams(&self, r: &In<'_>) -> Value {
         let entries: Vec<Value> = self
             .all(STREAM)
             .iter()
@@ -224,7 +226,7 @@ pub(crate) fn strip(v: &mut Value) {
 }
 
 /// A page of `items` by a numeric `NextToken` (an offset), with the page size from `limit_key` (default 500, as AWS's lists here).
-pub(crate) fn page(items: Vec<Value>, r: &Req<'_>, limit_key: &str, list_key: &str) -> Value {
+pub(crate) fn page(items: Vec<Value>, r: &In<'_>, limit_key: &str, list_key: &str) -> Value {
     let skip = r
         .opt("NextToken")
         .and_then(|t| t.parse::<usize>().ok())

@@ -9,19 +9,20 @@
 use std::collections::BTreeSet;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::alarms::alarm_arn;
 use crate::core::Core;
+use crate::errors::validation;
 use crate::model::Kind;
-use crate::req::{Req, validation};
 use crate::rule::{self, Rule};
 
 /// The composites one change may judge, at most (a guard; the visited set already ends a cycle).
 const MAX_CASCADE: usize = 10_000;
 
 impl Core {
-    pub(crate) fn put_composite_alarm(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn put_composite_alarm(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let rule = rule::parse(r.s("AlarmRule")).map_err(validation)?;
         let name = r.s("AlarmName");
         if rule.children().iter().any(|c| c == name) {

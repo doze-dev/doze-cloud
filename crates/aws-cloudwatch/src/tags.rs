@@ -3,10 +3,11 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
 use crate::core::Core;
-use crate::req::{Req, validation};
+use crate::errors::validation;
 
 /// Tags one resource may have.
 const MAX_TAGS: usize = 50;
@@ -38,8 +39,8 @@ impl Core {
         Err(not_found())
     }
 
-    pub(crate) fn tag(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let new = r.tags();
+    pub(crate) fn tag(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let new = r.key_values("Tags", "Key", "Value");
         let tags = self.tags_of(r.s("ResourceARN"))?;
         let added = new.iter().filter(|(k, _)| !tags.contains_key(k)).count();
         if tags.len() + added > MAX_TAGS {
@@ -52,7 +53,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn untag(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn untag(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let keys = r.strings("TagKeys");
         let tags = self.tags_of(r.s("ResourceARN"))?;
         for k in keys {
@@ -61,7 +62,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn list_tags(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_tags(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let tags = self.tags_of(r.s("ResourceARN"))?;
         Ok(json!({"Tags": tags.iter().map(aws_wire::tags::entry).collect::<Vec<_>>()}))
     }

@@ -26,10 +26,13 @@
 
 mod actions;
 mod alarms;
+mod answer;
 mod authz;
 mod composite;
 mod core;
+mod dimensions;
 mod docs;
+mod errors;
 mod eval;
 mod judge;
 mod log_alarm;
@@ -42,7 +45,6 @@ mod model;
 mod period;
 mod put;
 mod read;
-mod req;
 mod rule;
 mod stats;
 mod storage;

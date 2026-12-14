@@ -1,11 +1,14 @@
 //! Reading metrics: `GetMetricStatistics` and `ListMetrics` (`GetMetricData` is `metric_data.rs`).
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::{Put, secs};
 use crate::core::Core;
+use crate::dimensions::dimension_list;
+use crate::errors::bad_value;
 use crate::model::{Series, UNITS, series_key};
-use crate::req::{Put, Req, bad_value, dimension_list, secs};
 use crate::stats::{known, value_of};
 
 /// Datapoints one `GetMetricStatistics` may return (AWS: 1,440).
@@ -16,10 +19,10 @@ const LIST_PAGE: usize = 500;
 const SHORT_PERIODS: [i64; 5] = [1, 5, 10, 20, 30];
 
 impl Core {
-    pub(crate) fn get_metric_statistics(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn get_metric_statistics(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let (start, end) = (
-            r.time("StartTime").unwrap_or(0),
-            r.time("EndTime").unwrap_or(0),
+            r.time_ms("StartTime").unwrap_or(0),
+            r.time_ms("EndTime").unwrap_or(0),
         );
         let period = r.int("Period").unwrap_or(60);
         let stats = r.strings("Statistics");
@@ -55,7 +58,7 @@ impl Core {
             )));
         }
         let name = r.s("MetricName");
-        let key = series_key(r.s("Namespace"), name, &r.dimensions());
+        let key = series_key(r.s("Namespace"), name, &crate::dimensions::of(r));
         let unit = r
             .opt("Unit")
             .and_then(|u| UNITS.iter().position(|x| *x == u));
@@ -91,25 +94,13 @@ impl Core {
         Ok(json!({"Label": name, "Datapoints": datapoints}))
     }
 
-    pub(crate) fn list_metrics(&self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn list_metrics(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let (namespace, name) = (r.opt("Namespace"), r.opt("MetricName"));
-        let wanted: Vec<(String, Option<String>)> =
-            r.v.get("Dimensions")
-                .and_then(Value::as_array)
-                .map(|a| {
-                    a.iter()
-                        .map(|d| {
-                            (
-                                d.get("Name")
-                                    .and_then(Value::as_str)
-                                    .unwrap_or_default()
-                                    .to_owned(),
-                                d.get("Value").and_then(Value::as_str).map(str::to_owned),
-                            )
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
+        let wanted: Vec<(String, Option<String>)> = r
+            .list("Dimensions")
+            .iter()
+            .map(|d| (d.s("Name").to_owned(), d.opt("Value").map(str::to_owned)))
+            .collect();
         let recent = r
             .opt("RecentlyActive")
             .map(|_| self.now_ms() - 3 * 3_600_000);
