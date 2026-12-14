@@ -133,8 +133,8 @@ impl Core {
             return no_message(id);
         };
         let mut v = summary(m);
-        crate::req::put(&mut v, "message", crate::parse::view(&raw));
-        crate::req::put(&mut v, "raw", json!(String::from_utf8_lossy(&raw)));
+        crate::answer::put(&mut v, "message", crate::parse::view(&raw));
+        crate::answer::put(&mut v, "raw", json!(String::from_utf8_lossy(&raw)));
         v
     }
 

@@ -11,11 +11,11 @@ use doze_store::rows::RowTable;
 use doze_store::{Ack, Db, StoreError};
 use serde_json::Value;
 
+use crate::api::Api;
 use crate::deliver::Outbound;
 use crate::model::{
     Account, ConfigSet, Contact, ContactList, Identity, Mail, Suppressed, Template,
 };
-use crate::req::Api;
 use crate::settings::Settings;
 
 pub(crate) const FILE: &str = "ses.redb";

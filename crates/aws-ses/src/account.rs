@@ -2,11 +2,13 @@
 //! when doze-aws is told to act as a sandboxed account), and the counts `GetSendStatistics` reports, all from what was really sent.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::secs;
+use crate::api::Api;
 use crate::core::Core;
 use crate::model::Account;
-use crate::req::{Api, Req, secs};
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 /// `GetSendStatistics` reports fifteen-minute buckets of the last two weeks.
@@ -123,11 +125,11 @@ impl Core {
         json!({"Max24HourSend": day, "MaxSendRate": rate, "SentLast24Hours": sent})
     }
 
-    pub(crate) fn v1_send_quota(&mut self, r: &Req<'_>) -> Value {
+    pub(crate) fn v1_send_quota(&mut self, r: &In<'_>) -> Value {
         self.send_quota(r.region())
     }
 
-    pub(crate) fn v1_send_statistics(&mut self, r: &Req<'_>) -> Value {
+    pub(crate) fn v1_send_statistics(&mut self, r: &In<'_>) -> Value {
         let points: Vec<Value> = self
             .account(r.region())
             .stats
@@ -140,7 +142,7 @@ impl Core {
         json!({"SendDataPoints": points})
     }
 
-    pub(crate) fn v1_sending_enabled(&mut self, r: &Req<'_>) -> Value {
+    pub(crate) fn v1_sending_enabled(&mut self, r: &In<'_>) -> Value {
         json!({"Enabled": !self.sending_paused(r.region())})
     }
 
@@ -151,7 +153,7 @@ impl Core {
         json!({})
     }
 
-    pub(crate) fn v2_get_account(&mut self, r: &Req<'_>) -> Value {
+    pub(crate) fn v2_get_account(&mut self, r: &In<'_>) -> Value {
         let region = r.region();
         let a = self.account(region);
         let mut v = json!({
@@ -171,20 +173,20 @@ impl Core {
                     json!({"Status": "GRANTED", "CaseId": "doze-local"}),
                 );
             }
-            crate::req::put(&mut v, "Details", d);
+            crate::answer::put(&mut v, "Details", d);
         }
         v
     }
 
-    pub(crate) fn v2_put_details(&mut self, r: &Req<'_>) -> Value {
-        let details = r.v.clone();
+    pub(crate) fn v2_put_details(&mut self, r: &In<'_>) -> Value {
+        let details = r.to_json();
         if let Some(a) = self.account_mut(r.region()) {
             a.details = Some(details);
         }
         json!({})
     }
 
-    pub(crate) fn v2_put_suppression(&mut self, r: &Req<'_>) -> Value {
+    pub(crate) fn v2_put_suppression(&mut self, r: &In<'_>) -> Value {
         let reasons = r.strings("SuppressedReasons");
         if let Some(a) = self.account_mut(r.region()) {
             a.suppressed_reasons = Some(reasons);

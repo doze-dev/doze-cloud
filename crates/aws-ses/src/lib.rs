@@ -13,11 +13,14 @@
 
 mod account;
 mod address;
+mod answer;
+mod api;
 mod authz;
 mod config_sets;
 mod contacts;
 mod core;
 mod deliver;
+mod errors;
 mod events;
 mod identities;
 mod ids;
@@ -25,11 +28,11 @@ mod local;
 mod mail;
 mod mime;
 mod model;
+mod page;
 mod parse;
 mod publish;
 mod relay;
 mod render;
-mod req;
 mod send;
 mod settings;
 mod smtp;
@@ -59,8 +62,8 @@ use aws_wire::service::{BoxFuture, Call, Reply, Service, Web, WebReply, WebReque
 use doze_runtime::{Ctx, Tasks};
 use serde_json::Value;
 
+use crate::api::Api;
 use crate::core::{Answer, Ask, Core, Ext};
-use crate::req::Api;
 pub use crate::settings::{Relay, Security, Settings};
 
 /// What both APIs share: the actor, and where outbound work runs.

@@ -3,12 +3,14 @@
 
 use aws_model_ses::Operation;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::service::Call;
 use serde_json::{Value, json};
 
+use crate::api::Api;
 use crate::core::Core;
+use crate::errors::not_built;
 use crate::identities::v2_word;
-use crate::req::{Api, Req, not_built};
 
 /// Whether doze-cloud serves `op`.
 pub(crate) const fn built(op: Operation) -> bool {
@@ -46,7 +48,7 @@ pub(crate) fn dispatch(core: &mut Core, call: &Call) -> Result<Value, ApiError> 
     let Some(op) = Operation::from_index(call.op).filter(|op| built(*op)) else {
         return Err(not_built());
     };
-    let r = Req::new(call);
+    let r = In::of(&aws_model_ses::tables::TABLES, call);
     match op {
         Operation::SendEmail => core.v1_send_email(&r),
         Operation::SendRawEmail => core.v1_send_raw(&r),
@@ -68,7 +70,7 @@ pub(crate) fn dispatch(core: &mut Core, call: &Call) -> Result<Value, ApiError> 
     }
 }
 
-fn identities(core: &mut Core, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+fn identities(core: &mut Core, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
     match op {
         Operation::VerifyEmailIdentity | Operation::VerifyEmailAddress => {
             core.v1_verify_email(r, "EmailAddress")
@@ -96,7 +98,7 @@ fn identities(core: &mut Core, op: Operation, r: &Req<'_>) -> Result<Value, ApiE
     }
 }
 
-fn sets(core: &mut Core, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> {
+fn sets(core: &mut Core, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {
     let enabled = json!(r.flag("Enabled").unwrap_or(false));
     match op {
         Operation::CreateConfigurationSet => core.v1_create_set(r),
@@ -117,10 +119,10 @@ fn sets(core: &mut Core, op: Operation, r: &Req<'_>) -> Result<Value, ApiError> 
         Operation::UpdateConfigurationSetTrackingOptions => core.v1_tracking(r, "update"),
         Operation::DeleteConfigurationSetTrackingOptions => core.v1_tracking(r, "delete"),
         Operation::PutConfigurationSetDeliveryOptions => {
-            let policy =
-                r.v.pointer("/DeliveryOptions/TlsPolicy")
-                    .and_then(Value::as_str)
-                    .unwrap_or("Optional");
+            let policy = r
+                .pointer("/DeliveryOptions/TlsPolicy")
+                .and_then(|v| v.as_str())
+                .unwrap_or("Optional");
             core.v1_set_option(r, ("DeliveryOptions", "TlsPolicy"), json!(v2_word(policy)))
         }
         Operation::UpdateConfigurationSetSendingEnabled => {

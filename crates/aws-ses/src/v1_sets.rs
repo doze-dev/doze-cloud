@@ -3,11 +3,14 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::api::Api;
 use crate::core::Core;
+use crate::errors::v1_error;
 use crate::identities::{v1_word, v2_word};
-use crate::req::{Api, Req, page, v1_error};
+use crate::page::page;
 
 /// A v1 event type (`renderingFailure`) as v2 spells it (`RENDERING_FAILURE`).
 fn v2_type(t: &str) -> String {
@@ -74,7 +77,7 @@ fn dimensions(v: Option<&Value>, f: impl Fn(&str) -> String) -> Option<Value> {
                 .and_then(Value::as_str)
                 .map(&f)
             {
-                crate::req::put(&mut d, "DimensionValueSource", json!(src));
+                crate::answer::put(&mut d, "DimensionValueSource", json!(src));
             }
             d
         })
@@ -84,7 +87,7 @@ fn dimensions(v: Option<&Value>, f: impl Fn(&str) -> String) -> Option<Value> {
 
 /// v1's `EventDestination` as the store keeps it.
 pub(crate) fn from_v1(d: &Value) -> Value {
-    let types: Vec<String> = crate::req::strings_of(d.get("MatchingEventTypes"))
+    let types: Vec<String> = crate::publish::strings_of(d.get("MatchingEventTypes"))
         .iter()
         .map(|t| v2_type(t))
         .collect();
@@ -93,51 +96,48 @@ pub(crate) fn from_v1(d: &Value) -> Value {
         "MatchingEventTypes": types,
     });
     if let Some(s) = renamed(d.get("SNSDestination"), &[("TopicARN", "TopicArn")]) {
-        crate::req::put(&mut out, "SnsDestination", s);
+        crate::answer::put(&mut out, "SnsDestination", s);
     }
     let firehose = [
         ("IAMRoleARN", "IamRoleArn"),
         ("DeliveryStreamARN", "DeliveryStreamArn"),
     ];
     if let Some(f) = renamed(d.get("KinesisFirehoseDestination"), &firehose) {
-        crate::req::put(&mut out, "KinesisFirehoseDestination", f);
+        crate::answer::put(&mut out, "KinesisFirehoseDestination", f);
     }
     if let Some(c) = dimensions(d.get("CloudWatchDestination"), v2_type) {
-        crate::req::put(&mut out, "CloudWatchDestination", c);
+        crate::answer::put(&mut out, "CloudWatchDestination", c);
     }
     out
 }
 
 /// A stored destination as v1 writes it (what v1 cannot say, EventBridge and Pinpoint, is left out).
 pub(crate) fn to_v1(d: &Value) -> Value {
-    let types: Vec<String> = crate::req::strings_of(d.get("MatchingEventTypes"))
+    let types: Vec<String> = crate::publish::strings_of(d.get("MatchingEventTypes"))
         .iter()
         .filter_map(|t| v1_type(t))
         .collect();
     let mut out =
         json!({"Name": d.get("Name"), "Enabled": d.get("Enabled"), "MatchingEventTypes": types});
     if let Some(s) = renamed(d.get("SnsDestination"), &[("TopicArn", "TopicARN")]) {
-        crate::req::put(&mut out, "SNSDestination", s);
+        crate::answer::put(&mut out, "SNSDestination", s);
     }
     let firehose = [
         ("IamRoleArn", "IAMRoleARN"),
         ("DeliveryStreamArn", "DeliveryStreamARN"),
     ];
     if let Some(f) = renamed(d.get("KinesisFirehoseDestination"), &firehose) {
-        crate::req::put(&mut out, "KinesisFirehoseDestination", f);
+        crate::answer::put(&mut out, "KinesisFirehoseDestination", f);
     }
     if let Some(c) = dimensions(d.get("CloudWatchDestination"), v1_source) {
-        crate::req::put(&mut out, "CloudWatchDestination", c);
+        crate::answer::put(&mut out, "CloudWatchDestination", c);
     }
     out
 }
 
 impl Core {
-    pub(crate) fn v1_create_set(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
-        let name = r
-            .get("ConfigurationSet")
-            .and_then(|s| s.get("Name"))
-            .and_then(Value::as_str);
+    pub(crate) fn v1_create_set(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let name = r.get("ConfigurationSet").and_then(|s| s.opt("Name"));
         self.make_set(
             Api::V1,
             r.region(),
@@ -148,13 +148,13 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v1_describe_set(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_describe_set(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let asked = r.strings("ConfigurationSetAttributeNames");
         let s = self.set_or(Api::V1, r.region(), r.s("ConfigurationSetName"))?;
         let mut out = json!({"ConfigurationSet": {"Name": s.name}});
         let wants = |a: &str| asked.iter().any(|x| x == a);
         if wants("eventDestinations") {
-            crate::req::put(
+            crate::answer::put(
                 &mut out,
                 "EventDestinations",
                 s.destinations.iter().map(to_v1).collect(),
@@ -166,7 +166,7 @@ impl Core {
                 .get("TrackingOptions")
                 .and_then(|t| t.get("CustomRedirectDomain"))
         {
-            crate::req::put(
+            crate::answer::put(
                 &mut out,
                 "TrackingOptions",
                 json!({"CustomRedirectDomain": t}),
@@ -179,7 +179,7 @@ impl Core {
                 .and_then(|d| d.get("TlsPolicy"))
                 .and_then(Value::as_str)
         {
-            crate::req::put(
+            crate::answer::put(
                 &mut out,
                 "DeliveryOptions",
                 json!({"TlsPolicy": v1_word(t)}),
@@ -190,7 +190,7 @@ impl Core {
                 .options
                 .get("ReputationOptions")
                 .and_then(|o| o.get("ReputationMetricsEnabled"));
-            crate::req::put(
+            crate::answer::put(
                 &mut out,
                 "ReputationOptions",
                 json!({"SendingEnabled": s.sending(), "ReputationMetricsEnabled": metrics.and_then(Value::as_bool).unwrap_or(false)}),
@@ -199,7 +199,7 @@ impl Core {
         Ok(out)
     }
 
-    pub(crate) fn v1_list_sets(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v1_list_sets(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let prefix = format!("{}/", r.region());
         let all: Vec<Value> = self
             .sets
@@ -212,10 +212,10 @@ impl Core {
 
     pub(crate) fn v1_put_destination(
         &mut self,
-        r: &Req<'_>,
+        r: &In<'_>,
         replace: bool,
     ) -> Result<Value, ApiError> {
-        let dest = from_v1(r.get("EventDestination").unwrap_or(&Value::Null));
+        let dest = from_v1(&r.json("EventDestination").unwrap_or(Value::Null));
         let set = r.s("ConfigurationSetName");
         self.put_destination(Api::V1, (r.region(), set), dest, replace)?;
         Ok(json!({}))
@@ -224,7 +224,7 @@ impl Core {
     /// Sets one member of an option group (`SendingOptions.SendingEnabled`), keeping the group's others.
     pub(crate) fn v1_set_option(
         &mut self,
-        r: &Req<'_>,
+        r: &In<'_>,
         (group, member): (&str, &str),
         value: Value,
     ) -> Result<Value, ApiError> {
@@ -233,16 +233,16 @@ impl Core {
             .options
             .entry(group.to_owned())
             .or_insert_with(|| json!({}));
-        crate::req::put(entry, member, value);
+        crate::answer::put(entry, member, value);
         Ok(json!({}))
     }
 
     /// v1's tracking options: create refuses when they exist, update and delete when they do not.
-    pub(crate) fn v1_tracking(&mut self, r: &Req<'_>, verb: &str) -> Result<Value, ApiError> {
+    pub(crate) fn v1_tracking(&mut self, r: &In<'_>, verb: &str) -> Result<Value, ApiError> {
         let domain = r
             .get("TrackingOptions")
             .and_then(|t| t.get("CustomRedirectDomain"))
-            .cloned();
+            .map(|d| d.to_json());
         let name = r.s("ConfigurationSetName").to_owned();
         let s = self.set_or(Api::V1, r.region(), &name)?;
         let has = s.options.contains_key("TrackingOptions");

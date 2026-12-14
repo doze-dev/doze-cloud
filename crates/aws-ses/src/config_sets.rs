@@ -4,12 +4,15 @@
 use std::collections::BTreeMap;
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::api::Api;
 use crate::core::Core;
+use crate::errors::{exists, invalid, not_found};
 use crate::ids::key;
 use crate::model::ConfigSet;
-use crate::req::{Api, Req, exists, invalid, not_found, page};
+use crate::page::page;
 
 /// The option groups `CreateConfigurationSet` takes and `GetConfigurationSet` gives back.
 pub(crate) const GROUPS: &[&str] = &[
@@ -187,12 +190,12 @@ fn no_destination(api: Api, name: &str) -> ApiError {
 
 /// v2's calls.
 impl Core {
-    pub(crate) fn v2_create_set(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_create_set(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let options = GROUPS
             .iter()
-            .filter_map(|g| r.get(g).map(|v| ((*g).to_owned(), v.clone())))
+            .filter_map(|g| r.json(g).map(|v| ((*g).to_owned(), v)))
             .collect();
-        let tags = r.tags();
+        let tags = r.key_values("Tags", "Key", "Value").into_iter().collect();
         self.make_set(
             Api::V2,
             r.region(),
@@ -203,7 +206,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_get_set(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_get_set(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let s = self.set_or(Api::V2, r.region(), r.s("ConfigurationSetName"))?;
         let mut out = Map::new();
         out.insert("ConfigurationSetName".into(), json!(s.name));
@@ -219,7 +222,7 @@ impl Core {
         Ok(Value::Object(out))
     }
 
-    pub(crate) fn v2_list_sets(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_list_sets(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let prefix = format!("{}/", r.region());
         let names: Vec<String> = self
             .sets
@@ -231,8 +234,10 @@ impl Core {
     }
 
     /// `PutConfigurationSet*Options` and `UpdateConfigurationSet`: the members given replace the group's.
-    pub(crate) fn v2_put_options(&mut self, r: &Req<'_>, group: &str) -> Result<Value, ApiError> {
-        let mut given = r.v.as_object().cloned().unwrap_or_default();
+    pub(crate) fn v2_put_options(&mut self, r: &In<'_>, group: &str) -> Result<Value, ApiError> {
+        let Value::Object(mut given) = r.to_json() else {
+            return Ok(json!({}));
+        };
         given.remove("ConfigurationSetName");
         let s = self.set_or(Api::V2, r.region(), r.s("ConfigurationSetName"))?;
         if group.is_empty() {
@@ -245,27 +250,24 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_event_destinations(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_event_destinations(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let s = self.set_or(Api::V2, r.region(), r.s("ConfigurationSetName"))?;
         Ok(json!({"EventDestinations": s.destinations}))
     }
 
     pub(crate) fn v2_put_destination(
         &mut self,
-        r: &Req<'_>,
+        r: &In<'_>,
         replace: bool,
     ) -> Result<Value, ApiError> {
-        let mut dest = r
-            .get("EventDestination")
-            .cloned()
-            .unwrap_or_else(|| json!({}));
+        let mut dest = r.json("EventDestination").unwrap_or_else(|| json!({}));
         let name = r.s("EventDestinationName");
-        crate::req::put(&mut dest, "Name", json!(name));
+        crate::answer::put(&mut dest, "Name", json!(name));
         if dest.get("Enabled").is_none() {
-            crate::req::put(&mut dest, "Enabled", json!(false));
+            crate::answer::put(&mut dest, "Enabled", json!(false));
         }
         if dest.get("MatchingEventTypes").is_none() {
-            crate::req::put(&mut dest, "MatchingEventTypes", json!([]));
+            crate::answer::put(&mut dest, "MatchingEventTypes", json!([]));
         }
         let set = r.s("ConfigurationSetName");
         self.put_destination(Api::V2, (r.region(), set), dest, replace)?;

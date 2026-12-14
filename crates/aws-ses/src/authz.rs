@@ -5,7 +5,7 @@ use aws_peers::Need;
 use aws_wire::service::Call;
 use serde_json::Value;
 
-use crate::req::Api;
+use crate::api::Api;
 
 /// The one thing `call` asks to do.
 pub(crate) fn need(call: &Call, api: Api) -> Vec<Need> {

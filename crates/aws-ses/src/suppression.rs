@@ -3,12 +3,16 @@
 //! `OnAccountSuppressionList`.
 
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use serde_json::{Value, json};
 
+use crate::answer::secs;
+use crate::api::Api;
 use crate::core::Core;
+use crate::errors::{invalid, not_found};
 use crate::ids::key;
 use crate::model::Suppressed;
-use crate::req::{Api, Req, invalid, not_found, page, secs};
+use crate::page::page;
 
 fn missing(address: &str) -> ApiError {
     not_found(
@@ -46,7 +50,7 @@ impl Core {
             .insert(key(region, &bare.to_ascii_lowercase()), entry);
     }
 
-    pub(crate) fn v2_put_suppressed(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_put_suppressed(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let address = r.s("EmailAddress").to_owned();
         if !crate::address::valid(&address) {
             return Err(invalid(
@@ -59,7 +63,7 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_get_suppressed(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_get_suppressed(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let address = r.s("EmailAddress");
         let s = self
             .suppression(r.region(), address)
@@ -67,7 +71,7 @@ impl Core {
         let mut v =
             json!({"EmailAddress": s.address, "Reason": s.reason, "LastUpdateTime": secs(s.at_ms)});
         if s.message_id.is_some() || s.feedback_id.is_some() {
-            crate::req::put(
+            crate::answer::put(
                 &mut v,
                 "Attributes",
                 json!({"MessageId": s.message_id, "FeedbackId": s.feedback_id}),
@@ -76,7 +80,7 @@ impl Core {
         Ok(json!({"SuppressedDestination": v}))
     }
 
-    pub(crate) fn v2_delete_suppressed(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_delete_suppressed(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let address = r.s("EmailAddress");
         let k = key(
             r.region(),
@@ -86,13 +90,9 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v2_list_suppressed(&mut self, r: &Req<'_>) -> Result<Value, ApiError> {
+    pub(crate) fn v2_list_suppressed(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let reasons = r.strings("Reasons");
-        let ms = |name: &str| {
-            r.v.get(name)
-                .and_then(Value::as_f64)
-                .map(|s| (s * 1000.0) as i64)
-        };
+        let ms = |name: &str| r.num(name).map(|s| (s * 1000.0) as i64);
         let (start, end) = (ms("StartDate"), ms("EndDate"));
         let prefix = format!("{}/", r.region());
         let all: Vec<Value> = self

@@ -3,7 +3,7 @@
 use serde_json::json;
 
 use super::World;
-use crate::req::Api;
+use crate::api::Api;
 use crate::settings::Settings;
 
 fn b64(s: &[u8]) -> String {

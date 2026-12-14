@@ -72,10 +72,10 @@ impl Shared<'_> {
         let mut common =
             json!({"from": m.from, "to": m.to, "messageId": m.id, "subject": m.subject});
         if !m.cc.is_empty() {
-            crate::req::put(&mut common, "cc", json!(m.cc));
+            crate::answer::put(&mut common, "cc", json!(m.cc));
         }
         if let Some(d) = header("Date") {
-            crate::req::put(&mut common, "date", json!(d));
+            crate::answer::put(&mut common, "date", json!(d));
         }
         let mut o = json!({
             "timestamp": aws_core::time::format_iso8601_ms(m.at_ms), "source": m.source, "sourceArn": self.source_arn,
@@ -83,14 +83,14 @@ impl Shared<'_> {
             "destination": m.destinations().iter().map(|a| crate::address::bare(a)).collect::<Vec<_>>(),
         });
         if classic {
-            crate::req::put(&mut o, "sourceIp", json!("127.0.0.1"));
-            crate::req::put(&mut o, "callerIdentity", json!(self.caller.access_key_id));
+            crate::answer::put(&mut o, "sourceIp", json!("127.0.0.1"));
+            crate::answer::put(&mut o, "callerIdentity", json!(self.caller.access_key_id));
         } else {
-            crate::req::put(&mut o, "tags", self.tags());
+            crate::answer::put(&mut o, "tags", self.tags());
         }
         if with_headers {
-            crate::req::put(&mut o, "headersTruncated", json!(false));
-            crate::req::put(
+            crate::answer::put(&mut o, "headersTruncated", json!(false));
+            crate::answer::put(
                 &mut o,
                 "headers",
                 self.headers
@@ -98,7 +98,7 @@ impl Shared<'_> {
                     .map(|(n, v)| json!({"name": n, "value": v}))
                     .collect(),
             );
-            crate::req::put(&mut o, "commonHeaders", common);
+            crate::answer::put(&mut o, "commonHeaders", common);
         }
         o
     }
@@ -126,7 +126,7 @@ impl Shared<'_> {
 
     fn event_json(&self, e: &MailEvent) -> Value {
         let mut v = json!({"eventType": e.kind, "mail": self.mail_object(false, true)});
-        crate::req::put(&mut v, member(&e.kind), e.detail.clone());
+        crate::answer::put(&mut v, member(&e.kind), e.detail.clone());
         v
     }
 }
@@ -191,7 +191,7 @@ impl Core {
 /// Whether destination `d` is on and takes events of `kind`.
 fn wants(d: &Value, kind: &str) -> bool {
     let on = d.get("Enabled").and_then(Value::as_bool).unwrap_or(false);
-    let types = crate::req::strings_of(d.get("MatchingEventTypes"));
+    let types = strings_of(d.get("MatchingEventTypes"));
     on && types.contains(&matching(kind))
 }
 
@@ -276,14 +276,14 @@ fn metric_data(s: &Shared<'_>, e: &MailEvent, cw: &Value) -> Value {
         .collect();
     json!({"Namespace": "AWS/SES", "MetricData": [{
         "MetricName": metric(&e.kind), "Dimensions": dims, "Value": 1.0, "Unit": "Count",
-        "Timestamp": crate::req::secs(e.at_ms),
+        "Timestamp": crate::answer::secs(e.at_ms),
     }]})
 }
 
 /// SES's older notification (`notificationType`) of a bounce, complaint or delivery to the identity's topic.
 fn classic(s: &Shared<'_>, e: &MailEvent, topic: &str, with_headers: bool) -> Outbound {
     let mut v = json!({"notificationType": e.kind, "mail": s.mail_object(true, with_headers)});
-    crate::req::put(&mut v, member(&e.kind), e.detail.clone());
+    crate::answer::put(&mut v, member(&e.kind), e.detail.clone());
     let target = Target::Sns {
         topic: topic.to_owned(),
         message: v.to_string(),
@@ -292,4 +292,15 @@ fn classic(s: &Shared<'_>, e: &MailEvent, topic: &str, with_headers: bool) -> Ou
         caller: s.caller.clone(),
         target,
     }
+}
+
+/// A list of strings, or none.
+pub(crate) fn strings_of(v: Option<&Value>) -> Vec<String> {
+    v.and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
 }
