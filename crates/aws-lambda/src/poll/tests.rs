@@ -179,3 +179,55 @@ async fn a_mapping_without_its_account_is_polled_for_the_configured_one() {
     w.stop().await;
 }
 
+/// SQS on the bus refusing every call with an error whose words, not its code, say something "does not exist".
+struct Refusing(Arc<aws_sqs::Sqs>);
+
+impl Service for Refusing {
+    fn meta(&self) -> &'static ServiceMeta {
+        self.0.meta()
+    }
+
+    fn tables(&self) -> &'static Tables {
+        self.0.tables()
+    }
+
+    fn call(&self, _call: Call) -> BoxFuture<'_, Reply> {
+        Box::pin(async {
+            Err(aws_wire::ApiError::modeled(
+                "AccessDenied",
+                "The role arn:aws:iam::000000000000:role/gone does not exist.",
+            ))
+        })
+    }
+}
+
+/// A queue is reported missing by SQS's code alone: a refusal that names a missing role is reported as itself.
+#[tokio::test]
+async fn a_refusal_that_mentions_something_missing_is_not_a_missing_queue() {
+    let w = World::new();
+    let sqs = Arc::clone(&w.lambda.inner.sources.get().expect("connected").sqs);
+    w.create(
+        "p",
+        "python3.12",
+        "index.handler",
+        &[("index.py", b"", 0o644)],
+    )
+    .await;
+    w.peers.register(Arc::new(Refusing(sqs)));
+    let arn = format!("arn:aws:sqs:us-east-1:{ACCOUNT}:q");
+    let refused = w
+        .err(
+            "CreateEventSourceMapping",
+            json!({"FunctionName": "p", "EventSourceArn": arn}),
+        )
+        .await;
+    assert!(
+        !refused
+            .message
+            .contains("The specified queue does not exist"),
+        "{}",
+        refused.message
+    );
+    assert!(refused.message.contains("role/gone"), "{}", refused.message);
+    w.stop().await;
+}

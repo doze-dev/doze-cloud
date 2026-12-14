@@ -61,7 +61,8 @@ pub(crate) async fn check(
         ..caller.clone()
     };
     let missing = |e: aws_wire::ApiError| {
-        if e.code == "QueueDoesNotExist" || e.message.contains("does not exist") {
+        // SQS says a queue is missing by its code; words that say something "does not exist" may name a role or a key.
+        if e.code == "QueueDoesNotExist" {
             invalid(
                 "Error occurred while ReceiveMessage. SQS Error Code: AWS.SimpleQueueService.NonExistentQueue. SQS Error Message: The specified queue does not exist.",
             )
