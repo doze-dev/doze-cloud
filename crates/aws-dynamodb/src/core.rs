@@ -384,10 +384,15 @@ impl Core {
     /// write with work inside the transaction (a backup's or a restore's copy), which a read cannot see queued, is waited for here.
     pub(crate) async fn save(&mut self) -> Result<(), ApiError> {
         let mut writes = std::mem::take(&mut self.pending);
-        writes.meta.extend(
-            self.stage_meta()
-                .map_err(|e| ApiError::internal(format!("could not save: {e}")))?,
-        );
+        let staged = self.stage_meta().map_err(|e| {
+            // Records already marked written in memory would never be written: the actor reopens from disk.
+            let why = format!("could not save: {e}");
+            if let Some(reopen) = &self.reopen {
+                reopen.soon(&why);
+            }
+            ApiError::internal(why)
+        })?;
+        writes.meta.extend(staged);
         if !writes.is_empty() {
             self.ttl_stale = true;
         }
