@@ -126,6 +126,21 @@ mod tests {
             why: "a service's file is compacted by aws_actor::store::compact",
         },
         Rule {
+            pattern: "const HOME_REGION: &str",
+            owners: &["crates/aws-core/src/regions.rs"],
+            why: "the region kept in a service's own directory is aws_core::regions::HOME",
+        },
+        Rule {
+            pattern: "const HOME: &str",
+            owners: &["crates/aws-core/src/regions.rs"],
+            why: "the region kept in a service's own directory is aws_core::regions::HOME",
+        },
+        Rule {
+            pattern: "unwrap_or(\"000000000000\")",
+            owners: &[],
+            why: "a record without its account is the configured account's, or aws_core::account::DEFAULT where none is configured",
+        },
+        Rule {
             pattern: "fn settle_data(",
             owners: &[],
             why: "a data question's write is waited for and its file compacted by aws_actor::store::settle",

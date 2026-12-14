@@ -14,9 +14,6 @@ use axum::response::Response;
 
 use crate::api::error;
 
-/// The region the services keep in their own directory (not under `regions/`).
-const HOME: &str = "us-east-1";
-
 /// Whether `code` is a region of AWS.
 #[must_use]
 pub fn is_region(code: &str) -> bool {
@@ -47,7 +44,7 @@ pub fn with_data(data_dir: &Path) -> BTreeSet<String> {
                     );
                 }
             } else {
-                found.insert(HOME.to_owned());
+                found.insert(aws_core::regions::HOME.to_owned());
             }
         }
     }

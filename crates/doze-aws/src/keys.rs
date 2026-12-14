@@ -55,7 +55,7 @@ pub(crate) const KEYS: &[Key] = &[
     key(
         "account",
         Kind::Text,
-        "000000000000",
+        aws_core::account::DEFAULT,
         "ID",
         "The twelve-digit account every request is for",
         SERVER,

@@ -62,9 +62,6 @@ use doze_runtime::Ctx;
 use crate::core::{Core, Request};
 use crate::timers::Timers;
 
-/// The region whose files are kept in the service's directory itself.
-const HOME_REGION: &str = "us-east-1";
-
 /// The EventBridge service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Eventbridge {
@@ -79,7 +76,8 @@ impl Eventbridge {
     /// Registers EventBridge. `ctx` says where its files live and how it reads the time.
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
-        let driver = aws_actor::Driver::keyed("eventbridge", Arc::clone(&ctx), HOME_REGION);
+        let driver =
+            aws_actor::Driver::keyed("eventbridge", Arc::clone(&ctx), aws_core::regions::HOME);
         Self {
             dir: ctx.dir.clone(),
             timers: Timers::new(Arc::clone(&ctx), driver.owner().clone()),
@@ -93,7 +91,7 @@ impl Eventbridge {
     pub async fn resume(&self) {
         let mut regions = Vec::new();
         if self.dir.join(core::FILE).exists() {
-            regions.push(HOME_REGION.to_owned());
+            regions.push(aws_core::regions::HOME.to_owned());
         }
         if let Ok(entries) = std::fs::read_dir(self.dir.join("regions")) {
             for e in entries.flatten() {

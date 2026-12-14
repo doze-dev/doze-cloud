@@ -345,10 +345,11 @@ fn reconcile(inner: &Arc<Inner>, region: &str, wanted: HashMap<String, Value>) -
         let token = inner.tasks.stopping().child_token();
         running.insert(key.clone(), (generation_of(&mapping), token.clone()));
         let uuid = key.rsplit('/').next().unwrap_or_default().to_owned();
+        // A mapping kept before mappings kept their account is the configured account's.
         let account = mapping
             .get("AccountId")
             .and_then(Value::as_str)
-            .unwrap_or("000000000000")
+            .unwrap_or_else(|| inner.account())
             .to_owned();
         let run = Run {
             inner: Arc::clone(inner),
@@ -399,7 +400,7 @@ fn generation_of(mapping: &Value) -> String {
 pub(crate) async fn resume(inner: &Arc<Inner>) {
     let mut regions = Vec::new();
     if inner.dir.join(ARMED).exists() {
-        regions.push(crate::HOME_REGION.to_owned());
+        regions.push(aws_core::regions::HOME.to_owned());
     }
     if let Ok(read) = std::fs::read_dir(inner.dir.join("regions")) {
         for entry in read.filter_map(Result::ok) {

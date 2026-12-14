@@ -66,7 +66,7 @@ use doze_runtime::Ctx;
 
 pub use crate::config::Config;
 use crate::core::Request;
-use crate::shared::{HOME_REGION, Shared};
+use crate::shared::Shared;
 
 /// How long `StartSyncExecution` waits (AWS's limit for an Express execution).
 const SYNC_LIMIT: Duration = Duration::from_secs(300);
@@ -102,7 +102,7 @@ impl Sfn {
         let dir = self.shared.ctx.dir.clone();
         let mut regions = Vec::new();
         if dir.join(core::FILE).exists() {
-            regions.push(HOME_REGION.to_owned());
+            regions.push(aws_core::regions::HOME.to_owned());
         }
         if let Ok(entries) = std::fs::read_dir(dir.join("regions")) {
             for e in entries.flatten() {

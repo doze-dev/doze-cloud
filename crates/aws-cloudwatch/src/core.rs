@@ -158,7 +158,7 @@ impl doze_runtime::Service for Core {
         core.reopen = Some(aws_actor::Reopen::new(
             ctx,
             "cloudwatch",
-            crate::HOME_REGION,
+            aws_core::regions::HOME,
         ));
         Ok(core)
     }

@@ -57,9 +57,6 @@ use doze_runtime::{Clock, Ctx};
 use crate::core::{Answer, Api, Ask, Core};
 pub use crate::management::Management;
 
-/// The region whose files are kept in the service's directory itself.
-const HOME_REGION: &str = "us-east-1";
-
 /// What both APIs share: the actors, and what the execute-api plane needs beside them.
 #[derive(Debug)]
 pub(crate) struct Inner {
@@ -93,7 +90,7 @@ pub fn services(ctx: Arc<Ctx>) -> (ApiGateway, ApiGatewayV2) {
         .as_ref()
         .and_then(|e| Arc::clone(e).downcast::<Peers>().ok());
     let inner = Arc::new(Inner {
-        driver: aws_actor::Driver::keyed("apigateway", Arc::clone(&ctx), HOME_REGION),
+        driver: aws_actor::Driver::keyed("apigateway", Arc::clone(&ctx), aws_core::regions::HOME),
         dir: ctx.dir.clone(),
         clock: Arc::clone(&ctx.clock),
         peers,
@@ -132,7 +129,7 @@ impl Inner {
 
     /// The regions that have files: the home region and every `regions/<name>` directory.
     pub(crate) fn regions(&self) -> Vec<String> {
-        let mut out = vec![HOME_REGION.to_owned()];
+        let mut out = vec![aws_core::regions::HOME.to_owned()];
         if let Ok(dirs) = std::fs::read_dir(self.dir.join("regions")) {
             out.extend(
                 dirs.filter_map(Result::ok)

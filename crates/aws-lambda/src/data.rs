@@ -58,7 +58,7 @@ impl Core {
     }
 
     pub(crate) fn clients_dir(&self) -> Option<PathBuf> {
-        (self.region == crate::HOME_REGION).then(|| crate::rt::shims::dir(&self.dir))
+        (self.region == aws_core::regions::HOME).then(|| crate::rt::shims::dir(&self.dir))
     }
 
     /// The code directories nothing points at, with their bytes; those changed within `grace` are left (an operation may be about

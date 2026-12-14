@@ -75,9 +75,6 @@ use crate::rt::Runtime;
 pub use crate::rt::RuntimeConfig;
 pub use crate::rt::spec::Interpreters;
 
-/// The region whose files are kept in the service's directory itself.
-const HOME_REGION: &str = "us-east-1";
-
 /// What Lambda is set up with.
 #[derive(Clone, Debug, Default)]
 pub struct Config {
@@ -161,7 +158,7 @@ impl Lambda {
         let inner = Arc::new_cyclic(|me| Inner {
             timers: durable::run::timers(Arc::clone(&ctx), me.clone()),
             waiters: durable::run::Waiters::default(),
-            driver: aws_actor::Driver::keyed("lambda", Arc::clone(&ctx), HOME_REGION),
+            driver: aws_actor::Driver::keyed("lambda", Arc::clone(&ctx), aws_core::regions::HOME),
             dir: ctx.dir.clone(),
             tasks: ctx.tasks.clone(),
             clock: Arc::clone(&ctx.clock),
@@ -219,7 +216,7 @@ impl Inner {
 
     /// The directory the files of `region` are in.
     pub(crate) fn region_dir(&self, region: &str) -> PathBuf {
-        if region == HOME_REGION {
+        if region == aws_core::regions::HOME {
             self.dir.clone()
         } else {
             self.dir.join("regions").join(region)
@@ -229,7 +226,7 @@ impl Inner {
     /// The account the server serves: a function URL's request carries none.
     pub(crate) fn account(&self) -> &str {
         if self.config.account.is_empty() {
-            "000000000000"
+            aws_core::account::DEFAULT
         } else {
             &self.config.account
         }

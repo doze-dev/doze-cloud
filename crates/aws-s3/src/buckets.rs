@@ -6,7 +6,7 @@ use serde_json::json;
 
 use crate::acl::Ownership;
 use crate::answer::{Answer, Out};
-use crate::core::{Core, HOME};
+use crate::core::Core;
 use crate::errors::{already_owned, bucket_not_empty, invalid_bucket_name, no_such_bucket};
 use crate::model::Bucket;
 
@@ -49,7 +49,7 @@ impl Core {
             .and_then(|c| c.opt("LocationConstraint"));
         check_location(region, constraint)?;
         if self.buckets.get(name).is_some() {
-            if region == HOME {
+            if region == NO_CONSTRAINT {
                 return Self::created(name);
             }
             return Err(already_owned(name));
@@ -133,7 +133,7 @@ impl Core {
 
     pub(crate) fn get_bucket_location(&self, req: &In<'_>) -> Answer {
         self.bucket(req.s("Bucket"))?;
-        if req.region() == HOME {
+        if req.region() == NO_CONSTRAINT {
             return Out::empty();
         }
         Out::json(json!({"LocationConstraint": req.region()}))
@@ -145,9 +145,13 @@ impl Core {
     }
 }
 
+/// AWS's Region whose buckets carry no location constraint: a create sent there names none, and `GetBucketLocation` answers
+/// none for them.
+const NO_CONSTRAINT: &str = "us-east-1";
+
 /// The location constraint must be the region the request was sent to (none is the home region's).
 fn check_location(region: &str, constraint: Option<&str>) -> Result<(), ApiError> {
-    match (region == HOME, constraint) {
+    match (region == NO_CONSTRAINT, constraint) {
         (true, None) => Ok(()),
         (false, Some(c)) if c == region => Ok(()),
         (false, None) => Err(ApiError::new(

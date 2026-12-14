@@ -53,8 +53,6 @@ use crate::effects::Work;
 use crate::store::Store;
 use crate::token::Tokens;
 
-/// The region whose files are kept in the service's directory itself.
-const HOME_REGION: &str = "us-east-1";
 /// The login token key, in the service's own directory.
 pub(crate) const TOKEN_FILE: &str = "token.key";
 
@@ -76,8 +74,8 @@ impl Ecr {
             |me: &std::sync::Weak<aws_actor::Driver<crate::core::Core>>| {
                 let (me, store, at) = (me.clone(), Arc::clone(&store), Arc::clone(&ctx));
                 // A data question goes as a call goes: once on disk, the images it removed leave the content store.
-                aws_actor::Driver::keyed("ecr", Arc::clone(&ctx), HOME_REGION).send_data(Box::new(
-                    move |region, req| {
+                aws_actor::Driver::keyed("ecr", Arc::clone(&ctx), aws_core::regions::HOME)
+                    .send_data(Box::new(move |region, req| {
                         let work = me.upgrade().map(|driver| Work {
                             driver,
                             store: Arc::clone(&store),
@@ -89,8 +87,7 @@ impl Ecr {
                                 None => false,
                             }
                         })
-                    },
-                ))
+                    }))
             },
         );
         Self {

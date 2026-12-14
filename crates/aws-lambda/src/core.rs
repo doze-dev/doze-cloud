@@ -154,7 +154,11 @@ impl doze_runtime::Service for Core {
         // WHY: on the blocking thread the open runs on; the emptying is a job of its own, so the open does not wait for it.
         crate::code::empty_left_trash(&ctx.dir);
         let mut core = Self::open_in(&ctx.dir, Arc::clone(&ctx.clock), peers_of(ctx))?;
-        core.reopen = Some(aws_actor::Reopen::new(ctx, "lambda", crate::HOME_REGION));
+        core.reopen = Some(aws_actor::Reopen::new(
+            ctx,
+            "lambda",
+            aws_core::regions::HOME,
+        ));
         Ok(core)
     }
 

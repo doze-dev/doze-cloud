@@ -43,9 +43,6 @@ use doze_runtime::Ctx;
 
 use crate::core::{Answer, Core};
 
-/// The region whose files are kept in the service's directory itself (state written before regions were kept apart is its).
-const HOME_REGION: &str = "us-east-1";
-
 /// The KMS service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Kms {
@@ -63,7 +60,7 @@ impl Kms {
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
         Self {
-            driver: Arc::new(Driver::keyed("kms", ctx, HOME_REGION)),
+            driver: Arc::new(Driver::keyed("kms", ctx, aws_core::regions::HOME)),
             making: making::Making::default(),
             #[cfg(test)]
             jobs_run: std::sync::atomic::AtomicUsize::new(0),

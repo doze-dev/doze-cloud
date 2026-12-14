@@ -18,8 +18,6 @@ use crate::effects::Effects;
 use crate::timers::Timers;
 use aws_peers::role_sessions::RoleSessions;
 
-/// The region whose files are kept in the service's directory itself.
-pub(crate) const HOME_REGION: &str = "us-east-1";
 /// How many ended Express executions nobody waited for are remembered for a `StartSyncExecution` that is about to.
 const MOST_UNCLAIMED: usize = 256;
 
@@ -52,7 +50,7 @@ impl Shared {
             .and_then(|e| Arc::clone(e).downcast::<Peers>().ok());
         Arc::new(Self {
             timers: Timers::new(Arc::clone(&ctx)),
-            driver: aws_actor::Driver::keyed("states", Arc::clone(&ctx), HOME_REGION),
+            driver: aws_actor::Driver::keyed("states", Arc::clone(&ctx), aws_core::regions::HOME),
             ctx,
             peers,
             sessions: RoleSessions::default(),

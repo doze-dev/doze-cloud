@@ -53,9 +53,6 @@ use serde_json::Value;
 use crate::core::{Answer, Core, Request};
 use crate::fire::Invocation;
 
-/// The region whose files are kept in the service's directory itself.
-const HOME_REGION: &str = "us-east-1";
-
 /// What the invocations made off the actor share.
 #[derive(Debug)]
 pub(crate) struct Shared {
@@ -88,7 +85,8 @@ impl Scheduler {
             .ext
             .as_ref()
             .and_then(|e| Arc::clone(e).downcast::<Peers>().ok());
-        let driver = aws_actor::Driver::keyed("scheduler", Arc::clone(&ctx), HOME_REGION);
+        let driver =
+            aws_actor::Driver::keyed("scheduler", Arc::clone(&ctx), aws_core::regions::HOME);
         let shared = Arc::new(Shared {
             peers,
             clock: Arc::clone(&ctx.clock),
@@ -120,7 +118,7 @@ impl Scheduler {
     pub async fn resume(&self) {
         let mut regions = Vec::new();
         if self.dir.join(core::FILE).exists() {
-            regions.push(HOME_REGION.to_owned());
+            regions.push(aws_core::regions::HOME.to_owned());
         }
         if let Ok(entries) = std::fs::read_dir(self.dir.join("regions")) {
             for e in entries.flatten() {
@@ -205,7 +203,7 @@ pub(crate) fn region_of(dir: &Path) -> String {
         .is_some_and(|p| p == "regions");
     match dir.file_name().and_then(|n| n.to_str()) {
         Some(name) if in_regions => name.to_owned(),
-        _ => HOME_REGION.to_owned(),
+        _ => aws_core::regions::HOME.to_owned(),
     }
 }
 

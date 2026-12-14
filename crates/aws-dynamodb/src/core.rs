@@ -184,7 +184,11 @@ impl doze_runtime::Service for Core {
         {
             core.windows = ext.windows;
         }
-        core.reopen = Some(aws_actor::Reopen::new(ctx, "dynamodb", crate::HOME_REGION));
+        core.reopen = Some(aws_actor::Reopen::new(
+            ctx,
+            "dynamodb",
+            aws_core::regions::HOME,
+        ));
         Ok(core)
     }
 

@@ -33,8 +33,6 @@ pub(crate) const ROW_VERSION: u8 = 4;
 pub(crate) const UPLOAD_LOCKS: &str = "upload_locks";
 /// The access control list an upload in progress was started with (only uploads that named one, on a bucket with ACLs enabled).
 pub(crate) const UPLOAD_ACLS: &str = "upload_acls";
-/// The region whose files are kept in the service's directory itself.
-pub(crate) const HOME: &str = "us-east-1";
 /// Present while the service is open: finding it at start means the last run did not close.
 const RUNNING: &str = "running";
 
@@ -140,7 +138,7 @@ impl doze_runtime::Service for Core {
                 .as_ref()
                 .and_then(|e| Arc::clone(e).downcast::<Peers>().ok()),
         )?;
-        core.reopen = Some(aws_actor::Reopen::new(ctx, "s3", crate::HOME_REGION));
+        core.reopen = Some(aws_actor::Reopen::new(ctx, "s3", aws_core::regions::HOME));
         Ok(core)
     }
 

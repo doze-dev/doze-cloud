@@ -154,3 +154,28 @@ fn a_change_in_the_same_millisecond_is_a_new_generation() {
         super::generation_of(&at(10, "PROBLEM: the function failed"))
     );
 }
+
+/// A mapping kept without the account it was made for (one written before mappings kept it) is polled for the account the
+/// server serves, never for a default account the person did not choose.
+#[tokio::test]
+async fn a_mapping_without_its_account_is_polled_for_the_configured_one() {
+    let w = World::with_config(crate::Config {
+        quiet: true,
+        account: "111122223333".into(),
+        ..crate::Config::default()
+    });
+    let reading = super::Snapshot {
+        number: super::reading(),
+        list: vec![
+            json!({"UUID": "old", "EventSourceArn": "arn:aws:sqs:us-east-1:111122223333:q", "LastModified": 1.0}),
+        ],
+    };
+    let runs = super::apply(&w.lambda.inner, "us-east-1", reading);
+    let accounts: Vec<&str> = runs.iter().map(|r| r.caller.account_id.as_str()).collect();
+    assert_eq!(accounts, ["111122223333"]);
+    for r in &runs {
+        r.stop.cancel();
+    }
+    w.stop().await;
+}
+

@@ -50,9 +50,6 @@ pub(crate) fn md5_hex(bytes: &[u8]) -> String {
     aws_core::hex::encode(&Md5::digest(bytes))
 }
 
-/// The region whose files are kept in the service's directory itself (state written before regions were kept apart is its).
-const HOME_REGION: &str = "us-east-1";
-
 /// The SQS service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Sqs {
@@ -68,7 +65,7 @@ impl Sqs {
     /// Registers SQS. `ctx` says where its files would live, when it has any, and how it reads the time.
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
-        let driver = aws_actor::Driver::keyed("sqs", Arc::clone(&ctx), HOME_REGION);
+        let driver = aws_actor::Driver::keyed("sqs", Arc::clone(&ctx), aws_core::regions::HOME);
         let ticked = driver.owner().clone();
         let expiry = Deadlines::new(
             Arc::clone(&ctx),

@@ -31,7 +31,9 @@ fn base(
 ) -> Found {
     Found {
         kind,
-        account: text(doc, "account").unwrap_or("000000000000").to_owned(),
+        account: text(doc, "account")
+            .unwrap_or(aws_core::account::DEFAULT)
+            .to_owned(),
         region: text(doc, "region").unwrap_or("us-east-1").to_owned(),
         api: api.clone(),
         stage: stage.clone(),
