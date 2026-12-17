@@ -26,7 +26,8 @@ uv run pytest tests/test_sqs.py -k fifo
 
 It builds the binary, boots it on a free port over an empty data dir, and runs
 every scenario through boto3. `CONFORMANCE_ENDPOINT=http://127.0.0.1:4566`
-uses one that is already running instead.
+uses one that is already running instead (the build step in this file is the Go one: start the Rust `doze-aws` yourself, as
+`cargo xtask conformance --cmd` does, and point the suite at it).
 
 ## Reading the result
 
@@ -138,6 +139,7 @@ harness/target.py        doze (build + boot) | aws (guarded by the account allow
 harness/normalize.py     what makes two clouds comparable, and the differ
 harness/snapshot.py      record / compare / report
 selftest/                the harness, tested with no server at all
-tests/test_<service>.py  the scenarios
+tests/test_<service>.py  the scenarios (ECS, ECR, SES and SES v2 are test_ecs, test_ecr, test_ses, test_sesv2: the
+                         control plane only, no task run and no mail sent, which is what the recorder's policy allows)
 snapshots/               what real AWS answered
 ```

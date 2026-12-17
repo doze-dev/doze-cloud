@@ -1,0 +1,552 @@
+{
+  "_recorded": {
+    "boto3": "1.43.107",
+    "botocore": "1.43.107",
+    "on": "2026-12-17",
+    "region": "us-east-1",
+    "target": "aws"
+  },
+  "test_a_configuration_set_and_its_destination": {
+    "create-twice-v1": {
+      "Error": {
+        "Code": "AccessDenied",
+        "Message": "User: <caller> is not authorized to perform: ses:CreateConfigurationSet because no identity-based policy allows the ses:CreateConfigurationSet action"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 403
+      }
+    },
+    "create-v2": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "describe-v1": {
+      "ConfigurationSet": {
+        "Name": "<name:set>"
+      },
+      "EventDestinations": [
+        {
+          "CloudWatchDestination": {
+            "DimensionConfigurations": [
+              {
+                "DefaultDimensionValue": "none",
+                "DimensionName": "campaign",
+                "DimensionValueSource": "messageTag"
+              }
+            ]
+          },
+          "Enabled": true,
+          "MatchingEventTypes": [
+            "bounce",
+            "send"
+          ],
+          "Name": "metrics"
+        }
+      ],
+      "ReputationOptions": {
+        "ReputationMetricsEnabled": true,
+        "SendingEnabled": true
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "destination-v2": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "destinations-v2": {
+      "EventDestinations": [
+        {
+          "CloudWatchDestination": {
+            "DimensionConfigurations": [
+              {
+                "DefaultDimensionValue": "none",
+                "DimensionName": "campaign",
+                "DimensionValueSource": "MESSAGE_TAG"
+              }
+            ]
+          },
+          "Enabled": true,
+          "MatchingEventTypes": [
+            "BOUNCE",
+            "SEND"
+          ],
+          "Name": "metrics"
+        }
+      ],
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "get-v2": {
+      "ConfigurationSetName": "<name:set>",
+      "DeliveryOptions": {},
+      "ReputationOptions": {
+        "ReputationMetricsEnabled": true
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "SendingOptions": {
+        "SendingEnabled": true
+      },
+      "SuppressionOptions": {
+        "SuppressedReasons": [
+          "BOUNCE"
+        ]
+      },
+      "Tags": []
+    },
+    "missing-destination-v2": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "An event destination with name <none> does not exist for configuration set <<name:set>>."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    }
+  },
+  "test_a_domain_identity_through_v1": {
+    "clear-mail-from": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "delete": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "delete-again": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "dkim": {
+      "DkimTokens": "<DkimTokens:1>",
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "dkim-attributes": {
+      "DkimAttributes": {
+        "<name:dom>.example.com": {
+          "DkimEnabled": true,
+          "DkimTokens": "<DkimTokens:1>",
+          "DkimVerificationStatus": "Pending"
+        }
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "dkim-off": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "gone": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "VerificationAttributes": {}
+    },
+    "headers-in-notifications": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "listed": {
+      "Identities": [
+        "<name:dom>.example.com"
+      ]
+    },
+    "listed-as-addresses": {
+      "Identities": []
+    },
+    "mail-from-after": {
+      "MailFromDomainAttributes": {
+        "<name:dom>.example.com": {
+          "BehaviorOnMXFailure": "RejectMessage",
+          "MailFromDomain": "mail.<name:dom>.example.com",
+          "MailFromDomainStatus": "Pending"
+        }
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "mail-from-before": {
+      "MailFromDomainAttributes": {
+        "<name:dom>.example.com": {
+          "BehaviorOnMXFailure": "UseDefaultValue"
+        }
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "notifications-after": {
+      "NotificationAttributes": {
+        "<name:dom>.example.com": {
+          "ForwardingEnabled": true,
+          "HeadersInBounceNotificationsEnabled": true,
+          "HeadersInComplaintNotificationsEnabled": false,
+          "HeadersInDeliveryNotificationsEnabled": false
+        }
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "notifications-before": {
+      "NotificationAttributes": {
+        "<name:dom>.example.com": {
+          "ForwardingEnabled": true,
+          "HeadersInBounceNotificationsEnabled": false,
+          "HeadersInComplaintNotificationsEnabled": false,
+          "HeadersInDeliveryNotificationsEnabled": false
+        }
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "policies": {
+      "Policies": {},
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "policy-names": {
+      "PolicyNames": [],
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "set-mail-from": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "verification": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "VerificationAttributes": {
+        "<name:dom>.example.com": {
+          "VerificationStatus": "Pending",
+          "VerificationToken": "<VerificationToken:1>"
+        }
+      }
+    },
+    "verify": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "VerificationToken": "<VerificationToken:1>"
+    },
+    "verify-again": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "VerificationToken": "<VerificationToken:1>"
+    }
+  },
+  "test_templates_through_both_apis": {
+    "create-twice-v2": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Template must specify at least one of the parts."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "create-v1": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "get-missing-v1": {
+      "Error": {
+        "Code": "TemplateDoesNotExist",
+        "Message": "Template <name:none> does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "get-missing-v2": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Template <name:none> does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "get-v1": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "Template": {
+        "SubjectPart": "Hello {{name}}",
+        "TemplateName": "<name:tpl>",
+        "TextPart": "x"
+      }
+    },
+    "get-v2": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "Tags": [],
+      "TemplateContent": {
+        "Html": "<p>{{#if vip}}VIP{{else}}Hello{{/if}}</p>",
+        "Subject": "Hi {{name}}",
+        "Text": "{{#each items}}{{this}} {{/each}}"
+      },
+      "TemplateName": "<name:tpl>"
+    },
+    "render-missing-v1": {
+      "Error": {
+        "Code": "MissingRenderingAttribute",
+        "Message": "Attribute 'name' is not present in the rendering data."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "update-v2": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    }
+  },
+  "test_v1_identities_that_are_refused": {
+    "dkim-of-a-domain-that-was-not-verified": {
+      "DkimTokens": "<DkimTokens:1>",
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "dkim-of-a-missing-identity": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "domain-that-is-not-one": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "VerificationToken": "<VerificationToken:1>"
+    },
+    "domain-with-a-space": {
+      "Error": {
+        "Code": "InvalidParameterValue",
+        "Message": "Invalid domain name doze-rec-with space.example.com."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "list-with-a-bad-page-size": {
+      "Error": {
+        "Code": "InvalidParameterValue",
+        "Message": "Value 1001 for parameter MaxItems is invalid. MaxItems must be between 1 and 1000."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "list-with-a-bad-type": {
+      "Error": {
+        "Code": "ValidationError",
+        "Message": "1 validation error detected: Value at 'identityType' failed to satisfy constraint: Member must satisfy enum value set: [Domain, EmailAddress]"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "mail-from-of-a-missing-identity": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "mail-from-outside-the-domain": {
+      "Error": {
+        "Code": "InvalidParameterValue",
+        "Message": "Provided MAIL-FROM domain <elsewhere.example.org> is not subdomain of the domain of the identity <<name:dom>.example.com>."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "notifications-of-a-missing-identity": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "too-many-identities-in-a-lookup": {
+      "Error": {
+        "Code": "InvalidParameterValue",
+        "Message": "Can only get DKIM attributes for up to 100 identities at a time."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "topic-that-is-not-an-arn": {
+      "Error": {
+        "Code": "InvalidParameterValue",
+        "Message": "SNS topic not-an-arn is invalid."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_v1_templates_that_are_refused": {
+    "create-twice": {
+      "Error": {
+        "Code": "AlreadyExists",
+        "Message": "Template <name:tpl> already exists for account id <account>"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete-missing": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "list-with-a-bad-page-size": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "TemplatesMetadata": [
+        {
+          "CreatedTimestamp": "<datetime>",
+          "Name": "<name:tpl>"
+        }
+      ]
+    },
+    "listed": {
+      "TemplatesMetadata": [
+        "<name:tpl>"
+      ]
+    },
+    "name-too-long": {
+      "Error": {
+        "Code": "InvalidParameterValue",
+        "Message": "Template name cannot exceed 64 characters."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "name-with-a-space": {
+      "Error": {
+        "Code": "InvalidParameterValue",
+        "Message": "Template name <doze-rec-with space>: only alphanumeric ASCII characters, '_', and '-' are allowed."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "no-body": {
+      "Error": {
+        "Code": "InvalidParameterValue",
+        "Message": "Template must specify at least one of the parts."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "no-subject": {
+      "Error": {
+        "Code": "InvalidParameterValue",
+        "Message": "The subject must be specified."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "render": {
+      "RenderedTemplate": "Date: 2026-12-17T08:24:38.201Z\r\nSubject: Hi\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 7bit\r\n\r\nx",
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "render-with-data-that-is-not-json": {
+      "Error": {
+        "Code": "InvalidRenderingParameter",
+        "Message": "Template rendering data is invalid"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "unclosed-tag": {
+      "Error": {
+        "Code": "InvalidTemplate",
+        "Message": "Handlebars compilation failed for input Template Content"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "update-missing": {
+      "Error": {
+        "Code": "TemplateDoesNotExist",
+        "Message": "Template <name:none> does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_what_v1_says_about_the_account": {
+    "active-rule-set": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "quota": {
+      "Max24HourSend": 200.0,
+      "MaxSendRate": 1.0,
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "SentLast24Hours": 0.0
+    },
+    "receipt-filters": {
+      "Filters": [],
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "receipt-rule-sets": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "RuleSets": []
+    },
+    "sending-enabled": {
+      "Enabled": true,
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "statistics": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    }
+  }
+}

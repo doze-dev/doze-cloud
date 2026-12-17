@@ -42,6 +42,7 @@ const MODULE: Record<string, string[]> = {
   SNS: ["sns"], DynamoDB: ["dynamodb"], S3: ["s3"], Kinesis: ["kinesis"], "CloudWatch Logs": ["logs", "logs_insights"],
   CloudWatch: ["cloudwatch"], EventBridge: ["eventbridge"], Scheduler: ["scheduler"], Lambda: ["lambda", "lambda_durable"],
   SFN: ["stepfunctions"], CloudFormation: ["cloudformation"], "API Gateway": ["apigateway"],
+  ECR: ["ecr"], ECS: ["ecs"], SES: ["ses"], SESv2: ["sesv2"],
 };
 // Names a person knows the APIs by.
 const TITLE: Record<string, string> = {

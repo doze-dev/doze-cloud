@@ -19,6 +19,7 @@ use crate::{SesV1, SesV2};
 mod events;
 mod local;
 mod reader;
+mod reopen;
 mod sending;
 mod setup;
 
@@ -250,6 +251,20 @@ impl World {
         let out = self.v2("SendEmail", &json!({"FromEmailAddress": from, "Destination": {"ToAddresses": to},
             "Content": {"Simple": {"Subject": {"Data": subject}, "Body": {"Text": {"Data": "Hello"}}}}}));
         out["MessageId"].as_str().unwrap().to_owned()
+    }
+
+    /// Closes the store and opens it again from its file, as a service that went to sleep and woke does.
+    pub(crate) fn reopen(&mut self) {
+        if let Some(db) = self.core.db.take() {
+            db.close();
+        }
+        self.core = Core::open_in(
+            &self._dir.path().join("ses"),
+            self.clock.clone(),
+            Some(self.peers.clone()),
+            Arc::new(Settings::default()),
+        )
+        .unwrap();
     }
 
     /// The bytes kept for a message.

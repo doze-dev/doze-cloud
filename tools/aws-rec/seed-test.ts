@@ -13,6 +13,27 @@ const dir = mkdtempSync(join(tmpdir(), "doze-seed-"));
 const body = join(dir, "obj.txt");
 writeFileSync(body, "hello\n");
 
+await step("ecr repository", () => aws(["ecr", "create-repository", "--repository-name", "doze-rec-td-repo"]));
+await step("ecs cluster, two task definition revisions (one deregistered) and a service at desired count 0", async () => {
+  await aws(["ecs", "create-cluster", "--cluster-name", "doze-rec-td-cluster"]);
+  const defs = JSON.stringify([{ name: "web", image: "public.ecr.aws/docker/library/busybox:latest", memory: 64, essential: true }]);
+  await aws(["ecs", "register-task-definition", "--family", "doze-rec-td-task", "--container-definitions", defs]);
+  await aws(["ecs", "register-task-definition", "--family", "doze-rec-td-task", "--container-definitions", defs]);
+  await aws(["ecs", "deregister-task-definition", "--task-definition", "doze-rec-td-task:1"]);
+  await aws(["ecs", "create-service", "--cluster", "doze-rec-td-cluster", "--service-name", "doze-rec-td-svc", "--task-definition", "doze-rec-td-task", "--desired-count", "0"]);
+});
+await step("ses domain identity, template, configuration set and contact list", async () => {
+  await aws(["sesv2", "create-email-identity", "--email-identity", "doze-rec-td-ident.example.com"]);
+  await aws(["sesv2", "create-email-template", "--template-name", "doze-rec-td-tpl", "--template-content", "Subject=hi,Text=x"]);
+  await aws(["sesv2", "create-configuration-set", "--configuration-set-name", "doze-rec-td-set"]);
+  await aws(["sesv2", "create-contact-list", "--contact-list-name", "doze-rec-td-list"]);
+});
+// `--new` seeds only ECS, ECR and SES (nothing else is made, and nothing stays that costs money).
+if (process.argv.includes("--new")) {
+  console.log("\nseeded ECS, ECR and SES; now run: bun teardown.ts --only ecs,ecr,ses   (dry run), then --delete");
+  process.exit(0);
+}
+
 const q = "doze-rec-td-queue";
 await step("sqs queue", () => aws(["sqs", "create-queue", "--queue-name", q]));
 await step("sns topic", () => aws(["sns", "create-topic", "--name", "doze-rec-td-topic"]));

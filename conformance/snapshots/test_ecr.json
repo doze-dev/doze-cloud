@@ -1,0 +1,1452 @@
+{
+  "_recorded": {
+    "boto3": "1.43.107",
+    "botocore": "1.43.107",
+    "on": "2026-12-17",
+    "region": "us-east-1",
+    "target": "aws"
+  },
+  "test_a_repository_with_a_path_and_settings": {
+    "create": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "repository": {
+        "createdAt": "<datetime>",
+        "encryptionConfiguration": {
+          "encryptionType": "AES256"
+        },
+        "imageScanningConfiguration": {
+          "scanOnPush": true
+        },
+        "imageTagMutability": "IMMUTABLE",
+        "registryId": "<account>",
+        "repositoryArn": "arn:aws:ecr:us-east-1:<account>:repository/<name:team>/app/web",
+        "repositoryName": "<name:team>/app/web",
+        "repositoryUri": "<account>.dkr.ecr.us-east-1.amazonaws.com/<name:team>/app/web"
+      }
+    },
+    "describe": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "repositories": [
+        {
+          "createdAt": "<datetime>",
+          "encryptionConfiguration": {
+            "encryptionType": "AES256"
+          },
+          "imageScanningConfiguration": {
+            "scanOnPush": true
+          },
+          "imageTagMutability": "IMMUTABLE",
+          "registryId": "<account>",
+          "repositoryArn": "arn:aws:ecr:us-east-1:<account>:repository/<name:team>/app/web",
+          "repositoryName": "<name:team>/app/web",
+          "repositoryUri": "<account>.dkr.ecr.us-east-1.amazonaws.com/<name:team>/app/web"
+        }
+      ]
+    },
+    "tags": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "tags": [
+        {
+          "Key": "team",
+          "Value": "red"
+        }
+      ]
+    }
+  },
+  "test_images": {
+    "delete-missing": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "failures": [
+        {
+          "failureCode": "ImageNotFound",
+          "failureReason": "Requested image not found",
+          "imageId": {
+            "imageTag": "nope"
+          }
+        }
+      ],
+      "imageIds": []
+    },
+    "delete-one-tag": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "failures": [],
+      "imageIds": [
+        {
+          "imageDigest": "sha256:a8b77eee9b0da25586a41b3636bd53da0676e686c66135dd3019519bbd3a6e40",
+          "imageTag": "stable"
+        }
+      ]
+    },
+    "delete-repository-that-has-images": {
+      "Error": {
+        "Code": "RepositoryNotEmptyException",
+        "Message": "The repository with name '<name:repo>' in registry with id '<account>' cannot be deleted because it still contains images"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete-the-rest": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "failures": [],
+      "imageIds": [
+        {
+          "imageDigest": "sha256:59f5274b406761765ccf7023ad9d4bdbcb046c9a8cc5498e68ce9c6a2af2926a"
+        },
+        {
+          "imageDigest": "sha256:a8b77eee9b0da25586a41b3636bd53da0676e686c66135dd3019519bbd3a6e40",
+          "imageTag": "v1"
+        }
+      ]
+    },
+    "describe": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "imageDetails": [
+        {
+          "artifactMediaType": "application/vnd.docker.container.image.v1+json",
+          "imageDigest": "sha256:59f5274b406761765ccf7023ad9d4bdbcb046c9a8cc5498e68ce9c6a2af2926a",
+          "imageManifestMediaType": "application/vnd.docker.distribution.manifest.v2+json",
+          "imagePushedAt": "<datetime>",
+          "imageSizeInBytes": 215,
+          "imageStatus": "ACTIVE",
+          "registryId": "<account>",
+          "repositoryName": "<name:repo>"
+        },
+        {
+          "artifactMediaType": "application/vnd.docker.container.image.v1+json",
+          "imageDigest": "sha256:a8b77eee9b0da25586a41b3636bd53da0676e686c66135dd3019519bbd3a6e40",
+          "imageManifestMediaType": "application/vnd.docker.distribution.manifest.v2+json",
+          "imagePushedAt": "<datetime>",
+          "imageSizeInBytes": 215,
+          "imageStatus": "ACTIVE",
+          "imageTags": [
+            "v1",
+            "stable"
+          ],
+          "registryId": "<account>",
+          "repositoryName": "<name:repo>"
+        }
+      ]
+    },
+    "describe-by-digest": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "imageDetails": [
+        {
+          "artifactMediaType": "application/vnd.docker.container.image.v1+json",
+          "imageDigest": "sha256:59f5274b406761765ccf7023ad9d4bdbcb046c9a8cc5498e68ce9c6a2af2926a",
+          "imageManifestMediaType": "application/vnd.docker.distribution.manifest.v2+json",
+          "imagePushedAt": "<datetime>",
+          "imageSizeInBytes": 215,
+          "imageStatus": "ACTIVE",
+          "registryId": "<account>",
+          "repositoryName": "<name:repo>"
+        }
+      ]
+    },
+    "describe-by-tag": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "imageDetails": [
+        {
+          "artifactMediaType": "application/vnd.docker.container.image.v1+json",
+          "imageDigest": "sha256:a8b77eee9b0da25586a41b3636bd53da0676e686c66135dd3019519bbd3a6e40",
+          "imageManifestMediaType": "application/vnd.docker.distribution.manifest.v2+json",
+          "imagePushedAt": "<datetime>",
+          "imageSizeInBytes": 215,
+          "imageStatus": "ACTIVE",
+          "imageTags": [
+            "v1",
+            "stable"
+          ],
+          "registryId": "<account>",
+          "repositoryName": "<name:repo>"
+        }
+      ]
+    },
+    "describe-missing-tag": {
+      "Error": {
+        "Code": "ImageNotFoundException",
+        "Message": "The image with imageId {imageDigest:'null', imageTag:'nope'} does not exist within the repository with name '<name:repo>' in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "empty-now": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "imageIds": []
+    },
+    "get-accepting-the-manifest-type": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "failures": [],
+      "images": [
+        {
+          "imageId": {
+            "imageDigest": "sha256:a8b77eee9b0da25586a41b3636bd53da0676e686c66135dd3019519bbd3a6e40",
+            "imageTag": "v1"
+          },
+          "imageManifest": "{\"config\":{\"digest\":\"sha256:3c12f9252821f69cfac6495585afc750229d510c47d469680c2afb4a098ab77c\",\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"size\":186},\"layers\":[{\"digest\":\"sha256:32bb0f339fb67af66528d7bba6d91b1056997ff03dd4fdb5345281568bd43975\",\"mediaType\":\"application/vnd.docker.image.rootfs.diff.tar.gzip\",\"size\":29}],\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"schemaVersion\":2}",
+          "imageManifestMediaType": "application/vnd.docker.distribution.manifest.v2+json",
+          "registryId": "<account>",
+          "repositoryName": "<name:repo>"
+        }
+      ]
+    },
+    "get-by-tag": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "failures": [],
+      "images": [
+        {
+          "imageId": {
+            "imageDigest": "sha256:a8b77eee9b0da25586a41b3636bd53da0676e686c66135dd3019519bbd3a6e40",
+            "imageTag": "v1"
+          },
+          "imageManifest": "{\"config\":{\"digest\":\"sha256:3c12f9252821f69cfac6495585afc750229d510c47d469680c2afb4a098ab77c\",\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"size\":186},\"layers\":[{\"digest\":\"sha256:32bb0f339fb67af66528d7bba6d91b1056997ff03dd4fdb5345281568bd43975\",\"mediaType\":\"application/vnd.docker.image.rootfs.diff.tar.gzip\",\"size\":29}],\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"schemaVersion\":2}",
+          "imageManifestMediaType": "application/vnd.docker.distribution.manifest.v2+json",
+          "registryId": "<account>",
+          "repositoryName": "<name:repo>"
+        }
+      ]
+    },
+    "get-missing": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "failures": [
+        {
+          "failureCode": "ImageNotFound",
+          "failureReason": "Requested image not found",
+          "imageId": {
+            "imageTag": "nope"
+          }
+        }
+      ],
+      "images": []
+    },
+    "list": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "imageIds": [
+        {
+          "imageDigest": "sha256:59f5274b406761765ccf7023ad9d4bdbcb046c9a8cc5498e68ce9c6a2af2926a"
+        },
+        {
+          "imageDigest": "sha256:a8b77eee9b0da25586a41b3636bd53da0676e686c66135dd3019519bbd3a6e40",
+          "imageTag": "stable"
+        },
+        {
+          "imageDigest": "sha256:a8b77eee9b0da25586a41b3636bd53da0676e686c66135dd3019519bbd3a6e40",
+          "imageTag": "v1"
+        }
+      ]
+    },
+    "list-tagged": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "imageIds": [
+        {
+          "imageDigest": "sha256:a8b77eee9b0da25586a41b3636bd53da0676e686c66135dd3019519bbd3a6e40",
+          "imageTag": "stable"
+        },
+        {
+          "imageDigest": "sha256:a8b77eee9b0da25586a41b3636bd53da0676e686c66135dd3019519bbd3a6e40",
+          "imageTag": "v1"
+        }
+      ]
+    },
+    "list-untagged": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "imageIds": [
+        {
+          "imageDigest": "sha256:59f5274b406761765ccf7023ad9d4bdbcb046c9a8cc5498e68ce9c6a2af2926a"
+        }
+      ]
+    },
+    "push-one": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "image": {
+        "imageId": {
+          "imageDigest": "sha256:a8b77eee9b0da25586a41b3636bd53da0676e686c66135dd3019519bbd3a6e40",
+          "imageTag": "v1"
+        },
+        "imageManifest": "{\"config\":{\"digest\":\"sha256:3c12f9252821f69cfac6495585afc750229d510c47d469680c2afb4a098ab77c\",\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"size\":186},\"layers\":[{\"digest\":\"sha256:32bb0f339fb67af66528d7bba6d91b1056997ff03dd4fdb5345281568bd43975\",\"mediaType\":\"application/vnd.docker.image.rootfs.diff.tar.gzip\",\"size\":29}],\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"schemaVersion\":2}",
+        "imageManifestMediaType": "application/vnd.docker.distribution.manifest.v2+json",
+        "registryId": "<account>",
+        "repositoryName": "<name:repo>"
+      }
+    },
+    "push-one-under-a-second-tag": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "image": {
+        "imageId": {
+          "imageDigest": "sha256:a8b77eee9b0da25586a41b3636bd53da0676e686c66135dd3019519bbd3a6e40",
+          "imageTag": "stable"
+        },
+        "imageManifest": "{\"config\":{\"digest\":\"sha256:3c12f9252821f69cfac6495585afc750229d510c47d469680c2afb4a098ab77c\",\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"size\":186},\"layers\":[{\"digest\":\"sha256:32bb0f339fb67af66528d7bba6d91b1056997ff03dd4fdb5345281568bd43975\",\"mediaType\":\"application/vnd.docker.image.rootfs.diff.tar.gzip\",\"size\":29}],\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"schemaVersion\":2}",
+        "imageManifestMediaType": "application/vnd.docker.distribution.manifest.v2+json",
+        "registryId": "<account>",
+        "repositoryName": "<name:repo>"
+      }
+    },
+    "push-two-untagged": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "image": {
+        "imageId": {
+          "imageDigest": "sha256:59f5274b406761765ccf7023ad9d4bdbcb046c9a8cc5498e68ce9c6a2af2926a"
+        },
+        "imageManifest": "{\"config\":{\"digest\":\"sha256:4623aabfadee426f2955ea29c46ea8867d84ffe548d4ead8008bc7bb1032e354\",\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"size\":186},\"layers\":[{\"digest\":\"sha256:32bb0f339fb67af66528d7bba6d91b1056997ff03dd4fdb5345281568bd43975\",\"mediaType\":\"application/vnd.docker.image.rootfs.diff.tar.gzip\",\"size\":29}],\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"schemaVersion\":2}",
+        "imageManifestMediaType": "application/vnd.docker.distribution.manifest.v2+json",
+        "registryId": "<account>",
+        "repositoryName": "<name:repo>"
+      }
+    },
+    "tags-left": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "imageDetails": [
+        {
+          "artifactMediaType": "application/vnd.docker.container.image.v1+json",
+          "imageDigest": "sha256:a8b77eee9b0da25586a41b3636bd53da0676e686c66135dd3019519bbd3a6e40",
+          "imageManifestMediaType": "application/vnd.docker.distribution.manifest.v2+json",
+          "imagePushedAt": "<datetime>",
+          "imageSizeInBytes": 215,
+          "imageStatus": "ACTIVE",
+          "imageTags": [
+            "v1"
+          ],
+          "registryId": "<account>",
+          "repositoryName": "<name:repo>"
+        }
+      ]
+    }
+  },
+  "test_images_that_are_refused": {
+    "immutable": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "imageTagMutability": "IMMUTABLE",
+      "registryId": "<account>",
+      "repositoryName": "<name:repo>"
+    },
+    "layers-that-are-not-there": {
+      "Error": {
+        "Code": "LayersNotFoundException",
+        "Message": "Layers with digests '[sha256:d290ecee72e7ffe970caef871ea67b8e64dc2164ad260d5c4b18a9f941b5c96d]' required for pushing image into repository with name '<name:repo>' in the registry with id '<account>' do not exist"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "manifest-of-an-unknown-schema": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'ImageManifest' failed to satisfy constraint: 'Invalid JSON syntax'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "manifest-that-is-not-json": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'ImageManifest' failed to satisfy constraint: 'Invalid JSON syntax'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "move-a-tag-on-an-immutable-repository-before-its-layers-are-there": {
+      "Error": {
+        "Code": "LayersNotFoundException",
+        "Message": "Layers with digests '[sha256:d290ecee72e7ffe970caef871ea67b8e64dc2164ad260d5c4b18a9f941b5c96d]' required for pushing image into repository with name '<name:repo>' in the registry with id '<account>' do not exist"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "push": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "image": {
+        "imageId": {
+          "imageDigest": "sha256:a8b77eee9b0da25586a41b3636bd53da0676e686c66135dd3019519bbd3a6e40",
+          "imageTag": "v1"
+        },
+        "imageManifest": "{\"config\":{\"digest\":\"sha256:3c12f9252821f69cfac6495585afc750229d510c47d469680c2afb4a098ab77c\",\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"size\":186},\"layers\":[{\"digest\":\"sha256:32bb0f339fb67af66528d7bba6d91b1056997ff03dd4fdb5345281568bd43975\",\"mediaType\":\"application/vnd.docker.image.rootfs.diff.tar.gzip\",\"size\":29}],\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"schemaVersion\":2}",
+        "imageManifestMediaType": "application/vnd.docker.distribution.manifest.v2+json",
+        "registryId": "<account>",
+        "repositoryName": "<name:repo>"
+      }
+    },
+    "put-in-a-missing-repository": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "same-image-same-tag": {
+      "Error": {
+        "Code": "ImageAlreadyExistsException",
+        "Message": "Image with digest 'sha256:a8b77eee9b0da25586a41b3636bd53da0676e686c66135dd3019519bbd3a6e40' and tag 'v1' already exists in the repository with name '<name:repo>' in registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "tag-with-a-space": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'imageTag' failed to satisfy constraint: 'must satisfy regular expression '^[a-zA-Z0-9-_.]{1,300}$''"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_lifecycle_policies_that_are_refused": {
+    "count-below-one": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'LifecyclePolicyText' failed to satisfy constraint: 'Lifecycle policy validation failure: numeric instance is lower than the required minimum (minimum: 1, found: 0)\n'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "get-preview-without-one": {
+      "Error": {
+        "Code": "LifecyclePolicyPreviewNotFoundException",
+        "Message": "Lifecycle policy preview does not exist for the repository with name '<name:repo>' in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "no-rules": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'LifecyclePolicyText' failed to satisfy constraint: 'Lifecycle policy validation failure: array is too short: must have at least 1 elements but instance has 0 elements\n'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "no-selection": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'LifecyclePolicyText' failed to satisfy constraint: 'Lifecycle policy validation failure: object has missing required properties ([\"selection\"])\n'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "not-json": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'LifecyclePolicyText' failed to satisfy constraint: 'Lifecycle policy parsing failure: Could not map policyString into LifecyclePolicy.'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "preview-without-a-policy": {
+      "Error": {
+        "Code": "LifecyclePolicyNotFoundException",
+        "Message": "Lifecycle policy does not exist for the repository with name '<name:repo>' in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "same-priority-twice": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'LifecyclePolicyText' failed to satisfy constraint: 'Lifecycle policy validation failure: Duplicate priority in multiple rules'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "tagged-without-a-prefix": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'LifecyclePolicyText' failed to satisfy constraint: 'Lifecycle policy validation failure: Must specify tagPrefixList or tagPatternList when tagStatus=TAGGED.'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "two-any-rules": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'LifecyclePolicyText' failed to satisfy constraint: 'Lifecycle policy validation failure: Only one rule can specify 'ANY' tags per storage class.'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "unknown-action": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'LifecyclePolicyText' failed to satisfy constraint: 'Lifecycle policy validation failure: instance failed to match exactly one schema (matched 0 out of 2)\n'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "unknown-count-type": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'LifecyclePolicyText' failed to satisfy constraint: 'Lifecycle policy validation failure: instance failed to match exactly one schema (matched 0 out of 4)\n'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "untagged-with-a-prefix": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'LifecyclePolicyText' failed to satisfy constraint: 'Lifecycle policy validation failure: Cannot specify tagPrefixList when tagStatus=UNTAGGED'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_lifecycle_policy": {
+    "delete": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "lastEvaluatedAt": "<datetime>",
+      "lifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"keep ten tagged\",\"selection\":{\"tagStatus\":\"tagged\",\"tagPrefixList\":[\"v\"],\"countType\":\"imageCountMoreThan\",\"countNumber\":10},\"action\":{\"type\":\"expire\"}}]}",
+      "registryId": "<account>",
+      "repositoryName": "<name:repo>"
+    },
+    "delete-before": {
+      "Error": {
+        "Code": "LifecyclePolicyNotFoundException",
+        "Message": "Lifecycle policy does not exist for the repository with name '<name:repo>' in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "get": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "lastEvaluatedAt": "<datetime>",
+      "lifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"keep ten tagged\",\"selection\":{\"tagStatus\":\"tagged\",\"tagPrefixList\":[\"v\"],\"countType\":\"imageCountMoreThan\",\"countNumber\":10},\"action\":{\"type\":\"expire\"}},{\"rulePriority\":2,\"description\":\"drop untagged after a week\",\"selection\":{\"tagStatus\":\"untagged\",\"countType\":\"sinceImagePushed\",\"countUnit\":\"days\",\"countNumber\":7},\"action\":{\"type\":\"expire\"}}]}",
+      "registryId": "<account>",
+      "repositoryName": "<name:repo>"
+    },
+    "get-after": {
+      "Error": {
+        "Code": "LifecyclePolicyNotFoundException",
+        "Message": "Lifecycle policy does not exist for the repository with name '<name:repo>' in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "get-before": {
+      "Error": {
+        "Code": "LifecyclePolicyNotFoundException",
+        "Message": "Lifecycle policy does not exist for the repository with name '<name:repo>' in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "preview-when-done": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "lifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"keep ten tagged\",\"selection\":{\"tagStatus\":\"tagged\",\"tagPrefixList\":[\"v\"],\"countType\":\"imageCountMoreThan\",\"countNumber\":10},\"action\":{\"type\":\"expire\"}}]}",
+      "previewResults": [],
+      "registryId": "<account>",
+      "repositoryName": "<name:repo>",
+      "status": "COMPLETE",
+      "summary": {
+        "expiringImageTotalCount": 0
+      }
+    },
+    "put": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "lifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"keep ten tagged\",\"selection\":{\"tagStatus\":\"tagged\",\"tagPrefixList\":[\"v\"],\"countType\":\"imageCountMoreThan\",\"countNumber\":10},\"action\":{\"type\":\"expire\"}},{\"rulePriority\":2,\"description\":\"drop untagged after a week\",\"selection\":{\"tagStatus\":\"untagged\",\"countType\":\"sinceImagePushed\",\"countUnit\":\"days\",\"countNumber\":7},\"action\":{\"type\":\"expire\"}}]}",
+      "registryId": "<account>",
+      "repositoryName": "<name:repo>"
+    },
+    "replace": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "lifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"keep ten tagged\",\"selection\":{\"tagStatus\":\"tagged\",\"tagPrefixList\":[\"v\"],\"countType\":\"imageCountMoreThan\",\"countNumber\":10},\"action\":{\"type\":\"expire\"}}]}",
+      "registryId": "<account>",
+      "repositoryName": "<name:repo>"
+    },
+    "start-preview": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "lifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"keep ten tagged\",\"selection\":{\"tagStatus\":\"tagged\",\"tagPrefixList\":[\"v\"],\"countType\":\"imageCountMoreThan\",\"countNumber\":10},\"action\":{\"type\":\"expire\"}}]}",
+      "registryId": "<account>",
+      "repositoryName": "<name:repo>",
+      "status": "IN_PROGRESS"
+    }
+  },
+  "test_registry_settings_as_they_stand": {
+    "account-setting": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "name": "BASIC_SCAN_TYPE_VERSION",
+      "value": "AWS_NATIVE"
+    },
+    "account-setting-unknown": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'name' failed to satisfy constraint: 'Invalid account setting name provided'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "creation-templates": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "registryId": "<account>",
+      "repositoryCreationTemplates": []
+    },
+    "pull-through-rules": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "pullThroughCacheRules": []
+    },
+    "registry": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "registryId": "<account>",
+      "replicationConfiguration": {
+        "rules": []
+      }
+    },
+    "registry-policy": {
+      "Error": {
+        "Code": "RegistryPolicyNotFoundException",
+        "Message": "Registry policy does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "scanning": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "registryId": "<account>",
+      "scanningConfiguration": {
+        "rules": [],
+        "scanType": "BASIC"
+      }
+    },
+    "signing": {
+      "Error": {
+        "Code": "SigningConfigurationNotFoundException",
+        "Message": "The signing configuration does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_repositories_in_pages": {
+    "bad-token": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'NextToken' failed to satisfy constraint: 'Invalid next token provided'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "walked": {
+      "kept": [
+        "<name:page>-0",
+        "<name:page>-1",
+        "<name:page>-2"
+      ],
+      "pagedAtAll": false
+    }
+  },
+  "test_repository_lifecycle": {
+    "create": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "repository": {
+        "createdAt": "<datetime>",
+        "encryptionConfiguration": {
+          "encryptionType": "AES256"
+        },
+        "imageScanningConfiguration": {
+          "scanOnPush": false
+        },
+        "imageTagMutability": "MUTABLE",
+        "registryId": "<account>",
+        "repositoryArn": "arn:aws:ecr:us-east-1:<account>:repository/<name:repo>",
+        "repositoryName": "<name:repo>",
+        "repositoryUri": "<account>.dkr.ecr.us-east-1.amazonaws.com/<name:repo>"
+      }
+    },
+    "create-again": {
+      "Error": {
+        "Code": "RepositoryAlreadyExistsException",
+        "Message": "The repository with name '<name:repo>' already exists in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "repository": {
+        "createdAt": "<datetime>",
+        "imageTagMutability": "MUTABLE",
+        "registryId": "<account>",
+        "repositoryArn": "arn:aws:ecr:us-east-1:<account>:repository/<name:repo>",
+        "repositoryName": "<name:repo>",
+        "repositoryUri": "<account>.dkr.ecr.us-east-1.amazonaws.com/<name:repo>"
+      }
+    },
+    "delete-again": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:repo>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "repositories": [
+        {
+          "createdAt": "<datetime>",
+          "encryptionConfiguration": {
+            "encryptionType": "AES256"
+          },
+          "imageScanningConfiguration": {
+            "scanOnPush": false
+          },
+          "imageTagMutability": "MUTABLE",
+          "registryId": "<account>",
+          "repositoryArn": "arn:aws:ecr:us-east-1:<account>:repository/<name:repo>",
+          "repositoryName": "<name:repo>",
+          "repositoryUri": "<account>.dkr.ecr.us-east-1.amazonaws.com/<name:repo>"
+        }
+      ]
+    },
+    "describe-deleted": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:repo>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-missing": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-one-of-two-missing": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "listed": {
+      "repositories": [
+        {
+          "createdAt": "<datetime>",
+          "encryptionConfiguration": {
+            "encryptionType": "AES256"
+          },
+          "imageScanningConfiguration": {
+            "scanOnPush": false
+          },
+          "imageTagMutability": "MUTABLE",
+          "registryId": "<account>",
+          "repositoryArn": "arn:aws:ecr:us-east-1:<account>:repository/<name:repo>",
+          "repositoryName": "<name:repo>",
+          "repositoryUri": "<account>.dkr.ecr.us-east-1.amazonaws.com/<name:repo>"
+        }
+      ]
+    }
+  },
+  "test_repository_names_that_are_refused": {
+    "bad-encryption-type": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'encryptionConfiguration.encryptionType' failed to satisfy constraint: 'Member must satisfy enum value set: [AES256, KMS_DSSE, KMS]'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "bad-mutability": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'imageTagMutability' failed to satisfy constraint: 'Member must satisfy enum value set: [IMMUTABLE, MUTABLE, MUTABLE_WITH_EXCLUSION, IMMUTABLE_WITH_EXCLUSION]'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-names-and-max-results": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'MaxResults' failed to satisfy constraint: 'Cannot provide MaxResults if providing RepositoryNames'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "double-slash": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'repositoryName' failed to satisfy constraint: 'must satisfy regular expression '[a-z0-9]+((\\.|_|__|-+)[a-z0-9]+)*(/[a-z0-9]+((\\.|_|__|-+)[a-z0-9]+)*)*''"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "kms-without-a-key-that-exists": {
+      "Error": {
+        "Code": "KmsException",
+        "Message": "The Amazon ECR action failed due to a KMS exception: Alias arn:aws:kms:us-east-1:<account>:alias/<name:none> is not found. (Service: AWSKMS; Status Code: 400; Error Code: NotFoundException; Request ID: <uuid:1>; Proxy: null)"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "leading-slash": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'repositoryName' failed to satisfy constraint: 'must satisfy regular expression '[a-z0-9]+((\\.|_|__|-+)[a-z0-9]+)*(/[a-z0-9]+((\\.|_|__|-+)[a-z0-9]+)*)*''"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "space": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'repositoryName' failed to satisfy constraint: 'must satisfy regular expression '[a-z0-9]+((\\.|_|__|-+)[a-z0-9]+)*(/[a-z0-9]+((\\.|_|__|-+)[a-z0-9]+)*)*''"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "too-long": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'repositoryName' failed to satisfy constraint: 'must have length less than or equal to 256'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "trailing-slash": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'repositoryName' failed to satisfy constraint: 'must satisfy regular expression '[a-z0-9]+((\\.|_|__|-+)[a-z0-9]+)*(/[a-z0-9]+((\\.|_|__|-+)[a-z0-9]+)*)*''"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "uppercase": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'repositoryName' failed to satisfy constraint: 'must satisfy regular expression '[a-z0-9]+((\\.|_|__|-+)[a-z0-9]+)*(/[a-z0-9]+((\\.|_|__|-+)[a-z0-9]+)*)*''"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_repository_policy": {
+    "action-of-another-service": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "policyText": "{\n  \"Version\" : \"2012-10-17\",\n  \"Statement\" : [ {\n    \"Effect\" : \"Allow\",\n    \"Principal\" : {\n      \"AWS\" : \"arn:aws:iam::<account>:root\"\n    },\n    \"Action\" : \"s3:GetObject\"\n  } ]\n}",
+      "registryId": "<account>",
+      "repositoryName": "<name:repo>"
+    },
+    "delete": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "policyText": "{\n  \"Version\" : \"2012-10-17\",\n  \"Statement\" : [ {\n    \"Effect\" : \"Allow\",\n    \"Principal\" : {\n      \"AWS\" : \"arn:aws:iam::<account>:root\"\n    },\n    \"Action\" : \"s3:GetObject\"\n  } ]\n}",
+      "registryId": "<account>",
+      "repositoryName": "<name:repo>"
+    },
+    "delete-before": {
+      "Error": {
+        "Code": "RepositoryPolicyNotFoundException",
+        "Message": "Repository policy does not exist for the repository with name '<name:repo>' in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "get": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "policyText": "{\n  \"Version\" : \"2012-10-17\",\n  \"Statement\" : [ {\n    \"Sid\" : \"pull\",\n    \"Effect\" : \"Allow\",\n    \"Principal\" : {\n      \"AWS\" : \"arn:aws:iam::<account>:root\"\n    },\n    \"Action\" : [ \"ecr:GetDownloadUrlForLayer\", \"ecr:BatchGetImage\", \"ecr:BatchCheckLayerAvailability\" ]\n  } ]\n}",
+      "registryId": "<account>",
+      "repositoryName": "<name:repo>"
+    },
+    "get-after": {
+      "Error": {
+        "Code": "RepositoryPolicyNotFoundException",
+        "Message": "Repository policy does not exist for the repository with name '<name:repo>' in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "get-before": {
+      "Error": {
+        "Code": "RepositoryPolicyNotFoundException",
+        "Message": "Repository policy does not exist for the repository with name '<name:repo>' in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "missing-repository": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "no-principal": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'PolicyText' failed to satisfy constraint: 'Invalid repository policy provided'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "not-json": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'PolicyText' failed to satisfy constraint: 'Invalid repository policy provided'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "set": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "policyText": "{\n  \"Version\" : \"2012-10-17\",\n  \"Statement\" : [ {\n    \"Sid\" : \"pull\",\n    \"Effect\" : \"Allow\",\n    \"Principal\" : {\n      \"AWS\" : \"arn:aws:iam::<account>:root\"\n    },\n    \"Action\" : [ \"ecr:GetDownloadUrlForLayer\", \"ecr:BatchGetImage\", \"ecr:BatchCheckLayerAvailability\" ]\n  } ]\n}",
+      "registryId": "<account>",
+      "repositoryName": "<name:repo>"
+    },
+    "set-again": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "policyText": "{\n  \"Version\" : \"2012-10-17\",\n  \"Statement\" : [ {\n    \"Sid\" : \"pull\",\n    \"Effect\" : \"Allow\",\n    \"Principal\" : {\n      \"AWS\" : \"arn:aws:iam::<account>:root\"\n    },\n    \"Action\" : [ \"ecr:GetDownloadUrlForLayer\", \"ecr:BatchGetImage\", \"ecr:BatchCheckLayerAvailability\" ]\n  } ]\n}",
+      "registryId": "<account>",
+      "repositoryName": "<name:repo>"
+    }
+  },
+  "test_repository_settings": {
+    "bad-mutability": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'imageTagMutability' failed to satisfy constraint: 'Member must satisfy enum value set: [IMMUTABLE, MUTABLE, MUTABLE_WITH_EXCLUSION, IMMUTABLE_WITH_EXCLUSION]'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "immutable": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "imageTagMutability": "IMMUTABLE",
+      "registryId": "<account>",
+      "repositoryName": "<name:repo>"
+    },
+    "mutability-of-a-missing-repository": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "mutable-again": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "imageTagMutability": "MUTABLE",
+      "registryId": "<account>",
+      "repositoryName": "<name:repo>"
+    },
+    "read-back": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "repositories": [
+        {
+          "createdAt": "<datetime>",
+          "encryptionConfiguration": {
+            "encryptionType": "AES256"
+          },
+          "imageScanningConfiguration": {
+            "scanOnPush": true
+          },
+          "imageTagMutability": "IMMUTABLE",
+          "registryId": "<account>",
+          "repositoryArn": "arn:aws:ecr:us-east-1:<account>:repository/<name:repo>",
+          "repositoryName": "<name:repo>",
+          "repositoryUri": "<account>.dkr.ecr.us-east-1.amazonaws.com/<name:repo>"
+        }
+      ]
+    },
+    "scan-on-push": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "imageScanningConfiguration": {
+        "scanOnPush": true
+      },
+      "registryId": "<account>",
+      "repositoryName": "<name:repo>"
+    },
+    "scanning-of-a-missing-repository": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_repository_tags": {
+    "empty-key": {
+      "Error": {
+        "Code": "InvalidTagParameterException",
+        "Message": "Tag parameters are invalid"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "key-with-aws-prefix": {
+      "Error": {
+        "Code": "InvalidTagParameterException",
+        "Message": "Caller is an end user and not allowed to mutate system tags"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "list": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "tags": [
+        {
+          "Key": "team",
+          "Value": "red"
+        }
+      ]
+    },
+    "list-after-tag": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "tags": [
+        {
+          "Key": "env",
+          "Value": "dev"
+        },
+        {
+          "Key": "team",
+          "Value": "blue"
+        }
+      ]
+    },
+    "list-after-untag": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "tags": [
+        {
+          "Key": "team",
+          "Value": "blue"
+        }
+      ]
+    },
+    "list-missing": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "not-an-arn": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'resourceArn' failed to satisfy constraint: 'Invalid ARN'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "tag": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "tag-missing": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "untag": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "untag-missing": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_scan_findings_and_replication_status_of_an_image_that_is_not_there": {
+    "findings-before-any-scan": {
+      "Error": {
+        "Code": "ScanNotFoundException",
+        "Message": "Image scan does not exist for the image with '{imageDigest:'null', imageTag:'v1'}' in the repository with name '<name:repo>' in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "findings-in-a-missing-repository": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "findings-of-a-missing-image": {
+      "Error": {
+        "Code": "ImageNotFoundException",
+        "Message": "The image with imageId {imageDigest:'null', imageTag:'nope'} does not exist within the repository with name '<name:repo>' in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "replication-status-of-a-missing-image": {
+      "Error": {
+        "Code": "ImageNotFoundException",
+        "Message": "The image with imageId {imageDigest:'null', imageTag:'nope'} does not exist within the repository with name '<name:repo>' in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_the_layer_calls": {
+    "bad-digest": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "failures": [
+        {
+          "failureCode": "InvalidLayerDigest",
+          "failureReason": "Invalid request parameters: layer digest does not match expected regex.",
+          "layerDigest": "nope"
+        }
+      ],
+      "layers": []
+    },
+    "check-in-a-missing-repository": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "complete-an-upload-that-was-never-started": {
+      "Error": {
+        "Code": "UploadNotFoundException",
+        "Message": "The upload with id '<uuid:1>' in the repository with name '<name:repo>' in registry with id '<account>' does not exist"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "download-a-layer-that-is-not-there": {
+      "Error": {
+        "Code": "LayersNotFoundException",
+        "Message": "The layer with digest 'sha256:32bb0f339fb67af66528d7bba6d91b1056997ff03dd4fdb5345281568bd43975' does not exist within the repository with name '<name:repo>' in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "not-there": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "failures": [],
+      "layers": [
+        {
+          "layerAvailability": "UNAVAILABLE",
+          "layerDigest": "sha256:32bb0f339fb67af66528d7bba6d91b1056997ff03dd4fdb5345281568bd43975"
+        }
+      ]
+    },
+    "upload-a-part-to-an-upload-that-was-never-started": {
+      "Error": {
+        "Code": "UploadNotFoundException",
+        "Message": "The upload with id '<uuid:1>' in the repository with name '<name:repo>' in registry with id '<account>' does not exist"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_the_login_token": {
+    "token": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "authorizationData": [
+        {
+          "authorizationToken": "<authorizationToken:1>",
+          "expiresAt": "<datetime>",
+          "proxyEndpoint": "<endpoint>"
+        }
+      ]
+    },
+    "token-for-a-malformed-registry": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid parameter at 'registryIds' failed to satisfy constraint: 'Member must satisfy constraint: [Member must satisfy regular expression pattern: [0-9]{12}]'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "token-for-another-registry": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "authorizationData": [
+        {
+          "authorizationToken": "<authorizationToken:3>",
+          "expiresAt": "<datetime>",
+          "proxyEndpoint": "<endpoint>"
+        }
+      ]
+    },
+    "token-for-the-account-id": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "authorizationData": [
+        {
+          "authorizationToken": "<authorizationToken:2>",
+          "expiresAt": "<datetime>",
+          "proxyEndpoint": "<endpoint>"
+        }
+      ]
+    }
+  },
+  "test_what_a_missing_repository_answers": {
+    "batch-delete": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "batch-get": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete-repository-policy": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-images": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "get-lifecycle-policy": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "get-preview": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "get-repository-policy": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "list-images": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "preview": {
+      "Error": {
+        "Code": "RepositoryNotFoundException",
+        "Message": "The repository with name '<name:none>' does not exist in the registry with id '<account>'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  }
+}

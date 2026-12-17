@@ -6,6 +6,30 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+/// JSON values kept on disk as their text: the record format cannot read a self-describing value back (it reads a type, not what
+/// the bytes say), so a record holding a `Value` saved and then failed to open.
+mod json_text {
+    use serde::de::DeserializeOwned;
+    use serde::{Deserializer, Serialize, Serializer};
+
+    pub(super) fn serialize<T: Serialize, S: Serializer>(v: &T, s: S) -> Result<S::Ok, S::Error> {
+        let text = serde_json::to_string(v).map_err(serde::ser::Error::custom)?;
+        s.serialize_str(&text)
+    }
+
+    /// An empty text is what an empty map, list or `None` was saved as before this form (one zero byte, the same as an empty
+    /// string), so a store written then still opens: it reads as the empty value.
+    pub(super) fn deserialize<'de, T: DeserializeOwned + Default, D: Deserializer<'de>>(
+        d: D,
+    ) -> Result<T, D::Error> {
+        let text = <String as serde::Deserialize>::deserialize(d)?;
+        if text.is_empty() {
+            return Ok(T::default());
+        }
+        serde_json::from_str(&text).map_err(serde::de::Error::custom)
+    }
+}
+
 /// An email address or a domain that may send.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Identity {
@@ -50,8 +74,10 @@ pub(crate) struct Template {
 pub(crate) struct ConfigSet {
     pub(crate) name: String,
     pub(crate) created_ms: i64,
+    #[serde(with = "json_text")]
     pub(crate) options: BTreeMap<String, Value>,
     /// Event destinations by name, each as v2's `EventDestination` with its `Name`.
+    #[serde(with = "json_text")]
     pub(crate) destinations: Vec<Value>,
     pub(crate) tags: BTreeMap<String, String>,
 }
@@ -98,6 +124,7 @@ pub(crate) struct ContactList {
     pub(crate) name: String,
     pub(crate) description: Option<String>,
     /// v2's `Topic` objects.
+    #[serde(with = "json_text")]
     pub(crate) topics: Vec<Value>,
     pub(crate) created_ms: i64,
     pub(crate) updated_ms: i64,
@@ -110,6 +137,7 @@ pub(crate) struct Contact {
     pub(crate) list: String,
     pub(crate) address: String,
     /// v2's `TopicPreference` objects.
+    #[serde(with = "json_text")]
     pub(crate) preferences: Vec<Value>,
     pub(crate) unsubscribe_all: bool,
     pub(crate) attributes: Option<String>,
@@ -123,6 +151,7 @@ pub(crate) struct Account {
     /// Sending paused (`UpdateAccountSendingEnabled false`, `PutAccountSendingAttributes`).
     pub(crate) paused: bool,
     /// `PutAccountDetails`, as given.
+    #[serde(with = "json_text")]
     pub(crate) details: Option<Value>,
     /// `BOUNCE`, `COMPLAINT`: what bounces and complaints add to the suppression list. `None` is AWS's default, both.
     pub(crate) suppressed_reasons: Option<Vec<String>>,
@@ -140,6 +169,7 @@ pub(crate) struct MailEvent {
     pub(crate) at_ms: i64,
     pub(crate) recipients: Vec<String>,
     /// The event's own object (`bounce`, `delivery`, ...), as SES publishes it.
+    #[serde(with = "json_text")]
     pub(crate) detail: Value,
     /// Where it was published: `sns:<arn>`, `eventbridge:<arn>`, `cloudwatch`, `firehose (stored, not delivered)`.
     pub(crate) published: Vec<String>,
