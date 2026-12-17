@@ -31,6 +31,30 @@ use serde_json::{Value, json};
 
 use crate::{Cloudformation, Config};
 
+/// The longest a test waits for what the service does beside the request (a stack settling, a detection finishing). Every step of
+/// an operation is flushed to disk before it is recorded, so how long one takes is the disk's and the runner's, not the test's: a
+/// count of polls turned a stalled disk on a busy runner into a failure (the nightly of 2026-12-15). Nothing that works waits this
+/// long, so it only ends a wait that will never finish.
+const WAIT_LIMIT: Duration = Duration::from_secs(60);
+
+/// Polls `step` until it gives a value, at most `WAIT_LIMIT`; the panic names what was waited for.
+pub(super) async fn wait_for<T, F>(what: &str, mut step: impl FnMut() -> F) -> T
+where
+    F: std::future::Future<Output = Option<T>>,
+{
+    let deadline = tokio::time::Instant::now() + WAIT_LIMIT;
+    loop {
+        if let Some(done) = step().await {
+            return done;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "gave up after {WAIT_LIMIT:?} waiting for {what}"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
 /// A bus with CloudFormation and the services it makes resources in.
 pub(super) struct World {
     pub(super) peers: Arc<Peers>,
@@ -134,21 +158,18 @@ impl World {
 
     /// Waits until the stack is no longer in progress; its status.
     pub(super) async fn settle(&self, name: &str) -> String {
-        for _ in 0..400 {
+        wait_for(&format!("stack {name} to settle"), || async move {
             let got = self.cfn("DescribeStacks", json!({"StackName": name})).await;
             let status = match got {
                 Ok(v) => v["Stacks"][0]["StackStatus"]
                     .as_str()
                     .unwrap_or_default()
                     .to_owned(),
-                Err(e) => return e.message,
+                Err(e) => return Some(e.message),
             };
-            if !status.ends_with("_IN_PROGRESS") {
-                return status;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-        panic!("stack {name} did not settle");
+            (!status.ends_with("_IN_PROGRESS")).then_some(status)
+        })
+        .await
     }
 
     /// The stack's outputs as a map.
