@@ -277,18 +277,12 @@ impl Core {
 
 /// The region, account and name of a repository's ARN.
 fn repository_of(arn: &str) -> Option<(&str, &str, &str)> {
-    let mut parts = arn.splitn(6, ':');
-    let (Some("arn"), Some(_), Some("ecr"), Some(region), Some(account), Some(resource)) = (
-        parts.next(),
-        parts.next(),
-        parts.next(),
-        parts.next(),
-        parts.next(),
-        parts.next(),
-    ) else {
-        return None;
-    };
-    Some((region, account, resource.strip_prefix("repository/")?))
+    let arn = aws_core::arn::Arn::parse(arn).filter(|a| a.service == "ecr")?;
+    Some((
+        arn.region,
+        arn.account,
+        arn.resource.strip_prefix("repository/")?,
+    ))
 }
 
 /// The tag mutability a create or `PutImageTagMutability` asks for, and its exclusion filters.
