@@ -110,6 +110,12 @@ impl Core {
             self.images.remove(&key);
         }
         self.previews.clear();
+        let keys: Vec<String> = self.settings.iter().map(|(k, _)| k.to_owned()).collect();
+        for key in keys.iter().filter(|k| *k != crate::held_settings::TAKEN) {
+            self.settings.remove(key);
+        }
+        // What was reset stays reset: the settings an older doze-cloud held are not taken over after it.
+        self.set(crate::held_settings::TAKEN.to_owned(), &true.into());
         self.effects.push(Effect::Wipe);
         done.freed = aws_actor::store::settle(
             None,

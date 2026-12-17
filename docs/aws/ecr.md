@@ -42,19 +42,23 @@ that account and region here: `aws_ecr::uri::parse` reads every form (real, by h
   and moving an immutable tag (`TAG_INVALID`). Pushing the same image under the same tag again is not a move.
 - Lifecycle policies: put, get, delete, preview, and applied: when put, after every push, and every ten minutes while ECR answers
   calls. Rules by tag status, prefixes and wildcard patterns, image count and age, in priority order, as AWS documents them.
+- The registry's settings: registry policy, scanning and replication configuration, signing configuration, account settings and
+  repository creation templates, answered as ECR answers them before and after they are set. Nothing acts on them.
+- `DescribeImageScanFindings` answers `ScanNotFoundException` (no image has been scanned) and `DescribeImageReplicationStatus` answers
+  no statuses (no image has been copied).
 - `doze-aws data` lists each repository with its images and bytes, empties one (its images go, the repository stays), and resets
   ECR; `doze-aws data compact` also frees the bytes of deleted images.
 
 ## Stored only
 
-Accepted with 200, kept, and not acted on (the answer carries `X-Doze-Held`): registry policies and scanning configuration,
-replication configuration, pull-through cache rules, repository creation templates, account settings and signing configuration.
-A repository policy is stored and returned, and not evaluated: the registry asks only for the login.
+Accepted with 200, kept, and not acted on (the answer carries `X-Doze-Held`): pull-through cache rules, and the other operations
+`docs/aws/COMPATIBILITY.md` lists as stored. A repository policy is checked to be a policy, stored and returned, and not evaluated:
+the registry asks only for the login.
 
 ## Not built
 
-Refused with 501 by name (`docs/aws/COMPATIBILITY.md` has the list): image scanning (`StartImageScan`,
-`DescribeImageScanFindings`: there is no vulnerability database), replication status and backfills (nothing is copied), validating
+Refused with 501 by name (`docs/aws/COMPATIBILITY.md` has the list): image scanning (`StartImageScan`: there is no vulnerability
+database), replication backfills (nothing is copied), validating
 a pull-through cache rule (nothing is pulled from upstream), the layer API (`InitiateLayerUpload` and its kin: clients push through
 the registry API instead), image signing status, referrers and archive storage, and pull-time exclusions.
 

@@ -230,5 +230,5 @@ fn a_large_image_is_pushed_and_pulled_through_the_gateway() {
     );
     let image = &images.json()["imageDetails"][0];
     assert_eq!(image["imageTags"], serde_json::json!(["v1"]));
-    assert_eq!(image["imageSizeInBytes"], layer.len());
+    assert_eq!(image["imageSizeInBytes"], layer.len() + config.len());
 }

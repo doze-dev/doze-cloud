@@ -133,7 +133,7 @@ impl Store {
                     );
                 }
                 Effect::Wipe => self.wipe(region)?,
-                Effect::Push(_) => {}
+                Effect::Push(_) | Effect::Immutable { .. } => {}
             }
         }
         Ok(deleted)

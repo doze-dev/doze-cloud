@@ -1,25 +1,20 @@
-//! Repositories: make, describe, delete; tag mutability and scan-on-push (stored); the repository policy (stored, not
-//! evaluated); tags; and the login token.
+//! Repositories: make, describe, delete; tag mutability and scan-on-push (stored); tags; and the login token.
 
-use aws_model_ecr::Operation;
 use aws_wire::ApiError;
 use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
 use crate::answer::{page, secs, with_token};
 use crate::core::{Core, Effect};
-use crate::errors::{invalid, no_repo};
+use crate::errors::{constraint, invalid, no_repo};
 use crate::model::{Repo, images_of, repo_arn, repo_key};
 use crate::registry::registry;
 
 /// The most tags a repository holds (AWS's limit for tagged resources).
 const MAX_TAGS: usize = 50;
-const MUTABILITY: [&str; 4] = [
-    "MUTABLE",
-    "IMMUTABLE",
-    "IMMUTABLE_WITH_EXCLUSION",
-    "MUTABLE_WITH_EXCLUSION",
-];
+/// A repository name's pattern, as ECR prints it (the model's, its slash unescaped). The model checks a request before this
+/// crate sees it; this is the words for a name that got past it.
+const NAME_RULE: &str = "must satisfy regular expression '[a-z0-9]+((\\.|_|__|-+)[a-z0-9]+)*(/[a-z0-9]+((\\.|_|__|-+)[a-z0-9]+)*)*'";
 
 impl Core {
     /// The repository a call names, or ECR's refusal.
@@ -75,9 +70,7 @@ impl Core {
     pub(crate) fn create_repository(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let (account, name) = (registry(r).to_owned(), r.s("repositoryName").to_owned());
         if !crate::uri::is_repository_name(&name) {
-            return Err(invalid(
-                "Invalid parameter at 'repositoryName' failed to satisfy constraint: 'must satisfy regular expression '(?:[a-z0-9]+(?:[._-][a-z0-9]+)*/)*[a-z0-9]+(?:[._-][a-z0-9]+)*''",
-            ));
+            return Err(constraint("repositoryName", NAME_RULE));
         }
         if self.repos.get(&repo_key(&account, &name)).is_some() {
             // (memory)
@@ -91,6 +84,7 @@ impl Core {
         let (mutability, exclusions) = mutability_of(r)?;
         let tags = r.key_values("tags", "Key", "Value");
         check_tags(&tags)?;
+        check_count(&tags)?;
         let enc = r.get("encryptionConfiguration");
         let text = |v: Option<In<'_>>, k: &str| v.and_then(|e| e.opt(k)).map(str::to_owned);
         let repo = Repo {
@@ -126,6 +120,12 @@ impl Core {
             .iter()
             .filter_map(In::as_str)
             .collect();
+        if !names.is_empty() && r.int("maxResults").is_some() {
+            return Err(constraint(
+                "MaxResults",
+                "Cannot provide MaxResults if providing RepositoryNames",
+            ));
+        }
         for name in &names {
             self.repo(&account, name)?;
         }
@@ -169,7 +169,16 @@ impl Core {
             });
         }
         self.previews.remove(&repo_key(&account, &name));
-        let view = self.repo_view(r, &repo);
+        // ECR answers a deleted repository without its scanning and encryption settings.
+        let mut view = self.repo_view(r, &repo);
+        if let Some(o) = view.as_object_mut() {
+            o.retain(|k, _| {
+                !matches!(
+                    k.as_str(),
+                    "imageScanningConfiguration" | "encryptionConfiguration"
+                )
+            });
+        }
         self.repos.remove(&repo_key(&account, &name));
         Ok(json!({ "repository": view }))
     }
@@ -208,54 +217,20 @@ impl Core {
         }))
     }
 
-    pub(crate) fn repository_policy(
-        &mut self,
-        op: Operation,
-        r: &In<'_>,
-    ) -> Result<Value, ApiError> {
-        let (account, name) = (registry(r).to_owned(), r.s("repositoryName").to_owned());
-        let repo = self.repo_mut(&account, &name)?;
-        let policy = match op {
-            Operation::SetRepositoryPolicy => {
-                let text = r.s("policyText").to_owned();
-                if serde_json::from_str::<Map<String, Value>>(&text).is_err() {
-                    // (memory)
-                    return Err(invalid(
-                        "Invalid parameter at 'PolicyText' failed to satisfy constraint: 'Invalid repository policy provided'",
-                    ));
-                }
-                repo.policy = Some(text.clone());
-                text
-            }
-            Operation::GetRepositoryPolicy => repo
-                .policy
-                .clone()
-                .ok_or_else(|| no_policy(&name, &account))?,
-            _ => repo
-                .policy
-                .take()
-                .ok_or_else(|| no_policy(&name, &account))?,
-        };
-        Ok(json!({"registryId": account, "repositoryName": name, "policyText": policy}))
-    }
-
     /// The repository an ARN names, in this region.
     fn by_arn(&mut self, r: &In<'_>) -> Result<&mut Repo, ApiError> {
-        let arn = r.s("resourceArn");
-        let prefix = format!("arn:aws:ecr:{}:", r.region());
-        let found = arn
-            .strip_prefix(&prefix)
-            .and_then(|rest| rest.split_once(":repository/"))
-            .map(|(account, name)| repo_key(account, name));
-        found
-            .and_then(|key| self.repos.get_mut(&key))
-            // (memory)
-            .ok_or_else(|| invalid(format!("Invalid parameter at 'resourceArn' failed to satisfy constraint: 'Invalid ARN: {arn}'")))
+        let (region, account, name) = repository_of(r.s("resourceArn"))
+            .ok_or_else(|| constraint("resourceArn", "Invalid ARN"))?;
+        if region != r.region() {
+            return Err(no_repo(name, account));
+        }
+        self.repo_mut(account, name)
     }
 
     pub(crate) fn tag_resource(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let new = r.key_values("tags", "Key", "Value");
         let repo = self.by_arn(r)?;
+        check_tags(&new)?;
         let mut tags = repo.tags.clone();
         for (k, v) in new {
             match tags.iter_mut().find(|(key, _)| *key == k) {
@@ -263,7 +238,7 @@ impl Core {
                 None => tags.push((k, v)),
             }
         }
-        check_tags(&tags)?;
+        check_count(&tags)?;
         repo.tags = tags;
         Ok(json!({}))
     }
@@ -300,25 +275,19 @@ impl Core {
     }
 }
 
-/// (memory)
-fn no_policy(name: &str, account: &str) -> ApiError {
-    ApiError::modeled(
-        "RepositoryPolicyNotFoundException",
-        format!(
-            "Repository policy does not exist for the repository with name '{name}' in the registry with id '{account}'"
-        ),
-    )
+/// The region, account and name of a repository's ARN.
+fn repository_of(arn: &str) -> Option<(&str, &str, &str)> {
+    let arn = aws_core::arn::Arn::parse(arn).filter(|a| a.service == "ecr")?;
+    Some((
+        arn.region,
+        arn.account,
+        arn.resource.strip_prefix("repository/")?,
+    ))
 }
 
 /// The tag mutability a create or `PutImageTagMutability` asks for, and its exclusion filters.
 fn mutability_of(r: &In<'_>) -> Result<(String, Vec<String>), ApiError> {
     let mutability = r.opt("imageTagMutability").unwrap_or("MUTABLE").to_owned();
-    if !MUTABILITY.contains(&mutability.as_str()) {
-        return Err(invalid(format!(
-            "Invalid parameter at 'imageTagMutability' failed to satisfy constraint: 'Member must satisfy enum value set: [{}]'",
-            MUTABILITY.join(", ")
-        )));
-    }
     let exclusions: Vec<String> = r
         .list("imageTagMutabilityExclusionFilters")
         .iter()
@@ -337,18 +306,31 @@ fn mutability_of(r: &In<'_>) -> Result<(String, Vec<String>), ApiError> {
     Ok((mutability, exclusions))
 }
 
+/// The keys a caller may not set: none, and those AWS keeps for itself.
 fn check_tags(tags: &[(String, String)]) -> Result<(), ApiError> {
+    let refused = |why: &str| {
+        Err(ApiError::modeled(
+            "InvalidTagParameterException",
+            why.to_owned(),
+        ))
+    };
+    for (key, _) in tags {
+        if key.is_empty() {
+            return refused("Tag parameters are invalid");
+        }
+        if key.get(..4).is_some_and(|p| p.eq_ignore_ascii_case("aws:")) {
+            return refused("Caller is an end user and not allowed to mutate system tags");
+        }
+    }
+    Ok(())
+}
+
+fn check_count(tags: &[(String, String)]) -> Result<(), ApiError> {
     if tags.len() > MAX_TAGS {
         // (memory)
         return Err(ApiError::modeled(
             "TooManyTagsException",
             "The number of tags on a resource cannot exceed 50.",
-        ));
-    }
-    if tags.iter().any(|(k, _)| k.is_empty()) {
-        return Err(ApiError::modeled(
-            "InvalidTagParameterException",
-            "A tag key cannot be empty.",
         ));
     }
     Ok(())

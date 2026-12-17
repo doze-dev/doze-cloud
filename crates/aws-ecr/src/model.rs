@@ -32,7 +32,7 @@ pub(crate) struct Image {
     pub(crate) digest: String,
     pub(crate) tags: Vec<String>,
     pub(crate) pushed_ms: i64,
-    /// ECR's `imageSizeInBytes`: the sum of the layers' compressed sizes; for an index, the largest of its manifests'.
+    /// ECR's `imageSizeInBytes`: the config's size and the layers' compressed sizes; for an index, the largest of its manifests'.
     pub(crate) size: u64,
     pub(crate) media_type: String,
     /// The config's media type (ECR's `artifactMediaType`), or an artifact's `artifactType`.
