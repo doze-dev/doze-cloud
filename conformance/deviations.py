@@ -16,6 +16,31 @@ Key: "<module>::<test>::<label>".
 # What belongs here is only what cannot exist on a laptop at all, or what an
 # owner-chosen default trades for local ease while a flag gives AWS's answer.
 DEVIATIONS = {
+    # An ECR repository's address is one that docker can push to on this machine: AWS's registry host does not exist on a laptop, so
+    # repositoryUri is `localhost:<port>/<account>/<region>/<name>` at a loopback endpoint (docs/aws/ecr.md). Every other member of
+    # these answers is AWS's. Listed in docs/aws/compatibility-notes.toml.
+    "test_ecr::test_repository_lifecycle::create":
+        "repositoryUri names doze-cloud's own registry: AWS's registry host does not exist on a laptop",
+    "test_ecr::test_repository_lifecycle::describe":
+        "repositoryUri names doze-cloud's own registry: AWS's registry host does not exist on a laptop",
+    "test_ecr::test_repository_lifecycle::listed":
+        "repositoryUri names doze-cloud's own registry: AWS's registry host does not exist on a laptop",
+    "test_ecr::test_repository_lifecycle::delete":
+        "repositoryUri names doze-cloud's own registry: AWS's registry host does not exist on a laptop",
+    "test_ecr::test_a_repository_with_a_path_and_settings::create":
+        "repositoryUri names doze-cloud's own registry: AWS's registry host does not exist on a laptop",
+    "test_ecr::test_a_repository_with_a_path_and_settings::describe":
+        "repositoryUri names doze-cloud's own registry: AWS's registry host does not exist on a laptop",
+    "test_ecr::test_repository_settings::read-back":
+        "repositoryUri names doze-cloud's own registry: AWS's registry host does not exist on a laptop",
+    # `docker login` files a password under the host it logged in to and looks it up by the host of the image it pushes, so
+    # proxyEndpoint has to be repositoryUri's host, `localhost:<port>`, whichever loopback address the caller used.
+    "test_ecr::test_the_login_token::token":
+        "proxyEndpoint is repositoryUri's host (localhost:<port>): docker login finds a password by the host it pushes to",
+    "test_ecr::test_the_login_token::token-for-the-account-id":
+        "proxyEndpoint is repositoryUri's host (localhost:<port>): docker login finds a password by the host it pushes to",
+    "test_ecr::test_the_login_token::token-for-another-registry":
+        "proxyEndpoint is repositoryUri's host (localhost:<port>): docker login finds a password by the host it pushes to",
     # Recorded 2026-11-19; each listed in docs/aws/compatibility-notes.toml.
     "test_logs_insights::test_insights_queries::record":
         "a record's pagination tokens and its stream's creation time are AWS's own",
