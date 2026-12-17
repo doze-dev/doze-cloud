@@ -211,7 +211,7 @@ fn test_render_says_what_is_missing() {
     );
     w.v1(
         "CreateTemplate",
-        &json!({"Template": {"TemplateName": "u", "SubjectPart": "{{who}}"}}),
+        &json!({"Template": {"TemplateName": "u", "SubjectPart": "{{who}}", "TextPart": "t"}}),
     );
     let (code, _) = w.err(
         Api::V1,

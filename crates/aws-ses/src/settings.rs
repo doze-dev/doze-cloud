@@ -2,6 +2,33 @@
 //! (`--ses-*`, `DOZE_AWS_SES_*`, `doze-aws.toml`); none of it is an AWS setting.
 
 use std::path::PathBuf;
+use std::sync::Arc;
+
+use aws_wire::service::BoxFuture;
+
+/// Whether a dedicated IP pool is there, by account, region and name. Pools are not SES's to keep here (the gateway holds
+/// what `CreateDedicatedIpPool` was given), so doze-aws says how to ask.
+#[derive(Clone)]
+pub struct Pools(Arc<dyn Fn(String, String, String) -> BoxFuture<'static, bool> + Send + Sync>);
+
+impl Pools {
+    /// Asks with `has(account, region, name)`.
+    pub fn new(
+        has: impl Fn(String, String, String) -> BoxFuture<'static, bool> + Send + Sync + 'static,
+    ) -> Self {
+        Self(Arc::new(has))
+    }
+
+    pub(crate) async fn has(&self, account: &str, region: &str, name: &str) -> bool {
+        (self.0)(account.to_owned(), region.to_owned(), name.to_owned()).await
+    }
+}
+
+impl std::fmt::Debug for Pools {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Pools")
+    }
+}
 
 /// SES's settings.
 #[derive(Clone, Debug)]
@@ -20,6 +47,8 @@ pub struct Settings {
     /// Where these settings are written when doze runs doze-aws as its aws module: the stack's doze.hcl (the console says to
     /// change them there). `None` when doze-aws runs on its own (its settings are its flags, variables and `doze-aws.toml`).
     pub set_in: Option<String>,
+    /// How to ask whether a configuration set's sending pool is there. `None`: nobody keeps pools, and any name is taken.
+    pub pools: Option<Pools>,
 }
 
 impl Default for Settings {
@@ -31,6 +60,7 @@ impl Default for Settings {
             relay: None,
             console: None,
             set_in: None,
+            pools: None,
         }
     }
 }

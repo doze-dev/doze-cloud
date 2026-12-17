@@ -31,6 +31,7 @@ mod model;
 mod page;
 mod parse;
 mod publish;
+mod references;
 mod relay;
 mod render;
 mod send;
@@ -47,11 +48,13 @@ mod v1_sets;
 mod v2;
 mod v2_identities;
 mod v2_send;
+mod validation;
 mod web;
 
 use std::sync::Arc;
 
 use aws_peers::Peers;
+use aws_schema::json::Violation;
 use aws_schema::meta::ServiceMeta;
 use aws_schema::patterns::Patterns;
 use aws_schema::tables::Tables;
@@ -64,7 +67,7 @@ use serde_json::Value;
 
 use crate::api::Api;
 use crate::core::{Answer, Ask, Core, Ext};
-pub use crate::settings::{Relay, Security, Settings};
+pub use crate::settings::{Pools, Relay, Security, Settings};
 
 /// What both APIs share: the actor, and where outbound work runs.
 #[derive(Debug)]
@@ -195,6 +198,10 @@ impl Service for SesV1 {
     fn web(&self) -> Option<&dyn Web> {
         Some(self)
     }
+
+    fn invalid(&self, violation: &Violation) -> ApiError {
+        validation::v1(violation)
+    }
 }
 
 impl Web for SesV1 {
@@ -235,6 +242,19 @@ impl Service for SesV2 {
 
     fn rest(&self) -> Option<&dyn RestService> {
         Some(self)
+    }
+
+    fn unrouted_query(&self) -> &'static [&'static str] {
+        // An SDK writes an empty `TagKeys` as no parameter at all; the call is still `UntagResource`, refused for it.
+        &["TagKeys"]
+    }
+
+    fn invalid(&self, violation: &Violation) -> ApiError {
+        validation::v2(&self.patterns, violation, None)
+    }
+
+    fn invalid_in(&self, violation: &Violation, body: &str) -> ApiError {
+        validation::v2(&self.patterns, violation, Some(body))
     }
 }
 

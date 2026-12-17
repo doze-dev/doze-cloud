@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use aws_gateway::Gateway;
+use aws_gateway::held::Held;
 use aws_peers::Peers;
 use aws_wire::service::Service;
 use doze_runtime::Ctx;
@@ -20,9 +21,13 @@ pub(crate) fn wire(
     on: &On<'_>,
     peers: &Arc<Peers>,
     ctx: &Arc<Ctx>,
-    cfg: &Config,
+    (cfg, held): (&Config, &Arc<Held>),
 ) -> (Gateway, Arc<dyn Service>) {
-    let (v1, v2) = aws_ses::services(ctx, Some(peers.clone()), settings(cfg));
+    let settings = aws_ses::Settings {
+        pools: Some(pools(held)),
+        ..settings(cfg)
+    };
+    let (v1, v2) = aws_ses::services(ctx, Some(peers.clone()), settings);
     let (v1, v2): (Arc<dyn Service>, Arc<dyn Service>) = (Arc::new(v1), Arc::new(v2));
     peers.register_as("sesv2", Arc::clone(&v2));
     peers.register_as("ses", Arc::clone(&v1));
@@ -31,6 +36,25 @@ pub(crate) fn wire(
         .with(on.wrap("ses", v2))
         .with(on.wrap("ses", Arc::clone(&v1)));
     (gateway, v1)
+}
+
+/// The dedicated IP pools SES's configuration sets may name: the ones the gateway holds.
+fn pools(held: &Arc<Held>) -> aws_ses::Pools {
+    let held = Arc::clone(held);
+    aws_ses::Pools::new(move |account, region, name| {
+        let held = Arc::clone(&held);
+        Box::pin(async move {
+            // What cannot be read refuses nothing.
+            held.kept().await.map_or(true, |all| {
+                all.iter().any(|k| {
+                    k.account == account
+                        && k.region == region
+                        && k.family == "DedicatedIpPool"
+                        && k.name == name
+                })
+            })
+        })
+    })
 }
 
 /// SES's settings from doze-aws's.
@@ -45,6 +69,7 @@ pub(crate) fn settings(cfg: &Config) -> aws_ses::Settings {
         relay: relay(cfg),
         console: console_url(cfg),
         set_in: Some(cfg.text("doze-hcl").trim().to_owned()).filter(|f| !f.is_empty()),
+        pools: None,
     }
 }
 

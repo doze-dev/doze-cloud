@@ -108,7 +108,7 @@ pub(super) fn decode_call(entry: &Entry, h: &Head<'_>, claim: Claim) -> Result<C
             }
             let text = value.to_string();
             let root = decode(tables, &entry.patterns, shape, &text, &mut arena)
-                .map_err(|v| entry.service.invalid(&v))?;
+                .map_err(|v| entry.service.invalid_in(&v, &text))?;
             if let Some(member) = aside {
                 add_payload(tables, member, h.body, &mut arena, root)
                     .map_err(|v| entry.service.invalid(&v))?;

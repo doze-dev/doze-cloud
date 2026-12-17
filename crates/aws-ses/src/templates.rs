@@ -12,16 +12,48 @@ use crate::errors::{exists, invalid, not_found, v1_error};
 use crate::ids::key;
 use crate::mime::{Head, Simple};
 use crate::model::Template;
-use crate::page::page;
+use crate::page::{check_size, page};
 use crate::render::{RenderError, check, render};
 
-/// Whether `name` is a template name: letters, digits, `_` and `-`, 1 to 64.
-fn valid_name(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 64
-        && name
+/// Refuses what cannot be stored as a template: a name that is not letters, digits, `_` and `-` (64 at most), no subject,
+/// neither a text nor an HTML part, or a part that is not Handlebars.
+fn check_stored(api: Api, t: &Template) -> Result<(), ApiError> {
+    let given = |p: &Option<String>| p.as_deref().is_some_and(|p| !p.is_empty());
+    let name = &t.name;
+    if name.chars().count() > 64 {
+        return Err(invalid(api, "Template name cannot exceed 64 characters."));
+    }
+    if name.is_empty()
+        || !name
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    {
+        return Err(invalid(
+            api,
+            format!(
+                "Template name <{name}>: only alphanumeric ASCII characters, '_', and '-' are allowed."
+            ),
+        ));
+    }
+    if !given(&t.subject) {
+        return Err(invalid(api, "The subject must be specified."));
+    }
+    if !given(&t.text) && !given(&t.html) {
+        return Err(invalid(
+            api,
+            "Template must specify at least one of the parts.",
+        ));
+    }
+    for part in [&t.subject, &t.text, &t.html].into_iter().flatten() {
+        if check(part).is_err() {
+            let words = "Handlebars compilation failed for input Template Content";
+            return Err(match api {
+                Api::V1 => ApiError::modeled("InvalidTemplateException", words),
+                Api::V2 => invalid(api, words),
+            });
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn no_template(api: Api, name: &str) -> ApiError {
@@ -62,35 +94,24 @@ impl Core {
         self.templates.get(&key(region, name))
     }
 
-    /// Makes or replaces (`replace`) a template, after checking each part parses.
+    /// Makes or replaces (`replace`) a template, after checking it is one.
     pub(crate) fn put_template(
         &mut self,
         api: Api,
-        region: &str,
+        (region, account): (&str, &str),
         t: Template,
         replace: bool,
     ) -> Result<(), ApiError> {
-        if !valid_name(&t.name) {
-            return Err(invalid(
-                api,
-                format!("Template name <{}> is not valid.", t.name),
-            ));
-        }
-        for part in [&t.subject, &t.text, &t.html].into_iter().flatten() {
-            check(part).map_err(|e| match api {
-                Api::V1 => ApiError::modeled(
-                    "InvalidTemplateException",
-                    format!("Template {} is not valid: {e}", t.name),
-                ),
-                Api::V2 => invalid(api, format!("Template {} is not valid: {e}", t.name)),
-            })?;
-        }
+        check_stored(api, &t)?;
         let k = key(region, &t.name);
         match (self.templates.get(&k), replace) {
             (Some(_), false) => Err(exists(
                 api,
                 "AlreadyExistsException",
-                format!("Template {} already exists.", t.name),
+                format!(
+                    "Template {} already exists for account id {account}",
+                    t.name
+                ),
             )),
             (None, true) => Err(no_template(api, &t.name)),
             (Some(old), true) => {
@@ -146,10 +167,18 @@ impl Core {
     /// The test render: the whole MIME message the template makes with the data, or why it does not render.
     fn test_render(&self, api: Api, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("TemplateName");
-        let t = self
-            .template(r.region(), name)
-            .ok_or_else(|| no_template(api, name))?;
-        let data = data_of(api, r.s("TemplateData"))?;
+        let t = self.template(r.region(), name).ok_or_else(|| match api {
+            Api::V1 => no_template(api, name),
+            Api::V2 => not_found(
+                api,
+                "",
+                format!("Unable to find <{name}> for <{}>", r.account()),
+            ),
+        })?;
+        let data = data_of(api, r.s("TemplateData")).map_err(|e| ApiError {
+            message: "Template rendering data is invalid".to_owned(),
+            ..e
+        })?;
         let (subject, text, html) = render_parts(t, &data).map_err(|e| match (api, &e) {
             (Api::V1, RenderError::Missing(_)) => {
                 v1_error("MissingRenderingAttributeException", e.to_string())
@@ -159,18 +188,17 @@ impl Core {
             }
             (Api::V2, _) => invalid(api, e.to_string()),
         })?;
-        let head = Head {
-            date: crate::send::rfc5322_date(self.now_ms()),
-            ..Head::default()
-        };
         let simple = Simple {
             subject,
             text,
             html,
             ..Simple::default()
         };
-        let raw = crate::mime::build(&head, &simple, "render");
-        Ok(json!({"RenderedTemplate": String::from_utf8_lossy(&raw)}))
+        // A test render has no envelope: SES puts the time first, in ISO 8601, and the subject and parts follow.
+        let raw = crate::mime::build(&Head::default(), &simple, "render");
+        let date = aws_core::time::format_iso8601_ms(self.now_ms());
+        let rendered = format!("Date: {date}\r\n{}", String::from_utf8_lossy(&raw));
+        Ok(json!({"RenderedTemplate": rendered}))
     }
 
     pub(crate) fn v1_put_template(&mut self, r: &In<'_>, replace: bool) -> Result<Value, ApiError> {
@@ -183,7 +211,7 @@ impl Core {
             html: text("HtmlPart"),
             ..Template::default()
         };
-        self.put_template(Api::V1, r.region(), template, replace)?;
+        self.put_template(Api::V1, (r.region(), r.account()), template, replace)?;
         Ok(json!({}))
     }
 
@@ -216,7 +244,7 @@ impl Core {
             tags: r.key_values("Tags", "Key", "Value").into_iter().collect(),
             ..Template::default()
         };
-        self.put_template(Api::V2, r.region(), template, replace)?;
+        self.put_template(Api::V2, (r.region(), r.account()), template, replace)?;
         Ok(json!({}))
     }
 
@@ -233,6 +261,9 @@ impl Core {
     }
 
     pub(crate) fn v2_list_templates(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        check_size(r.int("PageSize"), 100, |_| {
+            "The page size must be between 1 and 100".to_owned()
+        })?;
         self.list_templates(Api::V2, r, r.int("PageSize"))
     }
 

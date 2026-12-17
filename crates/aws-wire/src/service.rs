@@ -374,6 +374,13 @@ pub trait Service: Send + Sync + 'static {
         &[]
     }
 
+    /// The required query parameters that do not take part in finding a REST request's operation: a request without one still
+    /// reaches the operation, whose own check answers for the missing member (SES v2's `UntagResource` with no `TagKeys`, which
+    /// an SDK sends for an empty list). The default is none: a required query parameter is part of the route.
+    fn unrouted_query(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     /// How a request that fails its model's checks is answered. The default is the Coral front end's
     /// `ValidationException`; a service whose real answer differs (SQS says `InvalidParameterValue` or `MissingParameter`)
     /// overrides it.
