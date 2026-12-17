@@ -15,8 +15,12 @@ use crate::ids::key;
 /// (doc) The most tags a resource carries.
 const MAX_TAGS: usize = 50;
 
-fn no_resource(arn: &str) -> ApiError {
-    not_found(Api::V2, "", format!("Resource not found: {arn}"))
+fn no_resource(kind: &str, name: &str, arn: &str) -> ApiError {
+    let message = match kind {
+        "identity" => format!("No EmailIdentity present with name: {name}"),
+        _ => format!("Resource not found: {arn}"),
+    };
+    not_found(Api::V2, "", message)
 }
 
 /// The region, kind and name an ARN names.
@@ -30,7 +34,7 @@ impl Core {
     /// The tags of the resource `arn` names.
     fn tags_mut(&mut self, arn: &str) -> Result<&mut BTreeMap<String, String>, ApiError> {
         let (region, kind, name) =
-            split(arn).ok_or_else(|| invalid(Api::V2, format!("Invalid ARN: {arn}")))?;
+            split(arn).ok_or_else(|| invalid(Api::V2, "ResourceArn is not the expected format"))?;
         let k = key(&region, &name);
         let tags = match kind.as_str() {
             "identity" => self.identities.get_mut(&k).map(|i| &mut i.tags),
@@ -39,13 +43,27 @@ impl Core {
             "contact-list" => self.lists.get_mut(&k).map(|l| &mut l.tags),
             _ => None,
         };
-        tags.ok_or_else(|| no_resource(arn))
+        tags.ok_or_else(|| no_resource(&kind, &name, arn))
     }
 
     pub(crate) fn v2_tag(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
-        let given: BTreeMap<String, String> =
-            r.key_values("Tags", "Key", "Value").into_iter().collect();
+        let pairs = r.key_values("Tags", "Key", "Value");
+        let count = pairs.len();
+        let given: BTreeMap<String, String> = pairs.into_iter().collect();
         let tags = self.tags_mut(r.s("ResourceArn"))?;
+        if given.len() < count {
+            return Err(invalid(
+                Api::V2,
+                "Cannot provide multiple tags with the same key",
+            ));
+        }
+        // `aws:` keys are AWS's own to set.
+        if given
+            .keys()
+            .any(|k| k.to_ascii_lowercase().starts_with("aws:"))
+        {
+            return Err(invalid(Api::V2, "Failed to tag resource"));
+        }
         let mut next = tags.clone();
         next.extend(given);
         if next.len() > MAX_TAGS {

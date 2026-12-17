@@ -87,3 +87,61 @@ fn everything_that_holds_a_json_value_opens_again() {
         "the message and its events came back"
     );
 }
+
+#[test]
+fn a_key_length_is_still_there_after_a_reopen() {
+    let mut w = World::new();
+    w.v2(
+        "CreateEmailIdentity",
+        &json!({"EmailIdentity": "shop.example",
+        "DkimSigningAttributes": {"NextSigningKeyLength": "RSA_1024_BIT"}}),
+    );
+    w.reopen();
+    let got = w.v2(
+        "GetEmailIdentity",
+        &json!({"EmailIdentity": "shop.example"}),
+    );
+    assert_eq!(
+        got["DkimAttributes"]["CurrentSigningKeyLength"],
+        json!("RSA_1024_BIT")
+    );
+}
+
+/// A file from before key lengths were kept has no table for them: it opens, and its identities sign with 2048 bits.
+#[test]
+fn a_store_from_before_key_lengths_opens() {
+    let dir = aws_testkit::TempDir::new("ses-before-dkim-keys");
+    let before = [
+        "identities",
+        "templates",
+        "configuration_sets",
+        "suppressed",
+        "contact_lists",
+        "contacts",
+        "accounts",
+        "mail",
+        "raw",
+    ];
+    let db = doze_store::Db::open(dir.path(), crate::core::FILE, &before).unwrap();
+    let mut identities =
+        doze_store::records::Records::<crate::model::Identity>::new("identities", "identity", 1);
+    identities.insert(
+        "us-east-1/shop.example".to_owned(),
+        crate::model::Identity {
+            name: "shop.example".to_owned(),
+            domain: true,
+            status: "SUCCESS".to_owned(),
+            dkim_tokens: vec!["a".to_owned(), "b".to_owned(), "c".to_owned()],
+            ..crate::model::Identity::default()
+        },
+    );
+    let saved = db.submit_with_rows(vec![identities.stage().unwrap()], Vec::new());
+    saved.unwrap().wait().unwrap();
+    db.close();
+
+    let clock = std::sync::Arc::new(doze_runtime::ManualClock::at(super::START));
+    let settings = std::sync::Arc::new(crate::settings::Settings::default());
+    let core = crate::core::Core::open_in(dir.path(), clock, None, settings).unwrap();
+    assert!(core.identity("us-east-1", "shop.example").is_some());
+    assert!(core.dkim_keys.is_empty());
+}

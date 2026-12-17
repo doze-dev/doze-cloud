@@ -157,7 +157,10 @@ impl Core {
             crate::answer::put(
                 &mut out,
                 "EventDestinations",
-                s.destinations.iter().map(to_v1).collect(),
+                s.destinations
+                    .iter()
+                    .map(|d| to_v1(&crate::config_sets::shown(d)))
+                    .collect(),
             );
         }
         if wants("trackingOptions")

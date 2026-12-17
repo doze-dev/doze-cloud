@@ -7,12 +7,13 @@ use aws_wire::ApiError;
 use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
+use crate::answer::secs;
 use crate::api::Api;
 use crate::core::Core;
 use crate::errors::{exists, invalid, not_found};
 use crate::ids::key;
 use crate::model::ConfigSet;
-use crate::page::page;
+use crate::page::{check_size, page_or};
 
 /// The option groups `CreateConfigurationSet` takes and `GetConfigurationSet` gives back.
 pub(crate) const GROUPS: &[&str] = &[
@@ -26,13 +27,29 @@ pub(crate) const GROUPS: &[&str] = &[
     "MessageSecurityOptions",
 ];
 
-/// Whether `name` is a configuration set name: letters, digits, `_` and `-`, 1 to 64.
-pub(crate) fn valid_name(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 64
+/// Why `name` is not a configuration set name (letters, digits, `_` and `-`, 1 to 64), in the API's words.
+fn name_refusal(api: Api, name: &str) -> Option<ApiError> {
+    let long = name.chars().count() > 64;
+    let letters = !name.is_empty()
         && name
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    if letters && !long {
+        return None;
+    }
+    Some(match api {
+        Api::V1 => ApiError::modeled(
+            "InvalidConfigurationSetException",
+            format!("Configuration set name <{name}> is not valid."),
+        ),
+        Api::V2 if long => invalid(api, "Configuration set name cannot exceed 64 characters."),
+        Api::V2 => invalid(
+            api,
+            format!(
+                "Invalid configuration set name <{name}>: only alphanumeric ASCII characters, '_', and '-' are allowed."
+            ),
+        ),
+    })
 }
 
 /// The error for a set that is not there, in the API's words.
@@ -69,17 +86,8 @@ impl Core {
         options: BTreeMap<String, Value>,
         tags: BTreeMap<String, String>,
     ) -> Result<(), ApiError> {
-        if !valid_name(name) {
-            return Err(match api {
-                Api::V1 => ApiError::modeled(
-                    "InvalidConfigurationSetException",
-                    format!("Configuration set name <{name}> is not valid."),
-                ),
-                Api::V2 => invalid(
-                    api,
-                    format!("Configuration set name <{name}> is not valid."),
-                ),
-            });
+        if let Some(refusal) = name_refusal(api, name) {
+            return Err(refusal);
         }
         if self.set(region, name).is_some() {
             return Err(exists(
@@ -138,6 +146,7 @@ impl Core {
             .unwrap_or_default()
             .to_owned();
         let s = self.set_or(api, region, set)?;
+        let set_name = s.name.clone();
         let at = s
             .destinations
             .iter()
@@ -146,9 +155,14 @@ impl Core {
             (Some(_), false) => Err(exists(
                 api,
                 "EventDestinationAlreadyExistsException",
-                format!("Event destination {name} already exists."),
+                match api {
+                    Api::V1 => format!("Event destination {name} already exists."),
+                    Api::V2 => format!(
+                        "An event destination with name <{name}> already exists for configuration set <{set_name}>."
+                    ),
+                },
             )),
-            (None, true) => Err(no_destination(api, &name)),
+            (None, true) => Err(no_destination(api, &set_name, &name, true)),
             (Some(i), true) => {
                 if let Some(slot) = s.destinations.get_mut(i) {
                     *slot = dest;
@@ -174,27 +188,73 @@ impl Core {
         s.destinations
             .retain(|d| d.get("Name").and_then(Value::as_str) != Some(name));
         if s.destinations.len() == before {
-            return Err(no_destination(api, name));
+            return Err(no_destination(api, &s.name, name, before > 0));
         }
         Ok(())
     }
 }
 
-fn no_destination(api: Api, name: &str) -> ApiError {
+/// The error for destination `name` that set `set` does not have. v2 words it one way for a set with destinations
+/// (`others`) and another for a set with none.
+fn no_destination(api: Api, set: &str, name: &str, others: bool) -> ApiError {
     not_found(
         api,
         "EventDestinationDoesNotExistException",
-        format!("Event destination {name} does not exist."),
+        match api {
+            Api::V1 => format!("Event destination {name} does not exist."),
+            Api::V2 if others => format!(
+                "An event destination with name <{name}> does not exist for configuration set <{set}>."
+            ),
+            Api::V2 => format!("No EventDestination found for {set}"),
+        },
     )
+}
+
+/// The destination as it is given back: its event types in alphabetical order.
+pub(crate) fn shown(destination: &Value) -> Value {
+    let mut out = destination.clone();
+    if let Some(Value::Array(types)) = out.get_mut("MatchingEventTypes") {
+        types.sort_by(|a, b| a.as_str().cmp(&b.as_str()));
+    }
+    out
+}
+
+/// Refuses a new destination SES would not make: one that says nowhere to send events, or no events to send.
+fn check_new_destination(dest: &Value) -> Result<(), ApiError> {
+    const KINDS: &[&str] = &[
+        "CloudWatchDestination",
+        "EventBridgeDestination",
+        "KinesisFirehoseDestination",
+        "PinpointDestination",
+        "SnsDestination",
+    ];
+    if !KINDS.iter().any(|k| dest.get(k).is_some()) {
+        return Err(invalid(Api::V2, "Event destination is not provided."));
+    }
+    let types = dest.get("MatchingEventTypes").and_then(Value::as_array);
+    if types.is_none_or(Vec::is_empty) {
+        return Err(invalid(
+            Api::V2,
+            "At least one event type must be specified.",
+        ));
+    }
+    Ok(())
 }
 
 /// v2's calls.
 impl Core {
     pub(crate) fn v2_create_set(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
-        let options = GROUPS
+        let mut options: BTreeMap<String, Value> = GROUPS
             .iter()
             .filter_map(|g| r.json(g).map(|v| ((*g).to_owned(), v)))
             .collect();
+        // What a set made without them says about itself.
+        options
+            .entry("DeliveryOptions".to_owned())
+            .or_insert_with(|| json!({}));
+        options
+            .entry("ReputationOptions".to_owned())
+            .or_insert_with(|| json!({"ReputationMetricsEnabled": true}));
         let tags = r.key_values("Tags", "Key", "Value").into_iter().collect();
         self.make_set(
             Api::V2,
@@ -229,7 +289,13 @@ impl Core {
             .with_prefix(&prefix)
             .map(|(_, s)| s.name.clone())
             .collect();
-        let (shown, next) = page(Api::V2, &names, r.opt("NextToken"), r.int("PageSize"))?;
+        let size = r.int("PageSize");
+        check_size(size, 1000, |_| {
+            "The page size must be between 1 and 1000".to_owned()
+        })?;
+        let (shown, next) = page_or(&names, r.opt("NextToken"), size, |_| {
+            invalid(Api::V2, "invalid nextToken")
+        })?;
         Ok(json!({"ConfigurationSets": shown, "NextToken": next}))
     }
 
@@ -239,7 +305,12 @@ impl Core {
             return Ok(json!({}));
         };
         given.remove("ConfigurationSetName");
+        let now = self.now_ms();
         let s = self.set_or(Api::V2, r.region(), r.s("ConfigurationSetName"))?;
+        if group == "ReputationOptions" {
+            // Setting them starts the set's reputation afresh.
+            given.insert("LastFreshStart".to_owned(), secs(now));
+        }
         if group.is_empty() {
             for (g, v) in given {
                 s.options.insert(g, v);
@@ -252,7 +323,11 @@ impl Core {
 
     pub(crate) fn v2_event_destinations(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let s = self.set_or(Api::V2, r.region(), r.s("ConfigurationSetName"))?;
-        Ok(json!({"EventDestinations": s.destinations}))
+        if s.destinations.is_empty() {
+            return Ok(json!({}));
+        }
+        let all: Vec<Value> = s.destinations.iter().map(shown).collect();
+        Ok(json!({"EventDestinations": all}))
     }
 
     pub(crate) fn v2_put_destination(
@@ -262,6 +337,10 @@ impl Core {
     ) -> Result<Value, ApiError> {
         let mut dest = r.json("EventDestination").unwrap_or_else(|| json!({}));
         let name = r.s("EventDestinationName");
+        if !replace {
+            self.set_or(Api::V2, r.region(), r.s("ConfigurationSetName"))?;
+            check_new_destination(&dest)?;
+        }
         crate::answer::put(&mut dest, "Name", json!(name));
         if dest.get("Enabled").is_none() {
             crate::answer::put(&mut dest, "Enabled", json!(false));

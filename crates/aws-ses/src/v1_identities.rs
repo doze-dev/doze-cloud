@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 use crate::api::Api;
 use crate::core::Core;
 use crate::errors::invalid;
-use crate::identities::{dkim_tokens, is_domain, v1_word, v2_word};
+use crate::identities::{check_mail_from, dkim_tokens, is_domain, v1_word, v2_word};
 use crate::model::Identity;
 use crate::page::page;
 
@@ -26,7 +26,7 @@ impl Core {
     pub(crate) fn v1_verify_domain(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("Domain").to_owned();
         if !is_domain(&name) {
-            return Err(invalid(Api::V1, format!("Invalid domain name <{name}>.")));
+            return Err(invalid(Api::V1, format!("Invalid domain name {name}.")));
         }
         let i = self.make_identity(Api::V1, r.region(), &name)?;
         Ok(json!({"VerificationToken": i.token}))
@@ -35,7 +35,7 @@ impl Core {
     pub(crate) fn v1_verify_dkim(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("Domain").to_owned();
         if !is_domain(&name) {
-            return Err(invalid(Api::V1, format!("Invalid domain name <{name}>.")));
+            return Err(invalid(Api::V1, format!("Invalid domain name {name}.")));
         }
         let i = self.make_identity(Api::V1, r.region(), &name)?;
         if i.dkim_tokens.is_empty() {
@@ -49,13 +49,20 @@ impl Core {
         r: &In<'_>,
         field: &str,
     ) -> Result<Value, ApiError> {
-        let k = crate::ids::key(r.region(), &r.s(field).trim().to_ascii_lowercase());
         // AWS answers a delete of an identity that is not there as a success.
-        self.identities.remove(&k);
+        self.remove_identity(r.region(), r.s(field));
         Ok(json!({}))
     }
 
     pub(crate) fn v1_list_identities(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        if let Some(n) = r.int("MaxItems").filter(|n| !(1..=1000).contains(n)) {
+            return Err(invalid(
+                Api::V1,
+                format!(
+                    "Value {n} for parameter MaxItems is invalid. MaxItems must be between 1 and 1000."
+                ),
+            ));
+        }
         let kind = r.opt("IdentityType");
         let names: Vec<String> = self
             .identities_in(r.region())
@@ -81,35 +88,48 @@ impl Core {
         json!({"VerifiedEmailAddresses": names})
     }
 
-    /// Each named identity that exists, through `f`, as a map by the name asked for.
-    fn per_identity(&self, r: &In<'_>, f: impl Fn(&Identity) -> Value) -> Map<String, Value> {
-        r.strings("Identities")
+    /// Each named identity that exists, through `f`, as a map by the name asked for. One call asks about 100 at most;
+    /// `what` is what the refusal of more calls the attributes.
+    fn per_identity(
+        &self,
+        r: &In<'_>,
+        what: &str,
+        f: impl Fn(&Identity) -> Value,
+    ) -> Result<Map<String, Value>, ApiError> {
+        let names = r.strings("Identities");
+        if names.len() > 100 {
+            return Err(invalid(
+                Api::V1,
+                format!("Can only get {what} attributes for up to 100 identities at a time."),
+            ));
+        }
+        Ok(names
             .into_iter()
             .filter_map(|n| self.identity(r.region(), &n).map(|i| (n, f(i))))
-            .collect()
+            .collect())
     }
 
-    pub(crate) fn v1_verification_attributes(&mut self, r: &In<'_>) -> Value {
-        let attrs = self.per_identity(r, |i| {
+    pub(crate) fn v1_verification_attributes(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let attrs = self.per_identity(r, "verification", |i| {
             let mut v = json!({"VerificationStatus": v1_word(&i.status)});
             if i.domain {
                 crate::answer::put(&mut v, "VerificationToken", json!(i.token));
             }
             v
-        });
-        json!({"VerificationAttributes": attrs})
+        })?;
+        Ok(json!({"VerificationAttributes": attrs}))
     }
 
-    pub(crate) fn v1_dkim_attributes(&mut self, r: &In<'_>) -> Value {
-        let attrs = self.per_identity(r, |i| {
+    pub(crate) fn v1_dkim_attributes(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let attrs = self.per_identity(r, "DKIM", |i| {
             let status = if i.domain { "Success" } else { "NotStarted" };
             let mut v = json!({"DkimEnabled": i.dkim_enabled, "DkimVerificationStatus": status});
             if !i.dkim_tokens.is_empty() {
                 crate::answer::put(&mut v, "DkimTokens", json!(i.dkim_tokens));
             }
             v
-        });
-        json!({"DkimAttributes": attrs})
+        })?;
+        Ok(json!({"DkimAttributes": attrs}))
     }
 
     pub(crate) fn v1_set_dkim(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
@@ -119,19 +139,21 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v1_notification_attributes(&mut self, r: &In<'_>) -> Value {
-        let attrs = self.per_identity(r, |i| {
-            let topic = |t: &str| i.topics.get(t).cloned().unwrap_or_default();
+    pub(crate) fn v1_notification_attributes(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let attrs = self.per_identity(r, "notification", |i| {
             let headers = |t: &str| i.headers_in.get(t).copied().unwrap_or(false);
-            json!({
-                "BounceTopic": topic("Bounce"), "ComplaintTopic": topic("Complaint"), "DeliveryTopic": topic("Delivery"),
+            let mut v = json!({
                 "ForwardingEnabled": i.forwarding,
                 "HeadersInBounceNotificationsEnabled": headers("Bounce"),
                 "HeadersInComplaintNotificationsEnabled": headers("Complaint"),
                 "HeadersInDeliveryNotificationsEnabled": headers("Delivery"),
-            })
-        });
-        json!({"NotificationAttributes": attrs})
+            });
+            for (kind, topic) in &i.topics {
+                crate::answer::put(&mut v, &format!("{kind}Topic"), json!(topic));
+            }
+            v
+        })?;
+        Ok(json!({"NotificationAttributes": attrs}))
     }
 
     pub(crate) fn v1_set_topic(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
@@ -143,7 +165,7 @@ impl Core {
         if let Some(t) = &topic
             && !t.starts_with("arn:")
         {
-            return Err(invalid(Api::V1, format!("Invalid SNS topic <{t}>.")));
+            return Err(invalid(Api::V1, format!("SNS topic {t} is invalid.")));
         }
         let i = self.identity_or(Api::V1, r.region(), r.s("Identity"))?;
         match topic {
@@ -177,21 +199,23 @@ impl Core {
         Ok(json!({}))
     }
 
-    pub(crate) fn v1_mail_from_attributes(&mut self, r: &In<'_>) -> Value {
-        let attrs = self.per_identity(r, |i| {
-            json!({
-                "MailFromDomain": i.mail_from,
-                "MailFromDomainStatus": if i.mail_from.is_empty() { "Pending" } else { "Success" },
-                "BehaviorOnMXFailure": v1_word(&i.mail_from_mx_failure),
-            })
-        });
-        json!({"MailFromDomainAttributes": attrs})
+    pub(crate) fn v1_mail_from_attributes(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
+        let attrs = self.per_identity(r, "MAIL FROM domain", |i| {
+            let mut v = json!({"BehaviorOnMXFailure": v1_word(&i.mail_from_mx_failure)});
+            if !i.mail_from.is_empty() {
+                crate::answer::put(&mut v, "MailFromDomain", json!(i.mail_from));
+                crate::answer::put(&mut v, "MailFromDomainStatus", json!("Success"));
+            }
+            v
+        })?;
+        Ok(json!({"MailFromDomainAttributes": attrs}))
     }
 
     pub(crate) fn v1_set_mail_from(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let domain = r.s("MailFromDomain").to_owned();
         let behaviour = r.opt("BehaviorOnMXFailure").map(v2_word);
         let i = self.identity_or(Api::V1, r.region(), r.s("Identity"))?;
+        check_mail_from(Api::V1, &i.name, &domain)?;
         i.mail_from = domain;
         if let Some(b) = behaviour {
             i.mail_from_mx_failure = b;
