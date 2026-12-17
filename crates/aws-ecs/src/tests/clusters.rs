@@ -31,10 +31,17 @@ async fn a_cluster_is_made_described_listed_and_deleted() {
         .ok("DescribeClusters", json!({"clusters": ["orders", "nope"]}))
         .await;
     assert_eq!(got["clusters"][0]["clusterName"], "orders");
-    assert!(
-        got["clusters"][0].get("tags").is_none(),
+    assert_eq!(
+        got["clusters"][0]["tags"],
+        json!([]),
         "tags only when asked"
     );
+    assert_eq!(
+        got["clusters"][0]["settings"],
+        json!([]),
+        "settings only when asked"
+    );
+    assert!(got["clusters"][0].get("attachments").is_none());
     assert_eq!(got["failures"][0]["reason"], "MISSING");
     let tagged = w
         .ok(
@@ -58,8 +65,22 @@ async fn a_cluster_is_made_described_listed_and_deleted() {
         w.ok("ListClusters", json!({})).await["clusterArns"],
         json!([])
     );
-    let (code, _) = w.err("DeleteCluster", json!({"cluster": "orders"})).await;
+    // Deleted again: answered as it is. One that was never made is not found, and a deleted one is not changed.
+    let again = w.ok("DeleteCluster", json!({"cluster": "orders"})).await;
+    assert_eq!(again["cluster"]["status"], "INACTIVE");
+    assert_eq!(again["cluster"]["attachments"], json!([]));
+    let (code, _) = w.err("DeleteCluster", json!({"cluster": "never"})).await;
     assert_eq!(code, "ClusterNotFoundException");
+    let (code, message) = w
+        .err(
+            "UpdateClusterSettings",
+            json!({"cluster": "orders", "settings": []}),
+        )
+        .await;
+    assert_eq!(
+        (code.as_str(), message.as_str()),
+        ("ClientException", "Cluster orders is not in ACTIVE state")
+    );
     // Described still, as INACTIVE.
     let got = w
         .ok("DescribeClusters", json!({"clusters": ["orders"]}))
@@ -119,7 +140,72 @@ async fn what_is_built_and_what_is_not() {
     ] {
         assert!(w.serves(op), "{op}");
     }
-    for op in ["CreateCapacityProvider", "PutAccountSetting"] {
+    for op in ["PutAccountSetting", "PutAttributes"] {
         assert!(!w.serves(op), "{op}");
     }
+}
+
+#[tokio::test]
+async fn what_a_cluster_is_given_is_checked() {
+    let w = World::new();
+    let cases = [
+        (
+            json!({"clusterName": "a b"}),
+            "Cluster name must match ^[a-zA-Z0-9\\-_]{1,255}$, but was a b",
+        ),
+        (
+            json!({"settings": [{"name": "containerInsights", "value": "sometimes"}]}),
+            "Invalid setting 'value'",
+        ),
+        (
+            json!({"tags": [{"key": "a", "value": "1"}, {"key": "a", "value": "2"}]}),
+            "Multiple tags contain the same key.",
+        ),
+        (
+            json!({"tags": [{"key": "aws:mine", "value": "1"}]}),
+            "Tag key must not start with aws:",
+        ),
+    ];
+    for (request, said) in cases {
+        let (code, message) = w.err("CreateCluster", request).await;
+        assert_eq!(
+            (code.as_str(), message.as_str()),
+            ("InvalidParameterException", said)
+        );
+    }
+    assert_eq!(
+        w.ok("ListClusters", json!({})).await["clusterArns"],
+        json!([])
+    );
+}
+
+#[tokio::test]
+async fn statistics_count_by_launch_type_when_asked_for() {
+    let w = World::new();
+    w.ok("CreateCluster", json!({})).await;
+    w.register("web", "x").await;
+    w.ok(
+        "CreateService",
+        json!({"serviceName": "web", "taskDefinition": "web", "desiredCount": 0}),
+    )
+    .await;
+    let plain = w.ok("DescribeClusters", json!({})).await;
+    assert_eq!(plain["clusters"][0]["statistics"], json!([]));
+    let got = w
+        .ok("DescribeClusters", json!({"include": ["STATISTICS"]}))
+        .await;
+    let listed = got["clusters"][0]["statistics"].as_array().unwrap();
+    assert_eq!(listed.len(), 16);
+    assert_eq!(
+        listed[0],
+        json!({"name": "runningEC2TasksCount", "value": "0"})
+    );
+    assert_eq!(
+        listed[8],
+        json!({"name": "activeEC2ServiceCount", "value": "1"})
+    );
+    assert_eq!(
+        listed[15],
+        json!({"name": "drainingManagedInstancesServiceCount", "value": "0"})
+    );
 }

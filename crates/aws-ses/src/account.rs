@@ -157,8 +157,9 @@ impl Core {
         let region = r.region();
         let a = self.account(region);
         let mut v = json!({
-            "DedicatedIpAutoWarmupEnabled": false,
+            "DedicatedIpAutoWarmupEnabled": true,
             "EnforcementStatus": "HEALTHY",
+            "PricingAttributes": {"CurrentPlan": "ESSENTIALS"},
             "ProductionAccessEnabled": !self.settings.sandbox,
             "SendQuota": self.send_quota(region),
             "SendingEnabled": !a.paused,

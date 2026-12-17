@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::api::Api;
 use crate::deliver::Outbound;
 use crate::model::{
-    Account, ConfigSet, Contact, ContactList, Identity, Mail, Suppressed, Template,
+    Account, ConfigSet, Contact, ContactList, DkimKeys, Identity, Mail, Suppressed, Template,
 };
 use crate::settings::Settings;
 
@@ -27,6 +27,8 @@ const LISTS: &str = "contact_lists";
 const CONTACTS: &str = "contacts";
 const ACCOUNTS: &str = "accounts";
 const MAIL: &str = "mail";
+/// Added after the others: a file written before it has none, and opens with every identity on the default key length.
+const DKIM_KEYS: &str = "dkim_keys";
 /// The bytes of each sent message, by message id: never loaded, read when a message is opened.
 pub(crate) const RAW: &str = "raw";
 /// The version of every record here. A change of a record's shape is a new version with a branch that reads the old one.
@@ -45,6 +47,8 @@ pub(crate) struct Core {
     /// Its own rest, for a save it waits for itself (`aws-actor`); none when opened outside the service (tests).
     pub(crate) reopen: Option<aws_actor::Reopen>,
     pub(crate) identities: Records<Identity>,
+    /// The key lengths of the identities that were given one, under their identity's key.
+    pub(crate) dkim_keys: Records<DkimKeys>,
     pub(crate) templates: Records<Template>,
     pub(crate) sets: Records<ConfigSet>,
     pub(crate) suppressed: Records<Suppressed>,
@@ -123,7 +127,10 @@ impl doze_runtime::Service for Core {
         {
             return self.answer(Err(refusal));
         }
-        let reply = self.dispatch(&call, api);
+        let reply = match self.unknown_reference(&call, api).await {
+            Some(refusal) => Err(refusal),
+            None => self.dispatch(&call, api),
+        };
         self.answer(reply)
     }
 
@@ -145,7 +152,8 @@ impl Core {
             dir,
             FILE,
             &[
-                IDENTITIES, TEMPLATES, SETS, SUPPRESSED, LISTS, CONTACTS, ACCOUNTS, MAIL, RAW,
+                IDENTITIES, TEMPLATES, SETS, SUPPRESSED, LISTS, CONTACTS, ACCOUNTS, MAIL,
+                DKIM_KEYS, RAW,
             ],
         )?;
         let read = db.read()?;
@@ -158,6 +166,7 @@ impl Core {
         core.contacts = Records::load(CONTACTS, "contact", VERSION, &read)?;
         core.accounts = Records::load(ACCOUNTS, "account", VERSION, &read)?;
         core.mail = Records::load(MAIL, "sent message", VERSION, &read)?;
+        core.dkim_keys = Records::load_or_new(DKIM_KEYS, "DKIM key length", VERSION, &read)?;
         drop(read);
         core.mail_bytes = core.mail.iter().map(|(_, m)| m.size).sum();
         core.db = Some(db);
@@ -174,6 +183,7 @@ impl Core {
         Self {
             reopen: None,
             identities: Records::new(IDENTITIES, "identity", VERSION),
+            dkim_keys: Records::new(DKIM_KEYS, "DKIM key length", VERSION),
             templates: Records::new(TEMPLATES, "template", VERSION),
             sets: Records::new(SETS, "configuration set", VERSION),
             suppressed: Records::new(SUPPRESSED, "suppressed address", VERSION),
@@ -223,6 +233,7 @@ impl Core {
             self.contacts.stage()?,
             self.accounts.stage()?,
             self.mail.stage()?,
+            self.dkim_keys.stage()?,
         ];
         let rows = vec![self.raw.stage()];
         Ok(self

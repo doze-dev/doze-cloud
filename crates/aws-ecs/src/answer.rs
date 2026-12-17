@@ -25,14 +25,7 @@ pub(crate) fn page<T>(
         ),
         None => None,
     };
-    let limit = match r.int("maxResults") {
-        Some(l) => usize::try_from(l)
-            .ok()
-            .filter(|l| (1..=max).contains(l))
-            // (memory)
-            .ok_or_else(|| invalid(format!("maxResults must be between 1 and {max}.")))?,
-        None => limit,
-    };
+    let limit = limit_of(r, (limit, max))?;
     let mut rest = items.filter(|(k, _)| after.as_ref().is_none_or(|a| k.as_str() >= a.as_str()));
     let mut out: Vec<T> = Vec::new();
     for (key, item) in rest.by_ref() {
@@ -42,6 +35,23 @@ pub(crate) fn page<T>(
         out.push(item);
     }
     Ok((out, None))
+}
+
+/// The page size a request asks for: `limit` when it names none, and never more than `max`.
+///
+/// # Errors
+/// `InvalidParameterException` for a `maxResults` out of range.
+pub(crate) fn limit_of(r: &In<'_>, (limit, max): (usize, usize)) -> Result<usize, ApiError> {
+    let Some(asked) = r.int("maxResults") else {
+        return Ok(limit);
+    };
+    match usize::try_from(asked) {
+        Ok(n) if n > max => Err(invalid(format!(
+            "Max results can not be greater than {max}"
+        ))),
+        Ok(n) if n > 0 => Ok(n),
+        _ => Err(invalid("Max results can not be lesser than 1")),
+    }
 }
 
 /// Adds `nextToken` to an answer when there is one.

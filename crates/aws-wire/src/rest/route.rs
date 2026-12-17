@@ -57,6 +57,16 @@ impl Router {
         Self { routes }
     }
 
+    /// The same routes with the required query parameters in `names` left out of matching
+    /// ([`Service::unrouted_query`](crate::service::Service::unrouted_query)).
+    #[must_use]
+    pub fn without_required(mut self, names: &[&str]) -> Self {
+        for r in &mut self.routes {
+            r.need_query.retain(|q| !names.contains(&q.as_str()));
+        }
+        self
+    }
+
     /// The operation for `method` and `path` (as sent, still percent-encoded) with these decoded query pairs and header names.
     #[must_use]
     pub fn find(
@@ -258,6 +268,18 @@ mod tests {
             );
         }
         assert_eq!(find("PATCH", "/b", "", &[]), None);
+    }
+
+    #[test]
+    fn a_required_query_parameter_can_be_left_out_of_the_route() {
+        let query = [("uploadId".to_owned(), "u".to_owned())];
+        let find = |router: &Router| {
+            let found = router.find("PUT", "/b/k", &query, |_| false);
+            found.map(|m| op(&m).to_owned())
+        };
+        assert_eq!(find(&Router::new(&TABLES)).as_deref(), Some("PutObject"));
+        let lenient = Router::new(&TABLES).without_required(&["partNumber"]);
+        assert_eq!(find(&lenient).as_deref(), Some("UploadPart"));
     }
 
     #[test]

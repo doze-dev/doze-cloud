@@ -137,6 +137,8 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     me.advertised = advertised(cfg, "advertise")?;
     // Where the server is reached has one owner, the bus: every service asks it, none learns it from a call.
     peers.set_address(&me.endpoint, &me.advertised);
+    // Before the ready line, so a client that waited for it finds everything an older build kept.
+    resumable.takeover.run().await;
     resumable.resume(&tasks);
     // Refused here, with the gateway's, not found out when the console starts.
     let told_console = advertised(cfg, "advertise-console")?;

@@ -5,15 +5,13 @@ use aws_wire::ApiError;
 use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
-use crate::answer::{page, secs, with_token};
+use crate::answer::{limit_of, with_token};
 use crate::core::Core;
 use crate::deployment_status::DeploymentStatus;
 use crate::errors::{client, invalid};
-use crate::model::{cluster_arn, def_arn};
 use crate::rollout_state::RolloutState;
 use crate::service_status::ServiceStatus;
 use crate::svcmodel::{Deployment, Service, service_arn, service_key};
-use crate::tags::tags_json;
 use crate::task_def_status::TaskDefStatus;
 use crate::task_status::TaskStatus;
 
@@ -37,13 +35,14 @@ const KEPT: &[&str] = &[
     "availabilityZoneRebalancing",
 ];
 
-fn not_found() -> ApiError {
-    // (memory)
+/// The most services one `DescribeServices` names.
+const MAX_DESCRIBED: usize = 10;
+
+pub(crate) fn not_found() -> ApiError {
     ApiError::modeled("ServiceNotFoundException", "Service not found.")
 }
 
 fn not_active() -> ApiError {
-    // (memory)
     ApiError::modeled("ServiceNotActiveException", "Service was not ACTIVE.")
 }
 
@@ -54,76 +53,11 @@ pub(crate) fn deployment_id() -> Result<String, aws_seal::random::NoRandomness> 
 }
 
 impl Core {
-    fn service_of(&self, r: &In<'_>, text: &str) -> Option<(String, &Service)> {
+    pub(crate) fn service_of(&self, r: &In<'_>, text: &str) -> Option<(String, &Service)> {
         let cluster = Self::cluster_name(r);
         let name = crate::clusters::name_of_service(text);
         let key = service_key(r.account(), &cluster, &name);
         self.services.get(&key).map(|s| (key, s))
-    }
-
-    /// A service as `DescribeServices` shows it.
-    pub(crate) fn service_view(&self, region: &str, s: &Service, tags: bool) -> Value {
-        let mut out: Map<String, Value> = serde_json::from_str(&s.body).unwrap_or_default();
-        out.insert(
-            "serviceArn".into(),
-            json!(service_arn(region, &s.account, &s.cluster, &s.name)),
-        );
-        out.insert("serviceName".into(), json!(s.name));
-        out.insert(
-            "clusterArn".into(),
-            json!(cluster_arn(region, &s.account, &s.cluster)),
-        );
-        out.insert("status".into(), json!(s.status));
-        out.insert("desiredCount".into(), json!(s.desired));
-        let (running, pending) = self.service_counts(s, None);
-        out.insert("runningCount".into(), json!(running));
-        out.insert("pendingCount".into(), json!(pending));
-        out.insert("launchType".into(), json!(s.launch_type));
-        out.insert("createdAt".into(), secs(s.created_ms));
-        out.insert("createdBy".into(), json!(s.created_by));
-        if let Some(p) = s.primary() {
-            out.insert(
-                "taskDefinition".into(),
-                json!(def_arn(region, &s.account, &p.family, p.revision)),
-            );
-        }
-        let deployments: Vec<Value> = s
-            .deployments
-            .iter()
-            .filter(|d| d.status != DeploymentStatus::Inactive)
-            .map(|d| self.deployment_view(region, s, d))
-            .collect();
-        out.insert("deployments".into(), Value::Array(deployments));
-        let events: Vec<Value> = s
-            .events
-            .iter()
-            .map(|(id, at, message)| json!({"id": id, "createdAt": secs(*at), "message": message}))
-            .collect();
-        out.insert("events".into(), Value::Array(events));
-        out.entry("schedulingStrategy")
-            .or_insert_with(|| json!("REPLICA"));
-        out.entry("deploymentController")
-            .or_insert_with(|| json!({"type": "ECS"}));
-        out.entry("deploymentConfiguration").or_insert_with(|| {
-            json!({"maximumPercent": 200, "minimumHealthyPercent": 100,
-                "deploymentCircuitBreaker": {"enable": false, "rollback": false}})
-        });
-        out.entry("enableExecuteCommand").or_insert(json!(false));
-        if tags {
-            out.insert("tags".into(), tags_json(&s.tags));
-        }
-        Value::Object(out)
-    }
-
-    fn deployment_view(&self, region: &str, s: &Service, d: &Deployment) -> Value {
-        let (running, pending) = self.service_counts(s, Some(&d.id));
-        json!({
-            "id": d.id, "status": d.status,
-            "taskDefinition": def_arn(region, &s.account, &d.family, d.revision),
-            "desiredCount": d.desired, "runningCount": running, "pendingCount": pending, "failedTasks": 0,
-            "createdAt": secs(d.created_ms), "updatedAt": secs(d.updated_ms), "launchType": s.launch_type,
-            "rolloutState": d.rollout, "rolloutStateReason": d.rollout_reason,
-        })
     }
 
     /// Running and pending tasks of a service (of one deployment when given).
@@ -150,57 +84,86 @@ impl Core {
         let cluster = self.cluster(r)?.name.clone();
         let name = r.s("serviceName").to_owned();
         if !crate::model::is_name(&name) {
-            // (memory)
-            return Err(invalid(
-                "Service name is invalid: up to 255 letters (uppercase and lowercase), numbers, underscores, and hyphens are allowed.",
-            ));
+            return Err(invalid(format!(
+                "ServiceName must match ^[a-zA-Z0-9\\-_]{{1,255}}$, but was {name}"
+            )));
         }
         let key = service_key(r.account(), &cluster, &name);
         if self
             .services
             .get(&key)
-            .is_some_and(|s| s.status != ServiceStatus::Inactive)
+            .is_some_and(|s| self.blocks_its_name(s))
         {
-            // (memory)
             return Err(invalid("Creation of service was not idempotent."));
         }
-        let d = self
-            .find_def(r.account(), r.s("taskDefinition"))
-            .filter(|d| d.status == TaskDefStatus::Active)
-            .ok_or_else(|| client("TaskDefinition not found."))?
-            .clone();
-        let def: Map<String, Value> = serde_json::from_str(&d.body).unwrap_or_default();
-        let launch_type = crate::tasks::launch_type(r, &def)?;
-        let desired = u32::try_from(r.int("desiredCount").unwrap_or(0).max(0)).unwrap_or(0);
-        let now = self.now_ms();
-        let mut s = Service {
+        let desired = desired_of(r)?.unwrap_or(0);
+        let external = r
+            .get("deploymentController")
+            .is_some_and(|c| c.opt("type") == Some("EXTERNAL"));
+        let (first, launch_type) = self.first_deployment(r, external, desired)?;
+        let strategy = r.nonempty("schedulingStrategy");
+        if strategy.is_some_and(|s| !["REPLICA", "DAEMON"].contains(&s)) {
+            // (unrecorded)
+            return Err(invalid(
+                "scheduling strategy should be one of [REPLICA,DAEMON]",
+            ));
+        }
+        let s = Service {
             account: r.account().to_owned(),
             cluster,
             name,
             status: ServiceStatus::Active,
             desired,
             launch_type,
-            created_ms: now,
+            created_ms: self.now_ms(),
             created_by: r.caller().access_key_id.clone(),
             body: kept(r, &Map::new()),
-            tags: r.key_values("tags", "key", "value"),
+            tags: crate::tags::given(r)?,
+            deployments: first.into_iter().collect(),
             ..Service::default()
         };
-        s.deployments.push(Deployment {
-            id: deployment_id()?,
-            status: DeploymentStatus::Primary,
-            family: d.family.clone(),
-            revision: d.revision,
-            desired,
-            created_ms: now,
-            updated_ms: now,
-            rollout: RolloutState::InProgress,
-            rollout_reason: "ECS deployment ecs-svc in progress.".into(),
-        });
         self.services.insert(key.clone(), s);
         self.reconcile(r.region(), &key);
         let s = self.services.get(&key).ok_or_else(not_found)?;
         Ok(json!({"service": self.service_view(r.region(), s, true)}))
+    }
+
+    /// Whether a service of this name is in the way of a new one: an active one, and a deleted one whose tasks have not stopped.
+    fn blocks_its_name(&self, s: &Service) -> bool {
+        match s.status {
+            ServiceStatus::Active => true,
+            ServiceStatus::Inactive => false,
+            ServiceStatus::Draining => self.has_live_tasks(s),
+        }
+    }
+
+    pub(crate) fn has_live_tasks(&self, s: &Service) -> bool {
+        let prefix = format!("{}/{}/", s.account, s.cluster);
+        self.tasks
+            .with_prefix(&prefix)
+            .any(|(_, t)| t.service.as_deref() == Some(s.name.as_str()) && !t.is_stopped())
+    }
+
+    /// A new service's first deployment and its launch type. A service whose deployments something else controls has none: its
+    /// task definitions come with its task sets.
+    fn first_deployment(
+        &self,
+        r: &In<'_>,
+        external: bool,
+        desired: u32,
+    ) -> Result<(Option<Deployment>, String), ApiError> {
+        if external && r.nonempty("taskDefinition").is_none() {
+            let launch = r.nonempty("launchType").unwrap_or("EC2").to_owned();
+            return Ok((None, launch));
+        }
+        let d = self
+            .find_def(r.account(), r.s("taskDefinition"))
+            .filter(|d| d.status == TaskDefStatus::Active)
+            .ok_or_else(|| client("TaskDefinition not found."))?;
+        let def: Map<String, Value> = serde_json::from_str(&d.body).unwrap_or_default();
+        let launch = crate::tasks::launch_type(r, &def)?;
+        let d = (d.family.clone(), d.revision);
+        Ok((Some(deployment(d, desired, self.now_ms())?), launch))
     }
 
     pub(crate) fn update_service(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
@@ -219,6 +182,7 @@ impl Core {
             None => None,
         };
         let force = r.flag("forceNewDeployment").unwrap_or(false);
+        let desired = desired_of(r)?;
         let now = self.now_ms();
         let region = r.region().to_owned();
         let Some(s) = self.services.get_mut(&key) else {
@@ -226,8 +190,8 @@ impl Core {
         };
         let old: Map<String, Value> = serde_json::from_str(&s.body).unwrap_or_default();
         s.body = kept(r, &old);
-        if let Some(n) = r.int("desiredCount") {
-            s.desired = u32::try_from(n.max(0)).unwrap_or(0);
+        if let Some(n) = desired {
+            s.desired = n;
         }
         let primary = s.primary().cloned().unwrap_or_default();
         let changed = next.as_ref().is_some_and(|d| {
@@ -243,20 +207,8 @@ impl Core {
             let (family, revision) = next.map_or((primary.family, primary.revision), |d| {
                 (d.family, d.revision)
             });
-            s.deployments.insert(
-                0,
-                Deployment {
-                    id: deployment_id()?,
-                    status: DeploymentStatus::Primary,
-                    family,
-                    revision,
-                    desired: s.desired,
-                    created_ms: now,
-                    updated_ms: now,
-                    rollout: RolloutState::InProgress,
-                    rollout_reason: "ECS deployment ecs-svc in progress.".into(),
-                },
-            );
+            s.deployments
+                .insert(0, deployment((family, revision), s.desired, now)?);
             s.failures = 0;
             s.hold_until = 0;
         } else if let Some(p) = s
@@ -274,12 +226,18 @@ impl Core {
 
     pub(crate) fn describe_services(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let cluster = self.cluster(r)?.name.clone();
+        let named = r.strings("services");
+        if named.is_empty() {
+            return Err(invalid("Services cannot be empty"));
+        }
+        if named.len() > MAX_DESCRIBED {
+            return Err(invalid("service names can have at most 10 items."));
+        }
+        let tags = crate::answer::includes(r, "TAGS");
         let (mut found, mut failures) = (Vec::new(), Vec::new());
-        for asked in r.strings("services") {
+        for asked in named {
             match self.service_of(r, &asked) {
-                Some((_, s)) => {
-                    found.push(self.service_view(r.region(), s, crate::answer::includes(r, "TAGS")))
-                }
+                Some((_, s)) => found.push(self.service_view(r.region(), s, tags)),
                 None => {
                     let name = crate::clusters::name_of_service(&asked);
                     failures.push(json!({"arn": service_arn(r.region(), r.account(), &cluster, &name), "reason": "MISSING"}));
@@ -291,45 +249,104 @@ impl Core {
 
     pub(crate) fn list_services(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let cluster = self.cluster(r)?.name.clone();
+        let after = r.nonempty("nextToken").map(ended_on).transpose()?;
+        let limit = limit_of(r, (10, 100))?;
         let launch = r.nonempty("launchType");
         let prefix = format!("{}/{cluster}/", r.account());
-        let items = self
+        let mut found: Vec<&Service> = self
             .services
             .with_prefix(&prefix)
-            .filter(|(_, s)| s.status != ServiceStatus::Inactive)
-            .filter(|(_, s)| launch.is_none_or(|l| s.launch_type == l))
-            .map(|(k, s)| {
-                (
-                    k.to_owned(),
-                    service_arn(r.region(), &s.account, &s.cluster, &s.name),
-                )
-            });
-        let (arns, token) = page(items, r, (10, 100))?;
+            .map(|(_, s)| s)
+            .filter(|s| s.status != ServiceStatus::Inactive)
+            .filter(|s| launch.is_none_or(|l| s.launch_type == l))
+            .filter(|s| after.as_ref().is_none_or(|a| s.name > *a))
+            .collect();
+        found.sort_by(|a, b| a.name.cmp(&b.name));
+        let token = found
+            .get(limit.saturating_sub(1))
+            .filter(|_| found.len() > limit)
+            .map(|s| aws_core::base64::encode(format!("{TOKEN}{}", s.name).as_bytes()));
+        found.truncate(limit);
+        let arns: Vec<String> = found
+            .into_iter()
+            .map(|s| service_arn(r.region(), &s.account, &s.cluster, &s.name))
+            .collect();
         Ok(with_token(json!({"serviceArns": arns}), token))
     }
 
     pub(crate) fn delete_service(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         self.cluster(r)?;
-        let (key, s) = self.service_of(r, r.s("service")).ok_or_else(not_found)?;
-        if s.status == ServiceStatus::Inactive {
-            return Err(not_active());
+        // ECS names the error and says nothing more.
+        let missing = || ApiError::modeled("ServiceNotFoundException", "");
+        let (key, s) = self.service_of(r, r.s("service")).ok_or_else(missing)?;
+        match s.status {
+            ServiceStatus::Inactive => return Err(not_active()),
+            // Deleting what is already being deleted answers it as it is.
+            ServiceStatus::Draining => {
+                return Ok(json!({"service": self.service_view(r.region(), s, false)}));
+            }
+            ServiceStatus::Active => {}
         }
         let force = r.flag("force").unwrap_or(false);
         if s.desired > 0 && !force {
-            // (memory)
+            // (unrecorded)
             return Err(invalid(
                 "The service cannot be stopped while it is scaled above 0.",
             ));
         }
         let region = r.region().to_owned();
+        let drained_at = self.now_ms() + crate::reconcile::SETTLE_MS;
         if let Some(s) = self.services.get_mut(&key) {
             s.status = ServiceStatus::Draining;
             s.desired = 0;
+            s.hold_until = drained_at;
         }
         self.reconcile(&region, &key);
         let s = self.services.get(&key).ok_or_else(not_found)?;
         Ok(json!({"service": self.service_view(&region, s, false)}))
     }
+}
+
+/// What a `nextToken` of `ListServices` holds before the name the last page ended on. ECS's tokens are never shorter than 48
+/// characters, and with this in front neither are these.
+const TOKEN: &str = "doze-cloud:ecs:ListServices:after:v1:";
+
+fn ended_on(token: &str) -> Result<String, ApiError> {
+    if token.len() < 48 {
+        return Err(invalid("token shorter than 48."));
+    }
+    aws_core::base64::decode(token)
+        .and_then(|b| String::from_utf8(b).ok())
+        .and_then(|t| Some(t.strip_prefix(TOKEN)?.to_owned()))
+        // (unrecorded)
+        .ok_or_else(|| invalid("Invalid token"))
+}
+
+/// The `desiredCount` a request gives, if it gives one.
+fn desired_of(r: &In<'_>) -> Result<Option<u32>, ApiError> {
+    r.int("desiredCount")
+        .map(|n| u32::try_from(n).map_err(|_| invalid("DesiredCount can not be lesser than 0")))
+        .transpose()
+}
+
+/// A new primary deployment of a task definition.
+fn deployment(
+    (family, revision): (String, u32),
+    desired: u32,
+    now: i64,
+) -> Result<Deployment, aws_seal::random::NoRandomness> {
+    let id = deployment_id()?;
+    Ok(Deployment {
+        rollout_reason: format!("ECS deployment {id} in progress."),
+        id,
+        status: DeploymentStatus::Primary,
+        family,
+        revision,
+        desired,
+        created_ms: now,
+        updated_ms: now,
+        rollout: RolloutState::InProgress,
+    })
 }
 
 /// The members a request gives that are answered as given, over what was kept before.

@@ -111,6 +111,7 @@ impl Core {
     /// Removes everything: SES as a fresh data directory has it.
     fn wipe(&mut self) {
         clear(&mut self.identities);
+        clear(&mut self.dkim_keys);
         clear(&mut self.templates);
         clear(&mut self.sets);
         clear(&mut self.suppressed);

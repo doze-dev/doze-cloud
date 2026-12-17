@@ -86,11 +86,15 @@ pub(super) fn answer(book: &mut Book, ask: &Ask<'_>) -> Option<Result<(Value, bo
     Some(Ok((Value::Object(Map::new()), true)))
 }
 
+/// Where the tags of the held resource named `resource` (its ARN or its id) are kept, once a tag call has changed them.
+pub(super) fn key(account: &str, region: &str, api: &str, resource: &str) -> String {
+    [account, region, api, FAMILY, resource].join(&SEP.to_string())
+}
+
 /// Forgets the tags of a held resource once it is removed, so one made again under the same ARN starts with none.
 pub(super) fn forget(book: &mut Book, ask: &Ask<'_>, rec: &Map<String, Value>) {
-    let api = [ask.account, ask.region, ask.api, ""].join(&SEP.to_string());
     for v in rec.values().filter_map(Value::as_str) {
-        book.remove(&format!("{api}{FAMILY}{SEP}{v}"));
+        book.remove(&key(ask.account, ask.region, ask.api, v));
     }
 }
 
@@ -108,7 +112,7 @@ fn named_resource(input: &Map<String, Value>) -> Option<&str> {
 }
 
 /// Tags as a map, from either of the shapes AWS writes them in: a map, or a list of `{Key, Value}`.
-fn pairs(v: Option<&Value>) -> Map<String, Value> {
+pub(super) fn pairs(v: Option<&Value>) -> Map<String, Value> {
     match v {
         Some(Value::Object(m)) => m
             .iter()

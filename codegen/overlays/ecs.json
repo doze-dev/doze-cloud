@@ -1,0 +1,14 @@
+{
+  "shapes": {
+    "com.amazonaws.ecs#LooseClusterFieldList": {
+      "type": "list",
+      "member": {
+        "target": "com.amazonaws.ecs#String"
+      }
+    }
+  },
+  "retarget": {
+    "com.amazonaws.ecs#DescribeClustersRequest$include": "com.amazonaws.ecs#LooseClusterFieldList",
+    "com.amazonaws.ecs#CreateServiceRequest$schedulingStrategy": "com.amazonaws.ecs#String"
+  }
+}

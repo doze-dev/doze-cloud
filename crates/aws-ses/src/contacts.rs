@@ -22,12 +22,68 @@ fn no_list(name: &str) -> ApiError {
     not_found(
         Api::V2,
         "",
-        format!("List with name {name} does not exist."),
+        format!("List with name: {name} doesn't exist."),
     )
 }
 
 fn no_contact(address: &str) -> ApiError {
-    not_found(Api::V2, "", format!("Contact {address} does not exist."))
+    not_found(Api::V2, "", format!("{address} doesn't exist in List."))
+}
+
+/// Refuses a name that is not a contact list's: letters, digits, `_` and `-`, 64 at most.
+fn check_name(name: &str) -> Result<(), ApiError> {
+    let letters = name
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    if letters && (1..=64).contains(&name.len()) {
+        return Ok(());
+    }
+    Err(invalid(
+        Api::V2,
+        "ContactListName can contain up to 64 characters. Only alphanumeric characters, underscores(_) and hyphens(-) are allowed.",
+    ))
+}
+
+/// Refuses topics of which two have one name.
+fn check_topics(topics: &[Value]) -> Result<(), ApiError> {
+    let mut seen = std::collections::BTreeSet::new();
+    if topics
+        .iter()
+        .all(|t| seen.insert(t.get("TopicName").and_then(Value::as_str)))
+    {
+        return Ok(());
+    }
+    Err(invalid(
+        Api::V2,
+        "Duplicate topic names are not allowed within a List.",
+    ))
+}
+
+/// Refuses a contact's preferences and attributes as `list` cannot take them.
+fn check_contact(
+    list: &ContactList,
+    preferences: &[Value],
+    attributes: Option<&str>,
+) -> Result<(), ApiError> {
+    let has = |name: Option<&Value>| list.topics.iter().any(|t| t.get("TopicName") == name);
+    if let Some(p) = preferences.iter().find(|p| !has(p.get("TopicName"))) {
+        let topic = p
+            .get("TopicName")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        return Err(invalid(
+            Api::V2,
+            format!("List: {} doesn't contain Topic: {topic}", list.name),
+        ));
+    }
+    let fits = |a: &str| a.chars().count() <= 1000 && serde_json::from_str::<Value>(a).is_ok();
+    if attributes.is_some_and(|a| !a.is_empty() && !fits(a)) {
+        return Err(invalid(
+            Api::V2,
+            "Attributes must be valid JSON and it can contain up to 1000 characters.",
+        ));
+    }
+    Ok(())
 }
 
 /// A contact's key: region, list, address (lower case).
@@ -41,12 +97,22 @@ fn contact_key(region: &str, list: &str, address: &str) -> String {
     )
 }
 
-/// The topics' default preferences, as a contact shows them.
-fn defaults(list: &ContactList) -> Value {
-    list.topics
+/// Adds what `contact` says about topics to an answer: its own preferences, and the default of each topic of `list` it
+/// says nothing about. Either is left out when there is none.
+fn put_preferences(out: &mut Value, list: &ContactList, contact: &Contact) {
+    let own = &contact.preferences;
+    if !own.is_empty() {
+        crate::answer::put(out, "TopicPreferences", json!(own));
+    }
+    let defaults: Vec<Value> = list
+        .topics
         .iter()
+        .filter(|t| !own.iter().any(|p| p.get("TopicName") == t.get("TopicName")))
         .map(|t| json!({"TopicName": t.get("TopicName"), "SubscriptionStatus": t.get("DefaultSubscriptionStatus")}))
-        .collect()
+        .collect();
+    if !defaults.is_empty() {
+        crate::answer::put(out, "TopicDefaultPreferences", json!(defaults));
+    }
 }
 
 impl Core {
@@ -58,25 +124,22 @@ impl Core {
 
     pub(crate) fn v2_create_list(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.s("ContactListName").to_owned();
-        let k = key(r.region(), &name);
-        if self.lists.get(&k).is_some() {
-            return Err(exists(
-                Api::V2,
-                "",
-                format!("List with name {name} already exists."),
-            ));
-        }
+        check_name(&name)?;
+        // The limit is asked first: with the one list there, making it again is told about the limit too.
         if self.lists.with_prefix(&format!("{}/", r.region())).count() >= MAX_LISTS {
-            return Err(ApiError::modeled(
-                "LimitExceededException",
-                "An account can have only one contact list.",
+            return Err(invalid(
+                Api::V2,
+                format!("A maximum of {MAX_LISTS} Lists allowed per account."),
             ));
         }
+        let k = key(r.region(), &name);
+        let topics: Vec<Value> = r.list("Topics").iter().map(In::to_json).collect();
+        check_topics(&topics)?;
         let now = self.now_ms();
         let list = ContactList {
             name,
             description: r.opt("Description").map(str::to_owned),
-            topics: r.list("Topics").iter().map(In::to_json).collect(),
+            topics,
             created_ms: now,
             updated_ms: now,
             tags: r.key_values("Tags", "Key", "Value").into_iter().collect(),
@@ -111,6 +174,7 @@ impl Core {
             .get_mut(&k)
             .ok_or_else(|| no_list(r.s("ContactListName")))?;
         if let Some(Value::Array(t)) = r.json("Topics") {
+            check_topics(&t)?;
             l.topics = t;
         }
         if let Some(d) = r.opt("Description") {
@@ -139,14 +203,23 @@ impl Core {
 
     pub(crate) fn v2_put_contact(&mut self, r: &In<'_>, create: bool) -> Result<Value, ApiError> {
         let list = r.s("ContactListName").to_owned();
-        self.list_or(r.region(), &list)?;
+        let found = self.list_or(r.region(), &list)?;
         let address = r.s("EmailAddress").to_owned();
         if !crate::address::valid(&address) {
             return Err(invalid(
                 Api::V2,
-                format!("Invalid email address <{address}>."),
+                format!("EmailAddress <{address}> is invalid"),
             ));
         }
+        let given = r.json("TopicPreferences").and_then(|p| match p {
+            Value::Array(p) => Some(p),
+            _ => None,
+        });
+        check_contact(
+            found,
+            given.as_deref().unwrap_or_default(),
+            r.opt("AttributesData"),
+        )?;
         let k = contact_key(r.region(), &list, &address);
         let now = self.now_ms();
         let old = self.contacts.get(&k).cloned();
@@ -155,7 +228,7 @@ impl Core {
                 return Err(exists(
                     Api::V2,
                     "",
-                    format!("Contact {address} already exists."),
+                    format!("{address} already exists in List."),
                 ));
             }
             (None, false) => return Err(no_contact(&address)),
@@ -164,7 +237,10 @@ impl Core {
         let contact = Contact {
             list,
             address: crate::address::bare(&address),
-            preferences: r.list("TopicPreferences").iter().map(In::to_json).collect(),
+            // An update that names no preferences keeps them; the attributes are replaced, by none when none are given.
+            preferences: given
+                .or_else(|| old.as_ref().map(|c| c.preferences.clone()))
+                .unwrap_or_default(),
             unsubscribe_all: r.flag("UnsubscribeAll").unwrap_or(false),
             attributes: r.opt("AttributesData").map(str::to_owned),
             created_ms: old.as_ref().map_or(now, |c| c.created_ms),
@@ -179,11 +255,13 @@ impl Core {
         let address = r.s("EmailAddress");
         let k = contact_key(r.region(), &list.name, address);
         let c = self.contacts.get(&k).ok_or_else(|| no_contact(address))?;
-        Ok(json!({
-            "ContactListName": c.list, "EmailAddress": c.address, "TopicPreferences": c.preferences,
-            "TopicDefaultPreferences": defaults(list), "UnsubscribeAll": c.unsubscribe_all, "AttributesData": c.attributes,
+        let mut out = json!({
+            "ContactListName": c.list, "EmailAddress": c.address,
+            "UnsubscribeAll": c.unsubscribe_all, "AttributesData": c.attributes,
             "CreatedTimestamp": secs(c.created_ms), "LastUpdatedTimestamp": secs(c.updated_ms),
-        }))
+        });
+        put_preferences(&mut out, list, c);
+        Ok(out)
     }
 
     pub(crate) fn v2_delete_contact(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
@@ -206,18 +284,27 @@ impl Core {
             .contacts
             .with_prefix(&prefix)
             .map(|(_, c)| c)
-            .filter(|c| status.is_none_or(|s| topic.is_none_or(|t| self.topic_status(list, c, t) == s)))
+            .filter(|c| {
+                status.is_none_or(|s| topic.is_none_or(|t| self.topic_status(list, c, t) == s))
+            })
             .map(|c| {
-                json!({"EmailAddress": c.address, "TopicPreferences": c.preferences, "TopicDefaultPreferences": defaults(list),
-                    "UnsubscribeAll": c.unsubscribe_all, "LastUpdatedTimestamp": secs(c.updated_ms)})
+                let mut out = json!({"EmailAddress": c.address, "UnsubscribeAll": c.unsubscribe_all,
+                    "LastUpdatedTimestamp": secs(c.updated_ms)});
+                put_preferences(&mut out, list, c);
+                out
             })
             .collect();
-        let (shown, next) = page(Api::V2, &all, r.opt("NextToken"), r.int("PageSize"))?;
+        // SES gives a list's contacts whole, whatever `PageSize` says.
+        let (shown, next) = page(Api::V2, &all, r.opt("NextToken"), Some(1000))?;
         Ok(json!({"Contacts": shown, "NextToken": next}))
     }
 
-    /// `OPT_IN` or `OPT_OUT`: the contact's own preference for the topic, else the topic's default.
+    /// `OPT_IN` or `OPT_OUT`: out of every topic for a contact that unsubscribed from all, else the contact's own preference
+    /// for the topic, else the topic's default.
     fn topic_status(&self, list: &ContactList, c: &Contact, topic: &str) -> String {
+        if c.unsubscribe_all {
+            return "OPT_OUT".to_owned();
+        }
         let named = |v: &&Value| v.get("TopicName").and_then(Value::as_str) == Some(topic);
         let own = c
             .preferences

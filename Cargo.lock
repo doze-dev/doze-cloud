@@ -444,6 +444,7 @@ dependencies = [
  "aws-actor",
  "aws-containers",
  "aws-core",
+ "aws-gateway",
  "aws-model-ecr",
  "aws-peers",
  "aws-schema",

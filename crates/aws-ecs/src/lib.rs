@@ -6,6 +6,8 @@
 
 mod answer;
 mod authz;
+mod capabilities;
+mod capacity;
 mod changes;
 mod cluster_status;
 mod clusters;
@@ -13,22 +15,30 @@ mod core;
 mod defcheck;
 mod deployment_status;
 mod errors;
+mod fargate;
 mod health_status;
+mod instances;
 mod model;
 mod reconcile;
 mod rollout_state;
 mod run;
 mod service_status;
 mod services;
+mod statistics;
 mod stop_code;
 mod storage;
+mod svcdeployments;
 mod svcmodel;
+mod svcview;
 mod tags;
+mod takeover;
 mod task_def_status;
 mod task_status;
 mod taskdefs;
 mod taskmodel;
 mod tasks;
+mod tasksets;
+mod unreadable;
 
 #[cfg(test)]
 mod tests;
@@ -53,6 +63,8 @@ use crate::core::{Answer, Core, Effect, Request};
 use crate::run::Runner;
 use crate::stop_code::StopCode;
 use crate::taskmodel::Change;
+
+pub use crate::takeover::{FAMILIES as TAKEN_OVER, Older};
 
 /// The ECS service.
 #[derive(Debug)]
@@ -322,6 +334,10 @@ impl Service for Ecs {
 
     fn tables(&self) -> &'static Tables {
         &TABLES
+    }
+
+    fn invalid(&self, violation: &aws_schema::json::Violation) -> ApiError {
+        unreadable::refusal(violation)
     }
 
     fn serves(&self, op: u32) -> bool {

@@ -84,7 +84,7 @@ fn a_configuration_set_reads_the_same_in_both_spellings() {
         &json!({"ConfigurationSetName": "app"}),
     );
     let d = &v2["EventDestinations"][0];
-    assert_eq!(d["MatchingEventTypes"], json!(["SEND", "BOUNCE"]));
+    assert_eq!(d["MatchingEventTypes"], json!(["BOUNCE", "SEND"]));
     assert_eq!(
         d["CloudWatchDestination"]["DimensionConfigurations"][0]["DimensionValueSource"],
         json!("MESSAGE_TAG")
@@ -113,7 +113,7 @@ fn a_configuration_set_reads_the_same_in_both_spellings() {
     );
     assert_eq!(
         described["EventDestinations"][0]["MatchingEventTypes"],
-        json!(["send", "bounce"])
+        json!(["bounce", "send"])
     );
     assert_eq!(
         described["ReputationOptions"]["SendingEnabled"],
@@ -146,7 +146,7 @@ fn templates_are_one_table_for_both_apis() {
     assert_eq!(got["TemplateContent"]["Subject"], json!("Hi {{name}}"));
     w.v2(
         "UpdateEmailTemplate",
-        &json!({"TemplateName": "welcome", "TemplateContent": {"Subject": "Hello {{name}}"}}),
+        &json!({"TemplateName": "welcome", "TemplateContent": {"Subject": "Hello {{name}}", "Text": "t"}}),
     );
     assert_eq!(
         w.v1("GetTemplate", &json!({"TemplateName": "welcome"}))["Template"]["SubjectPart"],
@@ -160,7 +160,7 @@ fn templates_are_one_table_for_both_apis() {
     let (code, _) = w.err(
         Api::V1,
         "CreateTemplate",
-        &json!({"Template": {"TemplateName": "bad", "SubjectPart": "{{#if x}}open"}}),
+        &json!({"Template": {"TemplateName": "bad", "SubjectPart": "{{#if x}}open", "TextPart": "t"}}),
     );
     assert_eq!(code, "InvalidTemplateException");
     assert_eq!(
@@ -191,7 +191,7 @@ fn a_contact_list_holds_contacts_and_their_topics() {
             &json!({"ContactListName": "other"})
         )
         .0,
-        "LimitExceededException"
+        "BadRequestException"
     );
     w.v2(
         "CreateContact",

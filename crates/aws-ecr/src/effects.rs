@@ -55,13 +55,21 @@ impl Work {
         mut queue: Vec<Effect>,
     ) -> Result<Value, ApiError> {
         while !queue.is_empty() {
-            let (pushes, rest): (Vec<Effect>, Vec<Effect>) =
-                queue.drain(..).partition(|e| matches!(e, Effect::Push(_)));
+            let (pushes, rest): (Vec<Effect>, Vec<Effect>) = queue
+                .drain(..)
+                .partition(|e| matches!(e, Effect::Push(_) | Effect::Immutable { .. }));
             if !rest.is_empty() && self.apply(region, rest).await? {
                 self.collect_later(region);
             }
             for effect in pushes {
-                let Effect::Push(p) = effect else { continue };
+                let p = match effect {
+                    Effect::Push(p) => p,
+                    Effect::Immutable { push, refusal } => {
+                        reply = Err(self.immutable(region, &push, refusal).await);
+                        continue;
+                    }
+                    _ => continue,
+                };
                 match self.push(region, &p).await {
                     Ok(()) => {
                         let mut recorded = self.answer(region, Request::Pushed(p.clone())).await?;
@@ -87,6 +95,47 @@ impl Work {
             .await
             .map_err(|e| ApiError::internal(e.to_string()))?
             .map_err(|e| ApiError::internal(format!("the content store refused: {e}")))
+    }
+
+    /// Why a `PutImage` over an immutable tag is refused: its missing layers first, then the tag.
+    async fn immutable(&self, region: &str, p: &Pushed, refusal: String) -> ApiError {
+        match self.missing_layers(region, p).await {
+            Ok(missing) if !missing.is_empty() => errors::no_layers(p, &missing),
+            Ok(_) => ApiError::modeled("ImageTagAlreadyExistsException", refusal),
+            Err(e) => e,
+        }
+    }
+
+    /// The config and layers an image manifest names that the content store does not have in its repository. None for an index.
+    async fn missing_layers(&self, region: &str, p: &Pushed) -> Result<Vec<String>, ApiError> {
+        let Ok(doze_oci::Manifest::Image(m)) =
+            doze_oci::Manifest::parse_any(p.manifest.as_bytes(), Some(&p.media_type))
+        else {
+            return Ok(Vec::new());
+        };
+        let mut named: Vec<String> = Vec::new();
+        for blob in std::iter::once(&m.config).chain(&m.layers) {
+            let digest = blob.digest.to_string();
+            if !named.contains(&digest) {
+                named.push(digest);
+            }
+        }
+        let reg = self
+            .store
+            .open(region, &p.account)
+            .await
+            .map_err(ApiError::internal)?;
+        let repo = p.repo.clone();
+        tokio::task::spawn_blocking(move || {
+            named.retain(|digest| {
+                let path = format!("/v2/{repo}/blobs/{digest}");
+                let head = doze_oci_registry::Request::new(doze_oci_registry::Method::Head, &path);
+                reg.handle(head).status == 404
+            });
+            named
+        })
+        .await
+        .map_err(|e| ApiError::internal(e.to_string()))
     }
 
     /// Pushes `PutImage`'s manifest into the content store, as a client's `PUT /v2/<name>/manifests/<tag>` would.
@@ -117,7 +166,14 @@ impl Work {
         .map_err(|e| ApiError::internal(e.to_string()))?;
         match answered {
             (201, _) => Ok(()),
-            (_, text) => Err(refusal_of(&text, p)),
+            (_, text) => {
+                let missing = self.missing_layers(region, p).await?;
+                if missing.is_empty() {
+                    Err(refusal_of(&text, p))
+                } else {
+                    Err(errors::no_layers(p, &missing))
+                }
+            }
         }
     }
 
@@ -193,8 +249,6 @@ fn refusal_of(text: &str, p: &Pushed) -> ApiError {
         "DIGEST_INVALID" => {
             ApiError::modeled("ImageDigestDoesNotMatchException", message.to_owned())
         }
-        _ => errors::invalid(format!(
-            "Invalid parameter at 'imageManifest' failed to satisfy constraint: '{message}'"
-        )),
+        _ => errors::constraint("ImageManifest", message),
     }
 }

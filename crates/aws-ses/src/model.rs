@@ -58,6 +58,14 @@ pub(crate) struct Identity {
     pub(crate) configuration_set: Option<String>,
 }
 
+/// The DKIM key lengths of a domain identity that was given one (`RSA_1024_BIT` or `RSA_2048_BIT`); an identity with no row
+/// signs with 2048 bits. A table of its own, so an identity's record keeps the shape older stores hold.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct DkimKeys {
+    pub(crate) current: String,
+    pub(crate) next: String,
+}
+
 /// A stored email template.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Template {

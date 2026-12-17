@@ -19,13 +19,17 @@ use serde_json::{Value, json};
 
 use crate::Ecs;
 
+mod capacity;
 mod clusters;
 #[cfg(unix)]
 mod lifecycle;
+mod scheduler;
 #[cfg(unix)]
 mod services;
 mod settled;
 mod stored_status;
+mod takeover;
+mod task_sets;
 mod taskdefs;
 // The fake engine runs containers as host processes over a unix socket.
 #[cfg(unix)]

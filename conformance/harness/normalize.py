@@ -34,6 +34,15 @@ INLINE_BYTES = 1024
 # called Subscribe: the recording's is the recorder's own SSO session, which no other caller can reproduce.
 ALWAYS_OPAQUE = frozenset(("CurrentKeyMaterialId", "KeyMaterialId", "SubscriptionPrincipal"))
 
+# Members that name whoever made the call (ECS's). The recording holds the recorder's own role, or <caller>; another target holds its
+# own caller. That each is a principal of the account is all there is to compare.
+CALLER_MEMBERS = frozenset(("createdBy", "registeredBy"))
+PRINCIPAL = re.compile(r"<caller>|arn:aws:(iam|sts)::<account>:(root|(user|role|assumed-role)/.+)")
+
+# The number ECS makes up for a deployment. It is opaque where it is a member of its own (id); it is also written inside a service
+# revision's ARN and a rollout's reason, where the text around it is behaviour and the digits are not.
+ECS_DEPLOYMENT = re.compile(r"(ecs-svc/|:service-revision/[^/\s]+/[^/\s]+/)\d{19}(?!\d)")
+
 
 class Normalizer:
     def __init__(self, account, endpoints=(), endpoint_patterns=(), region=None, caller=None):
@@ -142,8 +151,17 @@ def _stable(v):
     return repr(v)
 
 
+def _same_text(want, got, path):
+    """Whether two strings that differ say the same thing, by the two rules above."""
+    if path.rsplit(".", 1)[-1] in CALLER_MEMBERS:
+        return bool(PRINCIPAL.fullmatch(want) and PRINCIPAL.fullmatch(got))
+    return ECS_DEPLOYMENT.sub(r"\1<n>", want) == ECS_DEPLOYMENT.sub(r"\1<n>", got)
+
+
 def diff(want, got, path="$"):
     """Every place two normalized values disagree, as (path, aws, doze)."""
+    if isinstance(want, str) and isinstance(got, str) and want != got and _same_text(want, got, path):
+        return []
     if isinstance(want, dict) and isinstance(got, dict):
         out = []
         for k in sorted(set(want) | set(got), key=str):

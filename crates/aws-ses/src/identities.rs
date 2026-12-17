@@ -80,14 +80,23 @@ impl Core {
         let name = name.trim();
         let domain = is_domain(name);
         let ok = if domain {
-            valid_domain(name)
+            // v1 takes a name of one label (`VerifyDomainIdentity` of `intranet` is answered with a token); v2 asks for two.
+            valid_domain(name) || (api == Api::V1 && valid_label(name))
         } else {
             crate::address::valid(name) && !name.contains('<')
         };
         if !ok {
             return Err(invalid(
                 api,
-                format!("Invalid email address or domain <{name}>."),
+                match (api, domain) {
+                    (Api::V2, _) => {
+                        format!(
+                            "Identity {name} is invalid. Must be a valid email address or domain."
+                        )
+                    }
+                    (Api::V1, true) => format!("Invalid domain name {name}."),
+                    (Api::V1, false) => format!("Invalid email address or domain <{name}>."),
+                },
             ));
         }
         let k = key(region, &name.to_ascii_lowercase());
@@ -124,17 +133,25 @@ impl Core {
         if ok(&a) {
             return true;
         }
+        // A parent covers its subdomains, down to two labels: an identity of one label (`com`) is that domain alone.
         let mut dom = crate::address::domain(&a);
-        while !dom.is_empty() {
-            if ok(&dom) {
+        if !dom.is_empty() && ok(&dom) {
+            return true;
+        }
+        while let Some((_, parent)) = dom.split_once('.') {
+            if parent.contains('.') && ok(parent) {
                 return true;
             }
-            dom = dom
-                .split_once('.')
-                .map(|(_, rest)| rest.to_owned())
-                .unwrap_or_default();
+            dom = parent.to_owned();
         }
         false
+    }
+
+    /// Takes identity `name` away, with its key lengths; whether it was there.
+    pub(crate) fn remove_identity(&mut self, region: &str, name: &str) -> bool {
+        let k = key(region, &name.trim().to_ascii_lowercase());
+        self.dkim_keys.remove(&k);
+        self.identities.remove(&k).is_some()
     }
 
     /// The identities of `region`, in name order.
@@ -155,16 +172,33 @@ pub(crate) fn dkim_tokens() -> Result<Vec<String>, aws_seal::random::NoRandomnes
 
 /// Whether `name` is a domain SES would take: labels of letters, digits and hyphens, at least two.
 pub(crate) fn valid_domain(name: &str) -> bool {
-    let labels: Vec<&str> = name.split('.').collect();
-    labels.len() >= 2
-        && name.len() <= 253
-        && labels.iter().all(|l| {
-            !l.is_empty()
-                && l.len() <= 63
-                && !l.starts_with('-')
-                && !l.ends_with('-')
-                && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-        })
+    name.contains('.') && name.len() <= 253 && name.split('.').all(valid_label)
+}
+
+/// Whether `label` is one label of a domain name.
+fn valid_label(label: &str) -> bool {
+    !label.is_empty()
+        && label.len() <= 63
+        && !label.starts_with('-')
+        && !label.ends_with('-')
+        && label
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+/// Refuses a MAIL FROM domain that is not a subdomain of `identity`'s domain (none at all clears it).
+pub(crate) fn check_mail_from(api: Api, identity: &str, mail_from: &str) -> Result<(), ApiError> {
+    let own = identity.rsplit('@').next().unwrap_or(identity);
+    let below = format!(".{}", own.to_ascii_lowercase());
+    if mail_from.is_empty() || mail_from.to_ascii_lowercase().ends_with(&below) {
+        return Ok(());
+    }
+    Err(invalid(
+        api,
+        format!(
+            "Provided MAIL-FROM domain <{mail_from}> is not subdomain of the domain of the identity <{identity}>."
+        ),
+    ))
 }
 
 #[cfg(test)]

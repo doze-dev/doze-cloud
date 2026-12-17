@@ -19,10 +19,12 @@ use serde_json::Value;
 
 use crate::errors::not_built;
 use crate::model::{Image, Repo};
+use crate::settings::Setting;
 
 pub(crate) const FILE: &str = "ecr.redb";
 const REPOS: &str = "repositories";
 const IMAGES: &str = "images";
+const SETTINGS: &str = "settings";
 /// The version of every record here. A change of a record's shape is a new version with a branch that reads the old one.
 const VERSION: u8 = 1;
 /// How often the lifecycle policies are applied without a push to prompt them (for `sinceImagePushed` rules).
@@ -83,6 +85,9 @@ pub(crate) enum Effect {
     Create { account: String, repo: String },
     /// Push a manifest (`PutImage`); the answer waits for it, and the image is recorded by a [`Request::Pushed`] after.
     Push(Box<Pushed>),
+    /// A `PutImage` that would move an immutable tag: refused with `refusal`, unless its layers are not there, which ECR says
+    /// first.
+    Immutable { push: Box<Pushed>, refusal: String },
     /// Remove a manifest and every tag on it.
     Delete {
         account: String,
@@ -113,6 +118,7 @@ pub(crate) struct Answer {
 pub(crate) struct Core {
     pub(crate) repos: Records<Repo>,
     pub(crate) images: Records<Image>,
+    pub(crate) settings: Records<Setting>,
     pub(crate) db: Option<Db>,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) peers: Option<Arc<Peers>>,
@@ -151,7 +157,9 @@ pub(crate) fn built(op: Operation) -> bool {
             | O::DeleteLifecyclePolicy
             | O::StartLifecyclePolicyPreview
             | O::GetLifecyclePolicyPreview
-    )
+            | O::DescribeImageScanFindings
+            | O::DescribeImageReplicationStatus
+    ) || crate::settings::serves(op)
 }
 
 impl doze_runtime::Service for Core {
@@ -160,12 +168,14 @@ impl doze_runtime::Service for Core {
     type Error = StoreError;
 
     async fn open(ctx: &Ctx, _name: &'static str) -> Result<Self, StoreError> {
-        Self::open_in(
+        let mut core = Self::open_in(
             &ctx.dir,
             Arc::clone(&ctx.clock),
             peers_of(ctx),
             tokens_of(ctx),
-        )
+        )?;
+        core.take_held_settings(&ctx.dir);
+        Ok(core)
     }
 
     async fn handle(&mut self, req: Request) -> Answer {
@@ -209,24 +219,27 @@ impl Core {
         peers: Option<Arc<Peers>>,
         tokens: Arc<crate::token::Tokens>,
     ) -> Result<Self, StoreError> {
-        let db = Db::open(dir, FILE, &[REPOS, IMAGES])?;
+        let db = Db::open(dir, FILE, &[REPOS, IMAGES, SETTINGS])?;
         let read = db.read()?;
-        let repos = Records::load(REPOS, "repository", VERSION, &read)?;
-        let images = Records::load(IMAGES, "image", VERSION, &read)?;
+        let records = (
+            Records::load(REPOS, "repository", VERSION, &read)?,
+            Records::load(IMAGES, "image", VERSION, &read)?,
+            Records::load(SETTINGS, "setting", VERSION, &read)?,
+        );
         drop(read);
-        Ok(Self::with(clock, repos, images, (peers, tokens), Some(db)))
+        Ok(Self::with(clock, records, (peers, tokens), Some(db)))
     }
 
     fn with(
         clock: Arc<dyn Clock>,
-        repos: Records<Repo>,
-        images: Records<Image>,
+        (repos, images, settings): (Records<Repo>, Records<Image>, Records<Setting>),
         (peers, tokens): (Option<Arc<Peers>>, Arc<crate::token::Tokens>),
         db: Option<Db>,
     ) -> Self {
         Self {
             repos,
             images,
+            settings,
             db,
             last_sweep_ms: clock.now_ms(),
             clock,
@@ -270,12 +283,19 @@ impl Core {
         let Some(op) = Operation::from_index(call.op).filter(|op| built(*op)) else {
             return Err(not_built());
         };
+        if op == Operation::CreateRepository {
+            self.kms_key_exists(call).await?;
+        }
         self.run(op, &In::of(&aws_model_ecr::tables::TABLES, call))
     }
 
     /// Sends what the last call changed to the writer; the [`Ack`] resolves when it is on disk.
     pub(crate) fn flush(&mut self) -> Result<Option<Ack>, StoreError> {
-        let changes = vec![self.repos.stage()?, self.images.stage()?];
+        let changes = vec![
+            self.repos.stage()?,
+            self.images.stage()?,
+            self.settings.stage()?,
+        ];
         Ok(self.db.as_ref().and_then(|db| db.submit(changes)))
     }
 
@@ -304,7 +324,9 @@ impl Core {
             }
             O::StartLifecyclePolicyPreview => self.start_preview(r),
             O::GetLifecyclePolicyPreview => self.get_preview(r),
-            _ => Err(not_built()),
+            O::DescribeImageScanFindings => self.describe_scan_findings(r),
+            O::DescribeImageReplicationStatus => self.describe_replication_status(r),
+            settings => self.registry_settings(settings, r),
         }
     }
 }
@@ -316,20 +338,18 @@ fn peers_of(ctx: &Ctx) -> Option<Arc<Peers>> {
         .and_then(|e| Arc::clone(e).downcast::<Peers>().ok())
 }
 
-/// The token key lives in the service's own directory, the same for every region (a region's directory is below it).
+/// The service's own directory, of which `dir` is the home region's or a region's below it.
+pub(crate) fn home_of(dir: &Path) -> &Path {
+    match dir.parent() {
+        Some(regions) if regions.file_name().is_some_and(|p| p == "regions") => {
+            regions.parent().unwrap_or(dir)
+        }
+        _ => dir,
+    }
+}
+
+/// The token key lives in the service's own directory, the same for every region.
 fn tokens_of(ctx: &Ctx) -> Arc<crate::token::Tokens> {
-    let home = if ctx
-        .dir
-        .parent()
-        .and_then(Path::file_name)
-        .is_some_and(|p| p == "regions")
-    {
-        ctx.dir
-            .parent()
-            .and_then(Path::parent)
-            .map_or_else(|| ctx.dir.clone(), Path::to_path_buf)
-    } else {
-        ctx.dir.clone()
-    };
-    Arc::new(crate::token::Tokens::new(home.join(crate::TOKEN_FILE)))
+    let file = home_of(&ctx.dir).join(crate::TOKEN_FILE);
+    Arc::new(crate::token::Tokens::new(file))
 }

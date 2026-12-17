@@ -118,6 +118,7 @@ pub(crate) fn gateway(
     // The data engine sees every service, served or not: what one keeps on disk is the person's whatever `--services` says today.
     let mut kept = catalogued(&services);
     let held = Arc::clone(&gw.held);
+    let takeover = crate::takeover::Takeover::new(&held, &ecs);
     let mut gateway = Gateway::new(gw);
     for (name, service) in services {
         // The bus carries the service itself: one that is served leans on the others (Lambda writes to CloudWatch Logs) whether or
@@ -125,7 +126,7 @@ pub(crate) fn gateway(
         peers.register(Arc::clone(&service));
         gateway = gateway.with(on.wrap(name, service));
     }
-    let (gateway, shared) = paired(gateway, (&on, cfg), peers, &dynamodb, &ctx);
+    let (gateway, shared) = paired(gateway, (&on, cfg, &held), peers, &dynamodb, &ctx);
     kept.extend(catalogued(&shared));
     let data = Arc::new(crate::data::Data::new(cfg.data_dir(), kept, held));
     hook.set(Arc::clone(&data));
@@ -139,6 +140,7 @@ pub(crate) fn gateway(
         states: on.keep("stepfunctions", &states),
         logs: on.keep("logs", &logs),
         ecs: on.keep("ecs", &ecs),
+        takeover,
         engine,
     };
     (gateway, resumable, data, on.apis.into_inner())
@@ -167,7 +169,7 @@ fn contexts(cfg: &Config, tasks: &Tasks, peers: &Arc<Peers>) -> impl Fn(&str) ->
 /// Answers, for each, the one that answers for its data.
 fn paired(
     gateway: Gateway,
-    (on, cfg): (&On<'_>, &Config),
+    (on, cfg, held): (&On<'_>, &Config, &Arc<aws_gateway::held::Held>),
     peers: &Arc<Peers>,
     dynamodb: &Arc<aws_dynamodb::Dynamodb>,
     ctx: &dyn Fn(&str) -> Arc<Ctx>,
@@ -195,7 +197,7 @@ fn paired(
         .with(on.wrap("apigateway", rest_apis))
         .with(on.wrap("apigateway", http_apis));
     // SES's two APIs sign alike too (`ses`).
-    let (gateway, ses) = crate::ses::wire(gateway, on, peers, &ctx("ses"), cfg);
+    let (gateway, ses) = crate::ses::wire(gateway, on, peers, &ctx("ses"), (cfg, held));
     (gateway, vec![("apigateway", data), ("ses", ses)])
 }
 

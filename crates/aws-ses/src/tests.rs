@@ -19,9 +19,11 @@ use crate::{SesV1, SesV2};
 mod events;
 mod local;
 mod reader;
+mod recorded;
 mod reopen;
 mod sending;
 mod setup;
+mod templates;
 
 pub(crate) const START: i64 = 1_700_000_000_000;
 pub(crate) const ACCOUNT: &str = "000000000000";
