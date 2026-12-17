@@ -45,8 +45,10 @@ impl Entry {
         &self,
         tables: &aws_schema::tables::Tables,
     ) -> &aws_wire::rest::route::Router {
-        self.routes
-            .get_or_init(|| aws_wire::rest::route::Router::new(tables))
+        self.routes.get_or_init(|| {
+            aws_wire::rest::route::Router::new(tables)
+                .without_required(self.service.unrouted_query())
+        })
     }
 }
 

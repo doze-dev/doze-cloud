@@ -19,6 +19,9 @@ pub(crate) fn escape(out: &mut String, s: &str) {
             '<' => out.push_str("&lt;"),
             '>' => out.push_str("&gt;"),
             '"' => out.push_str("&quot;"),
+            // A parser reads a raw CRLF as LF (XML 1.0, 2.11); a reference keeps the CR (SES's rendered templates, recorded
+            // 2026-12-17, come back with theirs).
+            '\r' => out.push_str("&#xD;"),
             other => out.push(other),
         }
     }
@@ -218,4 +221,14 @@ pub(super) fn error(
     element(&mut out, "RequestId", |r| escape(r, request_id));
     out.push_str("</ErrorResponse>");
     out
+}
+
+#[cfg(test)]
+mod escaping {
+    #[test]
+    fn a_carriage_return_is_a_reference() {
+        let mut out = String::new();
+        super::escape(&mut out, "a\r\nb<c");
+        assert_eq!(out, "a&#xD;\nb&lt;c");
+    }
 }
