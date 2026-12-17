@@ -1,10 +1,8 @@
 //! Drift detection against the real services: resources changed and deleted out of band, and the ones left alone.
 
-use std::time::Duration;
-
 use serde_json::{Value, json};
 
-use super::World;
+use super::{World, wait_for};
 
 fn template() -> Value {
     json!({"Resources": {
@@ -28,7 +26,7 @@ fn template() -> Value {
 }
 
 async fn status(w: &World, id: &str) -> Value {
-    for _ in 0..400 {
+    wait_for("the detection to finish", || async move {
         let got = w
             .cfn(
                 "DescribeStackDriftDetectionStatus",
@@ -36,12 +34,9 @@ async fn status(w: &World, id: &str) -> Value {
             )
             .await
             .unwrap();
-        if got["DetectionStatus"] != "DETECTION_IN_PROGRESS" {
-            return got;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("the detection did not finish");
+        (got["DetectionStatus"] != "DETECTION_IN_PROGRESS").then_some(got)
+    })
+    .await
 }
 
 async fn drifts(w: &World) -> Vec<Value> {

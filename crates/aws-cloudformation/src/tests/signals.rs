@@ -5,7 +5,7 @@ use std::time::Duration;
 use aws_wire::service::{Web, WebRequest};
 use serde_json::{Value, json};
 
-use super::World;
+use super::{World, wait_for};
 
 fn queue(name: &str) -> Value {
     json!({"Type": "AWS::SQS::Queue", "Properties": {"QueueName": name}})
@@ -27,23 +27,20 @@ async fn start(w: &World, name: &str, template: &Value) {
 
 /// Waits until the resource is in progress (its inbox is open).
 async fn until_in_progress(w: &World, stack: &str, logical: &str) {
-    for _ in 0..400 {
+    wait_for(&format!("{logical} to start"), || async move {
         let got = w
             .cfn(
                 "DescribeStackResource",
                 json!({"StackName": stack, "LogicalResourceId": logical}),
             )
             .await;
-        if let Ok(v) = got
-            && v["StackResourceDetail"]["ResourceStatus"]
+        got.ok().filter(|v| {
+            v["StackResourceDetail"]["ResourceStatus"]
                 .as_str()
                 .is_some_and(|s| s.ends_with("_IN_PROGRESS"))
-        {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    panic!("{logical} never started");
+        })
+    })
+    .await;
 }
 
 async fn signal(
