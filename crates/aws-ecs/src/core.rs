@@ -23,6 +23,8 @@ const DEFS: &str = "task_definitions";
 const FAMILIES: &str = "families";
 const TASKS: &str = "tasks";
 const SERVICES: &str = "services";
+const PROVIDERS: &str = "capacity_providers";
+const TASK_SETS: &str = "task_sets";
 /// The version of every record here. A change of a record's shape is a new version with a branch that reads the old one.
 const VERSION: u8 = 1;
 
@@ -40,6 +42,8 @@ pub(crate) enum Request {
     Resume(String),
     /// A service is looked at again (a region, its key): a wait before its next start has passed.
     Reconcile(String, String),
+    /// After a start: what an older build held for this service, to be kept here.
+    TakeOver(Vec<crate::takeover::Older>),
     /// For tests: runs on the actor, against its state (fail its next write, hold its writer).
     #[cfg(test)]
     Test(TestHook),
@@ -115,6 +119,8 @@ pub(crate) struct Core {
     pub(crate) families: Records<Family>,
     pub(crate) tasks: Records<Task>,
     pub(crate) services: Records<crate::svcmodel::Service>,
+    pub(crate) providers: Records<crate::capacity::CapacityProvider>,
+    pub(crate) task_sets: Records<crate::tasksets::TaskSet>,
     pub(crate) effects: Vec<Effect>,
     pub(crate) db: Option<Db>,
     pub(crate) clock: Arc<dyn Clock>,
@@ -153,6 +159,19 @@ pub(crate) fn built(op: Operation) -> bool {
             | O::DescribeServices
             | O::ListServices
             | O::DeleteService
+            | O::CreateCapacityProvider
+            | O::DescribeCapacityProviders
+            | O::UpdateCapacityProvider
+            | O::DeleteCapacityProvider
+            | O::CreateTaskSet
+            | O::DescribeTaskSets
+            | O::UpdateTaskSet
+            | O::UpdateServicePrimaryTaskSet
+            | O::DeleteTaskSet
+            | O::ListContainerInstances
+            | O::DescribeContainerInstances
+            | O::ListServiceDeployments
+            | O::DescribeServiceDeployments
     )
 }
 
@@ -189,6 +208,7 @@ impl doze_runtime::Service for Core {
                 self.reconcile(&region, &key);
                 Ok(Value::Null)
             }
+            Request::TakeOver(older) => Ok(self.take_over(&older)),
             #[cfg(test)]
             Request::Test(TestHook(hook)) => {
                 hook(self);
@@ -223,7 +243,10 @@ impl Core {
         clock: Arc<dyn Clock>,
         peers: Option<Arc<Peers>>,
     ) -> Result<Self, StoreError> {
-        let db = Db::open(dir, FILE, &[CLUSTERS, DEFS, FAMILIES, TASKS, SERVICES])?;
+        let tables = [
+            CLUSTERS, DEFS, FAMILIES, TASKS, SERVICES, PROVIDERS, TASK_SETS,
+        ];
+        let db = Db::open(dir, FILE, &tables)?;
         let read = db.read()?;
         let clusters = Records::load(CLUSTERS, "cluster", VERSION, &read)?;
         let defs = Records::load(DEFS, "task definition", VERSION, &read)?;
@@ -231,6 +254,8 @@ impl Core {
         // Tables later parts added: a file an earlier build wrote has none, and starts them empty.
         let tasks = Records::load_or_new(TASKS, "task", VERSION, &read)?;
         let services = Records::load_or_new(SERVICES, "service", VERSION, &read)?;
+        let providers = Records::load_or_new(PROVIDERS, "capacity provider", VERSION, &read)?;
+        let task_sets = Records::load_or_new(TASK_SETS, "task set", VERSION, &read)?;
         drop(read);
         Ok(Self {
             clusters,
@@ -238,6 +263,8 @@ impl Core {
             families,
             tasks,
             services,
+            providers,
+            task_sets,
             effects: Vec::new(),
             db: Some(db),
             clock,
@@ -271,6 +298,8 @@ impl Core {
             self.families.stage()?,
             self.tasks.stage()?,
             self.services.stage()?,
+            self.providers.stage()?,
+            self.task_sets.stage()?,
         ];
         Ok(self.db.as_ref().and_then(|db| db.submit(changes)))
     }
@@ -308,6 +337,19 @@ impl Core {
             O::DescribeServices => self.describe_services(r),
             O::ListServices => self.list_services(r),
             O::DeleteService => self.delete_service(r),
+            O::CreateCapacityProvider => self.create_provider(r),
+            O::DescribeCapacityProviders => self.describe_providers(r),
+            O::UpdateCapacityProvider => self.update_provider(r),
+            O::DeleteCapacityProvider => self.delete_provider(r),
+            O::CreateTaskSet => self.create_task_set(r),
+            O::DescribeTaskSets => self.describe_task_sets(r),
+            O::UpdateTaskSet => self.update_task_set(r),
+            O::UpdateServicePrimaryTaskSet => self.update_primary_task_set(r),
+            O::DeleteTaskSet => self.delete_task_set(r),
+            O::ListContainerInstances => self.list_container_instances(r),
+            O::DescribeContainerInstances => self.describe_container_instances(r),
+            O::ListServiceDeployments => self.list_service_deployments(r),
+            O::DescribeServiceDeployments => self.describe_service_deployments(r),
             _ => Err(not_built()),
         }
     }

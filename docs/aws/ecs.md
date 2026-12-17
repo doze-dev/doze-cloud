@@ -13,17 +13,23 @@ aws ecs register-task-definition --family web \
 aws ecs describe-task-definition --task-definition web
 ```
 
-- Clusters: create (creating one that exists answers it), describe (`include` `TAGS`, `SETTINGS`), list, update, settings,
-  capacity providers (kept as given), delete. A deleted cluster is `INACTIVE` and still described, as on AWS; creating it again
-  makes it `ACTIVE`.
+- Clusters: create (creating one that exists answers it), describe (`include` shows tags, settings, statistics,
+  configuration and attachments), list, update, settings, delete. A deleted cluster is `INACTIVE` and still described, as on
+  AWS; creating it again makes it `ACTIVE`.
+- Capacity providers: `FARGATE` and `FARGATE_SPOT` are there, others can be made, described, updated and deleted, and a cluster
+  names only ones that exist. None of them starts or scales anything.
+- Container instances: a cluster has none. Listing them answers none, and one asked for by id is `MISSING`.
 - Task definitions: register (each call is the family's next revision; a number is never given twice, even after a delete),
   describe by family (its latest `ACTIVE` revision), by `family:revision` or by ARN, list (by family, status, order), list
   families, deregister (`INACTIVE`), delete (`DELETE_IN_PROGRESS`, only once inactive).
-- A definition is checked as ECS checks it before keeping it: each container has a name and an image, memory (its own or the
-  task's), names are unique, one container is essential, `dependsOn` names containers of the same definition, and Fargate needs
-  `awsvpc` with the task's `cpu` and `memory`. Described definitions carry ECS's defaults (`essential`, `cpu`, empty lists,
-  `protocol`, and `hostPort` equal to `containerPort` under `awsvpc` and `host`).
-- Tags on clusters, task definitions and tasks.
+- A definition is checked as ECS checks it before keeping it, and refused in AWS's words: each container has a name, an image
+  and memory (its own or the task's, and no more than the task's), names are unique, one container is essential, `dependsOn`
+  names containers of the same definition, a mount names a volume of the definition, ports are in range (and equal under
+  `awsvpc`), and Fargate needs `awsvpc` with a `cpu` and `memory` it sells. Described definitions carry ECS's defaults
+  (`essential`, `cpu`, empty lists, `protocol`, and `hostPort` equal to `containerPort` under `awsvpc` and `host`),
+  `compatibilities` and `requiresAttributes`. `networkMode` is shown when the definition gave one; without one a task runs as
+  `bridge`.
+- Tags on clusters, task definitions, tasks, services and capacity providers.
 - Tasks: `RunTask` (count 1 to 10, overrides, tags, `group`, `startedBy`), `StartTask` (the container instances are
   ignored), `StopTask`, `DescribeTasks`, `ListTasks`. See "Tasks" below.
 - `doze-aws data` lists each task definition family (its revisions) and each cluster. A reset removes everything ECS keeps
@@ -102,13 +108,17 @@ aws ecs describe-services --cluster orders --services api
 ```
 
 - `CreateService`, `UpdateService` (desired count, task definition, `forceNewDeployment`), `DescribeServices` (with
-  deployments and events), `ListServices`, `DeleteService` (refused while scaled above 0 unless `force`; the service drains,
-  then is `INACTIVE`).
+  deployments, their service revisions and events), `ListServices`, `DeleteService` (refused while scaled above 0 unless
+  `force`; the service is `DRAINING` until its tasks have stopped, and for at least five seconds, then `INACTIVE`).
+- `ListServiceDeployments` and `DescribeServiceDeployments` read the deployments a service still shows.
 - **Desired count.** A task of the service that stops is replaced. One that stops within 30 seconds of starting makes the next
   start wait, 10 seconds and doubling up to five minutes, so a crashing image does not loop.
 - **Rolling deployments.** A new task definition (or `forceNewDeployment`) is a new `PRIMARY` deployment: its tasks start while
   the service runs at most `maximumPercent` of its desired count (200), and the old ones stop while `minimumHealthyPercent`
-  (100) stay running and not `UNHEALTHY`. Then the deployment is `COMPLETED` and the service has reached a steady state.
+  (100) stay running and not `UNHEALTHY`. Then the deployment is `COMPLETED` and the service has reached a steady state. At a
+  desired count of 0, with no task to wait for, a deployment completes five seconds after it was made.
+- **External deployments.** A service made with the `EXTERNAL` deployment controller needs no task definition of its own. Its
+  task sets are made, scaled, made primary, described and deleted; no task is started for them.
 - **Discovery.** A service's tasks answer on the cluster's network by the service's name, so a task of another service in the
   cluster reaches `http://api:8080`. This stands in for Service Connect and Cloud Map names within a cluster.
 - **After a restart** of doze-cloud the tasks the earlier run left are stopped (`TerminationNotice`) and each service starts
@@ -116,8 +126,8 @@ aws ecs describe-services --cluster orders --services api
   taken for one of the earlier run's. The containers the earlier run left are removed then, on every engine it used (one list
   for the server, shared with Lambda's image functions), and the networks of clusters with nothing running; the next task makes
   its cluster's network again.
-- Load balancers, service registries, Service Connect settings, the deployment circuit breaker, blue/green and external
-  deployment controllers, placement and capacity provider strategies are kept as given and answered back; nothing acts on them.
+- Load balancers, service registries, Service Connect settings, the deployment circuit breaker, blue/green deployments,
+  placement and capacity provider strategies are kept as given and answered back; nothing acts on them.
 
 ## In the console
 
@@ -137,12 +147,11 @@ Clusters, services, tasks and task definitions are tagged on their pages.
 
 ## Stored only
 
-Accepted with 200, kept and not acted on (the answer carries `X-Doze-Held`): account settings, capacity providers, attributes,
-task sets, daemons, gateways and Express services.
+Accepted with 200, kept and not acted on (the answer carries `X-Doze-Held`): account settings, attributes, daemons, gateways
+and Express services.
 
 ## Not built yet
 
-Refused with 501 by name until they are built: the deployment calls (`DescribeServiceDeployments`, `ListServiceDeployments`,
-`DescribeServiceRevisions`, `StopServiceDeployment`, `ContinueServiceDeployment`), `ListServicesByNamespace` and task
-protection. The container instance and agent calls are not planned: tasks
-run on the container engine doze-cloud finds, not on EC2 instances that register.
+Refused with 501 by name until they are built: `DescribeServiceRevisions`, `StopServiceDeployment`,
+`ContinueServiceDeployment`, `ListServicesByNamespace` and task protection. Registering container instances and the agent's calls
+are not planned: tasks run on the container engine doze-cloud finds, not on EC2 instances that register.

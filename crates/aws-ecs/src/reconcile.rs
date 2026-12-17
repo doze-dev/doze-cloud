@@ -6,6 +6,9 @@
 //! counts once it runs and its health is not `UNHEALTHY`). When the old deployment has no task left and the new one runs its
 //! desired count, the deployment is `COMPLETED` and the service has reached a steady state.
 //!
+//! **With nothing to run or stop** there is nothing to wait for, and ECS still takes a moment: a deployment at a desired count of 0
+//! is `IN_PROGRESS`, and a deleted service is `DRAINING`, for [`SETTLE_MS`].
+//!
 //! **A task that stops soon after it started** (under 30 seconds) makes the next start wait: 10 seconds, doubling up to five
 //! minutes, so a crashing image does not loop hot (ECS throttles the same way).
 
@@ -22,6 +25,8 @@ use crate::svcmodel::{Service, service_key};
 use crate::task_status::TaskStatus;
 use crate::taskmodel::Task;
 
+/// How long a change that has no task to wait for takes to be done with.
+pub(crate) const SETTLE_MS: i64 = 5_000;
 /// A task that ran less than this counts as a failure for the wait before the next start.
 const QUICK_MS: i64 = 30_000;
 const FIRST_WAIT_MS: i64 = 10_000;
@@ -57,6 +62,7 @@ impl Core {
         };
         let seen = self.seen(&s);
         let Some(primary) = s.primary().cloned() else {
+            self.settle(region, key);
             return;
         };
         let (new, old): (Vec<&Seen>, Vec<&Seen>) =
@@ -95,7 +101,7 @@ impl Core {
             short.min(room).max(0)
         };
         self.apply_plan(region, key, &stops, usize::try_from(starts).unwrap_or(0));
-        self.settle(key);
+        self.settle(region, key);
     }
 
     /// The service's tasks that are to run (desired `RUNNING`).
@@ -200,33 +206,34 @@ impl Core {
     }
 
     /// Marks finished deployments and a service that has drained.
-    fn settle(&mut self, key: &str) {
+    fn settle(&mut self, region: &str, key: &str) {
         let now = self.now_ms();
         let Some(s) = self.services.get(key).cloned() else {
             return;
         };
         let seen = self.seen(&s);
+        if s.status == ServiceStatus::Draining {
+            self.drained(region, key, &s);
+            return;
+        }
         let Some(primary) = s.primary().cloned() else {
             return;
         };
+        let done_at = primary.created_ms + SETTLE_MS;
+        if s.desired == 0 && seen.is_empty() && now < done_at {
+            if primary.rollout == RolloutState::InProgress {
+                self.effects.push(later(region, key.to_owned(), done_at));
+            }
+            return;
+        }
         let running_new = seen
             .iter()
             .filter(|t| t.deployment == primary.id && t.running)
             .count();
         let old_left = seen.iter().any(|t| t.deployment != primary.id);
-        // Tasks told to stop that have not yet: a deleted service is DRAINING until they have.
-        let prefix = format!("{}/{}/", s.account, s.cluster);
-        let winding_down = self
-            .tasks
-            .with_prefix(&prefix)
-            .any(|(_, t)| t.service.as_deref() == Some(s.name.as_str()) && !t.is_stopped());
         let Some(m) = self.services.get_mut(key) else {
             return;
         };
-        if m.status == ServiceStatus::Draining && seen.is_empty() && !winding_down {
-            m.status = ServiceStatus::Inactive;
-            return;
-        }
         if !old_left {
             for d in &mut m.deployments {
                 if d.status == DeploymentStatus::Active {
@@ -257,6 +264,21 @@ impl Core {
                 format!("(service {name}) deployment {id} deployment completed."),
             );
             m.event(now, format!("(service {name}) has reached a steady state."));
+        }
+    }
+
+    /// A deleted service is `INACTIVE` once every task of it has stopped, and no sooner than its `hold_until`.
+    fn drained(&mut self, region: &str, key: &str, s: &Service) {
+        if self.has_live_tasks(s) {
+            return;
+        }
+        if self.now_ms() < s.hold_until {
+            self.effects
+                .push(later(region, key.to_owned(), s.hold_until));
+            return;
+        }
+        if let Some(m) = self.services.get_mut(key) {
+            m.status = ServiceStatus::Inactive;
         }
     }
 

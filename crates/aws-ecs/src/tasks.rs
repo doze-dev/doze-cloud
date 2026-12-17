@@ -231,19 +231,19 @@ impl Core {
 
     pub(crate) fn stop_task(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         self.cluster(r)?;
+        task_id(r.s("task"))?;
         let reason = r
             .nonempty("reason")
             .unwrap_or("Task stopped by user")
             .to_owned();
         let (key, _) = self
             .task_of(r, r.s("task"))
-            // (memory)
-            .ok_or_else(|| invalid("The referenced task was not found."))?;
+            .ok_or_else(|| invalid("The referenced task was not found"))?;
         self.stop(r.region(), &key, StopCode::UserInitiated, &reason);
         let t = self
             .tasks
             .get(&key)
-            .ok_or_else(|| invalid("The referenced task was not found."))?;
+            .ok_or_else(|| invalid("The referenced task was not found"))?;
         Ok(json!({"task": Self::task_view(r.region(), t, false)}))
     }
 
@@ -269,9 +269,10 @@ impl Core {
     }
 
     pub(crate) fn describe_tasks(&self, r: &In<'_>) -> Result<Value, ApiError> {
-        let cluster = self.cluster(r)?.name.clone();
+        self.cluster(r)?;
         let (mut found, mut failures) = (Vec::new(), Vec::new());
         for asked in r.strings("tasks") {
+            task_id(&asked)?;
             match self.task_of(r, &asked) {
                 Some((_, t)) => found.push(Self::task_view(
                     r.region(),
@@ -280,7 +281,9 @@ impl Core {
                 )),
                 None => {
                     let id = asked.rsplit('/').next().unwrap_or(&asked);
-                    failures.push(json!({"arn": task_arn(r.region(), r.account(), &cluster, id), "reason": "MISSING"}));
+                    // ECS names a task it does not have without a cluster.
+                    let arn = format!("arn:aws:ecs:{}:{}:task/{id}", r.region(), r.account());
+                    failures.push(json!({"arn": arn, "reason": "MISSING"}));
                 }
             }
         }
@@ -291,6 +294,10 @@ impl Core {
         let cluster = self.cluster(r)?.name.clone();
         if r.nonempty("containerInstance").is_some() {
             return Ok(json!({"taskArns": []}));
+        }
+        if let Some(named) = r.nonempty("serviceName") {
+            self.service_of(r, named)
+                .ok_or_else(crate::services::not_found)?;
         }
         let want = r.nonempty("desiredStatus").and_then(TaskStatus::parse);
         let family = r.nonempty("family");
@@ -405,6 +412,15 @@ pub(crate) fn launch_type(r: &In<'_>, body: &Map<String, Value>) -> Result<Strin
         ));
     }
     Ok(chosen)
+}
+
+/// A task named by an id, or an ARN ending in one, of a length ECS gives out.
+fn task_id(text: &str) -> Result<(), ApiError> {
+    if crate::instances::id_length(text) {
+        Ok(())
+    } else {
+        Err(invalid("taskId length should be one of [32,36]"))
+    }
 }
 
 /// Each container override names a container of the definition.

@@ -6,10 +6,11 @@ use aws_wire::ApiError;
 use aws_wire::input::In;
 use serde_json::{Map, Value, json};
 
-use crate::answer::{page, secs, with_token};
+use crate::answer::{limit_of, page, secs, with_token};
+use crate::capabilities;
 use crate::core::Core;
 use crate::errors::client;
-use crate::model::{Family, TaskDef, arn_parts, def_arn, def_key, family_prefix, is_name};
+use crate::model::{Family, TaskDef, arn_parts, def_arn, def_key, family_prefix};
 use crate::tags::tags_json;
 use crate::task_def_status::TaskDefStatus;
 
@@ -53,7 +54,14 @@ impl Core {
         out.insert("family".into(), json!(d.family));
         out.insert("revision".into(), json!(d.revision));
         out.insert("status".into(), json!(d.status));
-        out.insert("compatibilities".into(), json!(compatibilities(&out)));
+        out.insert(
+            "compatibilities".into(),
+            json!(capabilities::compatibilities(&out)),
+        );
+        let requires = capabilities::requires_attributes(&out);
+        if !requires.is_empty() {
+            out.insert("requiresAttributes".into(), Value::Array(requires));
+        }
         out.insert("registeredAt".into(), secs(d.registered_ms));
         out.insert("registeredBy".into(), json!(d.registered_by));
         if let Some(ms) = d.deregistered_ms {
@@ -64,12 +72,7 @@ impl Core {
 
     pub(crate) fn register(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let family = r.s("family").to_owned();
-        if !is_name(&family) {
-            // (memory)
-            return Err(client(
-                "Family contains invalid characters or is too long. Up to 255 letters (uppercase and lowercase), numbers, hyphens, and underscores are allowed.",
-            ));
-        }
+        crate::defcheck::family(&family)?;
         let Value::Object(mut body) = r.to_json() else {
             return Err(client("The task definition is not an object."));
         };
@@ -79,6 +82,9 @@ impl Core {
         crate::defcheck::check(&body)?;
         crate::defcheck::fill(&mut body);
         let account = r.account().to_owned();
+        for role in ["taskRoleArn", "executionRoleArn"] {
+            roles_by_arn(&mut body, role, &account);
+        }
         let fam_key = format!("{account}/{family}");
         let revision = self.families.get(&fam_key).map_or(0, |f| f.last) + 1;
         self.families.insert(fam_key, Family { last: revision });
@@ -91,12 +97,18 @@ impl Core {
             deregistered_ms: None,
             registered_by: format!("arn:aws:iam::{account}:root"),
             body: Value::Object(body).to_string(),
-            tags: r.key_values("tags", "key", "value"),
+            tags: crate::tags::given(r)?,
         };
         let view = Self::def_view(r.region(), &d);
         let tags = tags_json(&d.tags);
         self.defs.insert(def_key(&account, &family, revision), d);
-        Ok(json!({"taskDefinition": view, "tags": tags}))
+        let mut out = json!({"taskDefinition": view});
+        if let Some(o) = out.as_object_mut()
+            && tags.as_array().is_some_and(|t| !t.is_empty())
+        {
+            o.insert("tags".into(), tags);
+        }
+        Ok(out)
     }
 
     pub(crate) fn describe_def(&self, r: &In<'_>) -> Result<Value, ApiError> {
@@ -104,34 +116,46 @@ impl Core {
             .find_def(r.account(), r.s("taskDefinition"))
             // (memory)
             .ok_or_else(|| client("Unable to describe task definition."))?;
-        let mut out = json!({"taskDefinition": Self::def_view(r.region(), d)});
-        if crate::answer::includes(r, "TAGS")
-            && let Some(o) = out.as_object_mut()
-        {
-            o.insert("tags".into(), tags_json(&d.tags));
-        }
-        Ok(out)
+        let tags = if crate::answer::includes(r, "TAGS") {
+            tags_json(&d.tags)
+        } else {
+            json!([])
+        };
+        Ok(json!({"taskDefinition": Self::def_view(r.region(), d), "tags": tags}))
     }
 
     pub(crate) fn list_defs(&self, r: &In<'_>) -> Result<Value, ApiError> {
         let status = r.nonempty("status").unwrap_or("ACTIVE");
         let prefix = r.nonempty("familyPrefix");
-        let mut arns: Vec<String> = self
+        let after = r.nonempty("nextToken").map(ended_on).transpose()?;
+        let limit = limit_of(r, (100, 100))?;
+        let descending = r.nonempty("sort") == Some("DESC");
+        let mine = format!("{}/", r.account());
+        let mut found: Vec<(&str, u32)> = self
             .defs
-            .with_prefix(&format!("{}/", r.account()))
+            .with_prefix(&mine)
             .map(|(_, d)| d)
             .filter(|d| d.status.as_str() == status)
             .filter(|d| prefix.is_none_or(|p| d.family == p))
-            .map(|d| def_arn(r.region(), &d.account, &d.family, d.revision))
+            .map(|d| (d.family.as_str(), d.revision))
             .collect();
-        if r.nonempty("sort") == Some("DESC") {
-            arns.reverse();
+        found.sort_unstable();
+        if descending {
+            found.reverse();
         }
-        let items = arns
+        if let Some((family, revision)) = &after {
+            let last = (family.as_str(), *revision);
+            found.retain(|at| if descending { *at < last } else { *at > last });
+        }
+        let token = found
+            .get(limit.saturating_sub(1))
+            .filter(|_| found.len() > limit)
+            .map(|(family, revision)| format!("{family}::{revision:010}"));
+        found.truncate(limit);
+        let arns: Vec<String> = found
             .into_iter()
-            .enumerate()
-            .map(|(i, a)| (format!("{i:010}"), a));
-        let (arns, token) = page(items, r, (100, 100))?;
+            .map(|(family, revision)| def_arn(r.region(), r.account(), family, revision))
+            .collect();
         Ok(with_token(json!({"taskDefinitionArns": arns}), token))
     }
 
@@ -161,21 +185,23 @@ impl Core {
     }
 
     pub(crate) fn deregister(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
-        let text = r.s("taskDefinition");
+        let missing = || client("Unable to describe task definition.");
         let key = self
-            .exact_def(r.account(), text)
-            // (memory)
-            .ok_or_else(|| client("The specified task definition does not exist."))?;
+            .exact_def(r.account(), r.s("taskDefinition"))
+            .ok_or_else(missing)?;
         let now = self.now_ms();
-        let d = self
-            .defs
-            .get_mut(&key)
-            .ok_or_else(|| client("The specified task definition does not exist."))?;
-        if d.status == TaskDefStatus::Active {
+        let d = self.defs.get_mut(&key).ok_or_else(missing)?;
+        let was_active = d.status == TaskDefStatus::Active;
+        if was_active {
             d.status = TaskDefStatus::Inactive;
             d.deregistered_ms = Some(now);
         }
-        Ok(json!({"taskDefinition": Self::def_view(r.region(), d)}))
+        let mut view = Self::def_view(r.region(), d);
+        // ECS says when it was deregistered from the next answer on, not in the one that deregisters it.
+        if was_active && let Some(o) = view.as_object_mut() {
+            o.remove("deregisteredAt");
+        }
+        Ok(json!({"taskDefinition": view}))
     }
 
     pub(crate) fn delete_defs(&mut self, r: &In<'_>) -> Value {
@@ -183,17 +209,17 @@ impl Core {
         for text in r.strings("taskDefinitions") {
             let failed = |reason: &str| json!({"arn": text, "reason": reason});
             let Some(key) = self.exact_def(r.account(), &text) else {
-                // (memory)
-                failures.push(failed("TASK_DEFINITION_NOT_FOUND"));
+                failures.push(failed(
+                    "The specified task definition does not exist. Specify a valid account, family, revision and try again.",
+                ));
                 continue;
             };
             let Some(d) = self.defs.get_mut(&key) else {
                 continue;
             };
             if d.status == TaskDefStatus::Active {
-                // (memory)
                 failures.push(failed(
-                    "The specified task definition must be INACTIVE before deletion.",
+                    "The specified task definition is still in ACTIVE status. Please deregister the target and try again.",
                 ));
                 continue;
             }
@@ -211,12 +237,20 @@ impl Core {
     }
 }
 
-/// What a definition can run on: `EC2` always, `FARGATE` too when it uses `awsvpc` and gives the task's cpu and memory.
-fn compatibilities(body: &Map<String, Value>) -> Vec<&'static str> {
-    let text = |k: &str| body.get(k).and_then(Value::as_str).unwrap_or_default();
-    let mut out = vec!["EC2"];
-    if text("networkMode") == "awsvpc" && !text("cpu").is_empty() && !text("memory").is_empty() {
-        out.push("FARGATE");
+/// The revision a `nextToken` of `ListTaskDefinitions` says the last page ended on: `family::0000000002`.
+fn ended_on(token: &str) -> Result<(String, u32), ApiError> {
+    token
+        .split_once("::")
+        .and_then(|(family, revision)| Some((family.to_owned(), revision.parse().ok()?)))
+        .ok_or_else(|| client("Invalid nextToken."))
+}
+
+/// A role given by its name is kept as the ARN of that role in the caller's account: ECS does not look at it until a task runs.
+fn roles_by_arn(body: &mut Map<String, Value>, member: &str, account: &str) {
+    if let Some(Value::String(role)) = body.get_mut(member)
+        && !role.is_empty()
+        && !role.starts_with("arn:")
+    {
+        *role = format!("arn:aws:iam::{account}:role/{role}");
     }
-    out
 }

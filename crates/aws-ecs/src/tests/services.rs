@@ -166,6 +166,14 @@ async fn deleting_a_service_drains_it_and_a_scaled_one_needs_force() {
         .ok("DeleteService", json!({"service": "web", "force": true}))
         .await;
     assert_eq!(gone["service"]["status"], "DRAINING");
+    // It is DRAINING until its tasks have stopped, and no shorter than the moment ECS takes.
+    w.clock.advance(6_000);
+    for _ in 0..200 {
+        if w.fake().running().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
     until(&w, "drained", |s| s["status"] == "INACTIVE").await;
     assert!(w.fake().running().is_empty());
     let listed = w.ok("ListServices", json!({})).await;
