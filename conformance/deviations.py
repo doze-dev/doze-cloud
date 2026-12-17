@@ -51,4 +51,10 @@ DEVIATIONS = {
     # `--iam soft` (the default) logs a refusal and serves the request; `--iam enforce` refuses the anonymous read as AWS does.
     "test_s3::test_anonymous_reads_need_a_public_grant::anonymous-denied":
         "--iam soft (the default) logs the refusal and serves; --iam enforce refuses as AWS does",
+    # Recorded 2026-12-17; each listed in docs/aws/compatibility-notes.toml.
+    "test_ecs::test_services_listed_in_pages::first-page":
+        "AWS lists services in no promised order (svc1 before svc0) and its token is random; doze-cloud lists them by name",
+    "test_ecs::test_services_listed_in_pages::describe-many":
+        "currentServiceDeployment is there while AWS's scheduler has not caught up (one of two identical services had it); "
+        "doze-cloud does not show it",
 }

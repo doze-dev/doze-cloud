@@ -34,6 +34,11 @@ impl Core {
                     .map(|d| &mut d.tags)
                     .ok_or_else(missing)
             }
+            "capacity-provider" => self
+                .providers
+                .get_mut(&crate::capacity::key(&account, &name))
+                .map(|p| &mut p.tags)
+                .ok_or_else(missing),
             _ => self
                 .more_tags_mut(&account, &kind, &name)
                 .ok_or_else(missing),
@@ -63,19 +68,12 @@ impl Core {
     }
 
     pub(crate) fn tag_resource(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
-        let given = r.key_values("tags", "key", "value");
-        if given.iter().any(|(k, _)| k.starts_with("aws:")) {
-            // (memory)
-            return Err(invalid(
-                "Tag keys cannot start with the reserved prefix 'aws:'.",
-            ));
-        }
+        let given = given(r)?;
         let tags = self.tags_mut(r.s("resourceArn"))?;
         let mut next = tags.clone();
         merge_tags(&mut next, given);
         if next.len() > MAX_TAGS {
-            // (memory)
-            return Err(invalid("The number of tags exceeds the limit of 50."));
+            return Err(too_many());
         }
         *tags = next;
         Ok(json!({}))
@@ -92,6 +90,35 @@ impl Core {
         let tags = self.tags_mut(r.s("resourceArn"))?;
         Ok(json!({"tags": tags_json(tags)}))
     }
+}
+
+/// The tags a request gives a resource, checked: no key of AWS's own, no key twice, no more than a resource holds.
+///
+/// # Errors
+/// `InvalidParameterException` naming the rule that is broken.
+pub(crate) fn given(r: &In<'_>) -> Result<Vec<(String, String)>, ApiError> {
+    let tags = r.key_values("tags", "key", "value");
+    if tags.iter().any(|(k, _)| k.starts_with("aws:")) {
+        return Err(invalid("Tag key must not start with aws:"));
+    }
+    let listed = r.list("tags");
+    let mut keys = std::collections::HashSet::new();
+    if !listed
+        .iter()
+        .filter_map(|t| t.opt("key"))
+        .all(|k| keys.insert(k))
+    {
+        return Err(invalid("Multiple tags contain the same key."));
+    }
+    if tags.len() > MAX_TAGS {
+        return Err(too_many());
+    }
+    Ok(tags)
+}
+
+fn too_many() -> ApiError {
+    // (unrecorded)
+    invalid("The number of tags exceeds the limit of 50.")
 }
 
 /// Pairs as `[{"key":..,"value":..}]`.

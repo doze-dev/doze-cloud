@@ -4,19 +4,10 @@ COSTS NOTHING, BY DESIGN: no task is ever run. Clusters, task definitions, capac
 0 and task sets of an external service are free while they exist. Nothing here names a subnet (a service that does is how ECS starts
 Fargate tasks, and the recorder's policy refuses the call), calls RunTask or StartTask, or changes an account-wide setting.
 
-NOT YET RECORDED: until someone records them (`bun tools/aws-rec/record.ts ecs`), every compared label is UNVERIFIED. The refusal
-sentences in docs/aws/COMPATIBILITY.md ("doze-cloud's from memory, not yet recorded") are what the recording settles.
-
-Scenarios that ask for what doze-cloud refuses by name (501) are marked xfail on doze-cloud, strictly: they pass on AWS (and record
-what AWS answers), and on doze-cloud they say which answers are owed.
+Recorded against AWS on 2026-12-17 (`bun tools/aws-rec/record.ts ecs`), all but the external service and its task sets.
 """
 
-import os
 import time
-
-import pytest
-
-ON_DOZE = os.environ.get("CONFORMANCE_TARGET", "doze") == "doze"
 
 # A container definition that is valid for every launch type.
 WEB = {"name": "web", "image": "public.ecr.aws/docker/library/busybox:latest", "memory": 64, "essential": True}
@@ -461,7 +452,6 @@ def test_tasks_in_a_cluster_that_has_none(client, names, cleanup, snapshot):
     snapshot.error("list-by-a-missing-service", lambda: ecs.list_tasks(cluster=cl, serviceName=names("none")))
 
 
-@pytest.mark.xfail(ON_DOZE, strict=True, reason="doze-cloud refuses these by name (501): it has no container instance, which AWS lists as none")
 def test_a_cluster_with_no_container_instances(client, names, cleanup, snapshot):
     ecs = client("ecs")
     cl, _ = cluster(ecs, names, cleanup)
@@ -474,7 +464,6 @@ def test_a_cluster_with_no_container_instances(client, names, cleanup, snapshot)
     snapshot.error("list-in-a-missing-cluster", lambda: ecs.list_container_instances(cluster=names("none")))
 
 
-@pytest.mark.xfail(ON_DOZE, strict=True, reason="doze-cloud refuses these by name (501)")
 def test_deployments_of_what_is_not_there(client, names, cleanup, snapshot):
     """The recorder may not call Get- or UpdateTaskProtection (policy size); the deployments' reads it may."""
     ecs = client("ecs")

@@ -100,8 +100,12 @@ impl Core {
     /// Removes everything and answers once it is on disk (the actor's own flush comes after the answer).
     async fn reset(&mut self, dry_run: bool) -> Result<Emptied, String> {
         let mut done = Emptied {
-            items: (self.defs.len() + self.clusters.len() + self.tasks.len() + self.services.len())
-                as u64,
+            items: (self.defs.len()
+                + self.clusters.len()
+                + self.tasks.len()
+                + self.services.len()
+                + self.providers.len()
+                + self.task_sets.len()) as u64,
             bytes: self.defs.iter().map(|(_, d)| d.body.len() as u64).sum(),
             freed: 0,
         };
@@ -115,6 +119,8 @@ impl Core {
         clear(&mut self.families);
         clear(&mut self.tasks);
         clear(&mut self.services);
+        clear(&mut self.providers);
+        clear(&mut self.task_sets);
         self.effects.push(Effect::Forget { tasks, clusters });
         done.freed = aws_actor::store::settle(
             None,

@@ -15,16 +15,21 @@ use crate::tags::tags_json;
 use crate::task_status::TaskStatus;
 
 impl Core {
+    /// The active cluster a request changes: one that was deleted is told apart from one that was never made.
     fn cluster_mut(&mut self, r: &In<'_>, member: &str) -> Result<&mut Cluster, ApiError> {
         let name = name_of(r.s(member));
-        self.clusters
+        let c = self
+            .clusters
             .get_mut(&cluster_key(r.account(), &name))
-            .filter(|c| c.status == ClusterStatus::Active)
-            .ok_or_else(no_cluster)
+            .ok_or_else(no_cluster)?;
+        if c.status != ClusterStatus::Active {
+            return Err(client(format!("Cluster {name} is not in ACTIVE state")));
+        }
+        Ok(c)
     }
 
-    /// A cluster as `DescribeClusters` and the calls that answer one show it.
-    pub(crate) fn cluster_view(&self, region: &str, c: &Cluster, r: &In<'_>) -> Value {
+    /// A cluster as `DescribeClusters` and the calls that answer one show it, with the parts `shown` names.
+    pub(crate) fn cluster_view(&self, region: &str, c: &Cluster, shown: Shown) -> Value {
         let (running, pending, services) = self.counts(c);
         let mut out = Map::new();
         out.insert(
@@ -37,11 +42,22 @@ impl Core {
         out.insert("runningTasksCount".into(), json!(running));
         out.insert("pendingTasksCount".into(), json!(pending));
         out.insert("activeServicesCount".into(), json!(services));
-        out.insert("statistics".into(), json!([]));
-        out.insert("tags".into(), tags_json(&c.tags));
+        let statistics = if shown.statistics {
+            self.statistics(c)
+        } else {
+            json!([])
+        };
+        out.insert("statistics".into(), statistics);
+        let tags = if shown.tags {
+            tags_json(&c.tags)
+        } else {
+            json!([])
+        };
+        out.insert("tags".into(), tags);
         let settings: Vec<Value> = c
             .settings
             .iter()
+            .filter(|_| shown.settings)
             .map(|(n, v)| json!({"name": n, "value": v}))
             .collect();
         out.insert("settings".into(), Value::Array(settings));
@@ -51,15 +67,27 @@ impl Core {
             "defaultCapacityProviderStrategy".into(),
             parse(&c.strategy).unwrap_or_else(|| json!([])),
         );
-        if let Some(conf) = parse(&c.configuration) {
+        match shown.attachments {
+            Attachments::Left => {}
+            Attachments::Read => {
+                out.insert("attachments".into(), json!([]));
+                if !c.capacity_providers.is_empty() {
+                    out.insert("attachmentsStatus".into(), json!("UPDATE_COMPLETE"));
+                }
+            }
+            Attachments::Bare => {
+                out.insert("attachments".into(), json!([]));
+            }
+            Attachments::Changing => {
+                out.insert("attachments".into(), json!([]));
+                out.insert("attachmentsStatus".into(), json!("UPDATE_IN_PROGRESS"));
+            }
+        }
+        if let Some(conf) = parse(&c.configuration).filter(|_| shown.configuration) {
             out.insert("configuration".into(), conf);
         }
         if let Some(ns) = &c.namespace {
             out.insert("serviceConnectDefaults".into(), json!({"namespace": ns}));
-        }
-        // Tags only when asked for, as AWS answers.
-        if !crate::answer::includes(r, "TAGS") && r.call().op != create_op() {
-            out.remove("tags");
         }
         Value::Object(out)
     }
@@ -67,27 +95,29 @@ impl Core {
     pub(crate) fn create_cluster(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let name = r.nonempty("clusterName").unwrap_or("default").to_owned();
         if !is_name(&name) {
-            // (memory)
-            return Err(invalid(
-                "Cluster name can only contain letters, numbers, hyphens and underscores, and be up to 255 characters long.",
-            ));
+            return Err(invalid(format!(
+                "Cluster name must match ^[a-zA-Z0-9\\-_]{{1,255}}$, but was {name}"
+            )));
         }
         let providers = providers_of(r)?;
+        let tags = crate::tags::given(r)?;
+        let settings = settings_of(r)?;
+        self.check_providers(r, &providers)?;
         let key = cluster_key(r.account(), &name);
         if let Some(c) = self
             .clusters
             .get(&key)
             .filter(|c| c.status == ClusterStatus::Active)
         {
-            return Ok(json!({"cluster": self.cluster_view(r.region(), c, r)}));
+            return Ok(json!({"cluster": self.cluster_view(r.region(), c, Shown::made())}));
         }
         let c = Cluster {
             account: r.account().to_owned(),
             name,
             status: ClusterStatus::Active,
             created_ms: self.now_ms(),
-            tags: r.key_values("tags", "key", "value"),
-            settings: settings_of(r)
+            tags,
+            settings: settings
                 .unwrap_or_else(|| vec![("containerInsights".into(), "disabled".into())]),
             configuration: r.json("configuration").map(|v| v.to_string()),
             capacity_providers: providers,
@@ -96,7 +126,7 @@ impl Core {
                 .map(|v| v.to_string()),
             namespace: namespace_of(r),
         };
-        let view = self.cluster_view(r.region(), &c, r);
+        let view = self.cluster_view(r.region(), &c, Shown::made());
         self.clusters.insert(key, c);
         Ok(json!({"cluster": view}))
     }
@@ -110,7 +140,7 @@ impl Core {
         for asked in names {
             let name = name_of(&asked);
             match self.clusters.get(&cluster_key(r.account(), &name)) {
-                Some(c) => found.push(self.cluster_view(r.region(), c, r)),
+                Some(c) => found.push(self.cluster_view(r.region(), c, Shown::asked(r))),
                 None => failures.push(json!({
                     "arn": cluster_arn(r.region(), r.account(), &name),
                     "reason": "MISSING",
@@ -132,12 +162,17 @@ impl Core {
     }
 
     pub(crate) fn delete_cluster(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
-        let (running, pending, services) = {
-            let c = self.cluster_mut(r, "cluster")?.clone();
-            self.counts(&c)
-        };
+        let found = self
+            .clusters
+            .get(&cluster_key(r.account(), &name_of(r.s("cluster"))))
+            .ok_or_else(no_cluster)?;
+        // Deleting what is already deleted answers it as it is.
+        if found.status == ClusterStatus::Inactive {
+            let shown = Shown::with(Attachments::Bare);
+            return Ok(json!({"cluster": self.cluster_view(r.region(), found, shown)}));
+        }
+        let (running, pending, services) = self.counts(found);
         if services > 0 {
-            // (memory)
             return Err(ApiError::modeled(
                 "ClusterContainsServicesException",
                 "The Cluster cannot be deleted while Services are active.",
@@ -155,11 +190,11 @@ impl Core {
         let c = c.clone();
         self.effects
             .push(crate::core::Effect::ClusterGone(c.name.clone()));
-        Ok(json!({"cluster": self.cluster_view(r.region(), &c, r)}))
+        Ok(json!({"cluster": self.cluster_view(r.region(), &c, Shown::made())}))
     }
 
     pub(crate) fn update_cluster(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
-        let settings = settings_of(r);
+        let settings = settings_of(r)?;
         let (conf, ns) = (
             r.json("configuration").map(|v| v.to_string()),
             namespace_of(r),
@@ -175,15 +210,20 @@ impl Core {
             c.namespace = ns;
         }
         let c = c.clone();
-        Ok(json!({"cluster": self.cluster_view(r.region(), &c, r)}))
+        let shown = Shown {
+            configuration: true,
+            ..Shown::with(Attachments::Bare)
+        };
+        Ok(json!({"cluster": self.cluster_view(r.region(), &c, shown)}))
     }
 
     pub(crate) fn update_cluster_settings(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
-        let settings = settings_of(r).unwrap_or_default();
+        let settings = settings_of(r)?.unwrap_or_default();
         let c = self.cluster_mut(r, "cluster")?;
         merge_settings(&mut c.settings, settings);
         let c = c.clone();
-        Ok(json!({"cluster": self.cluster_view(r.region(), &c, r)}))
+        let shown = Shown::with(Attachments::Bare);
+        Ok(json!({"cluster": self.cluster_view(r.region(), &c, shown)}))
     }
 
     pub(crate) fn put_capacity_providers(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
@@ -191,11 +231,14 @@ impl Core {
         let strategy = r
             .json("defaultCapacityProviderStrategy")
             .map(|v| v.to_string());
+        self.cluster_mut(r, "cluster")?;
+        self.check_providers(r, &providers)?;
         let c = self.cluster_mut(r, "cluster")?;
         c.capacity_providers = providers;
         c.strategy = strategy;
         let c = c.clone();
-        Ok(json!({"cluster": self.cluster_view(r.region(), &c, r)}))
+        let shown = Shown::with(Attachments::Changing);
+        Ok(json!({"cluster": self.cluster_view(r.region(), &c, shown)}))
     }
 
     /// Running tasks, pending tasks and active services of a cluster.
@@ -234,9 +277,62 @@ impl Core {
     }
 }
 
-/// `CreateCluster`'s operation index, whose answer carries the tags it was given.
-fn create_op() -> u32 {
-    aws_model_ecs::Operation::CreateCluster as u32
+/// Which parts of a cluster an answer fills in: `DescribeClusters` shows the ones its `include` names.
+#[derive(Clone, Copy)]
+pub(crate) struct Shown {
+    tags: bool,
+    settings: bool,
+    statistics: bool,
+    configuration: bool,
+    attachments: Attachments,
+}
+
+/// What an answer says of a cluster's attachments.
+#[derive(Clone, Copy)]
+enum Attachments {
+    /// Nothing.
+    Left,
+    /// An empty list, and that no change to them is under way when the cluster has capacity providers.
+    Read,
+    /// An empty list.
+    Bare,
+    /// An empty list, and that a change to them was begun.
+    Changing,
+}
+
+impl Shown {
+    fn with(attachments: Attachments) -> Self {
+        Self {
+            tags: true,
+            settings: true,
+            statistics: false,
+            configuration: false,
+            attachments,
+        }
+    }
+
+    /// The answer of the call that made or deleted the cluster.
+    fn made() -> Self {
+        Self {
+            configuration: true,
+            ..Self::with(Attachments::Left)
+        }
+    }
+
+    fn asked(r: &In<'_>) -> Self {
+        let has = |what| crate::answer::includes(r, what);
+        Self {
+            tags: has("TAGS"),
+            settings: has("SETTINGS"),
+            statistics: has("STATISTICS"),
+            configuration: has("CONFIGURATIONS"),
+            attachments: if has("ATTACHMENTS") {
+                Attachments::Read
+            } else {
+                Attachments::Left
+            },
+        }
+    }
 }
 
 /// A service's name from a name or its ARN (`.../service/<cluster>/<name>`).
@@ -252,10 +348,20 @@ pub(crate) fn name_of(text: &str) -> String {
     }
 }
 
-fn settings_of(r: &In<'_>) -> Option<Vec<(String, String)>> {
-    r.get("settings")
-        .filter(|s| s.as_array().is_some())
-        .map(|_| r.key_values("settings", "name", "value"))
+/// The settings a request gives, when it gives any, with values ECS knows.
+fn settings_of(r: &In<'_>) -> Result<Option<Vec<(String, String)>>, ApiError> {
+    if r.get("settings").and_then(|s| s.as_array()).is_none() {
+        return Ok(None);
+    }
+    let settings = r.key_values("settings", "name", "value");
+    let insights = ["enabled", "disabled", "enhanced"];
+    if settings
+        .iter()
+        .any(|(n, v)| n == "containerInsights" && !insights.contains(&v.as_str()))
+    {
+        return Err(invalid("Invalid setting 'value'"));
+    }
+    Ok(Some(settings))
 }
 
 fn merge_settings(into: &mut Vec<(String, String)>, settings: Vec<(String, String)>) {

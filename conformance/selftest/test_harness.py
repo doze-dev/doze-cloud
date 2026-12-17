@@ -91,6 +91,27 @@ def test_diff_finds_missing_extra_changed_and_retyped():
     assert not any(p == "$.a" for p, _, _ in found)
 
 
+def test_who_made_it_is_compared_as_a_principal_of_the_account():
+    role = "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/Recorder"
+    root = "arn:aws:iam::<account>:root"
+    assert diff({"createdBy": role}, {"createdBy": root}) == []
+    assert diff({"registeredBy": "<caller>"}, {"registeredBy": root}) == []
+    # Something that is no principal of the account still differs, and so does the same pair under another key.
+    assert diff({"createdBy": role}, {"createdBy": "test"}) == [("$.createdBy", role, "test")]
+    assert diff({"owner": role}, {"owner": root}) == [("$.owner", role, root)]
+
+
+def test_an_ecs_deployment_number_is_the_services_own_and_the_text_around_it_is_not():
+    one, two = "5545068481158442810", "0882194739030478381"
+    reason = "ECS deployment ecs-svc/{} in progress."
+    arn = "arn:aws:ecs:us-east-1:<account>:service-revision/<name:cluster>/<name:svc>/{}"
+    assert diff(reason.format(one), reason.format(two)) == []
+    assert diff(arn.format(one), arn.format(two)) == []
+    assert diff(reason.format(one), "ECS deployment ecs-svc/{} completed.".format(two)) != []
+    assert diff(reason.format(one), reason.format(two[:-1])) != []
+    assert diff(one, two) != []
+
+
 def test_bytes_are_kept_small_and_digested_large():
     n = doze()
     assert n.value(b"hello") == {"<bytes>": "hello"}
