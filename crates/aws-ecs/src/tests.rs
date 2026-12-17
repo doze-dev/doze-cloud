@@ -28,6 +28,7 @@ mod scheduler;
 mod services;
 mod settled;
 mod stored_status;
+mod takeover;
 mod task_sets;
 mod taskdefs;
 // The fake engine runs containers as host processes over a unix socket.

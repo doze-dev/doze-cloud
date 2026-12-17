@@ -42,6 +42,8 @@ pub(crate) enum Request {
     Resume(String),
     /// A service is looked at again (a region, its key): a wait before its next start has passed.
     Reconcile(String, String),
+    /// After a start: what an older build held for this service, to be kept here.
+    TakeOver(Vec<crate::takeover::Older>),
     /// For tests: runs on the actor, against its state (fail its next write, hold its writer).
     #[cfg(test)]
     Test(TestHook),
@@ -206,6 +208,7 @@ impl doze_runtime::Service for Core {
                 self.reconcile(&region, &key);
                 Ok(Value::Null)
             }
+            Request::TakeOver(older) => Ok(self.take_over(&older)),
             #[cfg(test)]
             Request::Test(TestHook(hook)) => {
                 hook(self);

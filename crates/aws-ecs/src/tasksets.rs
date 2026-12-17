@@ -21,6 +21,8 @@ use crate::task_def_status::TaskDefStatus;
 pub(crate) struct TaskSet {
     /// `ecs-svc/<19 digits>`.
     pub(crate) id: String,
+    /// The ARN it was made with, when that is not the one its id gives: a task set an older build made. Empty otherwise.
+    pub(crate) arn: String,
     pub(crate) family: String,
     pub(crate) revision: u32,
     pub(crate) primary: bool,
@@ -31,7 +33,7 @@ pub(crate) struct TaskSet {
     pub(crate) tags: Vec<(String, String)>,
 }
 
-const KEPT: &[&str] = &[
+pub(crate) const KEPT: &[&str] = &[
     "externalId",
     "networkConfiguration",
     "loadBalancers",
@@ -80,13 +82,15 @@ fn view(region: &str, s: &Service, t: &TaskSet, tags: bool) -> Value {
         out.entry(member).or_insert_with(|| json!([]));
     }
     out.insert("id".into(), json!(t.id));
-    out.insert(
-        "taskSetArn".into(),
-        json!(format!(
+    let arn = if t.arn.is_empty() {
+        format!(
             "arn:aws:ecs:{region}:{}:task-set/{}/{}/{}",
             s.account, s.cluster, s.name, t.id
-        )),
-    );
+        )
+    } else {
+        t.arn.clone()
+    };
+    out.insert("taskSetArn".into(), json!(arn));
     out.insert(
         "serviceArn".into(),
         json!(service_arn(region, &s.account, &s.cluster, &s.name)),
@@ -145,8 +149,33 @@ impl Core {
 
     fn task_set(&self, s: &Service, named: &str) -> Result<(String, TaskSet), ApiError> {
         let key = format!("{}{}", prefix(s), id_of(named));
-        let t = self.task_sets.get(&key).ok_or_else(missing)?;
-        Ok((key, t.clone()))
+        if let Some(t) = self.task_sets.get(&key) {
+            return Ok((key, t.clone()));
+        }
+        let of_service = prefix(s);
+        let (key, t) = self
+            .task_sets
+            .with_prefix(&of_service)
+            .find(|(_, t)| !t.arn.is_empty() && t.arn == named)
+            .ok_or_else(missing)?;
+        Ok((key.to_owned(), t.clone()))
+    }
+
+    /// The tags of the task set `arn` names (`name` is what follows `task-set/` in it).
+    pub(crate) fn task_set_tags_mut(
+        &mut self,
+        account: &str,
+        arn: &str,
+        name: &str,
+    ) -> Option<&mut Vec<(String, String)>> {
+        let own = format!("{account}/{name}");
+        let key = if self.task_sets.get(&own).is_some() {
+            own
+        } else {
+            let (key, _) = self.task_sets.iter().find(|(_, t)| t.arn == arn)?;
+            key.to_owned()
+        };
+        self.task_sets.get_mut(&key).map(|t| &mut t.tags)
     }
 
     pub(crate) fn create_task_set(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
@@ -175,6 +204,7 @@ impl Core {
         let now = self.now_ms();
         let t = TaskSet {
             id: crate::services::deployment_id()?,
+            arn: String::new(),
             family,
             revision,
             primary: false,

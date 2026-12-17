@@ -31,6 +31,7 @@ mod svcdeployments;
 mod svcmodel;
 mod svcview;
 mod tags;
+mod takeover;
 mod task_def_status;
 mod task_status;
 mod taskdefs;
@@ -62,6 +63,8 @@ use crate::core::{Answer, Core, Effect, Request};
 use crate::run::Runner;
 use crate::stop_code::StopCode;
 use crate::taskmodel::Change;
+
+pub use crate::takeover::{FAMILIES as TAKEN_OVER, Older};
 
 /// The ECS service.
 #[derive(Debug)]

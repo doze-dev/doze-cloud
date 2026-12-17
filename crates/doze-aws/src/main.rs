@@ -39,6 +39,7 @@ mod ses;
 mod show;
 mod startfail;
 mod style;
+mod takeover;
 mod toml;
 mod wire;
 

@@ -16,6 +16,8 @@ pub(crate) struct Resumable {
     pub(crate) states: Option<Arc<aws_sfn::Sfn>>,
     pub(crate) logs: Option<Arc<aws_logs::Logs>>,
     pub(crate) ecs: Option<Arc<aws_ecs::Ecs>>,
+    /// What an older build held for a service that keeps it itself now, whether or not the service is served.
+    pub(crate) takeover: crate::takeover::Takeover,
     /// The one container engine handle: what earlier runs left on the engines it noted is removed after the services resume
     /// (ECS first stops the tasks those containers were).
     pub(crate) engine: Arc<aws_containers::Containers>,
@@ -37,6 +39,7 @@ impl Resumable {
                 states,
                 logs,
                 ecs,
+                takeover: _,
                 engine,
             } = self;
             tokio::join!(

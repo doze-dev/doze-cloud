@@ -1,4 +1,4 @@
-//! Tags on clusters, task definitions, tasks and services, named by ARN.
+//! Tags on clusters, task definitions, tasks, services, task sets and capacity providers, named by ARN.
 
 use aws_wire::ApiError;
 use aws_wire::input::In;
@@ -38,6 +38,9 @@ impl Core {
                 .providers
                 .get_mut(&crate::capacity::key(&account, &name))
                 .map(|p| &mut p.tags)
+                .ok_or_else(missing),
+            "task-set" => self
+                .task_set_tags_mut(&account, arn, &name)
                 .ok_or_else(missing),
             _ => self
                 .more_tags_mut(&account, &kind, &name)

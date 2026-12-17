@@ -118,6 +118,7 @@ pub(crate) fn gateway(
     // The data engine sees every service, served or not: what one keeps on disk is the person's whatever `--services` says today.
     let mut kept = catalogued(&services);
     let held = Arc::clone(&gw.held);
+    let takeover = crate::takeover::Takeover::new(&held, &ecs);
     let mut gateway = Gateway::new(gw);
     for (name, service) in services {
         // The bus carries the service itself: one that is served leans on the others (Lambda writes to CloudWatch Logs) whether or
@@ -139,6 +140,7 @@ pub(crate) fn gateway(
         states: on.keep("stepfunctions", &states),
         logs: on.keep("logs", &logs),
         ecs: on.keep("ecs", &ecs),
+        takeover,
         engine,
     };
     (gateway, resumable, data, on.apis.into_inner())
