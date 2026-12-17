@@ -59,6 +59,20 @@ const policy = {
         "sns:GetPlatformApplicationAttributes", "sns:SetPlatformApplicationAttributes", "sns:CreatePlatformEndpoint", "sns:DeleteEndpoint",
         "sns:GetEndpointAttributes", "sns:SetEndpointAttributes", "ssm:ListDocuments", "states:RevealSecrets",
         "sts:DecodeAuthorizationMessage", "sts:GetSessionToken",
+        // Added 2026-12-17 for ECS, ECR and SES (checked against AWS's Service Reference, as above). These are authorized on "*" (no
+        // resource carries our prefix) and are reads, or cannot stay out of the account. No task is run, no mail is sent, and no setting
+        // of the whole account is changed: docs/aws/COMPATIBILITY.md says which operations stay unrecorded for that.
+        // ECS: reads; a task definition is deregistered by family and revision.
+        "ecs:List*", "ecs:Describe*", "ecs:DeregisterTaskDefinition",
+        // ECR: reads, and the token a registry login needs. Creation templates and pull-through cache rules are account-level (IAM
+        // cannot match their prefix) and are not granted.
+        "ecr:Describe*", "ecr:List*", "ecr:GetAuthorizationToken", "ecr:GetAccountSetting", "ecr:GetRegistry*",
+        "ecr:GetSigningConfiguration",
+        // SES: reads; v1 calls that name an identity or template only in the request (domains only: VerifyEmailIdentity and
+        // VerifyEmailAddress would mail the address, so they are never granted; *eTemplate is Create, Update and Delete).
+        // Receipt rules and filters (inbound mail) and the account's suppression list are not granted.
+        "ses:List*", "ses:Describe*", "ses:GetAccount*", "ses:GetSend*", "ses:GetIdentity*", "ses:GetTemplate",
+        "ses:VerifyDomain*", "ses:DeleteIdentity", "ses:SetIdentity*", "ses:*eTemplate", "ses:TestRenderTemplate",
         // So a new version of this policy is checked by AWS itself before anyone pastes it. Stateless.
         "access-analyzer:ValidatePolicy",
       ],
@@ -95,6 +109,24 @@ const policy = {
         // A SAM template's change set names AWS's own transform as a resource.
         `${A}:cloudformation:*:aws:transform/*`,
       ],
+      Condition: region,
+    },
+    {
+      // Added 2026-12-17: what a scenario makes in ECS, ECR and SES, on names that start with the prefix. Never RunTask, StartTask or
+      // StartImageScan; never SendEmail and its kin or custom verification mail; no dedicated IPs, tenants, import or export jobs, Mail
+      // Manager or account-wide settings (PutAccount*, UpdateAccountSendingEnabled, PutRegistryPolicy...).
+      // *Cluster, *Service, *TaskSet and *CapacityProvider are Create, Update and Delete.
+      Sid: "EcsEcrSesPrefixed",
+      Effect: "Allow",
+      Action: [
+        "ecs:*Cluster", "ecs:UpdateClusterSettings", "ecs:PutClusterCapacityProviders", "ecs:RegisterTaskDefinition", "ecs:DeleteTaskDefinitions",
+        "ecs:*Service", "ecs:*TaskSet", "ecs:UpdateServicePrimaryTaskSet", "ecs:*CapacityProvider", "ecs:TagResource", "ecs:UntagResource",
+        "ecs:StopTask",
+        "ecr:CreateRepository", "ecr:DeleteRepository", "ecr:Batch*", "ecr:*Layer*", "ecr:PutImage*", "ecr:*LifecyclePolicy*",
+        "ecr:*RepositoryPolicy", "ecr:TagResource", "ecr:UntagResource",
+        "ses:*ConfigurationSet*", "ses:*Contact*", "ses:*EmailTemplate", "ses:*EmailIdentity*", "ses:TagResource", "ses:UntagResource",
+      ],
+      Resource: ["ecs", "ecr", "ses"].map((x) => `${A}:${x}:*:*:*${P}*`),
       Condition: region,
     },
     {
@@ -159,13 +191,13 @@ const policy = {
       Resource: [`${A}:iam::*:role/${P}*`, `${A}:iam::*:role/*/${P}*`, `${A}:sts::*:federated-user/${P}*`],
     },
     {
-      // Added 2026-11-15: two scenarios need a service-linked role AWS makes on first use (DynamoDB Contributor Insights, API Gateway
-      // tracing). Only these two services, so the recorder never makes another.
+      // Added 2026-11-15: scenarios need a service-linked role AWS makes on first use (DynamoDB Contributor Insights, API Gateway
+      // tracing); ECS added 2026-12-17 (the first cluster makes AWSServiceRoleForECS, which costs nothing). Only these services.
       Sid: "TheServiceLinkedRolesTheScenariosNeed",
       Effect: "Allow",
       Action: "iam:CreateServiceLinkedRole",
       Resource: "*",
-      Condition: { StringEquals: { "iam:AWSServiceName": ["contributorinsights.dynamodb.amazonaws.com", "ops.apigateway.amazonaws.com", "kinesisreplication.dynamodb.amazonaws.com"] } },
+      Condition: { StringEquals: { "iam:AWSServiceName": ["contributorinsights.dynamodb.amazonaws.com", "ops.apigateway.amazonaws.com", "kinesisreplication.dynamodb.amazonaws.com", "ecs.amazonaws.com"] } },
     },
     {
       Sid: "NeverTheseEvenIfAnotherPolicyAllowsThem",
@@ -179,11 +211,28 @@ const policy = {
         "logs:PutAccountPolicy", "logs:DeleteAccountPolicy", "kinesis:UpdateAccountSettings", "ssm:UpdateServiceSetting",
         "ssm:ResetServiceSetting",
         "ec2:RunInstances", "ec2:CreateNatGateway", "ec2:AllocateAddress", "rds:Create*", "redshift:Create*",
-        "elasticache:Create*", "es:CreateDomain", "eks:CreateCluster", "ecs:CreateService",
+        "elasticache:Create*", "es:CreateDomain", "eks:CreateCluster", "ecs:RunTask", "ecs:StartTask", "ecs:*ExpressGatewayService",
+        "ses:Send*", "ses:VerifyEmail*",
         "kafka:CreateCluster*", "elasticmapreduce:RunJobFlow", "sagemaker:Create*", "bedrock:*",
         "lambda:PutProvisionedConcurrencyConfig", "dynamodb:PurchaseReservedCapacityOfferings",
       ],
       Resource: "*",
+    },
+    {
+      // A service that names subnets is how ECS runs Fargate tasks (awsvpc needs them), which cost money while they run. The
+      // scenarios' services have no network configuration and a desired count of 0.
+      Sid: "NoServiceSubnets",
+      Effect: "Deny",
+      Action: ["ecs:CreateService", "ecs:UpdateService"],
+      Resource: "*",
+      Condition: { Null: { "ecs:subnet": "false" } },
+    },
+    {
+      // An address identity makes SES mail a verification message to that address. Domains only.
+      Sid: "NoAddressIdentity",
+      Effect: "Deny",
+      Action: "ses:CreateEmailIdentity",
+      Resource: `${A}:ses:*:*:identity/*@*`,
     },
     {
       // Belt and braces: keys that are not ours (for example the Identity Center key) can never be disabled, deleted or re-policied.

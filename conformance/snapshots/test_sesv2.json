@@ -1,0 +1,1382 @@
+{
+  "_recorded": {
+    "boto3": "1.43.107",
+    "botocore": "1.43.107",
+    "on": "2026-12-17",
+    "region": "us-east-1",
+    "target": "aws"
+  },
+  "test_a_contact_list": {
+    "bad-subscription-status": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "1 validation error detected: Value at 'topics.1.member.defaultSubscriptionStatus' failed to satisfy constraint: Member must satisfy enum value set: [OPT_OUT, OPT_IN]"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "create": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "create-again": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "A maximum of 1 Lists allowed per account."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "delete-again": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "List with name: <name:list> doesn't exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "duplicate-topic-names": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Duplicate topic names are not allowed within a List."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "get": {
+      "ContactListName": "<name:list>",
+      "CreatedTimestamp": "<datetime>",
+      "Description": "the recorder's",
+      "LastUpdatedTimestamp": "<datetime>",
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "Tags": [
+        {
+          "Key": "team",
+          "Value": "red"
+        }
+      ],
+      "Topics": [
+        {
+          "DefaultSubscriptionStatus": "OPT_IN",
+          "DisplayName": "Offers",
+          "TopicName": "offers"
+        },
+        {
+          "DefaultSubscriptionStatus": "OPT_OUT",
+          "Description": "monthly",
+          "DisplayName": "News",
+          "TopicName": "news"
+        }
+      ]
+    },
+    "get-after": {
+      "ContactListName": "<name:list>",
+      "CreatedTimestamp": "<datetime>",
+      "Description": "changed",
+      "LastUpdatedTimestamp": "<datetime>",
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "Tags": [
+        {
+          "Key": "team",
+          "Value": "red"
+        }
+      ],
+      "Topics": [
+        {
+          "DefaultSubscriptionStatus": "OPT_IN",
+          "Description": "weekly",
+          "DisplayName": "News!",
+          "TopicName": "news"
+        }
+      ]
+    },
+    "get-missing": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "List with name: <name:none> doesn't exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "listed": {
+      "ContactLists": [
+        {
+          "ContactListName": "<name:list>",
+          "LastUpdatedTimestamp": "<datetime>"
+        }
+      ]
+    },
+    "name-with-a-space": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "ContactListName can contain up to 64 characters. Only alphanumeric characters, underscores(_) and hyphens(-) are allowed."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "update": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    }
+  },
+  "test_a_domain_identity": {
+    "after-the-changes": {
+      "DkimAttributes": {
+        "CurrentSigningKeyLength": "RSA_2048_BIT",
+        "LastKeyGenerationTimestamp": "<datetime>",
+        "NextSigningKeyLength": "RSA_1024_BIT",
+        "SigningAttributesOrigin": "AWS_SES",
+        "SigningEnabled": false,
+        "SigningHostedZone": "dkim.amazonses.com",
+        "Status": "PENDING",
+        "Tokens": "<Tokens:1>"
+      },
+      "FeedbackForwardingStatus": false,
+      "IdentityType": "DOMAIN",
+      "MailFromAttributes": {
+        "BehaviorOnMxFailure": "REJECT_MESSAGE",
+        "MailFromDomain": "mail.<name:dom>.example.com",
+        "MailFromDomainStatus": "PENDING"
+      },
+      "Policies": {},
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "Tags": [],
+      "VerificationInfo": {},
+      "VerificationStatus": "PENDING",
+      "VerifiedForSendingStatus": false
+    },
+    "create": {
+      "DkimAttributes": {
+        "CurrentSigningKeyLength": "RSA_2048_BIT",
+        "LastKeyGenerationTimestamp": "<datetime>",
+        "NextSigningKeyLength": "RSA_2048_BIT",
+        "SigningAttributesOrigin": "AWS_SES",
+        "SigningEnabled": true,
+        "SigningHostedZone": "dkim.amazonses.com",
+        "Status": "NOT_STARTED",
+        "Tokens": "<Tokens:1>"
+      },
+      "IdentityType": "DOMAIN",
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "VerifiedForSendingStatus": false
+    },
+    "create-again": {
+      "Error": {
+        "Code": "AlreadyExistsException",
+        "Message": "Email identity <name:dom>.example.com already exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "delete-again": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Email identity <name:dom>.example.com does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "dkim-key-length": {
+      "DkimStatus": "NOT_STARTED",
+      "DkimTokens": [
+        "d3wuinwbbcw3x47fb5i5edzdaj2hogzh",
+        "62k4vjd5vtpzxr4dtmvmwxmt5znx3o5r",
+        "zfu6k6re5p3r5uitvbm37jogbycq5ae3"
+      ],
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "SigningHostedZone": "dkim.amazonses.com"
+    },
+    "dkim-off": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "feedback-off": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "get": {
+      "DkimAttributes": {
+        "CurrentSigningKeyLength": "RSA_2048_BIT",
+        "LastKeyGenerationTimestamp": "<datetime>",
+        "NextSigningKeyLength": "RSA_2048_BIT",
+        "SigningAttributesOrigin": "AWS_SES",
+        "SigningEnabled": true,
+        "SigningHostedZone": "dkim.amazonses.com",
+        "Status": "PENDING",
+        "Tokens": "<Tokens:1>"
+      },
+      "FeedbackForwardingStatus": true,
+      "IdentityType": "DOMAIN",
+      "MailFromAttributes": {
+        "BehaviorOnMxFailure": "USE_DEFAULT_VALUE"
+      },
+      "Policies": {},
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "Tags": [],
+      "VerificationInfo": {},
+      "VerificationStatus": "PENDING",
+      "VerifiedForSendingStatus": false
+    },
+    "get-deleted": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Email identity <<name:dom>.example.com> does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "listed": {
+      "EmailIdentities": [
+        {
+          "IdentityName": "<name:dom>.example.com",
+          "IdentityType": "DOMAIN",
+          "SendingEnabled": false,
+          "VerificationStatus": "PENDING"
+        }
+      ]
+    },
+    "mail-from": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    }
+  },
+  "test_a_domain_made_with_options": {
+    "attach-a-missing-set": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Configuration set <<name:none>> does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "attach-it-again": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "create": {
+      "DkimAttributes": {
+        "CurrentSigningKeyLength": "RSA_1024_BIT",
+        "LastKeyGenerationTimestamp": "<datetime>",
+        "NextSigningKeyLength": "RSA_1024_BIT",
+        "SigningAttributesOrigin": "AWS_SES",
+        "SigningEnabled": true,
+        "SigningHostedZone": "dkim.amazonses.com",
+        "Status": "NOT_STARTED",
+        "Tokens": "<Tokens:1>"
+      },
+      "IdentityType": "DOMAIN",
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "VerifiedForSendingStatus": false
+    },
+    "create-with-a-missing-set": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Configuration set <<name:none>> does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "detach-the-set": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "get": {
+      "ConfigurationSetName": "<name:set>",
+      "DkimAttributes": {
+        "CurrentSigningKeyLength": "RSA_1024_BIT",
+        "LastKeyGenerationTimestamp": "<datetime>",
+        "NextSigningKeyLength": "RSA_1024_BIT",
+        "SigningAttributesOrigin": "AWS_SES",
+        "SigningEnabled": true,
+        "SigningHostedZone": "dkim.amazonses.com",
+        "Status": "PENDING",
+        "Tokens": "<Tokens:1>"
+      },
+      "FeedbackForwardingStatus": true,
+      "IdentityType": "DOMAIN",
+      "MailFromAttributes": {
+        "BehaviorOnMxFailure": "USE_DEFAULT_VALUE"
+      },
+      "Policies": {},
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "Tags": [
+        {
+          "Key": "team",
+          "Value": "red"
+        }
+      ],
+      "VerificationInfo": {},
+      "VerificationStatus": "PENDING",
+      "VerifiedForSendingStatus": false
+    }
+  },
+  "test_configuration_set_options": {
+    "after": {
+      "ConfigurationSetName": "<name:set>",
+      "DeliveryOptions": {
+        "TlsPolicy": "OPTIONAL"
+      },
+      "ReputationOptions": {
+        "LastFreshStart": "<datetime>",
+        "ReputationMetricsEnabled": false
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "SendingOptions": {
+        "SendingEnabled": true
+      },
+      "SuppressionOptions": {
+        "SuppressedReasons": [
+          "COMPLAINT"
+        ]
+      },
+      "Tags": [
+        {
+          "Key": "team",
+          "Value": "red"
+        }
+      ]
+    },
+    "create": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "delete": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "get": {
+      "ConfigurationSetName": "<name:set>",
+      "DeliveryOptions": {
+        "TlsPolicy": "REQUIRE"
+      },
+      "ReputationOptions": {
+        "ReputationMetricsEnabled": true
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "SendingOptions": {
+        "SendingEnabled": false
+      },
+      "SuppressionOptions": {
+        "SuppressedReasons": [
+          "BOUNCE",
+          "COMPLAINT"
+        ]
+      },
+      "Tags": [
+        {
+          "Key": "team",
+          "Value": "red"
+        }
+      ]
+    },
+    "get-deleted": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Configuration set <<name:set>> does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "listed": {
+      "ConfigurationSets": [
+        "<name:set>"
+      ]
+    },
+    "reputation-off": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "sending-on": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "suppression": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "tls-optional": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    }
+  },
+  "test_configuration_sets_that_are_refused": {
+    "a-pool-that-is-not-there": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "SendingPool <<name:none>> doesn't exist"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "a-space": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Invalid configuration set name <doze-rec-set name>: only alphanumeric ASCII characters, '_', and '-' are allowed."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "bad-page-size": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "The page size must be between 1 and 1000"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "bad-suppression-reason": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Reason BOREDOM is invalid, must be one of [BOUNCE, COMPLAINT]."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "bad-tls-policy": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "1 validation error detected: Value at 'deliveryOptions.tlsPolicy' failed to satisfy constraint: Member must satisfy enum value set: [OPTIONAL, REQUIRE]"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "bad-token": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "invalid nextToken"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "create-twice": {
+      "Error": {
+        "Code": "AlreadyExistsException",
+        "Message": "Configuration set <<name:set>> already exists."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete-missing": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Configuration set <<name:none>> does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "get-missing": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Configuration set <<name:none>> does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "sending-of-a-missing-set": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Configuration set <<name:none>> does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "too-long": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Configuration set name cannot exceed 64 characters."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_contacts": {
+    "a-topic-the-list-does-not-have": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "List: <name:list> doesn't contain Topic: ghost"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "attributes-that-are-not-json": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Attributes must be valid JSON and it can contain up to 1000 characters."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "bad-filter-status": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "1 validation error detected: Value at 'filter.filteredStatus' failed to satisfy constraint: Member must satisfy enum value set: [OPT_OUT, OPT_IN]"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "create": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "create-again": {
+      "Error": {
+        "Code": "AlreadyExistsException",
+        "Message": "ann@example.com already exists in List."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "delete-again": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "ann@example.com doesn't exist in List."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "first-page": {
+      "Contacts": [
+        {
+          "EmailAddress": "ann@example.com",
+          "LastUpdatedTimestamp": "<datetime>",
+          "TopicPreferences": [
+            {
+              "SubscriptionStatus": "OPT_IN",
+              "TopicName": "news"
+            }
+          ],
+          "UnsubscribeAll": true
+        },
+        {
+          "EmailAddress": "bob@example.com",
+          "LastUpdatedTimestamp": "<datetime>",
+          "TopicDefaultPreferences": [
+            {
+              "SubscriptionStatus": "OPT_OUT",
+              "TopicName": "news"
+            }
+          ],
+          "UnsubscribeAll": false
+        }
+      ],
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "get": {
+      "AttributesData": "{\"plan\": \"free\"}",
+      "ContactListName": "<name:list>",
+      "CreatedTimestamp": "<datetime>",
+      "EmailAddress": "ann@example.com",
+      "LastUpdatedTimestamp": "<datetime>",
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "TopicPreferences": [
+        {
+          "SubscriptionStatus": "OPT_IN",
+          "TopicName": "news"
+        }
+      ],
+      "UnsubscribeAll": false
+    },
+    "get-after": {
+      "ContactListName": "<name:list>",
+      "CreatedTimestamp": "<datetime>",
+      "EmailAddress": "ann@example.com",
+      "LastUpdatedTimestamp": "<datetime>",
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "TopicPreferences": [
+        {
+          "SubscriptionStatus": "OPT_IN",
+          "TopicName": "news"
+        }
+      ],
+      "UnsubscribeAll": true
+    },
+    "get-missing": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "nobody@example.com doesn't exist in List."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "in-a-missing-list": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "List with name: <name:none> doesn't exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "list": {
+      "Contacts": [
+        {
+          "EmailAddress": "ann@example.com",
+          "LastUpdatedTimestamp": "<datetime>",
+          "TopicPreferences": [
+            {
+              "SubscriptionStatus": "OPT_IN",
+              "TopicName": "news"
+            }
+          ],
+          "UnsubscribeAll": true
+        },
+        {
+          "EmailAddress": "bob@example.com",
+          "LastUpdatedTimestamp": "<datetime>",
+          "TopicDefaultPreferences": [
+            {
+              "SubscriptionStatus": "OPT_OUT",
+              "TopicName": "news"
+            }
+          ],
+          "UnsubscribeAll": false
+        }
+      ],
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "list-filtered": {
+      "Contacts": [],
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "not-an-address": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "EmailAddress <not an address> is invalid"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "update": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "update-missing": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "nobody@example.com doesn't exist in List."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    }
+  },
+  "test_email_templates": {
+    "bad-page-size": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "The page size must be between 1 and 100"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "create": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "create-twice": {
+      "Error": {
+        "Code": "AlreadyExistsException",
+        "Message": "Template <name:tpl> already exists for account id <account>"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "delete-again": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Template <name:tpl> does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "get": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "Tags": [],
+      "TemplateContent": {
+        "Html": "<p>{{#each items}}<b>{{this}}</b>{{/each}}</p>",
+        "Subject": "Hi {{name}}",
+        "Text": "Dear {{name}}, {{#if vip}}welcome back{{else}}welcome{{/if}}."
+      },
+      "TemplateName": "<name:tpl>"
+    },
+    "get-after": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "Tags": [],
+      "TemplateContent": {
+        "Subject": "Hello",
+        "Text": "x"
+      },
+      "TemplateName": "<name:tpl>"
+    },
+    "get-missing": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Template <name:none> does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "listed": {
+      "TemplatesMetadata": [
+        "<name:tpl>"
+      ]
+    },
+    "name-too-long": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Template name cannot exceed 64 characters."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "name-with-a-space": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Template name <doze-rec-with space>: only alphanumeric ASCII characters, '_', and '-' are allowed."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "no-body": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Template must specify at least one of the parts."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "no-subject": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "The subject must be specified."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "render": {
+      "RenderedTemplate": "Date: 2026-12-17T08:29:10.721Z\r\nSubject: Hi Ann\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; \r\n\tboundary=\"----=_Part_753_922556421.1797496150721\"\r\n\r\n------=_Part_753_922556421.1797496150721\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 7bit\r\n\r\nDear Ann, welcome back.\r\n------=_Part_753_922556421.1797496150721\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: 7bit\r\n\r\n<p><b>a</b><b>b</b></p>\r\n------=_Part_753_922556421.1797496150721--\r\n",
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "render-missing": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Unable to find <<name:none>> for <<account>>"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "render-with-data-that-is-not-json": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Template rendering data is invalid"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "render-without-the-data": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Attribute 'name' is not present in the rendering data."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "unclosed-tag": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Handlebars compilation failed for input Template Content"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "update": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "update-missing": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Template <name:none> does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    }
+  },
+  "test_event_destinations": {
+    "a-topic-that-is-not-there": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "No account can be found for SNS topic <arn:aws:sns:us-east-1:000000000000:<name:none>>."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "bad-dimension-source": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "invalid CloudWatch dimension source"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "create": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "create-on-a-missing-set": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Configuration set <<name:none>> does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "create-twice": {
+      "Error": {
+        "Code": "AlreadyExistsException",
+        "Message": "An event destination with name <metrics> already exists for configuration set <<name:set>>."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "delete-again": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "No EventDestination found for <name:set>"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "list": {
+      "EventDestinations": [
+        {
+          "CloudWatchDestination": {
+            "DimensionConfigurations": [
+              {
+                "DefaultDimensionValue": "none",
+                "DimensionName": "campaign",
+                "DimensionValueSource": "MESSAGE_TAG"
+              }
+            ]
+          },
+          "Enabled": true,
+          "MatchingEventTypes": [
+            "BOUNCE",
+            "SEND"
+          ],
+          "Name": "metrics"
+        }
+      ],
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "list-after": {
+      "EventDestinations": [
+        {
+          "CloudWatchDestination": {
+            "DimensionConfigurations": [
+              {
+                "DefaultDimensionValue": "none",
+                "DimensionName": "campaign",
+                "DimensionValueSource": "MESSAGE_TAG"
+              }
+            ]
+          },
+          "Enabled": false,
+          "MatchingEventTypes": [
+            "COMPLAINT"
+          ],
+          "Name": "metrics"
+        }
+      ],
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "no-destination-given": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Event destination is not provided."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "no-event-types": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "At least one event type must be specified."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "none-yet": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "unknown-event-type": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "The event destination contains an invalid event type."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "update": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "update-missing": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "An event destination with name <none> does not exist for configuration set <<name:set>>."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    }
+  },
+  "test_identities_that_are_refused": {
+    "a-label-that-is-too-long": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Identity doze-rec-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.example.com is invalid. Must be a valid email address or domain."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "a-space": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Identity doze-rec-with space.example.com is invalid. Must be a valid email address or domain."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "bad-key-length": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "1 validation error detected: Value at 'dkimSigningAttributes.nextSigningKeyLength' failed to satisfy constraint: Member must satisfy enum value set: [RSA_1024_BIT, RSA_2048_BIT]"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "bad-mx-behaviour": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "1 validation error detected: Value at 'behaviorOnMxFailure' failed to satisfy constraint: Member must satisfy enum value set: [REJECT_MESSAGE, USE_DEFAULT_VALUE]"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "bad-page-size": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Value 1001 for parameter PageSize is invalid. PageSize must be between 1 and 1000."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "bad-token": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Invalid NextToken <not-a-token>."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete-missing": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Email identity <name:none>.example.com does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "dkim-of-a-missing-identity": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Domain <name:none>.example.com is not verified for DKIM signing."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "get-missing": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Email identity <<name:none>.example.com> does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "mail-from-outside-the-domain": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Provided MAIL-FROM domain <elsewhere.example.org> is not subdomain of the domain of the identity <<name:dom>.example.com>."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_identity_policies": {
+    "create": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "create-again": {
+      "Error": {
+        "Code": "AlreadyExistsException",
+        "Message": "Policy <send> already exists"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "delete-missing": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Policy <send> does not exist"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "get": {
+      "Policies": {
+        "send": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"send\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::<account>:root\"},\"Action\":\"ses:SendEmail\",\"Resource\":\"arn:aws:ses:us-east-1:<account>:identity/<name:dom>.example.com\"}]}"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "none-yet": {
+      "Policies": {},
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "not-json": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Unable to parse policy."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "on-a-missing-identity": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Email identity <<name:none>.example.com> does not exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "update": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "update-missing": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "Policy <none> does not exist"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    }
+  },
+  "test_tags": {
+    "duplicate-keys": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Cannot provide multiple tags with the same key"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "key-with-aws-prefix": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Failed to tag resource"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "list": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "Tags": [
+        {
+          "Key": "team",
+          "Value": "red"
+        }
+      ]
+    },
+    "list-after-tag": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "Tags": [
+        {
+          "Key": "env",
+          "Value": "dev"
+        },
+        {
+          "Key": "team",
+          "Value": "blue"
+        }
+      ]
+    },
+    "list-after-untag": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "Tags": [
+        {
+          "Key": "team",
+          "Value": "blue"
+        }
+      ]
+    },
+    "list-missing": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "No EmailIdentity present with name: <name:none>.example.com"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "not-an-arn": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "ResourceArn is not the expected format"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "tag": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "tag-missing": {
+      "Error": {
+        "Code": "NotFoundException",
+        "Message": "No EmailIdentity present with name: <name:none>.example.com"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    },
+    "untag": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "untag-nothing": {
+      "Error": {
+        "Code": "ValidationException",
+        "Message": ""
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_what_v2_says_about_the_account": {
+    "account": {
+      "DedicatedIpAutoWarmupEnabled": true,
+      "EnforcementStatus": "HEALTHY",
+      "PricingAttributes": {
+        "CurrentPlan": "ESSENTIALS"
+      },
+      "ProductionAccessEnabled": false,
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "SendQuota": {
+        "Max24HourSend": 200.0,
+        "MaxSendRate": 1.0,
+        "SentLast24Hours": 0.0
+      },
+      "SendingEnabled": true,
+      "SuppressionAttributes": {
+        "SuppressedReasons": [
+          "BOUNCE",
+          "COMPLAINT"
+        ]
+      }
+    },
+    "dedicated-ip-pools": {
+      "DedicatedIpPools": [],
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "import-jobs": {
+      "Error": {
+        "Code": "BadRequestException",
+        "Message": "Your account is still in the sandbox."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  }
+}

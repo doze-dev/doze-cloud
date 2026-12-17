@@ -184,6 +184,89 @@ const kinds: Kind[] = [
     list: async () => arr<any>((await aws(["sns", "list-topics"]))?.Topics).filter((t) => ours(tail(t.TopicArn))).map((t) => ({ id: t.TopicArn, label: tail(t.TopicArn) })),
     remove: async (i) => { await aws(["sns", "delete-topic", "--topic-arn", i.id]); },
   },
+  // ECS: no task is ever run, so services (desired count 0), task sets, clusters, capacity providers and task definitions are what is left.
+  // Services go first (a cluster that has one cannot be deleted), then clusters, then the providers a cluster named.
+  {
+    name: "ecs-services",
+    list: async () => {
+      const out: Item[] = [];
+      for (const c of arr<string>((await aws(["ecs", "list-clusters"]))?.clusterArns).filter((a) => ours(tail(a))))
+        for (const sv of arr<string>((await aws(["ecs", "list-services", "--cluster", c]))?.serviceArns))
+          out.push({ id: `${tail(c)}\t${tail(sv)}`, label: `${tail(c)}/${tail(sv)}` });
+      return out;
+    },
+    remove: async (i) => {
+      const [cluster, service] = i.id.split("\t");
+      await attempt(() => aws(["ecs", "update-service", "--cluster", cluster, "--service", service, "--desired-count", "0"]));
+      await aws(["ecs", "delete-service", "--cluster", cluster, "--service", service, "--force"]);
+    },
+  },
+  {
+    name: "ecs-clusters",
+    list: async () => arr<string>((await aws(["ecs", "list-clusters"]))?.clusterArns).filter((a) => ours(tail(a))).map((a) => ({ id: tail(a), label: tail(a) })),
+    remove: async (i) => {
+      // A deleted service drains for a little while, and the cluster refuses to go until it is INACTIVE.
+      for (let n = 0; n < 30; n++) {
+        const svcs = arr<string>((await aws(["ecs", "list-services", "--cluster", i.id]))?.serviceArns);
+        const rows = svcs.length ? arr<any>((await aws(["ecs", "describe-services", "--cluster", i.id, "--services", ...svcs.slice(0, 10)]))?.services) : [];
+        if (rows.every((r) => r.status === "INACTIVE")) break;
+        await sleep(3_000);
+      }
+      await aws(["ecs", "delete-cluster", "--cluster", i.id]);
+    },
+  },
+  {
+    name: "ecs-capacity-providers",
+    list: async () => arr<any>((await aws(["ecs", "describe-capacity-providers"]))?.capacityProviders)
+      .filter((p) => ours(p.name)).map((p) => ({ id: p.name, label: p.name })),
+    remove: async (i) => { await aws(["ecs", "delete-capacity-provider", "--capacity-provider", i.id]); },
+  },
+  {
+    // A deregistered (INACTIVE) revision stays listed until it is deleted, and a deleted one shows as DELETE_IN_PROGRESS for a while
+    // (AWS's own business: not counted as ours to remove). Deregister, then delete.
+    name: "ecs-task-definitions",
+    list: async () => {
+      const out: Item[] = [];
+      for (const status of ["ACTIVE", "INACTIVE"])
+        // Not --family-prefix: AWS matches it against the whole family name up to a hyphen, so `doze-rec-` finds nothing (seen 2026-12-17).
+        for (const a of arr<string>((await aws(["ecs", "list-task-definitions", "--status", status]))?.taskDefinitionArns))
+          if (ours(a.split("task-definition/")[1] ?? a)) out.push({ id: `${status}\t${a}`, label: a.split("task-definition/")[1] ?? a });
+      return out;
+    },
+    remove: async (i) => {
+      const [status, arn] = i.id.split("\t");
+      if (status === "ACTIVE") await aws(["ecs", "deregister-task-definition", "--task-definition", arn]);
+      await aws(["ecs", "delete-task-definitions", "--task-definitions", arn]);
+    },
+  },
+  {
+    // The images go with the repository (force).
+    name: "ecr",
+    list: async () => arr<any>((await aws(["ecr", "describe-repositories"]))?.repositories).filter((r) => ours(r.repositoryName)).map((r) => ({ id: r.repositoryName, label: r.repositoryName })),
+    remove: async (i) => { await aws(["ecr", "delete-repository", "--repository-name", i.id, "--force"]); },
+  },
+  // SES v1 and v2 share one store. Identities here are domains (an address identity would have mailed a verification message).
+  {
+    name: "ses-identities",
+    list: async () => arr<any>((await aws(["sesv2", "list-email-identities"]))?.EmailIdentities).filter((x) => ours(x.IdentityName)).map((x) => ({ id: x.IdentityName, label: x.IdentityName })),
+    remove: async (i) => { await aws(["sesv2", "delete-email-identity", "--email-identity", i.id]); },
+  },
+  {
+    name: "ses-templates",
+    list: async () => arr<any>((await aws(["sesv2", "list-email-templates"]))?.TemplatesMetadata).filter((t) => ours(t.TemplateName)).map((t) => ({ id: t.TemplateName, label: t.TemplateName })),
+    remove: async (i) => { await aws(["sesv2", "delete-email-template", "--template-name", i.id]); },
+  },
+  {
+    name: "ses-configuration-sets",
+    list: async () => arr<string>((await aws(["sesv2", "list-configuration-sets"]))?.ConfigurationSets).filter(ours).map((n) => ({ id: n, label: n })),
+    remove: async (i) => { await aws(["sesv2", "delete-configuration-set", "--configuration-set-name", i.id]); },
+  },
+  {
+    // Contacts go with their list.
+    name: "ses-contact-lists",
+    list: async () => arr<any>((await aws(["sesv2", "list-contact-lists"]))?.ContactLists).filter((l) => ours(l.ContactListName)).map((l) => ({ id: l.ContactListName, label: l.ContactListName })),
+    remove: async (i) => { await aws(["sesv2", "delete-contact-list", "--contact-list-name", i.id]); },
+  },
   {
     name: "ssm-parameters",
     list: async () => arr<any>((await aws(["ssm", "describe-parameters"]))?.Parameters).filter((p) => ours(p.Name)).map((p) => ({ id: p.Name, label: p.Name })),
@@ -386,7 +469,7 @@ for (let pass = 1; pass <= 2; pass++) {
   if (!failures.length) break;
 }
 // Lists of these kinds lag behind deletes (SQS keeps a deleted queue in ListQueues for up to 60 s), so wait before calling it residue.
-const EVENTUAL = new Set(["sqs", "stepfunctions-machines", "stepfunctions-activities", "cloudformation", "kinesis", "iam-roles", "iam-users", "iam-groups", "iam-policies", "s3"]);
+const EVENTUAL = new Set(["ecs-services", "ecs-clusters", "ecs-capacity-providers", "sqs", "stepfunctions-machines", "stepfunctions-activities", "cloudformation", "kinesis", "iam-roles", "iam-users", "iam-groups", "iam-policies", "s3"]);
 let after = await scan("residue");
 for (let waited = 0; waited < 90 && [...after.found.keys()].every((k) => EVENTUAL.has(k)) && after.found.size > 0; waited += 15) {
   console.log("  (only eventually-consistent lists still show items; waiting 15 s and checking again)");

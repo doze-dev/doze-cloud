@@ -1,0 +1,3235 @@
+{
+  "_recorded": {
+    "boto3": "1.43.107",
+    "botocore": "1.43.107",
+    "on": "2026-12-17",
+    "region": "us-east-1",
+    "target": "aws"
+  },
+  "test_a_capacity_provider_of_an_auto_scaling_group_that_does_not_exist": {
+    "create": {
+      "Error": {
+        "Code": "AccessDeniedException",
+        "Message": "The capacity provider could not be created because you do not have autoscaling:CreateOrUpdateTags permissions to create tags on the Auto Scaling group."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "create-reserved-name": {
+      "Error": {
+        "Code": "AccessDeniedException",
+        "Message": "User: <caller> is not authorized to perform: ecs:CreateCapacityProvider on resource: arn:aws:ecs:us-east-1:<account>:capacity-provider/FARGATE because no identity-based policy allows the ecs:CreateCapacityProvider action"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete-missing": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Failed to get info for provided CapacityProvider"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "update-missing": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "The specified capacity provider does not exist. Specify a valid name or ARN and try again."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_a_capacity_provider_that_is_not_there": {
+    "delete-missing": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Failed to get info for provided CapacityProvider"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "update-missing": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "The specified capacity provider does not exist. Specify a valid name or ARN and try again."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_a_cluster_with_no_container_instances": {
+    "an-instance-id-of-the-wrong-length": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "instanceId length should be one of [32,36]"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-in-a-missing-cluster": {
+      "Error": {
+        "Code": "ClusterNotFoundException",
+        "Message": "Cluster not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-missing": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "containerInstances": [],
+      "failures": [
+        {
+          "arn": "arn:aws:ecs:us-east-1:<account>:container-instance/00000000000000000000000000000000",
+          "reason": "MISSING"
+        }
+      ]
+    },
+    "list": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "containerInstanceArns": []
+    },
+    "list-in-a-missing-cluster": {
+      "Error": {
+        "Code": "ClusterNotFoundException",
+        "Message": "Cluster not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_a_fargate_task_definition": {
+    "awsvpc-without-fargate": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "taskDefinition": {
+        "compatibilities": [
+          "EC2",
+          "MANAGED_INSTANCES"
+        ],
+        "containerDefinitions": [
+          {
+            "cpu": 0,
+            "environment": [],
+            "essential": true,
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "memory": 64,
+            "mountPoints": [],
+            "name": "web",
+            "portMappings": [],
+            "systemControls": [],
+            "volumesFrom": []
+          }
+        ],
+        "family": "<name:task>",
+        "networkMode": "awsvpc",
+        "placementConstraints": [],
+        "registeredAt": "<datetime>",
+        "registeredBy": "<caller>",
+        "requiresAttributes": [
+          {
+            "name": "com.amazonaws.ecs.capability.docker-remote-api.1.18"
+          },
+          {
+            "name": "ecs.capability.task-eni"
+          }
+        ],
+        "revision": 3,
+        "status": "ACTIVE",
+        "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:3",
+        "volumes": []
+      }
+    },
+    "describe": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "tags": [],
+      "taskDefinition": {
+        "compatibilities": [
+          "EC2",
+          "MANAGED_INSTANCES",
+          "FARGATE"
+        ],
+        "containerDefinitions": [
+          {
+            "cpu": 0,
+            "environment": [],
+            "essential": true,
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "mountPoints": [],
+            "name": "web",
+            "portMappings": [],
+            "systemControls": [],
+            "volumesFrom": []
+          }
+        ],
+        "cpu": "256",
+        "family": "<name:task>",
+        "memory": "512",
+        "networkMode": "awsvpc",
+        "placementConstraints": [],
+        "registeredAt": "<datetime>",
+        "registeredBy": "<caller>",
+        "requiresAttributes": [
+          {
+            "name": "com.amazonaws.ecs.capability.docker-remote-api.1.18"
+          },
+          {
+            "name": "ecs.capability.task-eni"
+          }
+        ],
+        "requiresCompatibilities": [
+          "FARGATE"
+        ],
+        "revision": 1,
+        "runtimePlatform": {
+          "cpuArchitecture": "ARM64",
+          "operatingSystemFamily": "LINUX"
+        },
+        "status": "ACTIVE",
+        "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+        "volumes": []
+      }
+    },
+    "register": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "taskDefinition": {
+        "compatibilities": [
+          "EC2",
+          "MANAGED_INSTANCES",
+          "FARGATE"
+        ],
+        "containerDefinitions": [
+          {
+            "cpu": 0,
+            "environment": [],
+            "essential": true,
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "mountPoints": [],
+            "name": "web",
+            "portMappings": [],
+            "systemControls": [],
+            "volumesFrom": []
+          }
+        ],
+        "cpu": "256",
+        "family": "<name:task>",
+        "memory": "512",
+        "networkMode": "awsvpc",
+        "placementConstraints": [],
+        "registeredAt": "<datetime>",
+        "registeredBy": "<caller>",
+        "requiresAttributes": [
+          {
+            "name": "com.amazonaws.ecs.capability.docker-remote-api.1.18"
+          },
+          {
+            "name": "ecs.capability.task-eni"
+          }
+        ],
+        "requiresCompatibilities": [
+          "FARGATE"
+        ],
+        "revision": 1,
+        "runtimePlatform": {
+          "cpuArchitecture": "ARM64",
+          "operatingSystemFamily": "LINUX"
+        },
+        "status": "ACTIVE",
+        "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+        "volumes": []
+      }
+    },
+    "register-ec2-and-fargate": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "taskDefinition": {
+        "compatibilities": [
+          "EC2",
+          "FARGATE",
+          "MANAGED_INSTANCES"
+        ],
+        "containerDefinitions": [
+          {
+            "cpu": 0,
+            "environment": [],
+            "essential": true,
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "memory": 64,
+            "mountPoints": [],
+            "name": "web",
+            "portMappings": [],
+            "systemControls": [],
+            "volumesFrom": []
+          }
+        ],
+        "cpu": "512",
+        "family": "<name:task>",
+        "memory": "1024",
+        "networkMode": "awsvpc",
+        "placementConstraints": [],
+        "registeredAt": "<datetime>",
+        "registeredBy": "<caller>",
+        "requiresAttributes": [
+          {
+            "name": "com.amazonaws.ecs.capability.docker-remote-api.1.18"
+          },
+          {
+            "name": "ecs.capability.task-eni"
+          }
+        ],
+        "requiresCompatibilities": [
+          "EC2",
+          "FARGATE"
+        ],
+        "revision": 2,
+        "status": "ACTIVE",
+        "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:2",
+        "volumes": []
+      }
+    }
+  },
+  "test_a_service_twice_and_a_cluster_that_still_has_one": {
+    "create-again-different": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Creation of service was not idempotent."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "create-again-the-same": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Creation of service was not idempotent."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete-it-again": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "service": {
+        "availabilityZoneRebalancing": "ENABLED",
+        "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+        "createdAt": "<datetime>",
+        "createdBy": "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_doze-recorder-limited_831b2805e46e339c",
+        "deploymentConfiguration": {
+          "deploymentCircuitBreaker": {
+            "enable": false,
+            "rollback": false
+          },
+          "maximumPercent": 200,
+          "minimumHealthyPercent": 100,
+          "strategy": "ROLLING"
+        },
+        "deploymentController": {
+          "type": "ECS"
+        },
+        "deployments": [
+          {
+            "createdAt": "<datetime>",
+            "desiredCount": 0,
+            "failedTasks": 0,
+            "id": "<id:1>",
+            "launchType": "EC2",
+            "pendingCount": 0,
+            "rolloutState": "IN_PROGRESS",
+            "rolloutStateReason": "ECS deployment ecs-svc/9581248723080332979 in progress.",
+            "runningCount": 0,
+            "status": "PRIMARY",
+            "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+            "updatedAt": "<datetime>"
+          }
+        ],
+        "desiredCount": 0,
+        "enableECSManagedTags": false,
+        "enableExecuteCommand": false,
+        "healthCheckGracePeriodSeconds": 0,
+        "launchType": "EC2",
+        "loadBalancers": [],
+        "pendingCount": 0,
+        "placementConstraints": [],
+        "placementStrategy": [],
+        "propagateTags": "NONE",
+        "resourceManagementType": "CUSTOMER",
+        "runningCount": 0,
+        "schedulingStrategy": "REPLICA",
+        "serviceArn": "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:svc>",
+        "serviceName": "<name:svc>",
+        "serviceRegistries": [],
+        "status": "DRAINING",
+        "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1"
+      }
+    },
+    "delete-the-cluster": {
+      "Error": {
+        "Code": "ClusterContainsServicesException",
+        "Message": "The Cluster cannot be deleted while Services are active."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete-the-service": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "service": {
+        "availabilityZoneRebalancing": "ENABLED",
+        "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+        "createdAt": "<datetime>",
+        "createdBy": "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_doze-recorder-limited_831b2805e46e339c",
+        "deploymentConfiguration": {
+          "deploymentCircuitBreaker": {
+            "enable": false,
+            "rollback": false
+          },
+          "maximumPercent": 200,
+          "minimumHealthyPercent": 100,
+          "strategy": "ROLLING"
+        },
+        "deploymentController": {
+          "type": "ECS"
+        },
+        "deployments": [
+          {
+            "createdAt": "<datetime>",
+            "desiredCount": 0,
+            "failedTasks": 0,
+            "id": "<id:1>",
+            "launchType": "EC2",
+            "pendingCount": 0,
+            "rolloutState": "IN_PROGRESS",
+            "rolloutStateReason": "ECS deployment ecs-svc/9581248723080332979 in progress.",
+            "runningCount": 0,
+            "status": "PRIMARY",
+            "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+            "updatedAt": "<datetime>"
+          }
+        ],
+        "desiredCount": 0,
+        "enableECSManagedTags": false,
+        "enableExecuteCommand": false,
+        "healthCheckGracePeriodSeconds": 0,
+        "launchType": "EC2",
+        "loadBalancers": [],
+        "pendingCount": 0,
+        "placementConstraints": [],
+        "placementStrategy": [],
+        "propagateTags": "NONE",
+        "resourceManagementType": "CUSTOMER",
+        "runningCount": 0,
+        "schedulingStrategy": "REPLICA",
+        "serviceArn": "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:svc>",
+        "serviceName": "<name:svc>",
+        "serviceRegistries": [],
+        "status": "DRAINING",
+        "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1"
+      }
+    },
+    "update-a-deleted-service": {
+      "Error": {
+        "Code": "ServiceNotActiveException",
+        "Message": "Service was not ACTIVE."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_capacity_providers_on_a_cluster": {
+    "built-in": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "capacityProviders": [
+        {
+          "capacityProviderArn": "arn:aws:ecs:us-east-1:<account>:capacity-provider/FARGATE",
+          "name": "FARGATE",
+          "status": "ACTIVE",
+          "tags": [],
+          "type": "FARGATE"
+        },
+        {
+          "capacityProviderArn": "arn:aws:ecs:us-east-1:<account>:capacity-provider/FARGATE_SPOT",
+          "name": "FARGATE_SPOT",
+          "status": "ACTIVE",
+          "tags": [],
+          "type": "FARGATE_SPOT"
+        }
+      ],
+      "failures": []
+    },
+    "describe-missing-provider": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "capacityProviders": [],
+      "failures": [
+        {
+          "arn": "<name:none>",
+          "reason": "The specified capacity provider does not exist. Specify a valid name or ARN and try again."
+        }
+      ]
+    },
+    "missing-cluster": {
+      "Error": {
+        "Code": "ClusterNotFoundException",
+        "Message": "Cluster not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "put": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "cluster": {
+        "activeServicesCount": 0,
+        "attachments": [],
+        "attachmentsStatus": "UPDATE_IN_PROGRESS",
+        "capacityProviders": [
+          "FARGATE",
+          "FARGATE_SPOT"
+        ],
+        "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+        "clusterName": "<name:cluster>",
+        "defaultCapacityProviderStrategy": [
+          {
+            "base": 0,
+            "capacityProvider": "FARGATE",
+            "weight": 1
+          }
+        ],
+        "pendingTasksCount": 0,
+        "registeredContainerInstancesCount": 0,
+        "runningTasksCount": 0,
+        "settings": [
+          {
+            "name": "containerInsights",
+            "value": "disabled"
+          }
+        ],
+        "statistics": [],
+        "status": "ACTIVE",
+        "tags": []
+      }
+    },
+    "put-none": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "cluster": {
+        "activeServicesCount": 0,
+        "attachments": [],
+        "attachmentsStatus": "UPDATE_IN_PROGRESS",
+        "capacityProviders": [],
+        "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+        "clusterName": "<name:cluster>",
+        "defaultCapacityProviderStrategy": [],
+        "pendingTasksCount": 0,
+        "registeredContainerInstancesCount": 0,
+        "runningTasksCount": 0,
+        "settings": [
+          {
+            "name": "containerInsights",
+            "value": "disabled"
+          }
+        ],
+        "statistics": [],
+        "status": "ACTIVE",
+        "tags": []
+      }
+    },
+    "read-back": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "clusters": [
+        {
+          "activeServicesCount": 0,
+          "capacityProviders": [
+            "FARGATE",
+            "FARGATE_SPOT"
+          ],
+          "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+          "clusterName": "<name:cluster>",
+          "defaultCapacityProviderStrategy": [
+            {
+              "base": 0,
+              "capacityProvider": "FARGATE",
+              "weight": 1
+            }
+          ],
+          "pendingTasksCount": 0,
+          "registeredContainerInstancesCount": 0,
+          "runningTasksCount": 0,
+          "settings": [],
+          "statistics": [],
+          "status": "ACTIVE",
+          "tags": []
+        }
+      ],
+      "failures": []
+    },
+    "strategy-names-a-provider-not-in-the-list": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "The specified capacity provider strategy cannot contain a capacity provider that is not associated with the cluster. Associate the capacity provider with the cluster or specify a valid capacity provider and try again."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "unknown-provider": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "The specified capacity provider was not found. Specify a valid capacity provider and try again."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_cluster_lifecycle": {
+    "create": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "cluster": {
+        "activeServicesCount": 0,
+        "capacityProviders": [],
+        "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+        "clusterName": "<name:cluster>",
+        "defaultCapacityProviderStrategy": [],
+        "pendingTasksCount": 0,
+        "registeredContainerInstancesCount": 0,
+        "runningTasksCount": 0,
+        "settings": [
+          {
+            "name": "containerInsights",
+            "value": "disabled"
+          }
+        ],
+        "statistics": [],
+        "status": "ACTIVE",
+        "tags": []
+      }
+    },
+    "create-again": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "cluster": {
+        "activeServicesCount": 0,
+        "capacityProviders": [],
+        "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+        "clusterName": "<name:cluster>",
+        "defaultCapacityProviderStrategy": [],
+        "pendingTasksCount": 0,
+        "registeredContainerInstancesCount": 0,
+        "runningTasksCount": 0,
+        "settings": [
+          {
+            "name": "containerInsights",
+            "value": "disabled"
+          }
+        ],
+        "statistics": [],
+        "status": "ACTIVE",
+        "tags": []
+      }
+    },
+    "delete": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "cluster": {
+        "activeServicesCount": 0,
+        "capacityProviders": [],
+        "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+        "clusterName": "<name:cluster>",
+        "defaultCapacityProviderStrategy": [],
+        "pendingTasksCount": 0,
+        "registeredContainerInstancesCount": 0,
+        "runningTasksCount": 0,
+        "settings": [
+          {
+            "name": "containerInsights",
+            "value": "enabled"
+          }
+        ],
+        "statistics": [],
+        "status": "INACTIVE",
+        "tags": []
+      }
+    },
+    "delete-again": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "cluster": {
+        "activeServicesCount": 0,
+        "attachments": [],
+        "capacityProviders": [],
+        "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+        "clusterName": "<name:cluster>",
+        "defaultCapacityProviderStrategy": [],
+        "pendingTasksCount": 0,
+        "registeredContainerInstancesCount": 0,
+        "runningTasksCount": 0,
+        "settings": [
+          {
+            "name": "containerInsights",
+            "value": "enabled"
+          }
+        ],
+        "statistics": [],
+        "status": "INACTIVE",
+        "tags": []
+      }
+    },
+    "delete-missing": {
+      "Error": {
+        "Code": "ClusterNotFoundException",
+        "Message": "Cluster not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "clusters": [
+        {
+          "activeServicesCount": 0,
+          "capacityProviders": [],
+          "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+          "clusterName": "<name:cluster>",
+          "defaultCapacityProviderStrategy": [],
+          "pendingTasksCount": 0,
+          "registeredContainerInstancesCount": 0,
+          "runningTasksCount": 0,
+          "settings": [],
+          "statistics": [],
+          "status": "ACTIVE",
+          "tags": []
+        }
+      ],
+      "failures": []
+    },
+    "describe-by-arn": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "clusters": [
+        {
+          "activeServicesCount": 0,
+          "capacityProviders": [],
+          "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+          "clusterName": "<name:cluster>",
+          "defaultCapacityProviderStrategy": [],
+          "pendingTasksCount": 0,
+          "registeredContainerInstancesCount": 0,
+          "runningTasksCount": 0,
+          "settings": [],
+          "statistics": [],
+          "status": "ACTIVE",
+          "tags": []
+        }
+      ],
+      "failures": []
+    },
+    "describe-deleted": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "clusters": [
+        {
+          "activeServicesCount": 0,
+          "capacityProviders": [],
+          "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+          "clusterName": "<name:cluster>",
+          "defaultCapacityProviderStrategy": [],
+          "pendingTasksCount": 0,
+          "registeredContainerInstancesCount": 0,
+          "runningTasksCount": 0,
+          "settings": [],
+          "statistics": [],
+          "status": "INACTIVE",
+          "tags": []
+        }
+      ],
+      "failures": []
+    },
+    "describe-everything": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "clusters": [
+        {
+          "activeServicesCount": 0,
+          "attachments": [],
+          "capacityProviders": [],
+          "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+          "clusterName": "<name:cluster>",
+          "defaultCapacityProviderStrategy": [],
+          "pendingTasksCount": 0,
+          "registeredContainerInstancesCount": 0,
+          "runningTasksCount": 0,
+          "settings": [
+            {
+              "name": "containerInsights",
+              "value": "disabled"
+            }
+          ],
+          "statistics": [
+            {
+              "name": "runningEC2TasksCount",
+              "value": "0"
+            },
+            {
+              "name": "runningFargateTasksCount",
+              "value": "0"
+            },
+            {
+              "name": "pendingEC2TasksCount",
+              "value": "0"
+            },
+            {
+              "name": "pendingFargateTasksCount",
+              "value": "0"
+            },
+            {
+              "name": "runningExternalTasksCount",
+              "value": "0"
+            },
+            {
+              "name": "pendingExternalTasksCount",
+              "value": "0"
+            },
+            {
+              "name": "runningManagedInstancesTasksCount",
+              "value": "0"
+            },
+            {
+              "name": "pendingManagedInstancesTasksCount",
+              "value": "0"
+            },
+            {
+              "name": "activeEC2ServiceCount",
+              "value": "0"
+            },
+            {
+              "name": "activeFargateServiceCount",
+              "value": "0"
+            },
+            {
+              "name": "drainingEC2ServiceCount",
+              "value": "0"
+            },
+            {
+              "name": "drainingFargateServiceCount",
+              "value": "0"
+            },
+            {
+              "name": "activeExternalServiceCount",
+              "value": "0"
+            },
+            {
+              "name": "drainingExternalServiceCount",
+              "value": "0"
+            },
+            {
+              "name": "activeManagedInstancesServiceCount",
+              "value": "0"
+            },
+            {
+              "name": "drainingManagedInstancesServiceCount",
+              "value": "0"
+            }
+          ],
+          "status": "ACTIVE",
+          "tags": []
+        }
+      ],
+      "failures": []
+    },
+    "describe-missing": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "clusters": [],
+      "failures": [
+        {
+          "arn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:none>",
+          "reason": "MISSING"
+        }
+      ]
+    },
+    "listed": {
+      "clusterArns": [
+        "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>"
+      ]
+    },
+    "settings-read-back": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "clusters": [
+        {
+          "activeServicesCount": 0,
+          "capacityProviders": [],
+          "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+          "clusterName": "<name:cluster>",
+          "defaultCapacityProviderStrategy": [],
+          "pendingTasksCount": 0,
+          "registeredContainerInstancesCount": 0,
+          "runningTasksCount": 0,
+          "settings": [
+            {
+              "name": "containerInsights",
+              "value": "enabled"
+            }
+          ],
+          "statistics": [],
+          "status": "ACTIVE",
+          "tags": []
+        }
+      ],
+      "failures": []
+    },
+    "update-deleted": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Cluster <name:cluster> is not in ACTIVE state"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "update-settings": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "cluster": {
+        "activeServicesCount": 0,
+        "attachments": [],
+        "capacityProviders": [],
+        "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+        "clusterName": "<name:cluster>",
+        "defaultCapacityProviderStrategy": [],
+        "pendingTasksCount": 0,
+        "registeredContainerInstancesCount": 0,
+        "runningTasksCount": 0,
+        "settings": [
+          {
+            "name": "containerInsights",
+            "value": "enabled"
+          }
+        ],
+        "statistics": [],
+        "status": "ACTIVE",
+        "tags": []
+      }
+    }
+  },
+  "test_cluster_names_that_are_refused": {
+    "bad-setting-name": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid setting 'name'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "bad-setting-value": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Invalid setting 'value'"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-bad-include": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "clusters": [],
+      "failures": [
+        {
+          "arn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:none>",
+          "reason": "MISSING"
+        }
+      ]
+    },
+    "punctuation": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Cluster name must match ^[a-zA-Z0-9\\-_]{1,255}$, but was doze-rec-cluster!"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "space": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Cluster name must match ^[a-zA-Z0-9\\-_]{1,255}$, but was doze-rec-cluster name"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "too-long": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Cluster name must match ^[a-zA-Z0-9\\-_]{1,255}$, but was doze-rec-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_cluster_tags": {
+    "create": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "cluster": {
+        "activeServicesCount": 0,
+        "capacityProviders": [],
+        "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+        "clusterName": "<name:cluster>",
+        "defaultCapacityProviderStrategy": [],
+        "pendingTasksCount": 0,
+        "registeredContainerInstancesCount": 0,
+        "runningTasksCount": 0,
+        "settings": [
+          {
+            "name": "containerInsights",
+            "value": "disabled"
+          }
+        ],
+        "statistics": [],
+        "status": "ACTIVE",
+        "tags": [
+          {
+            "key": "team",
+            "value": "red"
+          },
+          {
+            "key": "env",
+            "value": "dev"
+          }
+        ]
+      }
+    },
+    "describe-with-tags": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "clusters": [
+        {
+          "activeServicesCount": 0,
+          "capacityProviders": [],
+          "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+          "clusterName": "<name:cluster>",
+          "defaultCapacityProviderStrategy": [],
+          "pendingTasksCount": 0,
+          "registeredContainerInstancesCount": 0,
+          "runningTasksCount": 0,
+          "settings": [],
+          "statistics": [],
+          "status": "ACTIVE",
+          "tags": [
+            {
+              "key": "extra",
+              "value": ""
+            },
+            {
+              "key": "team",
+              "value": "blue"
+            }
+          ]
+        }
+      ],
+      "failures": []
+    },
+    "list": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "tags": [
+        {
+          "key": "env",
+          "value": "dev"
+        },
+        {
+          "key": "team",
+          "value": "red"
+        }
+      ]
+    },
+    "list-after-tag": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "tags": [
+        {
+          "key": "env",
+          "value": "dev"
+        },
+        {
+          "key": "extra",
+          "value": ""
+        },
+        {
+          "key": "team",
+          "value": "blue"
+        }
+      ]
+    },
+    "list-after-untag": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "tags": [
+        {
+          "key": "extra",
+          "value": ""
+        },
+        {
+          "key": "team",
+          "value": "blue"
+        }
+      ]
+    },
+    "list-missing": {
+      "Error": {
+        "Code": "ClusterNotFoundException",
+        "Message": "Cluster not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "tag": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "tag-duplicate-keys": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Multiple tags contain the same key."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "tag-key-too-long": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Tag key must have length less than or equal to 128"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "tag-key-with-aws-prefix": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Tag key must not start with aws:"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "tag-missing": {
+      "Error": {
+        "Code": "ClusterNotFoundException",
+        "Message": "Cluster not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "untag": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    }
+  },
+  "test_deployments_of_what_is_not_there": {
+    "describe-deployments-that-are-missing": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "The ServiceDeployment ARN is invalid."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "list-deployments-of-a-missing-service": {
+      "Error": {
+        "Code": "ServiceNotFoundException",
+        "Message": "Service not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_services_at_a_desired_count_of_zero": {
+    "create": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "service": {
+        "availabilityZoneRebalancing": "ENABLED",
+        "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+        "createdAt": "<datetime>",
+        "createdBy": "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_doze-recorder-limited_831b2805e46e339c",
+        "currentServiceRevisions": [
+          {
+            "arn": "arn:aws:ecs:us-east-1:<account>:service-revision/<name:cluster>/<name:svc>/5545068481158442810",
+            "pendingTaskCount": 0,
+            "requestedTaskCount": 0,
+            "runningTaskCount": 0
+          }
+        ],
+        "deploymentConfiguration": {
+          "bakeTimeInMinutes": 0,
+          "deploymentCircuitBreaker": {
+            "enable": false,
+            "resetOnHealthyTask": true,
+            "rollback": false,
+            "thresholdConfiguration": {
+              "type": "BOUNDED_PERCENT",
+              "value": 50
+            }
+          },
+          "maximumPercent": 200,
+          "minimumHealthyPercent": 100,
+          "strategy": "ROLLING"
+        },
+        "deploymentController": {
+          "type": "ECS"
+        },
+        "deployments": [
+          {
+            "createdAt": "<datetime>",
+            "desiredCount": 0,
+            "failedTasks": 0,
+            "id": "<id:1>",
+            "launchType": "EC2",
+            "pendingCount": 0,
+            "rolloutState": "IN_PROGRESS",
+            "rolloutStateReason": "ECS deployment ecs-svc/5545068481158442810 in progress.",
+            "runningCount": 0,
+            "status": "PRIMARY",
+            "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+            "updatedAt": "<datetime>"
+          }
+        ],
+        "desiredCount": 0,
+        "enableECSManagedTags": false,
+        "enableExecuteCommand": false,
+        "healthCheckGracePeriodSeconds": 0,
+        "launchType": "EC2",
+        "loadBalancers": [],
+        "pendingCount": 0,
+        "placementConstraints": [],
+        "placementStrategy": [],
+        "propagateTags": "NONE",
+        "resourceManagementType": "CUSTOMER",
+        "runningCount": 0,
+        "schedulingStrategy": "REPLICA",
+        "serviceArn": "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:svc>",
+        "serviceName": "<name:svc>",
+        "serviceRegistries": [],
+        "status": "ACTIVE",
+        "tags": [
+          {
+            "key": "team",
+            "value": "red"
+          }
+        ],
+        "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1"
+      }
+    },
+    "delete": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "service": {
+        "availabilityZoneRebalancing": "ENABLED",
+        "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+        "createdAt": "<datetime>",
+        "createdBy": "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_doze-recorder-limited_831b2805e46e339c",
+        "deploymentConfiguration": {
+          "deploymentCircuitBreaker": {
+            "enable": false,
+            "rollback": false
+          },
+          "maximumPercent": 150,
+          "minimumHealthyPercent": 50,
+          "strategy": "ROLLING"
+        },
+        "deploymentController": {
+          "type": "ECS"
+        },
+        "deployments": [
+          {
+            "createdAt": "<datetime>",
+            "desiredCount": 0,
+            "failedTasks": 0,
+            "id": "<id:2>",
+            "launchType": "EC2",
+            "pendingCount": 0,
+            "rolloutState": "IN_PROGRESS",
+            "rolloutStateReason": "ECS deployment ecs-svc/3531952292484252495 in progress.",
+            "runningCount": 0,
+            "status": "PRIMARY",
+            "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:2",
+            "updatedAt": "<datetime>"
+          },
+          {
+            "createdAt": "<datetime>",
+            "desiredCount": 0,
+            "failedTasks": 0,
+            "id": "<id:1>",
+            "launchType": "EC2",
+            "pendingCount": 0,
+            "rolloutState": "IN_PROGRESS",
+            "rolloutStateReason": "ECS deployment ecs-svc/5545068481158442810 in progress.",
+            "runningCount": 0,
+            "status": "ACTIVE",
+            "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+            "updatedAt": "<datetime>"
+          }
+        ],
+        "desiredCount": 0,
+        "enableECSManagedTags": false,
+        "enableExecuteCommand": false,
+        "healthCheckGracePeriodSeconds": 0,
+        "launchType": "EC2",
+        "loadBalancers": [],
+        "pendingCount": 0,
+        "placementConstraints": [],
+        "placementStrategy": [],
+        "propagateTags": "NONE",
+        "resourceManagementType": "CUSTOMER",
+        "runningCount": 0,
+        "schedulingStrategy": "REPLICA",
+        "serviceArn": "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:svc>",
+        "serviceName": "<name:svc>",
+        "serviceRegistries": [],
+        "status": "DRAINING",
+        "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:2"
+      }
+    },
+    "describe": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "failures": [],
+      "services": [
+        {
+          "availabilityZoneRebalancing": "ENABLED",
+          "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+          "createdAt": "<datetime>",
+          "createdBy": "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_doze-recorder-limited_831b2805e46e339c",
+          "currentServiceRevisions": [
+            {
+              "arn": "arn:aws:ecs:us-east-1:<account>:service-revision/<name:cluster>/<name:svc>/5545068481158442810",
+              "pendingTaskCount": 0,
+              "requestedTaskCount": 0,
+              "runningTaskCount": 0
+            }
+          ],
+          "deploymentConfiguration": {
+            "bakeTimeInMinutes": 0,
+            "deploymentCircuitBreaker": {
+              "enable": false,
+              "resetOnHealthyTask": true,
+              "rollback": false,
+              "thresholdConfiguration": {
+                "type": "BOUNDED_PERCENT",
+                "value": 50
+              }
+            },
+            "maximumPercent": 200,
+            "minimumHealthyPercent": 100,
+            "strategy": "ROLLING"
+          },
+          "deploymentController": {
+            "type": "ECS"
+          },
+          "deployments": [
+            {
+              "createdAt": "<datetime>",
+              "desiredCount": 0,
+              "failedTasks": 0,
+              "id": "<id:1>",
+              "launchType": "EC2",
+              "pendingCount": 0,
+              "rolloutState": "IN_PROGRESS",
+              "rolloutStateReason": "ECS deployment ecs-svc/5545068481158442810 in progress.",
+              "runningCount": 0,
+              "status": "PRIMARY",
+              "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+              "updatedAt": "<datetime>"
+            }
+          ],
+          "desiredCount": 0,
+          "enableECSManagedTags": false,
+          "enableExecuteCommand": false,
+          "healthCheckGracePeriodSeconds": 0,
+          "launchType": "EC2",
+          "loadBalancers": [],
+          "pendingCount": 0,
+          "placementConstraints": [],
+          "placementStrategy": [],
+          "propagateTags": "NONE",
+          "resourceManagementType": "CUSTOMER",
+          "runningCount": 0,
+          "schedulingStrategy": "REPLICA",
+          "serviceArn": "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:svc>",
+          "serviceName": "<name:svc>",
+          "serviceRegistries": [],
+          "status": "ACTIVE",
+          "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1"
+        }
+      ]
+    },
+    "describe-missing": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "failures": [
+        {
+          "arn": "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:none>",
+          "reason": "MISSING"
+        }
+      ],
+      "services": []
+    },
+    "describe-with-tags": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "failures": [],
+      "services": [
+        {
+          "availabilityZoneRebalancing": "ENABLED",
+          "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+          "createdAt": "<datetime>",
+          "createdBy": "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_doze-recorder-limited_831b2805e46e339c",
+          "currentServiceRevisions": [
+            {
+              "arn": "arn:aws:ecs:us-east-1:<account>:service-revision/<name:cluster>/<name:svc>/5545068481158442810",
+              "pendingTaskCount": 0,
+              "requestedTaskCount": 0,
+              "runningTaskCount": 0
+            }
+          ],
+          "deploymentConfiguration": {
+            "bakeTimeInMinutes": 0,
+            "deploymentCircuitBreaker": {
+              "enable": false,
+              "resetOnHealthyTask": true,
+              "rollback": false,
+              "thresholdConfiguration": {
+                "type": "BOUNDED_PERCENT",
+                "value": 50
+              }
+            },
+            "maximumPercent": 200,
+            "minimumHealthyPercent": 100,
+            "strategy": "ROLLING"
+          },
+          "deploymentController": {
+            "type": "ECS"
+          },
+          "deployments": [
+            {
+              "createdAt": "<datetime>",
+              "desiredCount": 0,
+              "failedTasks": 0,
+              "id": "<id:1>",
+              "launchType": "EC2",
+              "pendingCount": 0,
+              "rolloutState": "IN_PROGRESS",
+              "rolloutStateReason": "ECS deployment ecs-svc/5545068481158442810 in progress.",
+              "runningCount": 0,
+              "status": "PRIMARY",
+              "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+              "updatedAt": "<datetime>"
+            }
+          ],
+          "desiredCount": 0,
+          "enableECSManagedTags": false,
+          "enableExecuteCommand": false,
+          "healthCheckGracePeriodSeconds": 0,
+          "launchType": "EC2",
+          "loadBalancers": [],
+          "pendingCount": 0,
+          "placementConstraints": [],
+          "placementStrategy": [],
+          "propagateTags": "NONE",
+          "resourceManagementType": "CUSTOMER",
+          "runningCount": 0,
+          "schedulingStrategy": "REPLICA",
+          "serviceArn": "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:svc>",
+          "serviceName": "<name:svc>",
+          "serviceRegistries": [],
+          "status": "ACTIVE",
+          "tags": [
+            {
+              "key": "team",
+              "value": "red"
+            }
+          ],
+          "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1"
+        }
+      ]
+    },
+    "list": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "serviceArns": [
+        "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:svc>"
+      ]
+    },
+    "list-ec2": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "serviceArns": [
+        "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:svc>"
+      ]
+    },
+    "list-fargate": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "serviceArns": []
+    },
+    "tags": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "tags": [
+        {
+          "key": "team",
+          "value": "red"
+        }
+      ]
+    },
+    "update-deployment-settings": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "service": {
+        "availabilityZoneRebalancing": "ENABLED",
+        "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+        "createdAt": "<datetime>",
+        "createdBy": "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_doze-recorder-limited_831b2805e46e339c",
+        "currentServiceRevisions": [
+          {
+            "arn": "arn:aws:ecs:us-east-1:<account>:service-revision/<name:cluster>/<name:svc>/3531952292484252495",
+            "pendingTaskCount": 0,
+            "requestedTaskCount": 0,
+            "runningTaskCount": 0
+          },
+          {
+            "arn": "arn:aws:ecs:us-east-1:<account>:service-revision/<name:cluster>/<name:svc>/5545068481158442810",
+            "pendingTaskCount": 0,
+            "requestedTaskCount": 0,
+            "runningTaskCount": 0
+          }
+        ],
+        "deploymentConfiguration": {
+          "bakeTimeInMinutes": 0,
+          "deploymentCircuitBreaker": {
+            "enable": false,
+            "resetOnHealthyTask": true,
+            "rollback": false,
+            "thresholdConfiguration": {
+              "type": "BOUNDED_PERCENT",
+              "value": 50
+            }
+          },
+          "maximumPercent": 150,
+          "minimumHealthyPercent": 50,
+          "strategy": "ROLLING"
+        },
+        "deploymentController": {
+          "type": "ECS"
+        },
+        "deployments": [
+          {
+            "createdAt": "<datetime>",
+            "desiredCount": 0,
+            "failedTasks": 0,
+            "id": "<id:2>",
+            "launchType": "EC2",
+            "pendingCount": 0,
+            "rolloutState": "IN_PROGRESS",
+            "rolloutStateReason": "ECS deployment ecs-svc/3531952292484252495 in progress.",
+            "runningCount": 0,
+            "status": "PRIMARY",
+            "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:2",
+            "updatedAt": "<datetime>"
+          },
+          {
+            "createdAt": "<datetime>",
+            "desiredCount": 0,
+            "failedTasks": 0,
+            "id": "<id:1>",
+            "launchType": "EC2",
+            "pendingCount": 0,
+            "rolloutState": "IN_PROGRESS",
+            "rolloutStateReason": "ECS deployment ecs-svc/5545068481158442810 in progress.",
+            "runningCount": 0,
+            "status": "ACTIVE",
+            "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+            "updatedAt": "<datetime>"
+          }
+        ],
+        "desiredCount": 0,
+        "enableECSManagedTags": false,
+        "enableExecuteCommand": false,
+        "healthCheckGracePeriodSeconds": 0,
+        "launchType": "EC2",
+        "loadBalancers": [],
+        "pendingCount": 0,
+        "placementConstraints": [],
+        "placementStrategy": [],
+        "propagateTags": "NONE",
+        "resourceManagementType": "CUSTOMER",
+        "runningCount": 0,
+        "schedulingStrategy": "REPLICA",
+        "serviceArn": "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:svc>",
+        "serviceName": "<name:svc>",
+        "serviceRegistries": [],
+        "status": "ACTIVE",
+        "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:2"
+      }
+    },
+    "update-task-definition": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "service": {
+        "availabilityZoneRebalancing": "ENABLED",
+        "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+        "createdAt": "<datetime>",
+        "createdBy": "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_doze-recorder-limited_831b2805e46e339c",
+        "currentServiceRevisions": [
+          {
+            "arn": "arn:aws:ecs:us-east-1:<account>:service-revision/<name:cluster>/<name:svc>/3531952292484252495",
+            "pendingTaskCount": 0,
+            "requestedTaskCount": 0,
+            "runningTaskCount": 0
+          },
+          {
+            "arn": "arn:aws:ecs:us-east-1:<account>:service-revision/<name:cluster>/<name:svc>/5545068481158442810",
+            "pendingTaskCount": 0,
+            "requestedTaskCount": 0,
+            "runningTaskCount": 0
+          }
+        ],
+        "deploymentConfiguration": {
+          "bakeTimeInMinutes": 0,
+          "deploymentCircuitBreaker": {
+            "enable": false,
+            "resetOnHealthyTask": true,
+            "rollback": false,
+            "thresholdConfiguration": {
+              "type": "BOUNDED_PERCENT",
+              "value": 50
+            }
+          },
+          "maximumPercent": 200,
+          "minimumHealthyPercent": 100,
+          "strategy": "ROLLING"
+        },
+        "deploymentController": {
+          "type": "ECS"
+        },
+        "deployments": [
+          {
+            "createdAt": "<datetime>",
+            "desiredCount": 0,
+            "failedTasks": 0,
+            "id": "<id:2>",
+            "launchType": "EC2",
+            "pendingCount": 0,
+            "rolloutState": "IN_PROGRESS",
+            "rolloutStateReason": "ECS deployment ecs-svc/3531952292484252495 in progress.",
+            "runningCount": 0,
+            "status": "PRIMARY",
+            "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:2",
+            "updatedAt": "<datetime>"
+          },
+          {
+            "createdAt": "<datetime>",
+            "desiredCount": 0,
+            "failedTasks": 0,
+            "id": "<id:1>",
+            "launchType": "EC2",
+            "pendingCount": 0,
+            "rolloutState": "IN_PROGRESS",
+            "rolloutStateReason": "ECS deployment ecs-svc/5545068481158442810 in progress.",
+            "runningCount": 0,
+            "status": "ACTIVE",
+            "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+            "updatedAt": "<datetime>"
+          }
+        ],
+        "desiredCount": 0,
+        "enableECSManagedTags": false,
+        "enableExecuteCommand": false,
+        "healthCheckGracePeriodSeconds": 0,
+        "launchType": "EC2",
+        "loadBalancers": [],
+        "pendingCount": 0,
+        "placementConstraints": [],
+        "placementStrategy": [],
+        "propagateTags": "NONE",
+        "resourceManagementType": "CUSTOMER",
+        "runningCount": 0,
+        "schedulingStrategy": "REPLICA",
+        "serviceArn": "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:svc>",
+        "serviceName": "<name:svc>",
+        "serviceRegistries": [],
+        "status": "ACTIVE",
+        "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:2"
+      }
+    }
+  },
+  "test_services_listed_in_pages": {
+    "bad-token": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "token shorter than 48."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-eleven": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "service names can have at most 10 items."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-many": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "failures": [
+        {
+          "arn": "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:none>",
+          "reason": "MISSING"
+        }
+      ],
+      "services": [
+        {
+          "availabilityZoneRebalancing": "ENABLED",
+          "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+          "createdAt": "<datetime>",
+          "createdBy": "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_doze-recorder-limited_831b2805e46e339c",
+          "currentServiceDeployment": "arn:aws:ecs:us-east-1:<account>:service-deployment/<name:cluster>/<name:svc0>/kmHeKDH69NtRIzeCqw5HX",
+          "currentServiceRevisions": [
+            {
+              "arn": "arn:aws:ecs:us-east-1:<account>:service-revision/<name:cluster>/<name:svc0>/7819153682104957968",
+              "pendingTaskCount": 0,
+              "requestedTaskCount": 0,
+              "runningTaskCount": 0
+            }
+          ],
+          "deploymentConfiguration": {
+            "bakeTimeInMinutes": 0,
+            "deploymentCircuitBreaker": {
+              "enable": false,
+              "resetOnHealthyTask": true,
+              "rollback": false,
+              "thresholdConfiguration": {
+                "type": "BOUNDED_PERCENT",
+                "value": 50
+              }
+            },
+            "maximumPercent": 200,
+            "minimumHealthyPercent": 100,
+            "strategy": "ROLLING"
+          },
+          "deploymentController": {
+            "type": "ECS"
+          },
+          "deployments": [
+            {
+              "createdAt": "<datetime>",
+              "desiredCount": 0,
+              "failedTasks": 0,
+              "id": "<id:1>",
+              "launchType": "EC2",
+              "pendingCount": 0,
+              "rolloutState": "IN_PROGRESS",
+              "rolloutStateReason": "ECS deployment ecs-svc/7819153682104957968 in progress.",
+              "runningCount": 0,
+              "status": "PRIMARY",
+              "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+              "updatedAt": "<datetime>"
+            }
+          ],
+          "desiredCount": 0,
+          "enableECSManagedTags": false,
+          "enableExecuteCommand": false,
+          "healthCheckGracePeriodSeconds": 0,
+          "launchType": "EC2",
+          "loadBalancers": [],
+          "pendingCount": 0,
+          "placementConstraints": [],
+          "placementStrategy": [],
+          "propagateTags": "NONE",
+          "resourceManagementType": "CUSTOMER",
+          "runningCount": 0,
+          "schedulingStrategy": "REPLICA",
+          "serviceArn": "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:svc0>",
+          "serviceName": "<name:svc0>",
+          "serviceRegistries": [],
+          "status": "ACTIVE",
+          "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1"
+        },
+        {
+          "availabilityZoneRebalancing": "ENABLED",
+          "clusterArn": "arn:aws:ecs:us-east-1:<account>:cluster/<name:cluster>",
+          "createdAt": "<datetime>",
+          "createdBy": "arn:aws:iam::<account>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_doze-recorder-limited_831b2805e46e339c",
+          "currentServiceRevisions": [
+            {
+              "arn": "arn:aws:ecs:us-east-1:<account>:service-revision/<name:cluster>/<name:svc1>/1987739709222007455",
+              "pendingTaskCount": 0,
+              "requestedTaskCount": 0,
+              "runningTaskCount": 0
+            }
+          ],
+          "deploymentConfiguration": {
+            "bakeTimeInMinutes": 0,
+            "deploymentCircuitBreaker": {
+              "enable": false,
+              "resetOnHealthyTask": true,
+              "rollback": false,
+              "thresholdConfiguration": {
+                "type": "BOUNDED_PERCENT",
+                "value": 50
+              }
+            },
+            "maximumPercent": 200,
+            "minimumHealthyPercent": 100,
+            "strategy": "ROLLING"
+          },
+          "deploymentController": {
+            "type": "ECS"
+          },
+          "deployments": [
+            {
+              "createdAt": "<datetime>",
+              "desiredCount": 0,
+              "failedTasks": 0,
+              "id": "<id:2>",
+              "launchType": "EC2",
+              "pendingCount": 0,
+              "rolloutState": "IN_PROGRESS",
+              "rolloutStateReason": "ECS deployment ecs-svc/1987739709222007455 in progress.",
+              "runningCount": 0,
+              "status": "PRIMARY",
+              "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+              "updatedAt": "<datetime>"
+            }
+          ],
+          "desiredCount": 0,
+          "enableECSManagedTags": false,
+          "enableExecuteCommand": false,
+          "healthCheckGracePeriodSeconds": 0,
+          "launchType": "EC2",
+          "loadBalancers": [],
+          "pendingCount": 0,
+          "placementConstraints": [],
+          "placementStrategy": [],
+          "propagateTags": "NONE",
+          "resourceManagementType": "CUSTOMER",
+          "runningCount": 0,
+          "schedulingStrategy": "REPLICA",
+          "serviceArn": "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:svc1>",
+          "serviceName": "<name:svc1>",
+          "serviceRegistries": [],
+          "status": "ACTIVE",
+          "taskDefinition": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1"
+        }
+      ]
+    },
+    "first-page": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "nextToken": "NDVhNWNjMzMtNWFjYi00ZWU1LWJhYzUtOTMyMzYzMzk0ZjU1",
+      "serviceArns": [
+        "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:svc1>",
+        "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:svc0>"
+      ]
+    },
+    "max-results-too-big": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Max results can not be greater than 100"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "second-page": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "serviceArns": [
+        "arn:aws:ecs:us-east-1:<account>:service/<name:cluster>/<name:svc2>"
+      ]
+    }
+  },
+  "test_services_that_are_refused": {
+    "awsvpc-without-a-network-configuration": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Network Configuration must be provided when networkMode 'awsvpc' is specified."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "bad-launch-type": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "launch type should be one of [EC2,FARGATE,EXTERNAL]"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "bad-scheduling-strategy": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Network Configuration must be provided when networkMode 'awsvpc' is specified."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "daemon-with-a-desired-count": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Network Configuration must be provided when networkMode 'awsvpc' is specified."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "delete-missing-service": {
+      "Error": {
+        "Code": "ServiceNotFoundException",
+        "Message": ""
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-in-a-missing-cluster": {
+      "Error": {
+        "Code": "ClusterNotFoundException",
+        "Message": "Cluster not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-nothing": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Services cannot be empty"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "fargate-with-an-ec2-only-task-definition": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Network Configuration must be provided when networkMode 'awsvpc' is specified."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "list-in-a-missing-cluster": {
+      "Error": {
+        "Code": "ClusterNotFoundException",
+        "Message": "Cluster not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "maximum-below-minimum": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Network Configuration must be provided when networkMode 'awsvpc' is specified."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "missing-cluster": {
+      "Error": {
+        "Code": "ClusterNotFoundException",
+        "Message": "Cluster not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "missing-revision": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "TaskDefinition not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "missing-task-definition": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "TaskDefinition not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "name-with-a-space": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "ServiceName must match ^[a-zA-Z0-9\\-_]{1,255}$, but was doze rec svc"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "negative-count": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "DesiredCount can not be lesser than 0"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "update-in-a-missing-cluster": {
+      "Error": {
+        "Code": "ClusterNotFoundException",
+        "Message": "Cluster not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "update-missing-service": {
+      "Error": {
+        "Code": "ServiceNotFoundException",
+        "Message": "Service not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_task_definition_lifecycle": {
+    "delete": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "failures": [],
+      "taskDefinitions": [
+        {
+          "compatibilities": [
+            "EXTERNAL",
+            "EC2"
+          ],
+          "containerDefinitions": [
+            {
+              "cpu": 0,
+              "environment": [],
+              "essential": true,
+              "image": "public.ecr.aws/docker/library/busybox:latest",
+              "memory": 64,
+              "mountPoints": [],
+              "name": "web",
+              "portMappings": [],
+              "systemControls": [],
+              "volumesFrom": []
+            }
+          ],
+          "deregisteredAt": "<datetime>",
+          "family": "<name:task>",
+          "placementConstraints": [],
+          "registeredAt": "<datetime>",
+          "registeredBy": "<caller>",
+          "revision": 1,
+          "status": "DELETE_IN_PROGRESS",
+          "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+          "volumes": []
+        }
+      ]
+    },
+    "delete-missing": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "failures": [
+        {
+          "arn": "<name:task>:99",
+          "reason": "The specified task definition does not exist. Specify a valid account, family, revision and try again."
+        }
+      ],
+      "taskDefinitions": []
+    },
+    "delete-while-active": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "failures": [
+        {
+          "arn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+          "reason": "The specified task definition is still in ACTIVE status. Please deregister the target and try again."
+        }
+      ],
+      "taskDefinitions": []
+    },
+    "deregister": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "taskDefinition": {
+        "compatibilities": [
+          "EXTERNAL",
+          "EC2"
+        ],
+        "containerDefinitions": [
+          {
+            "cpu": 0,
+            "environment": [],
+            "essential": true,
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "memory": 64,
+            "mountPoints": [],
+            "name": "web",
+            "portMappings": [],
+            "systemControls": [],
+            "volumesFrom": []
+          }
+        ],
+        "family": "<name:task>",
+        "placementConstraints": [],
+        "registeredAt": "<datetime>",
+        "registeredBy": "<caller>",
+        "revision": 1,
+        "status": "INACTIVE",
+        "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+        "volumes": []
+      }
+    },
+    "deregister-again": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "taskDefinition": {
+        "compatibilities": [
+          "EXTERNAL",
+          "EC2"
+        ],
+        "containerDefinitions": [
+          {
+            "cpu": 0,
+            "environment": [],
+            "essential": true,
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "memory": 64,
+            "mountPoints": [],
+            "name": "web",
+            "portMappings": [],
+            "systemControls": [],
+            "volumesFrom": []
+          }
+        ],
+        "deregisteredAt": "<datetime>",
+        "family": "<name:task>",
+        "placementConstraints": [],
+        "registeredAt": "<datetime>",
+        "registeredBy": "<caller>",
+        "revision": 1,
+        "status": "INACTIVE",
+        "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+        "volumes": []
+      }
+    },
+    "deregister-missing": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Unable to describe task definition."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-arn": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "tags": [],
+      "taskDefinition": {
+        "compatibilities": [
+          "EXTERNAL",
+          "EC2"
+        ],
+        "containerDefinitions": [
+          {
+            "cpu": 0,
+            "environment": [],
+            "essential": true,
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "memory": 64,
+            "mountPoints": [],
+            "name": "web",
+            "portMappings": [],
+            "systemControls": [],
+            "volumesFrom": []
+          }
+        ],
+        "family": "<name:task>",
+        "placementConstraints": [],
+        "registeredAt": "<datetime>",
+        "registeredBy": "<caller>",
+        "revision": 2,
+        "status": "ACTIVE",
+        "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:2",
+        "volumes": []
+      }
+    },
+    "describe-deleted": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "tags": [],
+      "taskDefinition": {
+        "compatibilities": [
+          "EXTERNAL",
+          "EC2"
+        ],
+        "containerDefinitions": [
+          {
+            "cpu": 0,
+            "environment": [],
+            "essential": true,
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "memory": 64,
+            "mountPoints": [],
+            "name": "web",
+            "portMappings": [],
+            "systemControls": [],
+            "volumesFrom": []
+          }
+        ],
+        "deregisteredAt": "<datetime>",
+        "family": "<name:task>",
+        "placementConstraints": [],
+        "registeredAt": "<datetime>",
+        "registeredBy": "<caller>",
+        "revision": 1,
+        "status": "DELETE_IN_PROGRESS",
+        "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+        "volumes": []
+      }
+    },
+    "describe-family": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "tags": [],
+      "taskDefinition": {
+        "compatibilities": [
+          "EXTERNAL",
+          "EC2"
+        ],
+        "containerDefinitions": [
+          {
+            "cpu": 0,
+            "environment": [],
+            "essential": true,
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "memory": 64,
+            "mountPoints": [],
+            "name": "web",
+            "portMappings": [],
+            "systemControls": [],
+            "volumesFrom": []
+          }
+        ],
+        "family": "<name:task>",
+        "placementConstraints": [],
+        "registeredAt": "<datetime>",
+        "registeredBy": "<caller>",
+        "revision": 2,
+        "status": "ACTIVE",
+        "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:2",
+        "volumes": []
+      }
+    },
+    "describe-inactive": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "tags": [],
+      "taskDefinition": {
+        "compatibilities": [
+          "EXTERNAL",
+          "EC2"
+        ],
+        "containerDefinitions": [
+          {
+            "cpu": 0,
+            "environment": [],
+            "essential": true,
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "memory": 64,
+            "mountPoints": [],
+            "name": "web",
+            "portMappings": [],
+            "systemControls": [],
+            "volumesFrom": []
+          }
+        ],
+        "deregisteredAt": "<datetime>",
+        "family": "<name:task>",
+        "placementConstraints": [],
+        "registeredAt": "<datetime>",
+        "registeredBy": "<caller>",
+        "revision": 1,
+        "status": "INACTIVE",
+        "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+        "volumes": []
+      }
+    },
+    "describe-missing-family": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Unable to describe task definition."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-missing-revision": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Unable to describe task definition."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-revision": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "tags": [
+        {
+          "key": "team",
+          "value": "red"
+        }
+      ],
+      "taskDefinition": {
+        "compatibilities": [
+          "EXTERNAL",
+          "EC2"
+        ],
+        "containerDefinitions": [
+          {
+            "cpu": 0,
+            "environment": [],
+            "essential": true,
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "memory": 64,
+            "mountPoints": [],
+            "name": "web",
+            "portMappings": [],
+            "systemControls": [],
+            "volumesFrom": []
+          }
+        ],
+        "family": "<name:task>",
+        "placementConstraints": [],
+        "registeredAt": "<datetime>",
+        "registeredBy": "<caller>",
+        "revision": 1,
+        "status": "ACTIVE",
+        "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+        "volumes": []
+      }
+    },
+    "list": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "taskDefinitionArns": [
+        "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+        "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:2"
+      ]
+    },
+    "list-active-only": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "taskDefinitionArns": [
+        "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:2"
+      ]
+    },
+    "list-by-a-prefix-that-ends-mid-word": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "taskDefinitionArns": []
+    },
+    "list-descending": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "taskDefinitionArns": [
+        "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:2",
+        "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1"
+      ]
+    },
+    "list-families": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "families": [
+        "<name:task>"
+      ]
+    },
+    "list-families-after": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "families": [
+        "<name:task>"
+      ]
+    },
+    "list-families-by-a-prefix-that-ends-mid-word": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "families": [
+        "<name:task>"
+      ]
+    },
+    "list-families-inactive": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "families": []
+    },
+    "list-inactive": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "taskDefinitionArns": [
+        "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1"
+      ]
+    },
+    "register": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "tags": [
+        {
+          "key": "team",
+          "value": "red"
+        }
+      ],
+      "taskDefinition": {
+        "compatibilities": [
+          "EXTERNAL",
+          "EC2"
+        ],
+        "containerDefinitions": [
+          {
+            "cpu": 0,
+            "environment": [],
+            "essential": true,
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "memory": 64,
+            "mountPoints": [],
+            "name": "web",
+            "portMappings": [],
+            "systemControls": [],
+            "volumesFrom": []
+          }
+        ],
+        "family": "<name:task>",
+        "placementConstraints": [],
+        "registeredAt": "<datetime>",
+        "registeredBy": "<caller>",
+        "revision": 1,
+        "status": "ACTIVE",
+        "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+        "volumes": []
+      }
+    },
+    "register-same-again": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "taskDefinition": {
+        "compatibilities": [
+          "EXTERNAL",
+          "EC2"
+        ],
+        "containerDefinitions": [
+          {
+            "cpu": 0,
+            "environment": [],
+            "essential": true,
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "memory": 64,
+            "mountPoints": [],
+            "name": "web",
+            "portMappings": [],
+            "systemControls": [],
+            "volumesFrom": []
+          }
+        ],
+        "family": "<name:task>",
+        "placementConstraints": [],
+        "registeredAt": "<datetime>",
+        "registeredBy": "<caller>",
+        "revision": 2,
+        "status": "ACTIVE",
+        "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:2",
+        "volumes": []
+      }
+    },
+    "revisions-never-reused": 3
+  },
+  "test_task_definition_options": {
+    "describe": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "tags": [],
+      "taskDefinition": {
+        "compatibilities": [
+          "EXTERNAL",
+          "EC2"
+        ],
+        "containerDefinitions": [
+          {
+            "command": [
+              "true"
+            ],
+            "cpu": 0,
+            "environment": [],
+            "essential": false,
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "memory": 32,
+            "mountPoints": [],
+            "name": "init",
+            "portMappings": [],
+            "systemControls": [],
+            "volumesFrom": []
+          },
+          {
+            "command": [
+              "sleep 1"
+            ],
+            "cpu": 128,
+            "dependsOn": [
+              {
+                "condition": "SUCCESS",
+                "containerName": "init"
+              }
+            ],
+            "entryPoint": [
+              "sh",
+              "-c"
+            ],
+            "environment": [
+              {
+                "name": "MODE",
+                "value": "dev"
+              }
+            ],
+            "essential": true,
+            "healthCheck": {
+              "command": [
+                "CMD-SHELL",
+                "true"
+              ],
+              "interval": 30,
+              "retries": 3,
+              "startPeriod": 0,
+              "timeout": 5
+            },
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "logConfiguration": {
+              "logDriver": "awslogs",
+              "options": {
+                "awslogs-group": "<name:logs>",
+                "awslogs-region": "us-east-1",
+                "awslogs-stream-prefix": "web"
+              }
+            },
+            "memory": 64,
+            "memoryReservation": 32,
+            "mountPoints": [],
+            "name": "web",
+            "portMappings": [
+              {
+                "containerPort": 8080,
+                "hostPort": 0,
+                "protocol": "tcp"
+              }
+            ],
+            "stopTimeout": 5,
+            "systemControls": [],
+            "ulimits": [
+              {
+                "hardLimit": 2048,
+                "name": "nofile",
+                "softLimit": 1024
+              }
+            ],
+            "volumesFrom": []
+          }
+        ],
+        "cpu": "256",
+        "family": "<name:task>",
+        "memory": "512",
+        "networkMode": "bridge",
+        "placementConstraints": [
+          {
+            "expression": "attribute:ecs.instance-type =~ t3.*",
+            "type": "memberOf"
+          }
+        ],
+        "registeredAt": "<datetime>",
+        "registeredBy": "<caller>",
+        "requiresAttributes": [
+          {
+            "name": "com.amazonaws.ecs.capability.logging-driver.awslogs"
+          },
+          {
+            "name": "com.amazonaws.ecs.capability.docker-remote-api.1.19"
+          },
+          {
+            "name": "com.amazonaws.ecs.capability.docker-remote-api.1.21"
+          },
+          {
+            "name": "ecs.capability.container-health-check"
+          },
+          {
+            "name": "ecs.capability.container-ordering"
+          },
+          {
+            "name": "com.amazonaws.ecs.capability.docker-remote-api.1.18"
+          },
+          {
+            "name": "com.amazonaws.ecs.capability.docker-remote-api.1.29"
+          }
+        ],
+        "revision": 1,
+        "status": "ACTIVE",
+        "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+        "volumes": [
+          {
+            "host": {},
+            "name": "scratch"
+          }
+        ]
+      }
+    },
+    "register": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "taskDefinition": {
+        "compatibilities": [
+          "EXTERNAL",
+          "EC2"
+        ],
+        "containerDefinitions": [
+          {
+            "command": [
+              "true"
+            ],
+            "cpu": 0,
+            "environment": [],
+            "essential": false,
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "memory": 32,
+            "mountPoints": [],
+            "name": "init",
+            "portMappings": [],
+            "systemControls": [],
+            "volumesFrom": []
+          },
+          {
+            "command": [
+              "sleep 1"
+            ],
+            "cpu": 128,
+            "dependsOn": [
+              {
+                "condition": "SUCCESS",
+                "containerName": "init"
+              }
+            ],
+            "entryPoint": [
+              "sh",
+              "-c"
+            ],
+            "environment": [
+              {
+                "name": "MODE",
+                "value": "dev"
+              }
+            ],
+            "essential": true,
+            "healthCheck": {
+              "command": [
+                "CMD-SHELL",
+                "true"
+              ],
+              "interval": 30,
+              "retries": 3,
+              "startPeriod": 0,
+              "timeout": 5
+            },
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "logConfiguration": {
+              "logDriver": "awslogs",
+              "options": {
+                "awslogs-group": "<name:logs>",
+                "awslogs-region": "us-east-1",
+                "awslogs-stream-prefix": "web"
+              }
+            },
+            "memory": 64,
+            "memoryReservation": 32,
+            "mountPoints": [],
+            "name": "web",
+            "portMappings": [
+              {
+                "containerPort": 8080,
+                "hostPort": 0,
+                "protocol": "tcp"
+              }
+            ],
+            "stopTimeout": 5,
+            "systemControls": [],
+            "ulimits": [
+              {
+                "hardLimit": 2048,
+                "name": "nofile",
+                "softLimit": 1024
+              }
+            ],
+            "volumesFrom": []
+          }
+        ],
+        "cpu": "256",
+        "family": "<name:task>",
+        "memory": "512",
+        "networkMode": "bridge",
+        "placementConstraints": [
+          {
+            "expression": "attribute:ecs.instance-type =~ t3.*",
+            "type": "memberOf"
+          }
+        ],
+        "registeredAt": "<datetime>",
+        "registeredBy": "<caller>",
+        "requiresAttributes": [
+          {
+            "name": "com.amazonaws.ecs.capability.logging-driver.awslogs"
+          },
+          {
+            "name": "com.amazonaws.ecs.capability.docker-remote-api.1.19"
+          },
+          {
+            "name": "com.amazonaws.ecs.capability.docker-remote-api.1.21"
+          },
+          {
+            "name": "ecs.capability.container-health-check"
+          },
+          {
+            "name": "ecs.capability.container-ordering"
+          },
+          {
+            "name": "com.amazonaws.ecs.capability.docker-remote-api.1.18"
+          },
+          {
+            "name": "com.amazonaws.ecs.capability.docker-remote-api.1.29"
+          }
+        ],
+        "revision": 1,
+        "status": "ACTIVE",
+        "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+        "volumes": [
+          {
+            "host": {},
+            "name": "scratch"
+          }
+        ]
+      }
+    }
+  },
+  "test_task_definition_pagination": {
+    "bad-token": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Invalid nextToken."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "first-page": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "nextToken": "<name:task>::0000000002",
+      "taskDefinitionArns": [
+        "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+        "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:2"
+      ]
+    },
+    "max-results-too-big": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Max results can not be greater than 100"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "max-results-zero": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Max results can not be lesser than 1"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "second-page": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "taskDefinitionArns": [
+        "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:3"
+      ]
+    }
+  },
+  "test_task_definitions_that_are_refused": {
+    "bad-network-mode": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Invalid parameter for NetworkMode. Must be one of [bridge,host,none,awsvpc]"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "depends-on-a-container-that-is-not-there": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Cannot depend on container + 'ghost' because it does not exist"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "duplicate-names": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Container names must be unique within a task definition."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "empty-containers": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Container list cannot be empty."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "empty-image": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Container.image should not be null or empty."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "family-too-long": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Family should be 255 characters or less."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "family-with-a-space": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Family contains invalid characters."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "fargate-host-port": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "When networkMode=awsvpc, the host ports and container ports in port mappings must match."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "fargate-size-that-does-not-exist": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "No Fargate configuration exists for given values: 256 CPU, 8192 memory. See the Amazon ECS documentation for the valid values."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "fargate-without-awsvpc": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Fargate only supports network mode \u2018awsvpc\u2019."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "fargate-without-task-size": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Fargate requires that 'cpu' be defined at the task level."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "mount-of-a-volume-that-is-not-there": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Unknown volume 'ghost'."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "no-essential-container": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Task definition doesn't have any essential container."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "no-image": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Container.image should not be null or empty."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "no-memory": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Invalid setting for container 'web'. At least one of 'memory' or 'memoryReservation' must be specified."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "no-name": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Container.name should not be null or empty."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "port-out-of-range": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Invalid 'containerPort' setting for container 'web'."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "reservation-above-the-limit": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "Invalid setting for container 'web'. 'memory' must be greater than or equal to 'memoryReservation'."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "role-that-is-not-an-arn": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "taskDefinition": {
+        "compatibilities": [
+          "EXTERNAL",
+          "EC2"
+        ],
+        "containerDefinitions": [
+          {
+            "cpu": 0,
+            "environment": [],
+            "essential": true,
+            "image": "public.ecr.aws/docker/library/busybox:latest",
+            "memory": 64,
+            "mountPoints": [],
+            "name": "web",
+            "portMappings": [],
+            "systemControls": [],
+            "volumesFrom": []
+          }
+        ],
+        "family": "<name:task>",
+        "placementConstraints": [],
+        "registeredAt": "<datetime>",
+        "registeredBy": "<caller>",
+        "requiresAttributes": [
+          {
+            "name": "com.amazonaws.ecs.capability.task-iam-role"
+          }
+        ],
+        "revision": 1,
+        "status": "ACTIVE",
+        "taskDefinitionArn": "arn:aws:ecs:us-east-1:<account>:task-definition/<name:task>:1",
+        "taskRoleArn": "arn:aws:iam::<account>:role/doze-rec-not-an-arn",
+        "volumes": []
+      }
+    },
+    "task-memory-below-the-containers": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "The 'memory' setting for container 'web' is greater than for the task."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "volume-without-a-name": {
+      "Error": {
+        "Code": "ClientException",
+        "Message": "volume.name should not be null or empty."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_task_sets_on_a_service_that_is_not_external": {
+    "create": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Amazon ECS only supports task set management on services configured to use external deployment controllers."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "create-in-a-missing-cluster": {
+      "Error": {
+        "Code": "ClusterNotFoundException",
+        "Message": "Cluster not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "create-on-a-missing-service": {
+      "Error": {
+        "Code": "ServiceNotFoundException",
+        "Message": "Service not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-on-a-missing-service": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "TaskSets cannot be empty."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
+  "test_tasks_in_a_cluster_that_has_none": {
+    "a-task-id-of-the-wrong-length": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "taskId length should be one of [32,36]"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "bad-desired-status": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "Desired Status should be one of [RUNNING,PENDING,STOPPED]"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-in-a-missing-cluster": {
+      "Error": {
+        "Code": "ClusterNotFoundException",
+        "Message": "Cluster not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "describe-missing": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "failures": [
+        {
+          "arn": "arn:aws:ecs:us-east-1:<account>:task/00000000000000000000000000000000",
+          "reason": "MISSING"
+        }
+      ],
+      "tasks": []
+    },
+    "list": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "taskArns": []
+    },
+    "list-by-a-missing-service": {
+      "Error": {
+        "Code": "ServiceNotFoundException",
+        "Message": "Service not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "list-in-a-missing-cluster": {
+      "Error": {
+        "Code": "ClusterNotFoundException",
+        "Message": "Cluster not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "list-stopped": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "taskArns": []
+    },
+    "stop-in-a-missing-cluster": {
+      "Error": {
+        "Code": "ClusterNotFoundException",
+        "Message": "Cluster not found."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "stop-missing": {
+      "Error": {
+        "Code": "InvalidParameterException",
+        "Message": "The referenced task was not found"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  }
+}
