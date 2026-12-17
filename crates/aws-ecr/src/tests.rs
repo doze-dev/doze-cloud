@@ -20,7 +20,10 @@ use crate::Ecr;
 
 mod control;
 mod lifecycle;
+mod put_image;
+mod refusals;
 mod registry;
+mod settings;
 
 /// 2026-01-01 00:00:00 UTC.
 pub(crate) const START: i64 = 1_767_225_600_000;

@@ -10,8 +10,8 @@
 //! **Effects.** The actor keeps the records; what a call means for the content store (make a repository, push a manifest, delete
 //! one) comes back as `core::Effect`s, carried out here once the records are on disk, on blocking threads.
 //!
-//! Scanning, replication and pull-through caches are not built: their settings are accepted and stored by the gateway
-//! (`docs/aws/ecr.md`).
+//! Scanning, replication and pull-through caches are not built: the registry's settings are kept and answered (`settings`),
+//! pull-through cache rules are accepted and stored by the gateway, and nothing acts on either (`docs/aws/ecr.md`).
 
 mod admit;
 mod answer;
@@ -20,12 +20,17 @@ mod core;
 mod effects;
 mod errors;
 mod export;
+mod image_status;
 mod images;
+mod invalid;
+mod kms;
 mod lifecycle;
 mod model;
 mod plane;
+mod policy;
 mod registry;
 mod repos;
+mod settings;
 mod storage;
 mod store;
 mod token;
@@ -39,6 +44,7 @@ use std::sync::Arc;
 use aws_model_ecr::Operation;
 use aws_model_ecr::meta::META;
 use aws_model_ecr::tables::TABLES;
+use aws_schema::json::Violation;
 use aws_schema::meta::ServiceMeta;
 use aws_schema::patterns::Patterns;
 use aws_schema::tables::Tables;
@@ -139,6 +145,14 @@ impl Service for Ecr {
 
     fn web(&self) -> Option<&dyn Web> {
         Some(self)
+    }
+
+    fn invalid(&self, violation: &Violation) -> ApiError {
+        invalid::answer(violation, "")
+    }
+
+    fn invalid_in(&self, violation: &Violation, body: &str) -> ApiError {
+        invalid::answer(violation, body)
     }
 }
 

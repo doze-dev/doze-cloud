@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use crate::answer::secs;
 use crate::core::{Core, Effect};
-use crate::errors::invalid;
+use crate::errors::constraint;
 use crate::model::{Image, repo_key, wildcard};
 use crate::registry::registry;
 
@@ -50,11 +50,59 @@ pub(crate) struct Preview {
     pub(crate) expiring: Vec<(Image, i64)>,
 }
 
-/// (memory) AWS's wording of a policy it refuses.
+const TEXT: &str = "LifecyclePolicyText";
+
+/// A policy ECR reads and refuses, in its words.
 fn refuse(why: &str) -> ApiError {
-    invalid(format!(
-        "Invalid parameter at 'LifecyclePolicyText' failed to satisfy constraint: 'Lifecycle policy validation failure: {why}'"
-    ))
+    constraint(TEXT, &format!("Lifecycle policy validation failure: {why}"))
+}
+
+/// A policy that does not fit ECR's JSON schema: its validator ends what it says with a newline (recorded 2026-12-17).
+fn misshapen(why: &str) -> ApiError {
+    refuse(&format!("{why}\n"))
+}
+
+fn unreadable() -> ApiError {
+    constraint(
+        TEXT,
+        "Lifecycle policy parsing failure: Could not map policyString into LifecyclePolicy.",
+    )
+}
+
+/// Refuses an object that lacks any of `members` (given in alphabetical order, as the validator lists them).
+fn required(v: &Value, members: &[&str]) -> Result<(), ApiError> {
+    let missing: Vec<String> = members
+        .iter()
+        .filter(|m| v.get(**m).is_none())
+        .map(|m| format!("\"{m}\""))
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(misshapen(&format!(
+        "object has missing required properties ([{}])",
+        missing.join(",")
+    )))
+}
+
+fn at_least_one(v: &Value, member: &str) -> Result<i64, ApiError> {
+    let n = v
+        .get(member)
+        .and_then(Value::as_i64)
+        .ok_or_else(unreadable)?;
+    if n < 1 {
+        return Err(misshapen(&format!(
+            "numeric instance is lower than the required minimum (minimum: 1, found: {n})"
+        )));
+    }
+    Ok(n)
+}
+
+/// A policy's text as ECR keeps and answers it: the same document, written again without its spacing.
+fn kept(text: &str) -> Result<String, ApiError> {
+    parse(text)?;
+    let doc: Value = serde_json::from_str(text).map_err(|_| unreadable())?;
+    Ok(doc.to_string())
 }
 
 /// Reads a policy's rules, sorted by priority.
@@ -62,22 +110,36 @@ fn refuse(why: &str) -> ApiError {
 /// # Errors
 /// What makes it a policy ECR would refuse.
 pub(crate) fn parse(text: &str) -> Result<Vec<Rule>, ApiError> {
-    let v: Value =
-        serde_json::from_str(text).map_err(|_| refuse("could not parse the policy as JSON"))?;
+    let v: Value = serde_json::from_str(text).map_err(|_| unreadable())?;
+    if !v.is_object() {
+        return Err(unreadable());
+    }
+    required(&v, &["rules"])?;
     let rules = v
         .get("rules")
         .and_then(Value::as_array)
-        .ok_or_else(|| refuse("object has missing required properties ([\"rules\"])"))?;
+        .ok_or_else(unreadable)?;
+    if rules.is_empty() {
+        return Err(misshapen(
+            "array is too short: must have at least 1 elements but instance has 0 elements",
+        ));
+    }
     let mut out: Vec<Rule> = rules.iter().map(rule).collect::<Result<_, _>>()?;
     out.sort_by_key(|r| r.priority);
     if out
         .windows(2)
         .any(|w| matches!(w, [a, b] if a.priority == b.priority))
     {
-        return Err(refuse("rulePriority must be unique"));
+        return Err(refuse("Duplicate priority in multiple rules"));
+    }
+    if out.iter().filter(|r| r.status == Status::Any).count() > 1 {
+        return Err(refuse(
+            "Only one rule can specify 'ANY' tags per storage class.",
+        ));
     }
     let any_at = out.iter().position(|r| r.status == Status::Any);
     if any_at.is_some_and(|at| at + 1 != out.len()) {
+        // (memory)
         return Err(refuse(
             "a rule with tagStatus 'any' must have the highest value for rulePriority",
         ));
@@ -85,16 +147,36 @@ pub(crate) fn parse(text: &str) -> Result<Vec<Rule>, ApiError> {
     Ok(out)
 }
 
+/// One rule: held against the schema first, then against what its members mean together.
 fn rule(v: &Value) -> Result<Rule, ApiError> {
-    let priority = v
-        .get("rulePriority")
-        .and_then(Value::as_i64)
-        .filter(|p| *p >= 1)
-        .ok_or_else(|| refuse("rulePriority must be an integer of at least 1"))?;
-    let s = v
-        .get("selection")
-        .ok_or_else(|| refuse("object has missing required properties ([\"selection\"])"))?;
+    required(v, &["action", "rulePriority", "selection"])?;
+    let priority = at_least_one(v, "rulePriority")?;
+    let s = v.get("selection").ok_or_else(unreadable)?;
+    required(s, &["countNumber", "countType", "tagStatus"])?;
+    let n = at_least_one(s, "countNumber")?;
     let text = |k: &str| s.get(k).and_then(Value::as_str).unwrap_or_default();
+    // ECR's schema has four count types and two actions; doze-cloud applies the two count types and `expire`.
+    if !matches!(text("countType"), "imageCountMoreThan" | "sinceImagePushed") {
+        return Err(misshapen(
+            "instance failed to match exactly one schema (matched 0 out of 4)",
+        ));
+    }
+    if v.pointer("/action/type").and_then(Value::as_str) != Some("expire") {
+        return Err(misshapen(
+            "instance failed to match exactly one schema (matched 0 out of 2)",
+        ));
+    }
+    let status = match text("tagStatus") {
+        "tagged" => Status::Tagged,
+        "untagged" => Status::Untagged,
+        "any" => Status::Any,
+        // (memory)
+        other => {
+            return Err(misshapen(&format!(
+                "instance value (\"{other}\") not found in enum (possible values: [\"tagged\",\"untagged\",\"any\"])"
+            )));
+        }
+    };
     let list = |k: &str| -> Vec<String> {
         s.get(k)
             .and_then(Value::as_array)
@@ -106,67 +188,56 @@ fn rule(v: &Value) -> Result<Rule, ApiError> {
             })
             .unwrap_or_default()
     };
-    let status = match text("tagStatus") {
-        "tagged" => Status::Tagged,
-        "untagged" => Status::Untagged,
-        "any" => Status::Any,
-        other => {
-            return Err(refuse(&format!(
-                "tagStatus '{other}' is not one of tagged, untagged, any"
-            )));
-        }
-    };
     let (prefixes, patterns) = (list("tagPrefixList"), list("tagPatternList"));
-    if status == Status::Tagged && prefixes.is_empty() == patterns.is_empty() {
-        return Err(refuse(
-            "a rule with tagStatus 'tagged' needs exactly one of tagPrefixList and tagPatternList",
-        ));
-    }
-    let count = count_of(s)?;
-    let action = v
-        .pointer("/action/type")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    if action != "expire" {
-        return Err(refuse("action type must be 'expire'"));
-    }
+    tags_fit(status, !prefixes.is_empty(), !patterns.is_empty())?;
     Ok(Rule {
         priority,
         status,
         prefixes,
         patterns,
-        count,
+        count: count_of(text("countType"), text("countUnit"), n)?,
     })
 }
 
-/// A selection's count: how many to keep, or how many days old an image may be.
-fn count_of(s: &Value) -> Result<Count, ApiError> {
-    let text = |k: &str| s.get(k).and_then(Value::as_str).unwrap_or_default();
-    let n = s
-        .get("countNumber")
-        .and_then(Value::as_i64)
-        .filter(|n| *n >= 1)
-        .ok_or_else(|| refuse("countNumber must be an integer of at least 1"))?;
-    let count = match (text("countType"), text("countUnit")) {
-        ("imageCountMoreThan", "") => Count::MoreThan(usize::try_from(n).unwrap_or(usize::MAX)),
-        ("sinceImagePushed", "days") => Count::OlderThanDays(n),
-        ("sinceImagePushed", _) => {
-            return Err(refuse(
-                "countUnit 'days' is required with countType 'sinceImagePushed'",
-            ));
-        }
-        ("imageCountMoreThan", _) => {
-            return Err(refuse(
-                "countUnit is not allowed with countType 'imageCountMoreThan'",
-            ));
-        }
-        (other, _) => {
-            return Err(refuse(&format!(
-                "countType '{other}' is not one of imageCountMoreThan, sinceImagePushed"
-            )));
-        }
+/// Whether a rule names tags as its `tagStatus` needs.
+fn tags_fit(status: Status, prefixes: bool, patterns: bool) -> Result<(), ApiError> {
+    let named = match (prefixes, patterns) {
+        (true, _) => Some("tagPrefixList"),
+        (false, true) => Some("tagPatternList"),
+        (false, false) => None,
     };
-    Ok(count)
+    match (status, named) {
+        (Status::Tagged, None) => Err(refuse(
+            "Must specify tagPrefixList or tagPatternList when tagStatus=TAGGED.",
+        )),
+        // (memory)
+        (Status::Tagged, Some(_)) if prefixes && patterns => Err(refuse(
+            "Cannot specify both tagPrefixList and tagPatternList",
+        )),
+        (Status::Untagged, Some(list)) => Err(refuse(&format!(
+            "Cannot specify {list} when tagStatus=UNTAGGED"
+        ))),
+        (Status::Any, Some(list)) => {
+            Err(refuse(&format!("Cannot specify {list} when tagStatus=ANY")))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// A selection's count: how many to keep, or how many days old an image may be.
+fn count_of(count_type: &str, unit: &str, n: i64) -> Result<Count, ApiError> {
+    match (count_type, unit) {
+        ("imageCountMoreThan", "") => Ok(Count::MoreThan(usize::try_from(n).unwrap_or(usize::MAX))),
+        ("sinceImagePushed", "days") => Ok(Count::OlderThanDays(n)),
+        // (memory)
+        ("sinceImagePushed", _) => Err(refuse(
+            "countUnit 'days' is required with countType 'sinceImagePushed'",
+        )),
+        // (memory)
+        _ => Err(refuse(
+            "countUnit is not allowed with countType 'imageCountMoreThan'",
+        )),
+    }
 }
 
 impl Rule {
@@ -263,8 +334,7 @@ impl Core {
         let repo = self.repo_mut(&account, &name)?;
         let (text, ran) = match op {
             Operation::PutLifecyclePolicy => {
-                let text = r.s("lifecyclePolicyText").to_owned();
-                parse(&text)?;
+                let text = kept(r.s("lifecyclePolicyText"))?;
                 repo.lifecycle = Some(text.clone());
                 self.apply_lifecycle(&key);
                 return Ok(
@@ -286,11 +356,13 @@ impl Core {
     pub(crate) fn start_preview(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let (account, name) = (registry(r).to_owned(), r.s("repositoryName").to_owned());
         let repo = self.repo(&account, &name)?;
-        let text = r
-            .opt("lifecyclePolicyText")
-            .map(str::to_owned)
-            .or_else(|| repo.lifecycle.clone())
-            .ok_or_else(|| no_policy(&name, &account))?;
+        let text = match r.opt("lifecyclePolicyText") {
+            Some(given) => kept(given)?,
+            None => repo
+                .lifecycle
+                .clone()
+                .ok_or_else(|| no_policy(&name, &account))?,
+        };
         let rules = parse(&text)?;
         let images: Vec<Image> = self
             .images_in(&account, &name)
@@ -315,8 +387,7 @@ impl Core {
         let (account, name) = (registry(r).to_owned(), r.s("repositoryName").to_owned());
         self.repo(&account, &name)?;
         let preview = self.previews.get(&repo_key(&account, &name)).ok_or_else(|| {
-            // (memory)
-            ApiError::modeled("LifecyclePolicyPreviewNotFoundException", format!("There is no preview result for the repository with name '{name}' in the registry with id '{account}'"))
+            ApiError::modeled("LifecyclePolicyPreviewNotFoundException", format!("Lifecycle policy preview does not exist for the repository with name '{name}' in the registry with id '{account}'"))
         })?;
         let results: Vec<Value> = preview
             .expiring
@@ -336,7 +407,6 @@ impl Core {
     }
 }
 
-/// (memory)
 fn no_policy(name: &str, account: &str) -> ApiError {
     ApiError::modeled(
         "LifecyclePolicyNotFoundException",

@@ -4,7 +4,7 @@ use aws_wire::ApiError;
 use aws_wire::input::In;
 use serde_json::Value;
 
-use crate::errors::invalid;
+use crate::errors::constraint;
 
 /// The page after the request's `nextToken`, from items in key order, and the token for the page after that. `limit` is the
 /// default page size.
@@ -20,8 +20,7 @@ pub(crate) fn page<T>(
         Some(t) => Some(
             aws_core::base64::decode(t)
                 .and_then(|b| String::from_utf8(b).ok())
-                // (memory)
-                .ok_or_else(|| invalid("Invalid parameter at 'nextToken' failed to satisfy constraint: 'Invalid token'"))?,
+                .ok_or_else(|| constraint("NextToken", "Invalid next token provided"))?,
         ),
         None => None,
     };

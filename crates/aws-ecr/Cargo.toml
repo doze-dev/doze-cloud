@@ -29,7 +29,8 @@ doze-oci-registry = { workspace = true }
 doze-oci = { workspace = true }
 doze-fs = { workspace = true }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# `preserve_order`: a repository or lifecycle policy is answered written again, with its members in the order they were given.
+serde_json = { version = "1", features = ["preserve_order"] }
 bytes = "1"
 tracing = "0.1"
 # Login tokens are an HMAC over the account and expiry under a key kept in the data directory (both already linked by aws-auth).

@@ -19,10 +19,12 @@ use serde_json::Value;
 
 use crate::errors::not_built;
 use crate::model::{Image, Repo};
+use crate::settings::Setting;
 
 pub(crate) const FILE: &str = "ecr.redb";
 const REPOS: &str = "repositories";
 const IMAGES: &str = "images";
+const SETTINGS: &str = "settings";
 /// The version of every record here. A change of a record's shape is a new version with a branch that reads the old one.
 const VERSION: u8 = 1;
 /// How often the lifecycle policies are applied without a push to prompt them (for `sinceImagePushed` rules).
@@ -83,6 +85,9 @@ pub(crate) enum Effect {
     Create { account: String, repo: String },
     /// Push a manifest (`PutImage`); the answer waits for it, and the image is recorded by a [`Request::Pushed`] after.
     Push(Box<Pushed>),
+    /// A `PutImage` that would move an immutable tag: refused with `refusal`, unless its layers are not there, which ECR says
+    /// first.
+    Immutable { push: Box<Pushed>, refusal: String },
     /// Remove a manifest and every tag on it.
     Delete {
         account: String,
@@ -113,6 +118,7 @@ pub(crate) struct Answer {
 pub(crate) struct Core {
     pub(crate) repos: Records<Repo>,
     pub(crate) images: Records<Image>,
+    pub(crate) settings: Records<Setting>,
     pub(crate) db: Option<Db>,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) peers: Option<Arc<Peers>>,
@@ -151,7 +157,9 @@ pub(crate) fn built(op: Operation) -> bool {
             | O::DeleteLifecyclePolicy
             | O::StartLifecyclePolicyPreview
             | O::GetLifecyclePolicyPreview
-    )
+            | O::DescribeImageScanFindings
+            | O::DescribeImageReplicationStatus
+    ) || crate::settings::serves(op)
 }
 
 impl doze_runtime::Service for Core {
@@ -209,24 +217,27 @@ impl Core {
         peers: Option<Arc<Peers>>,
         tokens: Arc<crate::token::Tokens>,
     ) -> Result<Self, StoreError> {
-        let db = Db::open(dir, FILE, &[REPOS, IMAGES])?;
+        let db = Db::open(dir, FILE, &[REPOS, IMAGES, SETTINGS])?;
         let read = db.read()?;
-        let repos = Records::load(REPOS, "repository", VERSION, &read)?;
-        let images = Records::load(IMAGES, "image", VERSION, &read)?;
+        let records = (
+            Records::load(REPOS, "repository", VERSION, &read)?,
+            Records::load(IMAGES, "image", VERSION, &read)?,
+            Records::load(SETTINGS, "setting", VERSION, &read)?,
+        );
         drop(read);
-        Ok(Self::with(clock, repos, images, (peers, tokens), Some(db)))
+        Ok(Self::with(clock, records, (peers, tokens), Some(db)))
     }
 
     fn with(
         clock: Arc<dyn Clock>,
-        repos: Records<Repo>,
-        images: Records<Image>,
+        (repos, images, settings): (Records<Repo>, Records<Image>, Records<Setting>),
         (peers, tokens): (Option<Arc<Peers>>, Arc<crate::token::Tokens>),
         db: Option<Db>,
     ) -> Self {
         Self {
             repos,
             images,
+            settings,
             db,
             last_sweep_ms: clock.now_ms(),
             clock,
@@ -270,12 +281,19 @@ impl Core {
         let Some(op) = Operation::from_index(call.op).filter(|op| built(*op)) else {
             return Err(not_built());
         };
+        if op == Operation::CreateRepository {
+            self.kms_key_exists(call).await?;
+        }
         self.run(op, &In::of(&aws_model_ecr::tables::TABLES, call))
     }
 
     /// Sends what the last call changed to the writer; the [`Ack`] resolves when it is on disk.
     pub(crate) fn flush(&mut self) -> Result<Option<Ack>, StoreError> {
-        let changes = vec![self.repos.stage()?, self.images.stage()?];
+        let changes = vec![
+            self.repos.stage()?,
+            self.images.stage()?,
+            self.settings.stage()?,
+        ];
         Ok(self.db.as_ref().and_then(|db| db.submit(changes)))
     }
 
@@ -304,7 +322,9 @@ impl Core {
             }
             O::StartLifecyclePolicyPreview => self.start_preview(r),
             O::GetLifecyclePolicyPreview => self.get_preview(r),
-            _ => Err(not_built()),
+            O::DescribeImageScanFindings => self.describe_scan_findings(r),
+            O::DescribeImageReplicationStatus => self.describe_replication_status(r),
+            settings => self.registry_settings(settings, r),
         }
     }
 }

@@ -28,7 +28,7 @@ async fn a_repository_is_made_described_and_deleted() {
     assert_eq!(
         w.err("CreateRepository", json!({"repositoryName": "Team"}))
             .await,
-        "ValidationException"
+        "InvalidParameterException"
     );
 
     w.create("other").await;
@@ -105,7 +105,7 @@ async fn settings_tags_and_policies_are_kept() {
             .await,
         "RepositoryPolicyNotFoundException"
     );
-    let policy = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"ecr:BatchGetImage"}]}"#;
+    let policy = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":["ecr:BatchGetImage"]}]}"#;
     w.ok(
         "SetRepositoryPolicy",
         json!({"repositoryName": "app", "policyText": policy}),
@@ -114,7 +114,10 @@ async fn settings_tags_and_policies_are_kept() {
     let got = w
         .ok("GetRepositoryPolicy", json!({"repositoryName": "app"}))
         .await;
-    assert_eq!(got["policyText"], policy);
+    assert_eq!(
+        got["policyText"],
+        "{\n  \"Version\" : \"2012-10-17\",\n  \"Statement\" : [ {\n    \"Effect\" : \"Allow\",\n    \"Principal\" : \"*\",\n    \"Action\" : \"ecr:BatchGetImage\"\n  } ]\n}"
+    );
     w.ok("DeleteRepositoryPolicy", json!({"repositoryName": "app"}))
         .await;
     assert_eq!(
@@ -170,8 +173,7 @@ async fn what_is_not_built_is_not_served() {
     let w = World::new();
     for op in [
         "StartImageScan",
-        "DescribeImageScanFindings",
-        "PutReplicationConfiguration",
+        "StartReplicationBackfill",
         "CreatePullThroughCacheRule",
         "InitiateLayerUpload",
     ] {

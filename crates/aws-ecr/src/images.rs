@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 
 use crate::answer::{page, secs, with_token};
 use crate::core::{Core, Effect, Pushed};
-use crate::errors::invalid;
+use crate::errors::constraint;
 use crate::model::{Image, image_key, images_of};
 use crate::registry::registry;
 
@@ -25,6 +25,15 @@ impl Wanted {
             digest: text("imageDigest"),
             tag: text("imageTag"),
         }
+    }
+
+    /// The id as ECR prints it in a refusal.
+    pub(crate) fn printed(&self) -> String {
+        format!(
+            "{{imageDigest:'{}', imageTag:'{}'}}",
+            self.digest.as_deref().unwrap_or("null"),
+            self.tag.as_deref().unwrap_or("null"),
+        )
     }
 
     pub(crate) fn id(&self) -> Value {
@@ -245,6 +254,13 @@ impl Core {
     /// `PutImage`: checked here; the manifest goes to the content store as an [`Effect::Push`], and the answer waits for it.
     pub(crate) fn put_image(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let (account, repo) = (registry(r).to_owned(), r.s("repositoryName").to_owned());
+        let tag = r.opt("imageTag").map(str::to_owned);
+        if tag.as_deref().is_some_and(|t| !is_tag(t)) {
+            return Err(constraint(
+                "imageTag",
+                "must satisfy regular expression '^[a-zA-Z0-9-_.]{1,300}$'",
+            ));
+        }
         let manifest = r.s("imageManifest").to_owned();
         let digest = doze_oci::Digest::of(manifest.as_bytes()).to_string();
         if let Some(claimed) = r.opt("imageDigest").filter(|d| !d.is_empty())
@@ -259,18 +275,28 @@ impl Core {
             ));
         }
         let declared = r.opt("imageManifestMediaType");
-        let parsed = Manifest::parse_any(manifest.as_bytes(), declared).map_err(|e| {
-            invalid(format!(
-                "Invalid parameter at 'imageManifest' failed to satisfy constraint: '{e}'"
-            ))
-        })?;
+        // ECR says this of any manifest it cannot read, one of an unknown schema version too.
+        let parsed = Manifest::parse_any(manifest.as_bytes(), declared)
+            .map_err(|_| constraint("ImageManifest", "Invalid JSON syntax"))?;
         let media_type = declared.map_or_else(|| media_type_of(&parsed, &manifest), str::to_owned);
-        let tag = r
-            .opt("imageTag")
-            .filter(|t| !t.is_empty())
-            .map(str::to_owned);
-        self.admit(&account, &repo, tag.as_deref(), &digest)
-            .map_err(|e| api_of_plane(e, &repo, &account))?;
+        if let Err(e) = self.admit(&account, &repo, tag.as_deref(), &digest) {
+            if &*e.code != "TAG_INVALID" {
+                return Err(crate::errors::no_repo(&repo, &account));
+            }
+            let push = Box::new(Pushed {
+                account,
+                repo,
+                tag,
+                digest,
+                media_type,
+                manifest,
+            });
+            self.effects.push(Effect::Immutable {
+                push,
+                refusal: e.message,
+            });
+            return Ok(Value::Null);
+        }
         let existing = self.images.get(&image_key(&account, &repo, &digest));
         if existing.is_some_and(|i| tag.as_ref().is_none_or(|t| i.tags.contains(t))) {
             // (memory)
@@ -350,7 +376,11 @@ impl Core {
     fn shape_of(&self, p: &Pushed) -> (u64, Vec<String>, Option<String>, Option<String>) {
         match Manifest::parse_any(p.manifest.as_bytes(), Some(&p.media_type)) {
             Ok(Manifest::Image(m)) => {
-                let size = m.layers.iter().fold(0u64, |s, l| s.saturating_add(l.size));
+                // ECR's size is the config's and the layers' (recorded 2026-12-17).
+                let size = m
+                    .layers
+                    .iter()
+                    .fold(m.config.size, |s, l| s.saturating_add(l.size));
                 let artifact = m
                     .artifact_type
                     .clone()
@@ -417,23 +447,20 @@ fn failure(wanted: &Wanted, code: &str) -> Value {
     json!({"imageId": wanted.id(), "failureCode": code, "failureReason": reason})
 }
 
-/// (memory)
-fn not_found(wanted: &Wanted, repo: &str, account: &str) -> ApiError {
+/// Whether `PutImage` takes `tag`: `^[a-zA-Z0-9-_.]{1,300}$`, which is ECR's rule and not in its model.
+fn is_tag(tag: &str) -> bool {
+    (1..=300).contains(&tag.len())
+        && tag
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+}
+
+pub(crate) fn not_found(wanted: &Wanted, repo: &str, account: &str) -> ApiError {
     ApiError::modeled(
         "ImageNotFoundException",
         format!(
-            "The image with imageId {{imageDigest:'{}', imageTag:'{}'}} does not exist within the repository with name '{repo}' in the registry with id '{account}'",
-            wanted.digest.as_deref().unwrap_or("null"),
-            wanted.tag.as_deref().unwrap_or("null"),
+            "The image with imageId {} does not exist within the repository with name '{repo}' in the registry with id '{account}'",
+            wanted.printed()
         ),
     )
-}
-
-/// A refusal the data plane words as the registry API does, worded for the ECR API instead.
-fn api_of_plane(e: ApiError, repo: &str, account: &str) -> ApiError {
-    match &*e.code {
-        "NAME_UNKNOWN" => crate::errors::no_repo(repo, account),
-        "TAG_INVALID" => ApiError::modeled("ImageTagAlreadyExistsException", e.message),
-        _ => e,
-    }
 }

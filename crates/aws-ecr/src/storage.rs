@@ -110,6 +110,10 @@ impl Core {
             self.images.remove(&key);
         }
         self.previews.clear();
+        let keys: Vec<String> = self.settings.iter().map(|(k, _)| k.to_owned()).collect();
+        for key in keys {
+            self.settings.remove(&key);
+        }
         self.effects.push(Effect::Wipe);
         done.freed = aws_actor::store::settle(
             None,

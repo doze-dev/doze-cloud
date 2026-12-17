@@ -1,5 +1,6 @@
 //! Login tokens: what `GetAuthorizationToken` hands out and the registry checks. The token is `AWS:<password>` in base64, as
-//! ECR's is; the password names the account and when it expires (12 hours on, as ECR's), with an HMAC-SHA256 over both under a
+//! ECR's is; the password names the account, when it expires (12 hours on, as ECR's) and a random nonce (no two tokens are the
+//! same, as no two of ECR's are), with an HMAC-SHA256 over them under a
 //! key of 32 random bytes kept in the data directory (`token.key`, made on the first login), so a `docker login` outlives a
 //! restart of doze-aws and a password cannot be made up. The key is read once and kept.
 
@@ -73,7 +74,10 @@ impl Tokens {
     pub(crate) fn mint(&self, account: &str, now_ms: i64) -> Result<(String, i64), String> {
         let key = self.key(true)?.ok_or("no token key")?;
         let expires = now_ms.saturating_add(LIFETIME_MS);
-        let body = format!("{PREFIX}.{account}.{expires}");
+        let nonce = aws_seal::random::bytes::<8>()
+            .map_err(|e| format!("no randomness for the token: {e}"))?;
+        let nonce = aws_core::hex::encode(&nonce);
+        let body = format!("{PREFIX}.{account}.{expires}.{nonce}");
         let password = format!("{body}.{}", sign(&key, &body));
         let token = aws_core::base64::encode(format!("AWS:{password}").as_bytes());
         Ok((token, expires))
@@ -94,9 +98,14 @@ impl Tokens {
         let password = decoded.strip_prefix("AWS:").ok_or(Denied::Invalid)?;
         let (body, mac) = password.rsplit_once('.').ok_or(Denied::Invalid)?;
         let mut parts = body.split('.');
-        let (Some(PREFIX), Some(account), Some(expires), None) =
-            (parts.next(), parts.next(), parts.next(), parts.next())
-        else {
+        // A token issued before there was a nonce has none, and is good until it expires.
+        let (Some(PREFIX), Some(account), Some(expires), _nonce, None) = (
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+        ) else {
             return Err(Denied::Invalid);
         };
         let expires: i64 = expires.parse().map_err(|_| Denied::Invalid)?;
@@ -176,6 +185,7 @@ mod tests {
         assert_eq!(expires, 1_000 + LIFETIME_MS);
         let text = String::from_utf8(aws_core::base64::decode(&token).unwrap()).unwrap();
         assert!(text.starts_with("AWS:"), "{text}");
+        assert_ne!(tokens.mint("123456789012", 1_000).unwrap().0, token);
         assert_eq!(
             tokens.check(Some(&header(&token)), 2_000),
             Ok("123456789012".into())

@@ -1,5 +1,5 @@
 //! What a request asks to do, for the authorizer: the IAM action (`ecr:CreateRepository`) and the repository's ARN, or `*` for
-//! `GetAuthorizationToken`. The repository policy is stored, not handed to IAM.
+//! `GetAuthorizationToken` and the registry's settings. The repository policy is stored, not handed to IAM.
 
 use aws_model_ecr::Operation;
 use aws_model_ecr::tables::TABLES;
@@ -29,6 +29,7 @@ impl Core {
             .unwrap_or_else(|| call.caller.account_id.clone());
         let resource = match op {
             Operation::GetAuthorizationToken => "*".to_owned(),
+            registry_wide if crate::settings::serves(registry_wide) => "*".to_owned(),
             Operation::TagResource | Operation::UntagResource | Operation::ListTagsForResource => {
                 text("resourceArn")
             }
