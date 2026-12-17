@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use crate::Ecr;
 
 mod control;
+mod held_settings;
 mod lifecycle;
 mod put_image;
 mod refusals;

@@ -168,12 +168,14 @@ impl doze_runtime::Service for Core {
     type Error = StoreError;
 
     async fn open(ctx: &Ctx, _name: &'static str) -> Result<Self, StoreError> {
-        Self::open_in(
+        let mut core = Self::open_in(
             &ctx.dir,
             Arc::clone(&ctx.clock),
             peers_of(ctx),
             tokens_of(ctx),
-        )
+        )?;
+        core.take_held_settings(&ctx.dir);
+        Ok(core)
     }
 
     async fn handle(&mut self, req: Request) -> Answer {
@@ -336,20 +338,18 @@ fn peers_of(ctx: &Ctx) -> Option<Arc<Peers>> {
         .and_then(|e| Arc::clone(e).downcast::<Peers>().ok())
 }
 
-/// The token key lives in the service's own directory, the same for every region (a region's directory is below it).
+/// The service's own directory, of which `dir` is the home region's or a region's below it.
+pub(crate) fn home_of(dir: &Path) -> &Path {
+    match dir.parent() {
+        Some(regions) if regions.file_name().is_some_and(|p| p == "regions") => {
+            regions.parent().unwrap_or(dir)
+        }
+        _ => dir,
+    }
+}
+
+/// The token key lives in the service's own directory, the same for every region.
 fn tokens_of(ctx: &Ctx) -> Arc<crate::token::Tokens> {
-    let home = if ctx
-        .dir
-        .parent()
-        .and_then(Path::file_name)
-        .is_some_and(|p| p == "regions")
-    {
-        ctx.dir
-            .parent()
-            .and_then(Path::parent)
-            .map_or_else(|| ctx.dir.clone(), Path::to_path_buf)
-    } else {
-        ctx.dir.clone()
-    };
-    Arc::new(crate::token::Tokens::new(home.join(crate::TOKEN_FILE)))
+    let file = home_of(&ctx.dir).join(crate::TOKEN_FILE);
+    Arc::new(crate::token::Tokens::new(file))
 }

@@ -20,6 +20,7 @@ mod core;
 mod effects;
 mod errors;
 mod export;
+mod held_settings;
 mod image_status;
 mod images;
 mod invalid;

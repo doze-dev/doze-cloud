@@ -41,4 +41,6 @@ tokio = { version = "1", default-features = false, features = ["rt", "sync", "ma
 
 [dev-dependencies]
 aws-testkit = { path = "../aws-testkit" }
-tokio = { version = "1", default-features = false, features = ["rt", "macros", "time", "test-util", "sync"] }
+# The held path as 0.3.13 answered it, to make the settings an upgrade takes over (src/tests/held_settings.rs).
+aws-gateway = { path = "../aws-gateway" }
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "time", "test-util", "sync", "net", "io-util"] }

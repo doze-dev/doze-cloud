@@ -32,7 +32,7 @@ const ACCOUNT_SETTINGS: [(&str, &str, [&str; 2]); 3] = [
 ];
 
 /// The members of a template a create gives and an update replaces.
-const TEMPLATE_MEMBERS: [&str; 9] = [
+pub(crate) const TEMPLATE_MEMBERS: [&str; 9] = [
     "description",
     "encryptionConfiguration",
     "resourceTags",
@@ -114,7 +114,7 @@ impl Core {
         serde_json::from_str(&kept.json).ok()
     }
 
-    fn set(&mut self, key: String, value: &Value) {
+    pub(crate) fn set(&mut self, key: String, value: &Value) {
         let json = value.to_string();
         self.settings.insert(key, Setting { json });
     }
@@ -260,7 +260,9 @@ impl Core {
                     ),
                 ));
             }
-            (Operation::CreateRepositoryCreationTemplate, None) => self.new_template(prefix),
+            (Operation::CreateRepositoryCreationTemplate, None) => {
+                new_template(prefix, self.now_ms())
+            }
             (_, None) => return Err(no_template(prefix, r.account())),
             (_, Some(Value::Object(t))) => t,
             (_, Some(_)) => return Err(ApiError::internal("a kept template is not an object")),
@@ -278,16 +280,17 @@ impl Core {
         }
         Ok(json!({"registryId": r.account(), "repositoryCreationTemplate": template}))
     }
+}
 
-    fn new_template(&self, prefix: &str) -> Map<String, Value> {
-        let mut template = Map::new();
-        template.insert("prefix".to_owned(), json!(prefix));
-        template.insert("imageTagMutability".to_owned(), json!("MUTABLE"));
-        template.insert(
-            "encryptionConfiguration".to_owned(),
-            json!({"encryptionType": "AES256"}),
-        );
-        template.insert("createdAt".to_owned(), secs(self.now_ms()));
-        template
-    }
+/// A template as ECR makes it, before what the call gave is put over it.
+pub(crate) fn new_template(prefix: &str, created_ms: i64) -> Map<String, Value> {
+    let mut template = Map::new();
+    template.insert("prefix".to_owned(), json!(prefix));
+    template.insert("imageTagMutability".to_owned(), json!("MUTABLE"));
+    template.insert(
+        "encryptionConfiguration".to_owned(),
+        json!({"encryptionType": "AES256"}),
+    );
+    template.insert("createdAt".to_owned(), secs(created_ms));
+    template
 }
