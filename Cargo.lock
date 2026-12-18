@@ -1842,7 +1842,7 @@ dependencies = [
 [[package]]
 name = "doze-engine"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 dependencies = [
  "doze-journal",
  "doze-logstore",
@@ -1862,7 +1862,7 @@ dependencies = [
 [[package]]
 name = "doze-fs"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 dependencies = [
  "rustix",
 ]
@@ -1870,12 +1870,12 @@ dependencies = [
 [[package]]
 name = "doze-hostguard"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 
 [[package]]
 name = "doze-journal"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1886,7 +1886,7 @@ dependencies = [
 [[package]]
 name = "doze-logstore"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 dependencies = [
  "tokio",
 ]
@@ -1894,7 +1894,7 @@ dependencies = [
 [[package]]
 name = "doze-module"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 dependencies = [
  "doze-module-derive",
  "doze-module-proto",
@@ -1908,7 +1908,7 @@ dependencies = [
 [[package]]
 name = "doze-module-derive"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1918,7 +1918,7 @@ dependencies = [
 [[package]]
 name = "doze-module-host"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 dependencies = [
  "doze-module-proto",
  "doze-os",
@@ -1929,7 +1929,7 @@ dependencies = [
 [[package]]
 name = "doze-module-proto"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 dependencies = [
  "doze-os",
  "minicbor",
@@ -1941,7 +1941,7 @@ dependencies = [
 [[package]]
 name = "doze-module-test"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 dependencies = [
  "doze-engine",
  "doze-module-host",
@@ -1955,7 +1955,7 @@ dependencies = [
 [[package]]
 name = "doze-names"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 dependencies = [
  "bytes",
  "doze-os",
@@ -1978,7 +1978,7 @@ dependencies = [
 [[package]]
 name = "doze-oci"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 dependencies = [
  "doze-fs",
  "flate2",
@@ -1992,7 +1992,7 @@ dependencies = [
 [[package]]
 name = "doze-oci-registry"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 dependencies = [
  "doze-fs",
  "doze-oci",
@@ -2004,7 +2004,7 @@ dependencies = [
 [[package]]
 name = "doze-os"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 dependencies = [
  "libc",
  "rustix",
@@ -2015,7 +2015,7 @@ dependencies = [
 [[package]]
 name = "doze-runtime"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 dependencies = [
  "thiserror",
  "tokio",
@@ -2025,7 +2025,7 @@ dependencies = [
 [[package]]
 name = "doze-store"
 version = "0.0.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 dependencies = [
  "doze-fs",
  "doze-runtime",
@@ -2321,7 +2321,7 @@ dependencies = [
 [[package]]
 name = "hcl-edit"
 version = "0.10.0"
-source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.17.1#7f06462104b373fe21a9ed4bbea03484d321859f"
+source = "git+https://github.com/doze-dev/doze?tag=sdk-v0.18.1#46da68c6118906f4e28203da575f836fb2b82ad0"
 dependencies = [
  "fnv",
  "hcl-primitives",
