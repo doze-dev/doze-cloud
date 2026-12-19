@@ -137,7 +137,7 @@ async fn spoil_one_record(data: &Path) {
     db.close();
 }
 
-async fn restart(w: &mut World) {
+pub(super) async fn restart(w: &mut World) {
     let next = Ecr::new(ctx(&w.dir.path().join("ecr"), w.clock.clone()));
     let before = std::mem::replace(&mut w.ecr, next);
     before.work.ctx.tasks.shutdown().await;

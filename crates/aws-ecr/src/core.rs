@@ -224,7 +224,8 @@ impl Core {
         let records = (
             Records::load(REPOS, "repository", VERSION, &read)?,
             Records::load(IMAGES, "image", VERSION, &read)?,
-            Records::load(SETTINGS, "setting", VERSION, &read)?,
+            // Added after 0.3.13: a file made before then has no such table.
+            Records::load_or_new(SETTINGS, "setting", VERSION, &read)?,
         );
         drop(read);
         Ok(Self::with(clock, records, (peers, tokens), Some(db)))
