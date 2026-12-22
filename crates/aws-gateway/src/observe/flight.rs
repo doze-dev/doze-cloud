@@ -98,7 +98,17 @@ impl WouldDeny {
         (!id.is_empty()).then_some(id)
     }
 
-    pub(super) fn enter(&self, seen: &Arc<Seen>) {
+    /// Puts a request in the list for as long as the answer holds: it leaves when what is returned is dropped, which is also
+    /// what happens to a request whose client hung up before it was answered.
+    pub(super) fn entered(self: &Arc<Self>, seen: &Arc<Seen>) -> Entered {
+        self.enter(seen);
+        Entered {
+            flight: Arc::clone(self),
+            seen: Arc::clone(seen),
+        }
+    }
+
+    fn enter(&self, seen: &Arc<Seen>) {
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -113,9 +123,33 @@ impl WouldDeny {
     }
 }
 
+/// A request's place in the list of those in flight, given up when this is dropped.
+#[derive(Debug)]
+pub(super) struct Entered {
+    flight: Arc<WouldDeny>,
+    seen: Arc<Seen>,
+}
+
+impl Drop for Entered {
+    fn drop(&mut self) {
+        self.flight.leave(&self.seen);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_request_dropped_before_its_answer_leaves_the_list() {
+        let flight = Arc::new(WouldDeny::default());
+        let seen = Arc::new(Seen::default());
+        let entered = flight.entered(&seen);
+        assert_eq!(flight.0.lock().unwrap().len(), 1);
+        // The client hung up: the request's future, and what it held, are dropped with no answer made.
+        drop(entered);
+        assert!(flight.0.lock().unwrap().is_empty(), "no ghost is left");
+    }
 
     fn request(flight: &WouldDeny, key: &str, operation: &'static str) -> Arc<Seen> {
         let seen = Arc::new(Seen::default());
