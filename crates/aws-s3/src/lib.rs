@@ -54,6 +54,8 @@ mod regions;
 mod restore;
 mod storage;
 mod store;
+#[cfg(test)]
+mod sweep_tests;
 mod tagging;
 mod timeutil;
 mod usage;

@@ -225,30 +225,44 @@ impl Core {
         Ok(core)
     }
 
-    /// Sweeps what an earlier run left: staging files always, and after an unclean stop the blobs nothing refers to.
+    /// Sweeps what an earlier run left: staging files always, and after an unclean stop the blobs nothing refers to. The blobs are
+    /// swept only when every version could be read: a table or a row this build cannot read means "not known", never "nothing".
     fn start_up(&self) {
         let marker = self.dir.join(RUNNING);
         let unclean = RealFs.open_existing(&marker).is_ok();
-        let live = unclean.then(|| self.live_blobs());
-        self.blobs.sweep(live.as_ref());
+        let live = if unclean { self.live_blobs() } else { None };
+        if unclean && live.is_none() {
+            tracing::warn!(
+                dir = %self.dir.display(),
+                "s3: the versions could not all be read after an unclean stop, so no blob is swept"
+            );
+        }
+        let swept = self.blobs.sweep(live.as_ref());
+        if swept.files > 0 {
+            tracing::info!(
+                dir = %self.dir.display(),
+                files = swept.files,
+                bytes = swept.bytes,
+                "s3: swept what an earlier run left behind"
+            );
+        }
         // WHY: without the marker every start would sweep everything; a marker that cannot be made only costs a sweep next time.
         RealFs.open_or_create(&marker).ok();
     }
 
-    /// Every blob a version, an upload part refers to.
-    fn live_blobs(&self) -> HashSet<String> {
+    /// Every blob a version or an upload part refers to, or nothing when the versions could not all be read: a row written by a
+    /// newer build does not decode here, and its blobs are still somebody's bytes.
+    fn live_blobs(&self) -> Option<HashSet<String>> {
         let mut live: HashSet<String> = self.parts.iter().map(|(_, p)| p.blob.clone()).collect();
+        let mut unread = false;
         let scanned = self.db.scan(VERSIONS, "", |_, bytes| {
-            if let Ok(v) = crate::store::decode_version(bytes) {
-                live.extend(v.segs.into_iter().map(|s| s.blob));
+            match crate::store::decode_version(bytes) {
+                Ok(v) => live.extend(v.segs.into_iter().map(|s| s.blob)),
+                Err(_) => unread = true,
             }
-            true
+            !unread
         });
-        if scanned.is_err() {
-            // WHY: an unreadable table must not lead to every blob being swept; a full set is every name on disk.
-            return HashSet::new();
-        }
-        live
+        (scanned.is_ok() && !unread).then_some(live)
     }
 
     /// Leaves or removes the marker that tells a restart this region has lifecycle rules.
