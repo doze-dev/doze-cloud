@@ -93,11 +93,14 @@ impl Core {
         r.enabled = true;
         r.pending = None;
         r.configured_ms = Some(self.now_ms());
+        // The test opens the secret with its key, which can refuse the call (a disabled key, no permission). The settings are
+        // stored only after it, so a call that answers an error has not switched rotation on.
+        if !immediately {
+            self.open_test(call, &name, &function, &token).await?;
+        }
         self.rotations.insert(name.clone(), r);
         if immediately {
             self.begin(&name, token.clone(), call.caller.clone());
-        } else {
-            self.open_test(call, &name, &function, &token).await?;
         }
         reply::<Rotated>(|o| {
             o.put(Rotated::ARN, &arn);
