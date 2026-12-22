@@ -203,6 +203,14 @@ impl Core {
         if let Some(k) = self.keys.get(&caller.access_key_id)
             && let Ok(user) = self.entity(Kind::User, &k.user)
         {
+            // A key its user switched off opens nothing where refusals are real; elsewhere it is still that user in the log.
+            if !k.active && self.mode == Mode::Enforce {
+                return Err(ApiError::new(
+                    403,
+                    "InvalidClientTokenId",
+                    "The security token included in the request is invalid.",
+                ));
+            }
             return Ok(Resolved::Principal(Box::new(self.of_user(user, caller))));
         }
         Ok(Resolved::Root)

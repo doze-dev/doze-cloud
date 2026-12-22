@@ -300,3 +300,27 @@ fn a_trust_policy_that_names_an_external_id_is_met_only_by_that_external_id() {
     );
     assert!(got["Credentials"]["SessionToken"].is_string());
 }
+
+#[test]
+fn a_role_session_cannot_make_a_session_token() {
+    let mut w = World::new();
+    let role = w.ok(
+        "CreateRole",
+        &json!({"RoleName": "r", "AssumeRolePolicyDocument": TRUST}),
+    )["Role"]
+        .clone();
+    let got = w.sts_ok(
+        "AssumeRole",
+        &json!({"RoleArn": role["Arn"], "RoleSessionName": "sess"}),
+    );
+    w.sts.session_token = got["Credentials"]["SessionToken"]
+        .as_str()
+        .map(str::to_owned);
+    // It would be a session with no user behind it, which is read as the root's.
+    let (code, message) = w.sts_err("GetSessionToken", &json!({}));
+    assert_eq!(code, "AccessDenied");
+    assert_eq!(
+        message,
+        "Cannot call GetSessionToken with session credentials"
+    );
+}

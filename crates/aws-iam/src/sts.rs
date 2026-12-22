@@ -284,9 +284,19 @@ impl Core {
                 "DurationSeconds must be between 900 and 129600.",
             ));
         }
+        let who = self.identify(r);
+        // The model: temporary credentials "cannot call the STS GetFederationToken or GetSessionToken API operations". A
+        // session made from one would have no user behind it, and a session with no user is the root's.
+        if who.arn.starts_with("arn:aws:sts:") {
+            // Memory: the words are AWS's; no recording holds them.
+            return Err(ApiError::new(
+                403,
+                "AccessDenied",
+                "Cannot call GetSessionToken with session credentials",
+            ));
+        }
         let user = self.calling_user(r);
         let mfa = self.spend_mfa(r, user.as_deref())?;
-        let who = self.identify(r);
         let mut s = self.session(
             Who {
                 kind: SessionKind::User,
