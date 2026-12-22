@@ -106,3 +106,68 @@ async fn a_poller_stopped_mid_batch_does_not_move_the_position_back() {
     assert_eq!(position(&w, &key).await, Some(reached));
     w.stop().await;
 }
+
+/// A mapping that starts at `LATEST` saves where that was as soon as it is made, and reads on after a quiet spell longer than an
+/// iterator lives: the record that ends the quiet is delivered by itself, without waiting for a second one.
+#[tokio::test]
+async fn a_latest_mapping_saves_its_start_and_delivers_the_first_record_after_a_quiet_spell() {
+    if !have("python3") {
+        return;
+    }
+    let now_ms = i64::try_from(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis(),
+    )
+    .unwrap();
+    let clock = std::sync::Arc::new(doze_runtime::ManualClock::at(now_ms));
+    let w = World::with_sources_clock(clock.clone());
+    w.create(
+        "p",
+        "python3.12",
+        "index.handler",
+        &[("index.py", super::sources::PRINTER, 0o644)],
+    )
+    .await;
+    w.peer(
+        "kinesis",
+        "CreateStream",
+        json!({"StreamName": "s", "ShardCount": 1}),
+    )
+    .await;
+    put(&w, "before the mapping").await;
+    let arn = w
+        .peer(
+            "kinesis",
+            "DescribeStreamSummary",
+            json!({"StreamName": "s"}),
+        )
+        .await["StreamDescriptionSummary"]["StreamARN"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let made = w
+        .ok("CreateEventSourceMapping", json!({"FunctionName": "p", "EventSourceArn": arn, "StartingPosition": "LATEST", "BatchSize": 10}))
+        .await;
+    let key = format!("{}/shardId-000000000000", made["UUID"].as_str().unwrap());
+    assert!(
+        position(&w, &key).await.is_some(),
+        "where LATEST was is saved when the mapping is made, before any batch"
+    );
+    // Longer than an iterator is good for, with nothing put.
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    clock.advance(6 * 60 * 1000);
+    put(&w, "after the quiet").await;
+    w.eventually("the record that ended the quiet", || async {
+        !super::sources::logged(&w, "p", "aws:kinesis")
+            .await
+            .is_empty()
+    })
+    .await;
+    assert_eq!(
+        super::sources::logged(&w, "p", "aws:kinesis").await,
+        ["GOT aws:kinesis after the quiet"]
+    );
+    w.stop().await;
+}

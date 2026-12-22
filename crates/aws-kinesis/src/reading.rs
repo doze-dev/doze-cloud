@@ -49,6 +49,12 @@ fn read_iterator(text: &str) -> Option<Cursor> {
     parts.next().is_none().then_some(cursor)
 }
 
+/// The sequence number an iterator has passed: `AFTER_SEQUENCE_NUMBER` from it reads what the iterator would. `None` for an
+/// iterator at the very start of its shard (nothing comes before it) and for text that is not an iterator.
+pub(crate) fn passed_by_iterator(text: &str) -> Option<u128> {
+    read_iterator(text)?.next.checked_sub(1)
+}
+
 /// The stream an iterator reads, for the authorizer.
 pub(crate) fn stream_of_iterator(text: &str) -> Option<String> {
     read_iterator(text).map(|c| c.stream)
