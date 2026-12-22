@@ -282,6 +282,29 @@ impl Op {
         });
     }
 
+    /// Keeps what a finished step means for the end of the operation: what it made (deleted if the operation rolls back),
+    /// and what it left behind (deleted at cleanup, or put back).
+    fn note_step(&mut self, l: &Launch, made: &Made) {
+        match l.step {
+            Step::Create => {
+                self.created.insert(l.logical.clone());
+            }
+            Step::Replace => {
+                if let Some(old) = &l.old {
+                    self.replaced.insert(l.logical.clone(), old.clone());
+                }
+            }
+            // A custom resource whose handler answers an update with another physical id has made a new resource: the old one
+            // is deleted at cleanup (or put back by a rollback), as a replaced resource's is.
+            Step::Update => {
+                if let Some(old) = left_behind(l, made) {
+                    self.replaced.insert(l.logical.clone(), old.clone());
+                }
+            }
+            Step::Import => {}
+        }
+    }
+
     async fn succeeded(
         &mut self,
         l: &Launch,
@@ -306,30 +329,7 @@ impl Op {
             description: None,
             skipped: matches!(l.class, Class::Skip(_)),
         };
-        match l.step {
-            Step::Create => {
-                self.created.insert(l.logical.clone());
-            }
-            Step::Replace => {
-                if let Some(old) = &l.old {
-                    self.replaced.insert(l.logical.clone(), old.clone());
-                }
-            }
-            // A custom resource whose handler answers an update with another physical id has made a new resource: the old one
-            // is deleted at cleanup (or put back by a rollback), as a replaced resource's is.
-            Step::Update => {
-                if let Some(old) = l.old.as_ref().filter(|old| {
-                    crate::custom::is_custom(&l.ty)
-                        && old
-                            .physical
-                            .as_deref()
-                            .is_some_and(|was| was != made.physical)
-                }) {
-                    self.replaced.insert(l.logical.clone(), old.clone());
-                }
-            }
-            Step::Import => {}
-        }
+        self.note_step(l, &made);
         self.w.resources.insert(l.logical.clone(), res.clone());
         let event =
             |status: Status, reason: Option<String>, detailed: Option<DetailedStatus>| Draft {
@@ -481,4 +481,15 @@ struct Verb {
     begun: Status,
     done: Status,
     failed: Status,
+}
+
+/// The resource an update left behind: a custom resource's old one, when its handler answered with another physical id.
+fn left_behind<'a>(l: &'a Launch, made: &Made) -> Option<&'a Res> {
+    l.old.as_ref().filter(|old| {
+        crate::custom::is_custom(&l.ty)
+            && old
+                .physical
+                .as_deref()
+                .is_some_and(|was| was != made.physical)
+    })
 }

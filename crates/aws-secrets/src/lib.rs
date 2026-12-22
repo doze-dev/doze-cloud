@@ -44,6 +44,9 @@ pub struct Secrets {
     ctx: Arc<Ctx>,
 }
 
+/// What the timers' closure is given once both exist: the driver, and the timers themselves (weakly: they own the closure).
+type Later = (Arc<Driver<Core>>, std::sync::Weak<Deadlines<Core>>);
+
 impl Secrets {
     /// Registers Secrets Manager. `ctx` says where its files live and how it reads the time.
     #[must_use]
@@ -57,8 +60,7 @@ impl Secrets {
         let ticked = driver.owner().clone();
         // The timer starts rotations, and a rotation's run asks its region's actor (and arms the timer): the timer's own
         // closure is given the way to them once both are made.
-        let later: Arc<std::sync::OnceLock<(Arc<Driver<Core>>, std::sync::Weak<Deadlines<Core>>)>> =
-            Arc::default();
+        let later: Arc<std::sync::OnceLock<Later>> = Arc::default();
         let made = Arc::clone(&later);
         let due = Deadlines::new(
             Arc::clone(&ctx),
