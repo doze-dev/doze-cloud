@@ -164,6 +164,11 @@ impl<F: Fs> Blobs<F> {
         swept
     }
 
+    /// The name of this process's run.
+    pub(crate) fn run(&self) -> &str {
+        &self.run
+    }
+
     /// The file system.
     pub(crate) fn fs(&self) -> &F {
         &self.fs

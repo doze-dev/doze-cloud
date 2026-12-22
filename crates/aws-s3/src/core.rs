@@ -227,9 +227,14 @@ impl Core {
 
     /// Sweeps what an earlier run left: staging files always, and after an unclean stop the blobs nothing refers to. The blobs are
     /// swept only when every version could be read: a table or a row this build cannot read means "not known", never "nothing".
+    ///
+    /// The marker names the process that left it. One left by this process means the region's actor ended without closing while
+    /// the process went on, and uploads may be in flight: their blobs are named and not yet referred to, so no blob is swept.
     fn start_up(&self) {
         let marker = self.dir.join(RUNNING);
-        let unclean = RealFs.open_existing(&marker).is_ok();
+        let left_by = std::fs::read(&marker).ok();
+        let ours = left_by.as_deref() == Some(self.blobs.run().as_bytes());
+        let unclean = left_by.is_some() && !ours;
         let live = if unclean { self.live_blobs() } else { None };
         if unclean && live.is_none() {
             tracing::warn!(
@@ -246,8 +251,9 @@ impl Core {
                 "s3: swept what an earlier run left behind"
             );
         }
-        // WHY: without the marker every start would sweep everything; a marker that cannot be made only costs a sweep next time.
-        RealFs.open_or_create(&marker).ok();
+        // WHY: without the marker every start would sweep everything; a marker that cannot be written only costs a sweep next
+        // time, or (left without this process's name) one this process could have skipped.
+        std::fs::write(&marker, self.blobs.run()).ok();
     }
 
     /// Every blob a version or an upload part refers to, or nothing when the versions could not all be read: a row written by a

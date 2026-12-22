@@ -39,8 +39,14 @@ async fn store_row_then_die(core: Core, row: Vec<u8>) {
     aws_actor::Reopen::saved::<doze_store::StoreError>(None, Ok(ack))
         .await
         .unwrap();
-    // The running marker stays behind: only the database is let go so that it can be opened again.
+    die(core);
+}
+
+/// Stops without closing, as a killed process does: the running marker stays behind, and names another process. Only the
+/// database is let go, so that it can be opened again.
+fn die(core: Core) {
     core.db.close();
+    std::fs::write(core.dir.join("running"), "another-process").unwrap();
 }
 
 #[tokio::test]
@@ -68,7 +74,7 @@ async fn an_unreferenced_blob_is_swept_after_an_unclean_stop_when_every_version_
     let core = open(&dir);
     let orphan = blob(&dir, "nothing-names-this");
     let stale = blob(&dir, "another-run.part");
-    core.db.close();
+    die(core);
     assert!(dir.join("running").exists(), "the stop was unclean");
 
     let again = open(&dir);
@@ -91,6 +97,22 @@ async fn a_clean_stop_sweeps_no_blob() {
 
     let again = open(&dir);
     assert!(kept.exists());
+    again.db.close();
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[tokio::test]
+async fn an_actor_that_ended_without_closing_in_this_process_sweeps_no_blob_when_it_opens_again() {
+    let dir = dir("same-process");
+    let core = open(&dir);
+    // An upload in flight: its blob is named, and the row that will refer to it is not stored yet.
+    let in_flight = blob(&dir, "named-and-not-yet-referred-to");
+    // The actor ends without closing (its handler panicked) and the process goes on.
+    core.db.close();
+    assert!(dir.join("running").exists(), "the stop was unclean");
+
+    let again = open(&dir);
+    assert!(in_flight.exists(), "an upload in flight keeps its blob");
     again.db.close();
     std::fs::remove_dir_all(&dir).ok();
 }
