@@ -325,6 +325,17 @@ impl Core {
     /// A history record with the run's status as it is now.
     fn resolved(&self, h: &Value) -> Value {
         let mut h = h.clone();
+        self.bring_up_to_date(&mut h);
+        if let Value::Object(m) = &mut h {
+            m.retain(|k, _| !k.starts_with('_'));
+        }
+        h
+    }
+
+    /// Writes into a history record what is known of its run now. A run is stored as `Running` when it starts and its outcome
+    /// is with the process's queries, which a restart empties: a record still `Running` whose query is not there has no
+    /// outcome to wait for, and reads `Failed`. The next trigger of the schedule stores what this finds.
+    pub(crate) fn bring_up_to_date(&self, h: &mut Value) {
         let id = h
             .get("queryId")
             .and_then(Value::as_str)
@@ -340,7 +351,19 @@ impl Core {
                 .unwrap_or_default()
                 .to_owned(),
         );
-        if let Some(run) = self.queries.get(&id, &region, &account) {
+        let Some(run) = self.queries.get(&id, &region, &account) else {
+            if h.get("executionStatus").and_then(Value::as_str) == Some("Running") {
+                h.put("executionStatus", json!("Failed"));
+                if h.get("errorMessage").is_none() {
+                    h.put(
+                        "errorMessage",
+                        json!("The outcome of this run was not kept: doze-cloud stopped before it ended."),
+                    );
+                }
+            }
+            return;
+        };
+        {
             let status = match run.status() {
                 Status::Scheduled | Status::Running => "Running",
                 Status::Complete => "Complete",
@@ -362,10 +385,6 @@ impl Core {
                 }
             }
         }
-        if let Value::Object(m) = &mut h {
-            m.retain(|k, _| !k.starts_with('_'));
-        }
-        h
     }
 
     /// A scheduled query as `GetScheduledQuery` shows it: its last run's status brought up to date, and nothing kept for doze.

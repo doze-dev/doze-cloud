@@ -254,3 +254,53 @@ fn putting_events_is_asked_for_on_the_stream() {
         "arn:aws:logs:us-east-1:000000000000:log-group:/app:log-stream:one"
     );
 }
+
+#[test]
+fn a_scheduled_run_whose_outcome_was_lost_does_not_read_running_for_ever() {
+    let mut w = World::new();
+    w.group("/s");
+    w.ok(
+        "CreateScheduledQuery",
+        &json!({"name": "q", "queryLanguage": "CWLI", "queryString": "stats count(*) as n",
+                "logGroupIdentifiers": ["/s"], "scheduleExpression": "rate(1 minute)", "startTimeOffset": 3600,
+                "executionRoleArn": "arn:aws:iam::000000000000:role/r"}),
+    );
+    w.clock.advance(61_000);
+    w.core.tick();
+    // The process stops and starts: its queries are gone, the stored run still says Running.
+    w.core.queries = std::sync::Arc::default();
+    let history = w.ok(
+        "GetScheduledQueryHistory",
+        &json!({"identifier": "q", "startTime": 0, "endTime": NOW + 600_000}),
+    );
+    let run = &history["triggerHistory"][0];
+    assert_eq!(run["executionStatus"], "Failed", "{run}");
+    assert!(run["errorMessage"].as_str().unwrap().contains("not kept"));
+    assert_eq!(
+        w.ok("GetScheduledQuery", &json!({"identifier": "q"}))["lastExecutionStatus"],
+        "Failed"
+    );
+}
+
+#[test]
+fn a_scheduled_runs_outcome_is_stored_at_the_next_trigger() {
+    let mut w = World::new();
+    w.group("/s");
+    w.ok(
+        "CreateScheduledQuery",
+        &json!({"name": "q", "queryLanguage": "CWLI", "queryString": "stats count(*) as n",
+                "logGroupIdentifiers": ["/s"], "scheduleExpression": "rate(1 minute)", "startTimeOffset": 3600,
+                "executionRoleArn": "arn:aws:iam::000000000000:role/r"}),
+    );
+    w.clock.advance(61_000);
+    w.core.tick();
+    w.clock.advance(60_000);
+    w.core.tick();
+    // The first run ended and the second trigger stored that: it is Complete even with the queries gone.
+    w.core.queries = std::sync::Arc::default();
+    let history = w.ok(
+        "GetScheduledQueryHistory",
+        &json!({"identifier": "q", "startTime": 0, "endTime": NOW + 600_000}),
+    );
+    assert_eq!(history["triggerHistory"][0]["executionStatus"], "Complete");
+}

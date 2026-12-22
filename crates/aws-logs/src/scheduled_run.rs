@@ -126,6 +126,10 @@ impl Core {
         }
         let status = record.get("executionStatus").cloned().unwrap_or_default();
         if let Some(Value::Array(h)) = v.get_mut("_history") {
+            // The runs before this one have ended or been lost by now: what is known of each is stored with it.
+            for earlier in h.iter_mut() {
+                self.bring_up_to_date(earlier);
+            }
             h.push(record);
             let over = h.len().saturating_sub(MAX_HISTORY);
             h.drain(..over);
