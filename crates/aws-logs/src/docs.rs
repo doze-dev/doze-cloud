@@ -17,6 +17,12 @@ const RESOURCE_POLICY: &str = "resource-policy";
 const ACCOUNT_POLICY: &str = "account-policy";
 const QUERY: &str = "query-definition";
 const PROTECTION: &str = "data-protection";
+/// The kinds of document kept under a log group's name: they go when the group does.
+pub(crate) const OF_A_GROUP: [&str; 3] = [
+    crate::transformers::TRANSFORMER,
+    crate::indexes::INDEX_POLICY,
+    PROTECTION,
+];
 
 impl Core {
     pub(crate) fn run_docs(&mut self, op: Operation, r: &In<'_>) -> Result<Value, ApiError> {

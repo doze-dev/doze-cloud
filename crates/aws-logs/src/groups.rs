@@ -65,6 +65,14 @@ impl Core {
             ));
         }
         let name = group.name.clone();
+        self.forget_group(&name);
+        Ok(json!({}))
+    }
+
+    /// Removes a group and everything kept under its name: its streams and their events, and the documents that belong to it
+    /// (its transformer, its index policy, its data protection policy). A group made later under the same name starts with
+    /// none of them. Whatever is added per group is removed here.
+    fn forget_group(&mut self, name: &str) {
         let doomed: Vec<(String, u32)> = self
             .streams
             .iter()
@@ -77,9 +85,11 @@ impl Core {
             self.events
                 .delete_range(&format!("{no:08x}"), &format!("{:08x}", no + 1));
         }
-        self.groups.remove(&name);
-        self.swept.remove(&name);
-        Ok(json!({}))
+        for kind in crate::docs::OF_A_GROUP {
+            self.docs.remove(&crate::model::doc_key(kind, name));
+        }
+        self.groups.remove(name);
+        self.swept.remove(name);
     }
 
     pub(crate) fn describe_groups(&self, r: &In<'_>) -> Result<Value, ApiError> {
@@ -106,7 +116,7 @@ impl Core {
             .filter(|g| ids.is_empty() || ids.contains(&g.name))
             .filter(|g| class.is_none_or(|c| g.class == c))
             .collect();
-        let (page, token) = paged(&all, r, 50, |g| g.name.as_str());
+        let (page, token) = paged(&all, r, 50, |g| g.name.clone());
         let shown: Vec<Value> = page
             .iter()
             .map(|g| self.group_json(g, r.region(), r.account()))
@@ -162,7 +172,7 @@ impl Core {
             .map(|(_, g)| g)
             .filter(|g| matches(&g.name) && class.is_none_or(|c| g.class == c))
             .collect();
-        let (page, token) = paged(&all, r, 50, |g| g.name.as_str());
+        let (page, token) = paged(&all, r, 50, |g| g.name.clone());
         let mut out = json!({
             "logGroups": page.iter().map(|g| json!({
                 "logGroupName": g.name,
@@ -297,27 +307,37 @@ fn too_many_tags() -> ApiError {
     )
 }
 
-/// One page of `items` (sorted by `key`): after the request's `nextToken` (the key of the last item of the page before), at most
-/// `limit` of them (default `default`). The token for the next page, if there is one.
+/// One page of `items`, in whatever order they are given: what follows the item the request's `nextToken` names (the key of the
+/// last item of the page before), at most `limit` of them (default `default`). The token for the next page, if there is one.
+///
+/// The token is a place in the order the caller asked for, not "names greater than this": a listing sorted by time or
+/// descending pages through the same order. `key` must tell the items of one listing apart. An item that has gone since its
+/// page was read leaves no place to find; the page then starts at the first key above the token, which is right for the
+/// ascending order by name.
 pub(crate) fn paged<'a, T>(
     items: &[&'a T],
     r: &In<'_>,
     default: usize,
-    key: impl Fn(&T) -> &str,
+    key: impl Fn(&T) -> String,
 ) -> (Vec<&'a T>, Option<String>) {
     let limit = r
         .int("limit")
         .or_else(|| r.int("maxResults"))
         .map_or(default, |n| usize::try_from(n).unwrap_or(default));
-    let after = r.opt("nextToken");
-    let rest: Vec<&'a T> = items
-        .iter()
-        .copied()
-        .filter(|i| after.is_none_or(|a| key(i) > a))
-        .collect();
+    let rest: Vec<&'a T> = match r.opt("nextToken") {
+        None => items.to_vec(),
+        Some(after) => match items.iter().position(|i| key(i) == after) {
+            Some(at) => items.iter().skip(at + 1).copied().collect(),
+            None => items
+                .iter()
+                .copied()
+                .filter(|i| key(i).as_str() > after)
+                .collect(),
+        },
+    };
     let page: Vec<&'a T> = rest.iter().take(limit).copied().collect();
     let token = (rest.len() > limit)
-        .then(|| page.last().map(|i| key(i).to_owned()))
+        .then(|| page.last().map(|i| key(i)))
         .flatten();
     (page, token)
 }

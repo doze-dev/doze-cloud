@@ -137,7 +137,7 @@ impl Core {
             .filter(|(_, f)| namespace.is_none_or(|n| f.transformation.namespace == n))
             .collect();
         let refs: Vec<&(&crate::model::Group, &MetricFilter)> = all.iter().collect();
-        let (page, token) = paged(&refs, r, 50, |(_, f)| f.name.as_str());
+        let (page, token) = paged(&refs, r, 50, |(g, f)| format!("{} {}", g.name, f.name));
         let mut out = json!({
             "metricFilters": page.iter().map(|(g, f)| metric_json(g, f)).collect::<Vec<_>>(),
         });
@@ -229,7 +229,7 @@ impl Core {
             .iter()
             .filter(|f| prefix.is_none_or(|p| f.name.starts_with(p)))
             .collect();
-        let (page, token) = paged(&all, r, 50, |f| f.name.as_str());
+        let (page, token) = paged(&all, r, 50, |f| f.name.clone());
         let mut out = json!({
             "subscriptionFilters": page.iter().map(|f| subscription_json(&g.name, f)).collect::<Vec<_>>(),
         });
