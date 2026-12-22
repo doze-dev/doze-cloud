@@ -47,15 +47,20 @@ impl Core {
             )));
         }
         let name = crate::names::stream_name(r).unwrap_or_default();
-        let (mut results, mut failed, mut total) = (Vec::new(), 0, 0usize);
-        for item in &items {
-            let entry = entry_of(item, max);
-            total += entry.as_ref().map_or(0, |e| e.data.len() + e.key.len());
-            if total > MAX_BATCH_BYTES {
-                return Err(invalid(
-                    "The total size of the records in the request is over 10 MiB.",
-                ));
-            }
+        // Every record is read and the whole batch sized before the first is stored: a batch refused for its size stores none.
+        let entries: Vec<_> = items.iter().map(|item| entry_of(item, max)).collect();
+        let total: usize = entries
+            .iter()
+            .flatten()
+            .map(|e| e.data.len() + e.key.len())
+            .sum();
+        if total > MAX_BATCH_BYTES {
+            return Err(invalid(
+                "The total size of the records in the request is over 10 MiB.",
+            ));
+        }
+        let (mut results, mut failed) = (Vec::new(), 0);
+        for entry in entries {
             match entry.and_then(|e| self.append(&name, e)) {
                 Ok((shard, seq)) => results.push(json!({
                     "ShardId": crate::model::shard_name(shard),
