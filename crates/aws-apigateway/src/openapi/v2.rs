@@ -39,22 +39,24 @@ pub(crate) fn import(core: &mut Core, r: &Req) -> Res {
 pub(crate) fn reimport(core: &mut Core, r: &Req) -> Res {
     let spec = body_of(r, false)?;
     let id = r.s("ApiId");
-    let doc = core
+    // The document is applied to a copy, and the copy is kept only once nothing refused it: a refused call changes nothing.
+    let mut doc = core
         .http
-        .get_mut(id)
-        .map(|d| &mut d.0)
+        .get(id)
+        .map(|d| d.0.clone())
         .ok_or_else(|| no_api(r.account(), id))?;
     for part in ["routes", "integrations", "authorizers"] {
-        put(doc, part, json!({}));
+        put(&mut doc, part, json!({}));
     }
     if let (Some(a), Some(t)) = (doc.get_mut("api"), spec.pointer("/info/title")) {
         put(a, "name", t.clone());
     }
-    let warnings = apply(doc, &spec, r)?;
+    let warnings = apply(&mut doc, &spec, r)?;
     let mut shown = doc.get("api").cloned().unwrap_or(Value::Null);
     if !warnings.is_empty() {
         put(&mut shown, "warnings", json!(warnings));
     }
+    core.http.insert(id.to_owned(), Doc(doc));
     Ok(shown.into())
 }
 
