@@ -275,6 +275,9 @@ impl Core {
                 .unwrap_or_default(),
         );
         if shown.contains(crate::model::CURRENT) {
+            // A rotation function may put its new value straight to `AWSCURRENT` under the rotation's token: that completes
+            // the rotation as moving the label does.
+            self.note_stage_moved(&name, crate::model::CURRENT, Some(&id));
             self.note_manual_rotation(&name);
         }
         reply::<Put_>(|o| {

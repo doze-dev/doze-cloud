@@ -55,6 +55,8 @@ pub(crate) struct Mirror {
     pub(crate) primary: String,
     pub(crate) force: bool,
     pub(crate) caller: Caller,
+    /// Where this copy stands among those its primary's actor sent: when that actor started, and a count.
+    pub(crate) order: (i64, u64),
 }
 
 /// Work a call leaves for another region.
@@ -62,8 +64,8 @@ pub(crate) struct Mirror {
 pub(crate) enum Push {
     /// The replica in `region` takes the secret now.
     Mirror(String, Box<Mirror>),
-    /// The replica `name` in `region` is removed.
-    Drop(String, String),
+    /// The replica `name` in `region` is removed, if it is the replica of the primary in the region named last.
+    Drop(String, String, String),
     /// The primary of `name` in `region` forgets its replica in `from`.
     Detach(String, String, String),
 }
@@ -226,7 +228,8 @@ impl Core {
         }
         rep.replicas.retain(|r| !gone.contains(&r.region));
         for region in gone {
-            self.pushes.push(Push::Drop(region, name.clone()));
+            self.pushes
+                .push(Push::Drop(region, name.clone(), call.caller.region.clone()));
         }
         let arn = self
             .secrets
@@ -275,7 +278,13 @@ impl Core {
     }
 
     /// After a change to `name`: the secret as it now is goes to each of its replicas.
-    pub(crate) async fn mirror(&mut self, caller: &Caller, name: &str) -> Result<(), ApiError> {
+    /// `force` is the call's `ForceOverwriteReplicaSecret`.
+    pub(crate) async fn mirror(
+        &mut self,
+        caller: &Caller,
+        name: &str,
+        force: bool,
+    ) -> Result<(), ApiError> {
         let Some(rep) = self
             .replication
             .get(name)
@@ -296,7 +305,8 @@ impl Core {
                 ));
             }
         }
-        let force = std::mem::take(&mut self.force_overwrite);
+        self.mirrors_sent += 1;
+        let order = (self.started_ms, self.mirrors_sent);
         for r in rep.replicas {
             let mirror = Mirror {
                 secret: secret.clone(),
@@ -308,6 +318,7 @@ impl Core {
                     region: r.region.clone(),
                     ..caller.clone()
                 },
+                order,
             };
             self.pushes.push(Push::Mirror(r.region, Box::new(mirror)));
         }
@@ -326,6 +337,16 @@ impl Core {
         if self.secrets.get(&name).is_some() && !ours && !m.force {
             // The words the model's documentation gives.
             return Err("Secret with this name already exists in this region".to_owned());
+        }
+        // Two changes to a primary at once send two copies on two tasks, and the older can arrive last: it is passed over,
+        // and its primary is right to hear the replica is in sync.
+        if ours
+            && self
+                .mirrors_taken
+                .get(&name)
+                .is_some_and(|last| m.order < *last)
+        {
+            return Ok(());
         }
         let mut secret = m.secret.clone();
         secret.arn = arn_in(&m.secret.arn, &m.caller.region);
@@ -356,6 +377,11 @@ impl Core {
                 v.sealed = sealed;
             }
         }
+        if !ours {
+            // A secret of the name that was here is replaced whole: its rotation settings do not pass to the replica.
+            self.remove_secret(&name);
+        }
+        self.mirrors_taken.insert(name.clone(), m.order);
         self.secrets.insert(name.clone(), secret);
         self.replication.insert(
             name,
@@ -367,12 +393,16 @@ impl Core {
         Ok(())
     }
 
-    /// Removes the replica `name`, if it is one.
-    pub(crate) fn drop_replica(&mut self, name: &str) {
-        if self.is_replica(name) {
-            self.secrets.remove(name);
-            self.replication.remove(name);
-            self.rotations.remove(name);
+    /// Removes the replica `name`, if it is the replica of the primary in `primary`: a primary that was refused here (another
+    /// secret of the name was in the way) removes nothing.
+    pub(crate) fn drop_replica(&mut self, name: &str, primary: &str) {
+        let ours = self
+            .replication
+            .get(name)
+            .and_then(|r| r.primary.as_deref())
+            == Some(primary);
+        if ours {
+            self.remove_secret(name);
         }
     }
 

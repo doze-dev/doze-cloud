@@ -67,7 +67,7 @@ impl Core {
         let secret = self.secrets.get(&name).ok_or_else(not_found)?;
         let (arn, existing) = (secret.arn.clone(), secret.purge_ms);
         let due = if force {
-            self.secrets.remove(&name);
+            self.remove_secret(&name);
             now
         } else if let Some(at) = existing {
             // Already marked: the same answer again (not recorded).
