@@ -119,9 +119,14 @@ impl Core {
         let default = data_of(Api::V1, r.s("DefaultTemplateData"))?;
         let defaults = message_tags(r, "DefaultTags");
         let entries = r.list("Destinations");
+        // Every entry's data is read before the first mail is sent: data that is not JSON fails the call, and a call that
+        // fails has sent nothing.
+        let owns = entries
+            .iter()
+            .map(|e| data_of(Api::V1, e.s("ReplacementTemplateData")))
+            .collect::<Result<Vec<_>, _>>()?;
         let mut status = Vec::new();
-        for e in &entries {
-            let own = data_of(Api::V1, e.s("ReplacementTemplateData"))?;
+        for (e, own) in entries.iter().zip(owns) {
             let mut out = Self::v1_outgoing(
                 r,
                 "SendBulkTemplatedEmail",
