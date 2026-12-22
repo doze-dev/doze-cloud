@@ -188,8 +188,26 @@ fn activity(calls: &[Call], s: &Shared) -> Vec<ServiceSeen> {
     out
 }
 
-/// The services that are awake now: reached by a call (an app's, this console's, another service's) within `--idle-secs`.
+/// The services that are awake now: those with an actor open in some region, by the host's register of them, which is what
+/// opens and closes them (a call, a timer coming due, the idle timer, a Lab rest). A console whose host handed it no register
+/// (a test's) falls back on [`called_lately`].
 pub(super) fn awake(s: &Shared) -> Vec<String> {
+    let Some(rests) = s.facts.peers.as_ref().and_then(|p| p.rests()) else {
+        return called_lately(s);
+    };
+    let mut open: Vec<String> = rests
+        .seen()
+        .into_iter()
+        .filter(|e| e.live)
+        .filter_map(|e| s.facts.catalogue_name(e.name).map(str::to_owned))
+        .collect();
+    open.sort();
+    open.dedup();
+    open
+}
+
+/// The services a call reached within `--idle-secs`: a guess at what is awake, from the record of calls alone.
+fn called_lately(s: &Shared) -> Vec<String> {
     // A service the Lab rested after its newest call is resting, whatever that call was (`lab_once::rest`).
     let calls: Vec<Call> = s
         .recorder
