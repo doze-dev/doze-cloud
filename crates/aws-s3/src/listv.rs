@@ -124,7 +124,13 @@ impl Core {
         let mut f = Found::default();
         let mut count = 0usize;
         let mut current: Option<String> = None;
-        let mut skipping = version_marker.is_some();
+        // A marker is a place in the listing, and the version it names may be gone (a caller that deletes each page as it
+        // reads it). Then the key is read from its first row: what was before the marker went with it, and nothing after it
+        // is passed over.
+        let mut skipping = match version_marker {
+            Some(marker) => self.holds_version(q, marker)?,
+            None => false,
+        };
         let mut bad = false;
         // Under a delimiter a fold's keys are not read: after a few rows of one fold the walk starts again past it, once per fold.
         let (mut in_fold, mut restart, mut restarted) = (0usize, None::<String>, None::<String>);
@@ -161,7 +167,9 @@ impl Core {
                     if v.key == q.after && Some(v.version_id.as_str()) == version_marker {
                         skipping = false;
                     }
-                    return v.key == q.after || v.key.as_str() < q.after;
+                    // The rows passed over are the key's newer versions: what follows the marker is not its latest.
+                    current = Some(key.to_owned());
+                    return true;
                 }
                 let latest = current.as_deref() != Some(key);
                 if latest {
@@ -193,6 +201,32 @@ impl Core {
             f.next = None;
         }
         Ok(f)
+    }
+
+    /// Whether the key a listing continues after still has the version `marker`.
+    fn holds_version(&self, q: &Query<'_>, marker: &str) -> Result<bool, ApiError> {
+        let (mut held, mut bad) = (false, false);
+        let start = crate::store::key_prefix(q.bucket, q.after);
+        self.walk_from(q, &start, |key, bytes| {
+            if key != q.after {
+                return false;
+            }
+            match crate::store::decode_version(bytes) {
+                Ok(v) if v.version_id == marker => {
+                    held = true;
+                    false
+                }
+                Ok(_) => true,
+                Err(_) => {
+                    bad = true;
+                    false
+                }
+            }
+        })?;
+        if bad {
+            return Err(ApiError::internal("a stored object could not be read"));
+        }
+        Ok(held)
     }
 
     /// Whether any version follows the last one of a full page.
