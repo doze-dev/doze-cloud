@@ -153,6 +153,7 @@ impl Core {
         )?;
         let material_hex = aws_core::hex::encode(&material_id(&raw));
         let key = self.keys.get(&id).ok_or_else(|| not_found_key(call, &id))?;
+        // The id of material that was deleted or has expired is kept (with nothing sealed), so this holds then too.
         if key.current().is_some_and(|m| m.id != material_hex) {
             return Err(bad(
                 "IncorrectKeyMaterialException",
@@ -162,14 +163,16 @@ impl Core {
         let sealed = self.sealer.seal(&raw).ok_or_else(no_randomness)?;
         let arn = key.arn.clone();
         if let Some(k) = self.keys.get_mut(&id) {
-            if k.materials.is_empty() {
-                k.materials.push(Material {
+            match k.materials.last_mut() {
+                Some(m) if m.sealed.is_empty() => m.sealed = sealed,
+                Some(_) => {}
+                None => k.materials.push(Material {
                     id: material_hex.clone(),
                     sealed,
                     created_ms: now,
                     retired_by: None,
                     retired_ms: None,
-                });
+                }),
             }
             k.import = None;
             k.expiration_model = Some(model);
@@ -195,17 +198,25 @@ impl Core {
             .get_mut(&id)
             .ok_or_else(|| not_found_key(call, &id))?;
         external(key)?;
-        let gone = key
-            .materials
-            .pop()
-            .ok_or_else(|| invalid_state(format!("{} has no imported key material.", key.arn)))?;
+        if key.awaits_import() {
+            return Err(invalid_state(format!(
+                "{} has no imported key material.",
+                key.arn
+            )));
+        }
+        // The bytes go and the id stays: the key is bound to this material, and only it is taken again.
+        let mut gone = String::new();
+        for m in &mut key.materials {
+            m.sealed.clear();
+            gone.clone_from(&m.id);
+        }
         key.state = State::PendingImport;
         key.valid_to_ms = None;
         key.expiration_model = None;
         let arn = key.arn.clone();
         reply::<Deleted>(|o| {
             o.put(Deleted::KEY_ID, &arn);
-            o.put(Deleted::KEY_MATERIAL_ID, &gone.id);
+            o.put(Deleted::KEY_MATERIAL_ID, &gone);
         })
     }
 
@@ -219,7 +230,9 @@ impl Core {
             .collect();
         for id in due {
             if let Some(k) = self.keys.get_mut(&id) {
-                k.materials.clear();
+                for m in &mut k.materials {
+                    m.sealed.clear();
+                }
                 k.valid_to_ms = None;
                 if k.state != State::PendingDeletion {
                     k.state = State::PendingImport;

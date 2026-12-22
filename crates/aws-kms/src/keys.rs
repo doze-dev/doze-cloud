@@ -85,6 +85,21 @@ fn spec_and_usage(v: &aws_schema::view::View<'_, Create>) -> Result<(Spec, Usage
     Ok((spec, usage))
 }
 
+/// Refuses `action` on a key AWS manages for a service (`alias/aws/ssm`): a customer cannot disable or delete it, and here
+/// every secret and `SecureString` sealed under the default key would stop opening. (memory) AWS answers an access denial.
+fn customer_managed(key: &Key, action: &str) -> Result<(), ApiError> {
+    if key.aws_managed {
+        return Err(ApiError::modeled(
+            "AccessDeniedException",
+            format!(
+                "{action} is not allowed on {}: the key is managed by AWS.",
+                key.arn
+            ),
+        ));
+    }
+    Ok(())
+}
+
 impl Core {
     pub(crate) fn create_key(&mut self, call: &Call) -> Reply {
         let v = request::<Create>(call)?;
@@ -236,6 +251,9 @@ impl Core {
             .keys
             .get_mut(&id)
             .ok_or_else(|| crate::find::not_found_key(call, &id))?;
+        if to == State::Disabled {
+            customer_managed(key, "kms:DisableKey")?;
+        }
         if key.state == State::PendingDeletion {
             return Err(invalid_state(format!("{} is pending deletion.", key.arn)));
         }
@@ -279,6 +297,7 @@ impl Core {
             .keys
             .get_mut(&id)
             .ok_or_else(|| crate::find::not_found_key(call, &id))?;
+        customer_managed(key, "kms:ScheduleKeyDeletion")?;
         if key.state == State::PendingDeletion {
             return Err(invalid_state(format!("{} is pending deletion.", key.arn)));
         }
@@ -311,7 +330,7 @@ impl Core {
             )));
         }
         // Recorded 2026-11-09: a key whose deletion is cancelled comes back Disabled, not Enabled.
-        key.state = if key.materials.is_empty() {
+        key.state = if key.awaits_import() {
             State::PendingImport
         } else {
             State::Disabled
