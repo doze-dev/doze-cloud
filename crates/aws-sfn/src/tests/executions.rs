@@ -252,3 +252,27 @@ async fn a_machine_keeps_its_newest_thousand_finished_executions() {
     }
     assert!(arns.contains(&started[3].as_str()));
 }
+
+#[tokio::test]
+async fn a_distributed_map_of_more_items_than_one_call_works_through_ends() {
+    let w = World::new();
+    let m = w
+        .machine(
+            "big",
+            json!({"StartAt": "M", "States": {"M": {"Type": "Map",
+                "ItemProcessor": {"ProcessorConfig": {"Mode": "DISTRIBUTED", "ExecutionType": "STANDARD"}, "StartAt": "P", "States": {
+                    "P": {"Type": "Pass", "End": true}}},
+                "End": true}}}),
+        )
+        .await;
+    let items: Vec<u32> = (0..150).collect();
+    let d = w.run(&m, json!(items)).await;
+    assert_eq!(d["status"], "SUCCEEDED");
+    let runs = w
+        .ok("ListMapRuns", json!({"executionArn": d["executionArn"]}))
+        .await;
+    let run = runs["mapRuns"][0]["mapRunArn"].as_str().unwrap().to_owned();
+    let described = w.ok("DescribeMapRun", json!({"mapRunArn": run})).await;
+    assert_eq!(described["itemCounts"]["succeeded"], 150, "{described}");
+    w.stop().await;
+}

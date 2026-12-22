@@ -11,7 +11,8 @@ use crate::effects::Job;
 use crate::model::{ActivityCall, Execution, Run};
 
 /// How many pieces of work one call may do (a chain of child executions that end at once could otherwise grow without bound).
-const MOST_WORK: usize = 10_000;
+/// Under test it is small, so that every run of the tests carries work over from one call to the next.
+const MOST_WORK: usize = if cfg!(test) { 100 } else { 10_000 };
 /// How many events one execution may have (AWS's quota is 25,000).
 pub(crate) const MOST_EVENTS: u64 = 25_000;
 
@@ -53,19 +54,20 @@ impl Core {
         env
     }
 
-    /// Does the queued work.
+    /// Does the queued work, up to [`MOST_WORK`] pieces. What is left stays queued, and [`Core::next_due`] then says "now", so
+    /// the region's timer comes straight back for it: nothing is dropped, and other calls get a turn in between.
     pub(crate) fn process(&mut self) {
-        let mut budget = MOST_WORK;
-        while let Some(w) = self.queue.pop_front() {
-            if budget == 0 {
-                tracing::warn!(
-                    "step functions: too much work in one call; the rest waits for the next"
-                );
-                self.queue.clear();
+        for _ in 0..MOST_WORK {
+            let Some(w) = self.queue.pop_front() else {
                 return;
-            }
-            budget -= 1;
+            };
             self.work(w);
+        }
+        if !self.queue.is_empty() {
+            tracing::debug!(
+                left = self.queue.len(),
+                "step functions: more work than one call does; the rest follows at once"
+            );
         }
     }
 
@@ -345,6 +347,9 @@ impl Core {
 
     /// The next time anything is due, over every running execution.
     pub(crate) fn next_due(&self) -> Option<i64> {
+        if !self.queue.is_empty() {
+            return Some(self.now_ms());
+        }
         self.index
             .running()
             .filter_map(|arn| self.executions.get(arn))
