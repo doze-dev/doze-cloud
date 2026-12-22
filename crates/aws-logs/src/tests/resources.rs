@@ -255,9 +255,38 @@ fn putting_events_is_asked_for_on_the_stream() {
     );
 }
 
-#[test]
-fn a_scheduled_run_whose_outcome_was_lost_does_not_read_running_for_ever() {
-    let mut w = World::new();
+/// The one scheduled query of the world, with its newest run stored as still going (as the tick stores a run that goes on
+/// after it): its key, and the run.
+fn left_running(w: &mut World) -> (String, std::sync::Arc<crate::queries::QueryRun>) {
+    let prefix = crate::model::doc_key(crate::scheduled::SCHEDULED, "");
+    let (key, mut v) = w
+        .core
+        .docs
+        .with_prefix(&prefix)
+        .map(|(k, d)| {
+            (
+                k.to_owned(),
+                serde_json::from_str::<serde_json::Value>(&d.json).unwrap(),
+            )
+        })
+        .next()
+        .unwrap();
+    let record = v["_history"].as_array_mut().unwrap().last_mut().unwrap();
+    record["executionStatus"] = json!("Running");
+    let run = w
+        .core
+        .queries
+        .get(
+            record["queryId"].as_str().unwrap(),
+            record["_region"].as_str().unwrap(),
+            record["_account"].as_str().unwrap(),
+        )
+        .unwrap();
+    w.core.keep_scheduled(key.clone(), &v);
+    (key, run)
+}
+
+fn scheduled_and_run_once(w: &mut World) {
     w.group("/s");
     w.ok(
         "CreateScheduledQuery",
@@ -267,6 +296,13 @@ fn a_scheduled_run_whose_outcome_was_lost_does_not_read_running_for_ever() {
     );
     w.clock.advance(61_000);
     w.core.tick();
+}
+
+#[test]
+fn a_scheduled_run_whose_outcome_was_lost_does_not_read_running_for_ever() {
+    let mut w = World::new();
+    scheduled_and_run_once(&mut w);
+    left_running(&mut w);
     // The process stops and starts: its queries are gone, the stored run still says Running.
     w.core.queries = std::sync::Arc::default();
     let history = w.ok(
@@ -283,24 +319,22 @@ fn a_scheduled_run_whose_outcome_was_lost_does_not_read_running_for_ever() {
 }
 
 #[test]
-fn a_scheduled_runs_outcome_is_stored_at_the_next_trigger() {
+fn a_scheduled_runs_outcome_is_stored_when_it_ends_whatever_becomes_of_the_list_of_queries() {
     let mut w = World::new();
-    w.group("/s");
-    w.ok(
-        "CreateScheduledQuery",
-        &json!({"name": "q", "queryLanguage": "CWLI", "queryString": "stats count(*) as n",
-                "logGroupIdentifiers": ["/s"], "scheduleExpression": "rate(1 minute)", "startTimeOffset": 3600,
-                "executionRoleArn": "arn:aws:iam::000000000000:role/r"}),
-    );
-    w.clock.advance(61_000);
-    w.core.tick();
-    w.clock.advance(60_000);
-    w.core.tick();
-    // The first run ended and the second trigger stored that: it is Complete even with the queries gone.
+    scheduled_and_run_once(&mut w);
+    let (key, run) = left_running(&mut w);
+    // The run ends and its region is told. Later it falls out of the process's list of queries (the newest 200 are kept).
+    w.core.ran(&key, &run);
     w.core.queries = std::sync::Arc::default();
     let history = w.ok(
         "GetScheduledQueryHistory",
         &json!({"identifier": "q", "startTime": 0, "endTime": NOW + 600_000}),
     );
-    assert_eq!(history["triggerHistory"][0]["executionStatus"], "Complete");
+    let record = &history["triggerHistory"][0];
+    assert_eq!(record["executionStatus"], "Complete", "{record}");
+    assert!(record.get("errorMessage").is_none());
+    assert_eq!(
+        w.ok("GetScheduledQuery", &json!({"identifier": "q"}))["lastExecutionStatus"],
+        "Complete"
+    );
 }

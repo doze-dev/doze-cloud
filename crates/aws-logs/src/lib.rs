@@ -95,13 +95,15 @@ pub(crate) struct Ext {
     pub(crate) queries: Arc<queries::Registry>,
     /// The open Live Tail sessions, which outlive a region's actor.
     pub(crate) tails: Arc<tail::Tails>,
+    /// The regions' actors, once they exist: a scheduled run that ends off the actor tells its region so through this.
+    pub(crate) actors: std::sync::OnceLock<std::sync::Weak<aws_actor::Driver<Core>>>,
 }
 
 /// The CloudWatch Logs service. Nothing runs until the first request.
 #[derive(Debug)]
 pub struct Logs {
     /// One actor per region (a log group belongs to the region that made it), and what follows their answers.
-    driver: aws_actor::Driver<Core>,
+    driver: Arc<aws_actor::Driver<Core>>,
     ctx: Arc<Ctx>,
     /// One timer per region, asleep until its next scheduled query is due, and none while it has none enabled.
     due: Arc<Deadlines<Core>>,
@@ -127,9 +129,19 @@ impl Logs {
                 settings,
                 queries: Arc::new(queries::Registry::default()),
                 tails: Arc::default(),
+                actors: std::sync::OnceLock::new(),
             })),
         });
-        let driver = aws_actor::Driver::keyed("logs", Arc::clone(&ctx), aws_core::regions::HOME);
+        let driver = Arc::new(aws_actor::Driver::keyed(
+            "logs",
+            Arc::clone(&ctx),
+            aws_core::regions::HOME,
+        ));
+        if let Some(ext) = core::ext_of(&ctx)
+            && ext.actors.set(Arc::downgrade(&driver)).is_err()
+        {
+            // WHY: set once, here, on an Ext made a few lines above.
+        }
         let ticked = driver.owner().clone();
         let due = Deadlines::new(
             Arc::clone(&ctx),

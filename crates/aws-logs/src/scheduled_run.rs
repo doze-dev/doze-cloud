@@ -113,7 +113,7 @@ impl Core {
                     region: region.clone(),
                     account: account.clone(),
                 };
-                match self.begin(plan, deliver) {
+                match self.begin(plan, deliver, Some(&key)) {
                     Ok(id) => record.put("queryId", json!(id)),
                     Err(e) => record.put("errorMessage", json!(e.message)),
                 }
@@ -124,12 +124,11 @@ impl Core {
         if let Some(uri) = s3 {
             record.put("destinations", json!([{"destinationType": "S3", "destinationIdentifier": uri, "status": "IN_PROGRESS"}]));
         }
+        // A run that has ended already (one run at once, with no runtime) has its outcome now; one that goes on says so when
+        // it ends (`ended`).
+        self.bring_up_to_date(&mut record);
         let status = record.get("executionStatus").cloned().unwrap_or_default();
         if let Some(Value::Array(h)) = v.get_mut("_history") {
-            // The runs before this one have ended or been lost by now: what is known of each is stored with it.
-            for earlier in h.iter_mut() {
-                self.bring_up_to_date(earlier);
-            }
             h.push(record);
             let over = h.len().saturating_sub(MAX_HISTORY);
             h.drain(..over);
@@ -138,6 +137,22 @@ impl Core {
         v.put("lastTriggeredTime", json!(now));
         v.put("lastExecutionStatus", status);
         self.keep_scheduled(key, &v);
+    }
+}
+
+/// Tells the actor of `region` that a run of the scheduled query stored under `key` has ended, and waits for that to be on
+/// disk. A region that cannot be asked keeps the record `Running` until the process next starts, when it reads `Failed`.
+pub(crate) async fn ended(
+    driver: &aws_actor::Driver<Core>,
+    region: &str,
+    key: String,
+    run: Arc<QueryRun>,
+) {
+    let Ok(actor) = driver.actor(region) else {
+        return;
+    };
+    if let Ok(mut answer) = actor.call(crate::core::Ask::Ran(key, run)).await {
+        drop(driver.owner().after(region, answer.durable.take()).await);
     }
 }
 
