@@ -140,7 +140,8 @@ pub(crate) struct Inner {
     /// Who waits for a durable execution to end.
     pub(crate) waiters: durable::run::Waiters,
     /// The durable executions with an invocation running, by region and ARN.
-    pub(crate) invoking: std::sync::Mutex<std::collections::HashSet<String>>,
+    /// Each is marked when another invocation was asked for while it ran: it is begun when this one has ended.
+    pub(crate) invoking: std::sync::Mutex<std::collections::HashMap<String, bool>>,
 }
 
 impl Lambda {

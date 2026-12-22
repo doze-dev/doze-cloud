@@ -23,6 +23,11 @@ use crate::errors::invalid;
 use crate::invoke::Input;
 use crate::resolve::{Resolved, Resolving};
 
+/// How often a chained invoke's result is handed to its execution's actor, and the wait after the first try (doubled each time:
+/// about six seconds in all).
+const HAND_OVER_TRIES: u32 = 6;
+const HAND_OVER_FIRST: std::time::Duration = std::time::Duration::from_millis(200);
+
 /// Who is waiting for an execution to end (synchronous invokes, chained invokes of a durable function).
 pub(crate) type Waiters = Mutex<HashMap<String, Vec<oneshot::Sender<()>>>>;
 
@@ -115,8 +120,35 @@ impl Inner {
         }
     }
 
-    fn invoking_set(&self) -> std::sync::MutexGuard<'_, std::collections::HashSet<String>> {
+    fn invoking_set(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<String, bool>> {
         self.invoking.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Takes the one invocation of an execution there may be at a time. When one is going, it is marked to be followed by
+    /// another, and the asker goes away.
+    fn takes_invocation(&self, key: &str) -> bool {
+        let mut going = self.invoking_set();
+        match going.get_mut(key) {
+            Some(again) => {
+                *again = true;
+                false
+            }
+            None => {
+                going.insert(key.to_owned(), false);
+                true
+            }
+        }
+    }
+
+    /// Gives the invocation of an execution back, then starts what its end set in motion (`wake`), and the invocation that
+    /// was asked for while it ran unless `wake` asks for one already.
+    fn gives_invocation(self: &Arc<Self>, region: &str, arn: &str, key: &str, wake: Option<Wake>) {
+        let again = self.invoking_set().remove(key).unwrap_or(false);
+        let mut wake = wake.unwrap_or_default();
+        if again && !wake.runs.iter().any(|a| a == arn) {
+            wake.runs.push(arn.to_owned());
+        }
+        self.after(region, wake);
     }
 
     fn waiter(&self, arn: &str) -> oneshot::Receiver<()> {
@@ -241,7 +273,7 @@ impl Inner {
         // closed and opened again while a long invocation runs; the service knows it for the life of the process. The
         // execution stays marked to be woken, so the invocation that is running is followed by another.
         let key = format!("{region}/{arn}");
-        if !self.invoking_set().insert(key.clone()) {
+        if !self.takes_invocation(&key) {
             return;
         }
         let begun = match self
@@ -258,10 +290,11 @@ impl Inner {
             Err(_) => None,
         };
         let Some(begun) = begun else {
-            self.invoking_set().remove(&key);
+            self.gives_invocation(region, arn, &key, None);
             return;
         };
         let Begun {
+            began_ms,
             payload,
             trace,
             function,
@@ -284,19 +317,18 @@ impl Inner {
             Err(e) => Err(e),
         };
         let (request_id, outcome) = outcome_of(ran);
-        // Before the actor is told: its answer may ask for the next invocation at once.
-        self.invoking_set().remove(&key);
         let finish = Finish {
             execution: arn.to_owned(),
+            began_ms,
             request_id,
             outcome,
         };
-        if let Ok(done) = self
+        let done = self
             .durable(region, DurableAsk::Finish(Box::new(finish)))
-            .await
-        {
-            self.after(region, done.wake);
-        }
+            .await;
+        // Only once the actor has taken the end (or could not): until then no other invocation of the execution begins,
+        // whatever an actor opened again in the meantime remembers. Then what the end set in motion, which may be the next.
+        self.gives_invocation(region, arn, &key, done.ok().map(|d| d.wake));
     }
 
     async fn resolve_internal(
@@ -347,14 +379,27 @@ impl Inner {
                 }
             }
         };
-        let ask = DurableAsk::Chained {
-            execution: c.execution,
-            op: c.op,
-            outcome,
-        };
-        if let Ok(done) = self.durable(region, ask).await {
-            self.after(region, done.wake);
+        // The result is handed over until the actor has it: a hand-over that failed (its save did, and the actor opens again
+        // from disk) left the operation started, and only a restart of the process would make the call again.
+        let mut wait = HAND_OVER_FIRST;
+        for _ in 0..HAND_OVER_TRIES {
+            let ask = DurableAsk::Chained {
+                execution: c.execution.clone(),
+                op: c.op.clone(),
+                outcome: outcome.clone(),
+            };
+            if let Ok(done) = self.durable(region, ask).await {
+                self.after(region, done.wake);
+                return;
+            }
+            tokio::time::sleep(wait).await;
+            wait = wait.saturating_mul(2);
         }
+        tracing::warn!(
+            execution = %c.execution,
+            operation = %c.op,
+            "a chained invoke ended and its result could not be stored: it is made again when doze-cloud next starts"
+        );
     }
 
     /// A chained invoke of a durable function: an execution of its own, waited for to its end.

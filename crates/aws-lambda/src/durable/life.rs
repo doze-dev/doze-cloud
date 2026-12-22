@@ -50,6 +50,8 @@ pub(crate) struct Start {
 #[derive(Debug)]
 pub(crate) struct Finish {
     pub(crate) execution: String,
+    /// Which invocation of the execution ended ([`Begun::began_ms`]).
+    pub(crate) began_ms: i64,
     pub(crate) request_id: String,
     pub(crate) outcome: Outcome,
 }
@@ -68,6 +70,8 @@ pub(crate) enum Outcome {
 /// An invocation to run.
 #[derive(Debug)]
 pub(crate) struct Begun {
+    /// Which invocation of the execution this is, by when it began: its end names it.
+    pub(crate) began_ms: i64,
     pub(crate) payload: String,
     /// The execution's trace header, the invocation's `_X_AMZN_TRACE_ID`.
     pub(crate) trace: String,
@@ -248,6 +252,7 @@ impl Core {
             "InitialExecutionState": {"Operations": ops, "NextMarker": ""},
         });
         let begun = Begun {
+            began_ms: now,
             payload: payload.to_string(),
             trace: shown::trace_id(e),
             function: e.function.clone(),
@@ -263,6 +268,15 @@ impl Core {
         let Some(k) = super::key_of(&f.execution) else {
             return;
         };
+        // The end of an invocation that is not the one going says nothing about the one that is: its marks stay, and the
+        // execution is not closed under it.
+        let going = self
+            .durable
+            .get(&k)
+            .and_then(|e| e.invocation.as_ref().map(|(began, _)| *began));
+        if going != Some(f.began_ms) {
+            return;
+        }
         self.live.busy.remove(&k);
         self.live.changed = true;
         let now = self.now_ms();
