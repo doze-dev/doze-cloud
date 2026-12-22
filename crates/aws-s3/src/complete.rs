@@ -100,6 +100,8 @@ impl Core {
         let upload = self.upload(&bucket, &key, &id)?.clone();
         let list = listed(req)?;
         let chosen = self.matched_parts(&id, &list)?;
+        let current = self.latest(&bucket, &key)?;
+        self.check_write_conditions(req, current.as_ref())?;
         let size: u64 = chosen.iter().map(|(_, p)| p.size).sum();
         let lock = self.new_lock(&bucket, self.upload_lock(&upload_row(&bucket, &key, &id)))?;
         self.guard_replace(&bucket, &key)?;

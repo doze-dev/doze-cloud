@@ -360,3 +360,81 @@ async fn versions_multipart_and_a_restart() {
     assert_eq!(versions.matches("<DeleteMarker>").count(), 1);
     srv.stop().await;
 }
+
+#[tokio::test]
+async fn write_conditions_hold_for_a_copy_a_completed_upload_and_a_delete() {
+    let dir = temp("conditions");
+    let srv = start(&dir).await;
+    assert_eq!(call(&srv, "PUT", "/cond", &[], b"").await.status, 200);
+    let put = call(&srv, "PUT", "/cond/there", &[], b"first").await;
+    let etag = put.header("ETag").unwrap().to_owned();
+    assert_eq!(
+        call(&srv, "PUT", "/cond/src", &[], b"copied").await.status,
+        200
+    );
+
+    // A copy onto a key that is there, asked for only if it is not.
+    let copy = call(
+        &srv,
+        "PUT",
+        "/cond/there",
+        &[("x-amz-copy-source", "/cond/src"), ("If-None-Match", "*")],
+        b"",
+    )
+    .await;
+    assert_eq!(copy.status, 412, "{}", copy.text());
+
+    // A multipart upload completed onto it, the same.
+    let started = call(&srv, "POST", "/cond/there?uploads", &[], b"")
+        .await
+        .text();
+    let upload = started
+        .split("<UploadId>")
+        .nth(1)
+        .unwrap()
+        .split("</UploadId>")
+        .next()
+        .unwrap()
+        .to_owned();
+    let part = call(
+        &srv,
+        "PUT",
+        &format!("/cond/there?partNumber=1&uploadId={upload}"),
+        &[],
+        b"multipart",
+    )
+    .await;
+    let body = format!(
+        "<CompleteMultipartUpload><Part><PartNumber>1</PartNumber><ETag>{}</ETag></Part></CompleteMultipartUpload>",
+        part.header("ETag").unwrap()
+    );
+    let done = call(
+        &srv,
+        "POST",
+        &format!("/cond/there?uploadId={upload}"),
+        &[("If-None-Match", "*")],
+        body.as_bytes(),
+    )
+    .await;
+    assert_eq!(done.status, 412, "{}", done.text());
+    assert_eq!(
+        call(&srv, "GET", "/cond/there", &[], b"").await.text(),
+        "first"
+    );
+
+    // A delete only of the object the caller read.
+    let stale = call(
+        &srv,
+        "DELETE",
+        "/cond/there",
+        &[("If-Match", "\"0000\"")],
+        b"",
+    )
+    .await;
+    assert_eq!(stale.status, 412, "{}", stale.text());
+    assert_eq!(call(&srv, "GET", "/cond/there", &[], b"").await.status, 200);
+    let held = call(&srv, "DELETE", "/cond/there", &[("If-Match", &etag)], b"").await;
+    assert_eq!(held.status, 204, "{}", held.text());
+    assert_eq!(call(&srv, "GET", "/cond/there", &[], b"").await.status, 404);
+    srv.stop().await;
+}
