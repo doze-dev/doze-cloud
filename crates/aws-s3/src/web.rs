@@ -138,7 +138,8 @@ fn html_error(e: &ApiError) -> WebReply {
     };
     let mut items = format!(
         "<li>Code: {}</li>\n<li>Message: {}</li>\n",
-        e.code, e.message
+        escape(&e.code),
+        escape(&e.message)
     );
     for (k, v) in &e.extra {
         items.push_str(&format!("<li>{k}: {}</li>\n", escape(v)));
@@ -386,6 +387,14 @@ async fn page_reply(out: Out, root: &str, head: bool) -> WebReply {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_error_page_shows_markup_in_a_message_as_text() {
+        let e = ApiError::new(404, "NoSuchKey", "no <script>alert(1)</script> & such");
+        let page = String::from_utf8(html_error(&e).body.to_vec()).unwrap();
+        assert!(!page.contains("<script>"), "{page}");
+        assert!(page.contains("no &lt;script&gt;alert(1)&lt;/script&gt; &amp; such"));
+    }
 
     #[test]
     fn website_hosts_name_the_bucket_and_maybe_the_region() {
