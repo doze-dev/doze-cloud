@@ -451,3 +451,68 @@ async fn a_create_that_fails_after_making_its_resource_is_rolled_back_through_it
     let fixed = json!({"Resources": {"T": {"Type": "AWS::SNS::Topic", "Properties": {"TopicName": "half-made"}}}});
     assert_eq!(w.create("fixed", fixed, &[]).await, "CREATE_COMPLETE");
 }
+
+async fn queue_names(w: &World) -> Vec<String> {
+    let got = w.call("sqs", "ListQueues", json!({})).await.unwrap();
+    let mut names: Vec<String> = got["QueueUrls"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|u| u.as_str().unwrap().rsplit('/').next().unwrap().to_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+async fn update_to(w: &World, name: &str, template: &serde_json::Value) -> String {
+    w.cfn(
+        "UpdateStack",
+        json!({"StackName": name, "TemplateBody": template.to_string()}),
+    )
+    .await
+    .unwrap();
+    w.settle(name).await
+}
+
+#[tokio::test]
+async fn a_replaced_resource_stays_the_stacks_and_goes_with_it() {
+    let w = World::new();
+    let queue = |name: &str, visibility: u32| {
+        json!({"Resources": {"Q": {"Type": "AWS::SQS::Queue",
+            "Properties": {"QueueName": name, "VisibilityTimeout": visibility}}}})
+    };
+    assert_eq!(
+        w.create("rep", queue("first", 30), &[]).await,
+        "CREATE_COMPLETE"
+    );
+    // A new name replaces the queue; the old one is deleted in the clean-up.
+    assert_eq!(
+        update_to(&w, "rep", &queue("second", 30)).await,
+        "UPDATE_COMPLETE"
+    );
+    assert_eq!(queue_names(&w).await, ["second"]);
+    let shown = w
+        .cfn("DescribeStackResources", json!({"StackName": "rep"}))
+        .await
+        .unwrap();
+    let q = &shown["StackResources"][0];
+    assert_eq!(
+        q["ResourceStatus"], "UPDATE_COMPLETE",
+        "the new queue is the stack's, not deleted"
+    );
+    assert!(
+        q["PhysicalResourceId"]
+            .as_str()
+            .unwrap()
+            .ends_with("/second")
+    );
+    // An update in place changes that queue; it does not make another.
+    assert_eq!(
+        update_to(&w, "rep", &queue("second", 45)).await,
+        "UPDATE_COMPLETE"
+    );
+    assert_eq!(queue_names(&w).await, ["second"]);
+    // And the stack's delete takes it.
+    assert_eq!(w.delete("rep").await, "DELETE_COMPLETE");
+    assert_eq!(queue_names(&w).await, Vec::<String>::new());
+}
