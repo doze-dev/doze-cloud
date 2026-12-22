@@ -175,7 +175,11 @@ impl Core {
     pub(crate) fn reset_service_setting(&mut self, call: &Call) -> Reply {
         let v = request::<Reset>(call)?;
         let id = id_of(v.get(Reset::SETTING_ID).unwrap_or_default());
-        known(id)?;
+        let (_, default, _) = known(id)?;
+        // A setting with no default has nothing to go back to: refused before its value is touched.
+        if default.is_none() {
+            return Err(not_found(id));
+        }
         self.settings.remove(id);
         let now = self.now_of(id)?;
         reply::<Reseted>(|o| {
