@@ -282,3 +282,50 @@ async fn a_custom_resource_that_answers_an_update_with_a_new_id_has_its_old_one_
         "the resource the update left behind is deleted"
     );
 }
+
+#[tokio::test]
+async fn a_rolled_back_update_that_answered_a_new_id_is_undone_through_its_handler() {
+    let w = World::new();
+    let token = "arn:aws:lambda:us-east-1:111122223333:function:x";
+    // The handler keeps one setting in place (`/shared`) and names its resource after the value it was given.
+    let custom = |value: &str| {
+        let put = |name: &str| {
+            json!({"service": "SSM", "action": "putParameter",
+            "parameters": {"Name": name, "Value": value, "Type": "String", "Overwrite": true},
+            "physicalResourceId": {"id": value}})
+        };
+        json!({"Type": "Custom::AWS", "Properties": {"ServiceToken": token,
+            "Create": put("/shared").to_string(), "Update": put("/shared").to_string(),
+            "Delete": json!({"service": "SSM", "action": "deleteParameter", "parameters": {"Name": format!("/of/{value}")},
+                "ignoreErrorCodesMatching": ".*"}).to_string()}})
+    };
+    let first = json!({"Resources": {"P": custom("first")}});
+    assert_eq!(w.create("back", first, &[]).await, "CREATE_COMPLETE");
+    // The update changes the setting and answers a new id; then a topic the service refuses fails the update.
+    let second = json!({"Resources": {"P": custom("second"),
+        "T": {"Type": "AWS::SNS::Topic", "DependsOn": "P", "Properties": {"TopicName": "never",
+            "Subscription": [{"Protocol": "carrier-pigeon", "Endpoint": "loft"}]}}}});
+    w.cfn(
+        "UpdateStack",
+        json!({"StackName": "back", "TemplateBody": second.to_string()}),
+    )
+    .await
+    .unwrap();
+    assert_eq!(w.settle("back").await, "UPDATE_ROLLBACK_COMPLETE");
+    let shared = w
+        .call("ssm", "GetParameter", json!({"Name": "/shared"}))
+        .await
+        .unwrap();
+    assert_eq!(
+        shared["Parameter"]["Value"], "first",
+        "the handler was sent the update back to the old properties"
+    );
+    let detail = w
+        .cfn(
+            "DescribeStackResource",
+            json!({"StackName": "back", "LogicalResourceId": "P"}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(detail["StackResourceDetail"]["PhysicalResourceId"], "first");
+}

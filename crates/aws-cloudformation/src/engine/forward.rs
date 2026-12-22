@@ -299,6 +299,7 @@ impl Op {
             Step::Update => {
                 if let Some(old) = left_behind(l, made) {
                     self.replaced.insert(l.logical.clone(), old.clone());
+                    self.renamed.insert(l.logical.clone());
                 }
             }
             Step::Import => {}
