@@ -376,3 +376,20 @@ fn a_put_events_that_names_a_missing_bus_accepts_none_of_its_entries() {
     w.deliver();
     assert!(w.bodies("q").is_empty(), "and a retry repeats nothing");
 }
+
+#[test]
+fn an_event_for_a_bus_of_another_region_waits_on_disk_like_any_other() {
+    let mut w = World::new();
+    let there = "arn:aws:events:us-west-2:000000000000:event-bus/default";
+    w.ok(
+        "PutEvents",
+        &json!({"Entries": [{"EventBusName": there, "Source": "shop.orders", "DetailType": "placed", "Detail": "{}"}]}),
+    );
+    let waiting: Vec<String> = w.core.pending.iter().map(|(_, p)| p.bus.clone()).collect();
+    assert_eq!(waiting, [there], "accepted, and not yet handed over");
+    w.deliver();
+    assert!(
+        w.core.pending.is_empty(),
+        "handed to its region at its turn"
+    );
+}
