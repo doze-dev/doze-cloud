@@ -25,7 +25,7 @@ enum Plan {
     Start(Box<Launch>),
 }
 
-type Result3 = (Launch, Result<(Made, Option<String>), String>);
+type Result3 = (Launch, Result<(Made, Option<String>), launch::Failed>);
 
 impl Op {
     /// Runs the forward pass. `true` when everything it touched succeeded.
@@ -77,8 +77,8 @@ impl Op {
                     self.succeeded(&l, made, note, &mut held).await;
                     done.insert(name);
                 }
-                Err(why) => {
-                    self.failed_with(&l, why).await;
+                Err(failed) => {
+                    self.failed_with(&l, failed.why, failed.physical).await;
                     stop = true;
                 }
             }
@@ -359,7 +359,9 @@ impl Op {
             .await;
     }
 
-    async fn failed_with(&mut self, l: &Launch, why: String) {
+    /// Records a failed step. `made` is the physical id of what a create had made before it failed: the stack keeps it, so
+    /// the rollback (or a later delete of the stack) removes it through its service like any resource this operation made.
+    async fn failed_with(&mut self, l: &Launch, why: String, made: Option<String>) {
         let verb = self.verb(l);
         self.failed
             .push((l.logical.clone(), l.step == Step::Create));
@@ -374,7 +376,15 @@ impl Op {
         }
         if matches!(l.step, Step::Create | Step::Import) {
             res.props = l.props.to_string();
-            res.physical = None;
+            res.physical.clone_from(&made);
+            if made.is_some() {
+                self.created.insert(l.logical.clone());
+            }
+        }
+        if l.step == Step::Replace
+            && let Some(physical) = made
+        {
+            self.remove_half_made(l, physical).await;
         }
         self.w.resources.insert(l.logical.clone(), res.clone());
         let draft = Draft {
@@ -429,7 +439,26 @@ impl Op {
                 }],
             )
             .await;
-        self.failed_with(&l, why).await;
+        self.failed_with(&l, why, None).await;
+    }
+
+    /// Deletes the new resource a replacement made before it failed. The stack still records the old one, which the rollback
+    /// keeps, so nothing else would ever remove the new one.
+    async fn remove_half_made(&self, l: &Launch, physical: String) {
+        let half = Res {
+            ty: l.ty.clone(),
+            physical: Some(physical),
+            props: l.props.to_string(),
+            ..Res::default()
+        };
+        let rc = launch::context(&self.runner, &self.job, &l.logical, &l.ty);
+        if let Err(e) = res::delete(&rc, &half).await {
+            tracing::warn!(
+                "cloudformation: stack {}: the half-made replacement of {} could not be removed: {e}",
+                self.job.stack_name,
+                l.logical
+            );
+        }
     }
 }
 

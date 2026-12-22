@@ -57,6 +57,8 @@ pub(crate) struct Rc {
     pub(crate) runner: Arc<Runner>,
     /// The id AWS quotes in a handler's message.
     pub(crate) token: String,
+    /// The physical id of what a create has made so far, noted as soon as the service holds it ([`Rc::holds`]).
+    pub(crate) held: Arc<std::sync::OnceLock<String>>,
 }
 
 /// A resource as made.
@@ -178,6 +180,14 @@ impl Rc {
     }
 
     /// The reason a create fails when the name is taken: recorded for SQS (2026-11-12); the generic sentence for the rest (memory).
+    /// Notes that the service now holds the resource `physical` names. A create that makes its resource and then applies
+    /// settings one call at a time says so here before the first setting, so that a setting the service refuses leaves a
+    /// resource the stack knows of and its rollback deletes, not one nobody owns.
+    pub(crate) fn holds(&self, physical: &str) {
+        // WHY: the first id noted is the resource; a later note in the same create is ignored.
+        self.held.set(physical.to_owned()).ok();
+    }
+
     pub(crate) fn taken(&self, id: &str) -> String {
         self.handler(
             &format!(

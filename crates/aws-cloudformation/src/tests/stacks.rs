@@ -422,3 +422,32 @@ async fn a_document_and_a_public_image_parameter_deploy() {
             .is_err()
     );
 }
+
+async fn topic_names(w: &World) -> Vec<String> {
+    let got = w.call("sns", "ListTopics", json!({})).await.unwrap();
+    got["Topics"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|t| {
+            let arn = t["TopicArn"].as_str().unwrap();
+            arn.rsplit(':').next().unwrap().to_owned()
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_create_that_fails_after_making_its_resource_is_rolled_back_through_its_service() {
+    let w = World::new();
+    // The topic is made, then its subscription is refused: the create fails holding a topic.
+    let half = json!({"Resources": {"T": {"Type": "AWS::SNS::Topic", "Properties": {"TopicName": "half-made",
+        "Subscription": [{"Protocol": "carrier-pigeon", "Endpoint": "loft"}]}}}});
+    assert_eq!(w.create("half", half, &[]).await, "ROLLBACK_COMPLETE");
+    assert!(
+        !topic_names(&w).await.contains(&"half-made".to_owned()),
+        "the rollback deleted the topic the failed create had made"
+    );
+    // So the name is free for the corrected template.
+    let fixed = json!({"Resources": {"T": {"Type": "AWS::SNS::Topic", "Properties": {"TopicName": "half-made"}}}});
+    assert_eq!(w.create("fixed", fixed, &[]).await, "CREATE_COMPLETE");
+}

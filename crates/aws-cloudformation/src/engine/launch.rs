@@ -52,8 +52,23 @@ pub(super) fn eventually_consistent(ty: &str) -> bool {
     ty == "AWS::SQS::Queue"
 }
 
+/// A launch that failed: why, and the physical id of what it had made by then (a create whose later setting was refused).
+#[derive(Debug)]
+pub(super) struct Failed {
+    pub(super) why: String,
+    pub(super) physical: Option<String>,
+}
+
 /// Performs the launch.
-pub(super) async fn perform(rc: Rc, l: Launch) -> Result<(Made, Option<String>), String> {
+pub(super) async fn perform(rc: Rc, l: Launch) -> Result<(Made, Option<String>), Failed> {
+    let held = Arc::clone(&rc.held);
+    attempt(rc, l).await.map_err(|why| Failed {
+        why,
+        physical: held.get().cloned(),
+    })
+}
+
+async fn attempt(rc: Rc, l: Launch) -> Result<(Made, Option<String>), String> {
     if let Class::Skip(why) = &l.class {
         let physical = match (&l.old, l.step) {
             (Some(old), Step::Update) => old.physical.clone().unwrap_or_default(),
@@ -105,6 +120,7 @@ pub(super) fn context(runner: &Arc<Runner>, job: &super::Job, logical: &str, ty:
         logical_names: runner.config.logical_names,
         runner: Arc::clone(runner),
         token: aws_wire::RequestId::new().to_string(),
+        held: Arc::default(),
     }
 }
 

@@ -113,6 +113,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
                 .as_str()
                 .unwrap_or_default()
                 .to_owned();
+            rc.holds(&arn);
             let described =
                 call(rc, "DescribeStateMachine", json!({"stateMachineArn": arn})).await?;
             Ok(Made::new(&arn)

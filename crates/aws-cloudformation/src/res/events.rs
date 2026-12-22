@@ -104,6 +104,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
         "AWS::Events::Rule" => {
             let name = text(p, "Name").map_or_else(|| super::generated_name(rc, 64, false), Ok)?;
             let arn = put_rule(rc, &name, p).await?;
+            rc.holds(&rule_id(p, &name));
             retarget(rc, &name, &Value::Null, p).await?;
             Ok(Made::new(rule_id(p, &name)).with("Arn", arn))
         }
@@ -120,6 +121,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             );
             body.put("Name", name.clone().into());
             let made = call(rc, "CreateEventBus", body).await?;
+            rc.holds(&name);
             if let Some(policy) = document(p, "Policy") {
                 call(
                     rc,
