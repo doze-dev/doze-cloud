@@ -352,3 +352,27 @@ fn an_event_bus_target_puts_the_event_on_that_bus_and_a_loop_ends() {
     w.put("b", "x", &json!({}));
     assert!(!w.drain("q").is_empty());
 }
+
+#[test]
+fn a_put_events_that_names_a_missing_bus_accepts_none_of_its_entries() {
+    let mut w = World::new();
+    w.bus("shop");
+    wired(
+        &mut w,
+        "shop",
+        &json!({"source": ["shop.orders"]}),
+        &json!({}),
+    );
+    let entry = |bus: &str| json!({"EventBusName": bus, "Source": "shop.orders", "DetailType": "placed", "Detail": "{}"});
+    let (code, _) = w.err(
+        "PutEvents",
+        &json!({"Entries": [entry("shop"), entry("missing")]}),
+    );
+    assert_eq!(code, "ResourceNotFoundException");
+    assert!(
+        w.core.pending.is_empty(),
+        "the call failed, so the entry before the missing bus was not accepted"
+    );
+    w.deliver();
+    assert!(w.bodies("q").is_empty(), "and a retry repeats nothing");
+}
