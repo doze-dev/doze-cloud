@@ -289,16 +289,34 @@ fn a_bulk_send_with_bad_data_on_a_later_entry_sends_nothing() {
         before,
         "v2: the call failed, so no mail was stored"
     );
-    let (code, _) = w.err(Api::V1, "SendBulkTemplatedEmail", &json!({"Source": "o@shop.example", "Template": "t",
+}
+
+#[test]
+fn a_v1_bulk_destination_with_bad_data_fails_alone() {
+    let mut w = World::new();
+    w.verify("shop.example");
+    w.v2(
+        "CreateEmailTemplate",
+        &json!({"TemplateName": "t", "TemplateContent": {"Subject": "Hi {{name}}", "Text": "x"}}),
+    );
+    let before = w.core.mail.len();
+    let got = w.v1("SendBulkTemplatedEmail", &json!({"Source": "o@shop.example", "Template": "t",
         "DefaultTemplateData": r#"{"name":"you"}"#,
         "Destinations": [
             {"Destination": {"ToAddresses": ["a@example.com"]}},
-            {"Destination": {"ToAddresses": ["b@example.com"]}, "ReplacementTemplateData": "not json"}
+            {"Destination": {"ToAddresses": ["b@example.com"]}, "ReplacementTemplateData": "not json"},
+            {"Destination": {"ToAddresses": ["c@example.com"]}}
         ]}));
-    assert_eq!(code, "InvalidRenderingParameterException");
+    let status: Vec<&str> = got["Status"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["Status"].as_str().unwrap())
+        .collect();
+    assert_eq!(status, ["Success", "InvalidParameterValue", "Success"]);
     assert_eq!(
         w.core.mail.len(),
-        before,
-        "v1: the call failed, so no mail was stored"
+        before + 2,
+        "the two good mails were sent"
     );
 }

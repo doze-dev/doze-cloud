@@ -116,26 +116,26 @@ impl Core {
             .template(r.region(), &name)
             .cloned()
             .ok_or_else(|| no_template(Api::V1, &name))?;
-        let default = data_of(Api::V1, r.s("DefaultTemplateData"))?;
+        // Data that is not JSON fails the destination it is for (every one, when it is the default data), not the call: the
+        // model gives this operation no rendering error, and each destination a status of its own. No recording holds the
+        // case; the status is the one of the model's list that fits.
+        let default = data_of(Api::V1, r.s("DefaultTemplateData"));
         let defaults = message_tags(r, "DefaultTags");
-        let entries = r.list("Destinations");
-        // Every entry's data is read before the first mail is sent: data that is not JSON fails the call, and a call that
-        // fails has sent nothing.
-        let owns = entries
-            .iter()
-            .map(|e| data_of(Api::V1, e.s("ReplacementTemplateData")))
-            .collect::<Result<Vec<_>, _>>()?;
         let mut status = Vec::new();
-        for (e, own) in entries.iter().zip(owns) {
-            let mut out = Self::v1_outgoing(
-                r,
-                "SendBulkTemplatedEmail",
-                templated_body(&t, &merged(&default, &own)),
-            );
-            destination(&mut out, e.get("Destination"));
-            out.template = Some(name.clone());
-            out.tags = merged_tags(&defaults, &message_tags(e, "ReplacementTags"));
-            status.push(match self.send(r.caller(), out) {
+        for e in &r.list("Destinations") {
+            let data = default.clone().and_then(|default| {
+                let own = data_of(Api::V1, e.s("ReplacementTemplateData"))?;
+                Ok(merged(&default, &own))
+            });
+            let sent = data.and_then(|data| {
+                let mut out =
+                    Self::v1_outgoing(r, "SendBulkTemplatedEmail", templated_body(&t, &data));
+                destination(&mut out, e.get("Destination"));
+                out.template = Some(name.clone());
+                out.tags = merged_tags(&defaults, &message_tags(e, "ReplacementTags"));
+                self.send(r.caller(), out)
+            });
+            status.push(match sent {
                 Ok(id) => json!({"Status": "Success", "MessageId": id}),
                 Err(err) => json!({"Status": bulk_status(&err, Api::V1), "Error": err.message}),
             });
@@ -201,7 +201,7 @@ pub(crate) fn bulk_status(err: &ApiError, api: Api) -> &'static str {
         "Throttling" | "LimitExceededException" => {
             ("AccountDailyQuotaExceeded", "ACCOUNT_DAILY_QUOTA_EXCEEDED")
         }
-        "InvalidParameterValue" | "BadRequestException" => {
+        "InvalidParameterValue" | "BadRequestException" | "InvalidRenderingParameterException" => {
             ("InvalidParameterValue", "INVALID_PARAMETER")
         }
         _ => ("Failed", "FAILED"),

@@ -191,7 +191,8 @@ impl Core {
         let tags = message_tags(r, "DefaultEmailTags");
         let entries = r.list("BulkEmailEntries");
         // Every entry's mail is made before the first is sent: data that is not JSON, or a template that cannot be read, fails
-        // the call, and a call that fails has sent nothing.
+        // the call, and a call that fails has sent nothing. Whether AWS fails the call or the entry is not recorded, and the
+        // model allows both (`BadRequestException` on the call, `INVALID_PARAMETER` on an entry).
         let mut bodies = Vec::with_capacity(entries.len());
         for e in &entries {
             let own =
