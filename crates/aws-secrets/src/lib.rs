@@ -209,9 +209,12 @@ impl Regions {
                     .map_err(|e| e.message);
                 Some((primary, status(name, region, outcome, false)))
             }
-            Push::Drop(region, name, primary) => {
+            Push::RemoveReplica(region, name, primary) => {
                 // WHY: a replica that cannot be removed is left; its primary no longer lists it, as asked.
-                drop(self.send(&region, Request::Drop(name, primary)).await);
+                drop(
+                    self.send(&region, Request::RemoveReplica(name, primary))
+                        .await,
+                );
                 None
             }
             Push::Detach(primary, name, from) => Some((primary, status(name, from, Ok(()), true))),

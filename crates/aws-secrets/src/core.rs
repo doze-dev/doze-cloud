@@ -76,7 +76,7 @@ pub(crate) enum Request {
     /// From a primary's region: take this secret as its replica.
     Mirror(Box<Mirror>),
     /// From a primary's region (named second): remove its replica of this name.
-    Drop(String, String),
+    RemoveReplica(String, String),
     /// To a primary's region: how replicating a secret to a region went, or that the replica there left.
     Status {
         name: String,
@@ -143,7 +143,7 @@ impl doze_runtime::Service for Core {
                 return self.tick();
             }
             Request::Mirror(_)
-            | Request::Drop(..)
+            | Request::RemoveReplica(..)
             | Request::Status { .. }
             | Request::Rotating { .. }
             | Request::Failed { .. } => {
@@ -387,7 +387,7 @@ impl Core {
                 .await
                 .map_err(invalid_request)
                 .and_then(|()| aws_wire::handler::empty()),
-            Request::Drop(name, primary) => {
+            Request::RemoveReplica(name, primary) => {
                 self.drop_replica(&name, &primary);
                 aws_wire::handler::empty()
             }

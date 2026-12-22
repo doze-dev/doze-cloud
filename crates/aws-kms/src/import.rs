@@ -8,7 +8,7 @@ use aes_kw::KwpAes256;
 use aws_model_kms::keys::{
     DeleteImportedKeyMaterialRequest as Delete, DeleteImportedKeyMaterialResponse as Deleted,
     GetParametersForImportRequest as Params, GetParametersForImportResponse as ParamsMade,
-    ImportKeyMaterialRequest as Import_, ImportKeyMaterialResponse as Imported,
+    ImportKeyMaterialRequest as Importing, ImportKeyMaterialResponse as Imported,
 };
 use aws_wire::ApiError;
 use aws_wire::handler::{reply, request};
@@ -137,18 +137,18 @@ impl Core {
     }
 
     pub(crate) fn import_key_material(&mut self, call: &Call) -> Reply {
-        let v = request::<Import_>(call)?;
-        let id = self.locate(call, v.get(Import_::KEY_ID).unwrap_or_default())?;
+        let v = request::<Importing>(call)?;
+        let id = self.locate(call, v.get(Importing::KEY_ID).unwrap_or_default())?;
         let now = self.now_ms();
         let raw = self.unwrap_import(
             call,
             &id,
-            v.get(Import_::IMPORT_TOKEN),
-            v.get(Import_::ENCRYPTED_KEY_MATERIAL).unwrap_or_default(),
+            v.get(Importing::IMPORT_TOKEN),
+            v.get(Importing::ENCRYPTED_KEY_MATERIAL).unwrap_or_default(),
         )?;
         let (model, valid_to) = expiry(
-            v.get(Import_::EXPIRATION_MODEL),
-            v.get(Import_::VALID_TO),
+            v.get(Importing::EXPIRATION_MODEL),
+            v.get(Importing::VALID_TO),
             now,
         )?;
         let material_hex = aws_core::hex::encode(&material_id(&raw));

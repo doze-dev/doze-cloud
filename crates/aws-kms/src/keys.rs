@@ -9,7 +9,7 @@ use aws_model_kms::keys::{
     DescribeKeyResponse as Described, DisableKeyRequest as Disable, EnableKeyRequest as Enable,
     KeyListEntry, ListKeysRequest as List, ListKeysResponse as Listed,
     ScheduleKeyDeletionRequest as Schedule, ScheduleKeyDeletionResponse as Scheduled, Tag,
-    UpdateKeyDescriptionRequest as Describe_,
+    UpdateKeyDescriptionRequest as Redescribe,
 };
 use aws_schema::build::Object;
 use aws_wire::ApiError;
@@ -345,8 +345,8 @@ impl Core {
     }
 
     pub(crate) fn update_key_description(&mut self, call: &Call) -> Reply {
-        let v = request::<Describe_>(call)?;
-        let id = self.locate(call, v.get(Describe_::KEY_ID).unwrap_or_default())?;
+        let v = request::<Redescribe>(call)?;
+        let id = self.locate(call, v.get(Redescribe::KEY_ID).unwrap_or_default())?;
         let key = self
             .keys
             .get_mut(&id)
@@ -354,7 +354,10 @@ impl Core {
         if key.state == State::PendingDeletion {
             return Err(invalid_state(format!("{} is pending deletion.", key.arn)));
         }
-        key.description = v.get(Describe_::DESCRIPTION).unwrap_or_default().to_owned();
+        key.description = v
+            .get(Redescribe::DESCRIPTION)
+            .unwrap_or_default()
+            .to_owned();
         empty()
     }
 }

@@ -65,7 +65,7 @@ pub(crate) enum Push {
     /// The replica in `region` takes the secret now.
     Mirror(String, Box<Mirror>),
     /// The replica `name` in `region` is removed, if it is the replica of the primary in the region named last.
-    Drop(String, String, String),
+    RemoveReplica(String, String, String),
     /// The primary of `name` in `region` forgets its replica in `from`.
     Detach(String, String, String),
 }
@@ -228,8 +228,11 @@ impl Core {
         }
         rep.replicas.retain(|r| !gone.contains(&r.region));
         for region in gone {
-            self.pushes
-                .push(Push::Drop(region, name.clone(), call.caller.region.clone()));
+            self.pushes.push(Push::RemoveReplica(
+                region,
+                name.clone(),
+                call.caller.region.clone(),
+            ));
         }
         let arn = self
             .secrets
