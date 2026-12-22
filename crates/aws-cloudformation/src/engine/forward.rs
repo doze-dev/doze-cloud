@@ -315,7 +315,20 @@ impl Op {
                     self.replaced.insert(l.logical.clone(), old.clone());
                 }
             }
-            Step::Update | Step::Import => {}
+            // A custom resource whose handler answers an update with another physical id has made a new resource: the old one
+            // is deleted at cleanup (or put back by a rollback), as a replaced resource's is.
+            Step::Update => {
+                if let Some(old) = l.old.as_ref().filter(|old| {
+                    crate::custom::is_custom(&l.ty)
+                        && old
+                            .physical
+                            .as_deref()
+                            .is_some_and(|was| was != made.physical)
+                }) {
+                    self.replaced.insert(l.logical.clone(), old.clone());
+                }
+            }
+            Step::Import => {}
         }
         self.w.resources.insert(l.logical.clone(), res.clone());
         let event =

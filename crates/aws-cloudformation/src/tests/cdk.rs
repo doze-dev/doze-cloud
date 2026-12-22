@@ -247,3 +247,38 @@ async fn resources_of_services_not_running_fail_and_say_so() {
     let t = json!({"Resources": {"A": {"Type": "AWS::ApiGatewayV2::Api", "Properties": {"Name": "a", "ProtocolType": "HTTP"}}}});
     assert_eq!(w.create("n2", t, &[]).await, "ROLLBACK_COMPLETE");
 }
+
+#[tokio::test]
+async fn a_custom_resource_that_answers_an_update_with_a_new_id_has_its_old_one_deleted() {
+    let w = World::new();
+    let token = "arn:aws:lambda:us-east-1:111122223333:function:x";
+    let param = |name: &str| {
+        let put = json!({"service": "SSM", "action": "putParameter",
+            "parameters": {"Name": name, "Value": "v", "Type": "String"}, "physicalResourceId": {"id": name}});
+        json!({"Resources": {"P": {"Type": "Custom::AWS", "Properties": {"ServiceToken": token,
+            "Create": put.to_string(), "Update": put.to_string(),
+            "Delete": json!({"service": "SSM", "action": "deleteParameter", "parameters": {"Name": name}}).to_string()}}}})
+    };
+    assert_eq!(
+        w.create("ids", param("/first"), &[]).await,
+        "CREATE_COMPLETE"
+    );
+    w.cfn(
+        "UpdateStack",
+        json!({"StackName": "ids", "TemplateBody": param("/second").to_string()}),
+    )
+    .await
+    .unwrap();
+    assert_eq!(w.settle("ids").await, "UPDATE_COMPLETE");
+    assert!(
+        w.call("ssm", "GetParameter", json!({"Name": "/second"}))
+            .await
+            .is_ok()
+    );
+    assert!(
+        w.call("ssm", "GetParameter", json!({"Name": "/first"}))
+            .await
+            .is_err(),
+        "the resource the update left behind is deleted"
+    );
+}
