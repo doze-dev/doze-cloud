@@ -516,3 +516,28 @@ async fn a_replaced_resource_stays_the_stacks_and_goes_with_it() {
     assert_eq!(w.delete("rep").await, "DELETE_COMPLETE");
     assert_eq!(queue_names(&w).await, Vec::<String>::new());
 }
+
+#[tokio::test]
+async fn an_update_refused_for_its_during_update_policy_leaves_the_stack_as_it_was() {
+    let w = World::new();
+    let queue = |visibility: u32| json!({"Resources": {"Q": {"Type": "AWS::SQS::Queue", "Properties": {"VisibilityTimeout": visibility}}}});
+    assert_eq!(w.create("pol", queue(30), &[]).await, "CREATE_COMPLETE");
+    w.cfn(
+        "UpdateStack",
+        json!({"StackName": "pol", "TemplateBody": queue(45).to_string(),
+            "StackPolicyDuringUpdateURL": "https://no-such-bucket.s3.amazonaws.com/policy.json"}),
+    )
+    .await
+    .unwrap_err();
+    let shown = w
+        .cfn("DescribeStacks", json!({"StackName": "pol"}))
+        .await
+        .unwrap();
+    assert_eq!(
+        shown["Stacks"][0]["StackStatus"], "CREATE_COMPLETE",
+        "refused before anything was written: not left in progress"
+    );
+    // And it can still be updated and deleted.
+    assert_eq!(update_to(&w, "pol", &queue(45)).await, "UPDATE_COMPLETE");
+    assert_eq!(w.delete("pol").await, "DELETE_COMPLETE");
+}
