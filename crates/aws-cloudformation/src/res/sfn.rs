@@ -89,55 +89,57 @@ fn config(p: &Value) -> Value {
     b
 }
 
+/// Makes a state machine.
+async fn machine(rc: &Rc, p: &Value) -> Done {
+    let name =
+        text(p, "StateMachineName").map_or_else(|| super::generated_name(rc, 80, false), Ok)?;
+    let mut body = config(p);
+    for (k, v) in [
+        ("name", json!(name)),
+        ("definition", json!(definition(rc, p).await?)),
+        ("roleArn", json!(text(p, "RoleArn"))),
+        (
+            "type",
+            json!(text(p, "StateMachineType").unwrap_or_else(|| "STANDARD".into())),
+        ),
+        ("tags", tags(rc, p)),
+    ] {
+        body.put(k, v);
+    }
+    // CreateStateMachine answers a machine of the same name, definition and role as if it had made it: one that is
+    // there is not this stack's to hold, or to delete if the create fails later.
+    let there = format!(
+        "arn:aws:states:{}:{}:stateMachine:{name}",
+        rc.caller.region, rc.caller.account_id
+    );
+    if rc
+        .call(
+            SVC,
+            "DescribeStateMachine",
+            json!({"stateMachineArn": there}),
+        )
+        .await
+        .is_ok()
+    {
+        return Err(rc.taken(&there));
+    }
+    let made = call(rc, "CreateStateMachine", body).await?;
+    let arn = made
+        .at("stateMachineArn")
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    rc.holds(&arn);
+    let described = call(rc, "DescribeStateMachine", json!({"stateMachineArn": arn})).await?;
+    Ok(Made::new(&arn)
+        .with("Arn", arn.clone())
+        .with("Name", name)
+        .with("StateMachineRevisionId", described.at("revisionId").clone()))
+}
+
 pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     match rc.ty.as_str() {
-        "AWS::StepFunctions::StateMachine" => {
-            let name = text(p, "StateMachineName")
-                .map_or_else(|| super::generated_name(rc, 80, false), Ok)?;
-            let mut body = config(p);
-            for (k, v) in [
-                ("name", json!(name)),
-                ("definition", json!(definition(rc, p).await?)),
-                ("roleArn", json!(text(p, "RoleArn"))),
-                (
-                    "type",
-                    json!(text(p, "StateMachineType").unwrap_or_else(|| "STANDARD".into())),
-                ),
-                ("tags", tags(rc, p)),
-            ] {
-                body.put(k, v);
-            }
-            // CreateStateMachine answers a machine of the same name, definition and role as if it had made it: one that is
-            // there is not this stack's to hold, or to delete if the create fails later.
-            let there = format!(
-                "arn:aws:states:{}:{}:stateMachine:{name}",
-                rc.caller.region, rc.caller.account_id
-            );
-            if rc
-                .call(
-                    SVC,
-                    "DescribeStateMachine",
-                    json!({"stateMachineArn": there}),
-                )
-                .await
-                .is_ok()
-            {
-                return Err(rc.taken(&there));
-            }
-            let made = call(rc, "CreateStateMachine", body).await?;
-            let arn = made
-                .at("stateMachineArn")
-                .as_str()
-                .unwrap_or_default()
-                .to_owned();
-            rc.holds(&arn);
-            let described =
-                call(rc, "DescribeStateMachine", json!({"stateMachineArn": arn})).await?;
-            Ok(Made::new(&arn)
-                .with("Arn", arn.clone())
-                .with("Name", name)
-                .with("StateMachineRevisionId", described.at("revisionId").clone()))
-        }
+        "AWS::StepFunctions::StateMachine" => machine(rc, p).await,
         "AWS::StepFunctions::Activity" => {
             let name = text(p, "Name").unwrap_or_default();
             let made = call(
