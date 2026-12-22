@@ -103,6 +103,15 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     match rc.ty.as_str() {
         "AWS::Events::Rule" => {
             let name = text(p, "Name").map_or_else(|| super::generated_name(rc, 64, false), Ok)?;
+            // PutRule replaces a rule of the name: one that is there is not this stack's to write over, or to delete if the
+            // create fails later.
+            let mut there = json!({"Name": name});
+            if let Some(bus) = bus_of(p) {
+                there.put("EventBusName", bus.into());
+            }
+            if rc.call(SVC, "DescribeRule", there).await.is_ok() {
+                return Err(rc.taken(&rule_id(p, &name)));
+            }
             let arn = put_rule(rc, &name, p).await?;
             rc.holds(&rule_id(p, &name));
             retarget(rc, &name, &Value::Null, p).await?;

@@ -250,6 +250,7 @@ dependencies = [
  "aws-actor",
  "aws-core",
  "aws-dynamodb",
+ "aws-eventbridge",
  "aws-iam",
  "aws-kms",
  "aws-model-cloudformation",

@@ -541,3 +541,25 @@ async fn an_update_refused_for_its_during_update_policy_leaves_the_stack_as_it_w
     assert_eq!(update_to(&w, "pol", &queue(45)).await, "UPDATE_COMPLETE");
     assert_eq!(w.delete("pol").await, "DELETE_COMPLETE");
 }
+
+#[tokio::test]
+async fn a_rule_that_was_there_is_not_written_over_or_deleted_by_a_stack_that_names_it() {
+    let w = World::new();
+    w.call(
+        "events",
+        "PutRule",
+        json!({"Name": "nightly", "ScheduleExpression": "rate(1 day)", "Description": "by hand"}),
+    )
+    .await
+    .unwrap();
+    // The stack's rule has the same name and a target the service refuses.
+    let t = json!({"Resources": {"R": {"Type": "AWS::Events::Rule", "Properties": {"Name": "nightly",
+        "ScheduleExpression": "rate(1 hour)", "Targets": [{"Id": "", "Arn": "not-an-arn"}]}}}});
+    assert_eq!(w.create("taker", t, &[]).await, "ROLLBACK_COMPLETE");
+    let rule = w
+        .call("events", "DescribeRule", json!({"Name": "nightly"}))
+        .await
+        .expect("the rule made by hand is still there");
+    assert_eq!(rule["Description"], "by hand");
+    assert_eq!(rule["ScheduleExpression"], "rate(1 day)");
+}
