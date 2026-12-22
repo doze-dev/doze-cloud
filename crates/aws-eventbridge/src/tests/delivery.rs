@@ -354,7 +354,7 @@ fn an_event_bus_target_puts_the_event_on_that_bus_and_a_loop_ends() {
 }
 
 #[test]
-fn a_put_events_entry_for_a_missing_bus_fails_alone_and_the_call_answers() {
+fn a_put_events_that_names_a_missing_bus_accepts_none_of_its_entries() {
     let mut w = World::new();
     w.bus("shop");
     wired(
@@ -364,21 +364,17 @@ fn a_put_events_entry_for_a_missing_bus_fails_alone_and_the_call_answers() {
         &json!({}),
     );
     let entry = |bus: &str| json!({"EventBusName": bus, "Source": "shop.orders", "DetailType": "placed", "Detail": "{}"});
-    let got = w.ok(
+    let (code, _) = w.err(
         "PutEvents",
-        &json!({"Entries": [entry("shop"), entry("missing"), entry("shop")]}),
+        &json!({"Entries": [entry("shop"), entry("missing")]}),
     );
-    assert_eq!(got["FailedEntryCount"], 1);
-    assert!(got["Entries"][0]["EventId"].is_string());
-    assert_eq!(got["Entries"][1]["ErrorCode"], "InvalidArgument");
-    assert_eq!(
-        got["Entries"][1]["ErrorMessage"],
-        "Event bus missing does not exist."
+    assert_eq!(code, "ResourceNotFoundException");
+    assert!(
+        w.core.pending.is_empty(),
+        "the call failed, so the entry before the missing bus was not accepted"
     );
-    assert!(got["Entries"][2]["EventId"].is_string());
-    // The call answered 200, so nothing retries it: the two accepted entries are delivered once each.
     w.deliver();
-    assert_eq!(w.bodies("q").len(), 2);
+    assert!(w.bodies("q").is_empty(), "and a retry repeats nothing");
 }
 
 #[test]

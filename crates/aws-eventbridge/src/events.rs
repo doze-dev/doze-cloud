@@ -48,6 +48,11 @@ impl Core {
                 "Total size of the entries in the request is over the limit.",
             ));
         }
+        // A bus that is not there fails the whole call, so every entry's bus is looked up before the first entry is accepted: a
+        // call that answers an error has delivered nothing, and a retry of it repeats nothing.
+        for entry in &entries {
+            self.check_bus(r, entry)?;
+        }
         let mut lines = Vec::with_capacity(entries.len());
         let mut failed = 0;
         for entry in &entries {
@@ -67,9 +72,7 @@ impl Core {
             .done())
     }
 
-    /// One entry. The inner error fails the entry, and the call still answers 200 with the entries before and after it: the
-    /// model gives `PutEvents` no error of its own but `InternalException`, and each result entry an `ErrorCode`. The outer
-    /// error is a failure of this process.
+    /// One entry. The outer error fails the whole call (a bus that is not there); the inner one fails the entry.
     fn put_one(
         &mut self,
         r: &In<'_>,
@@ -99,10 +102,7 @@ impl Core {
         };
         let given = text("EventBusName").unwrap_or(DEFAULT_BUS);
         let (region, account) = self.bus_home(given, r);
-        let bus = match self.bus_there(r, given) {
-            Ok(bus) => bus,
-            Err(missing) => return Ok(Err(missing)),
-        };
+        let bus = bus_name(given).ok_or_else(|| no_bus(given))?.to_owned();
         let now = self.now_ms();
         let time_ms = entry.time_ms("Time").unwrap_or(now);
         let event = Event {
@@ -121,27 +121,23 @@ impl Core {
         Ok(Ok(id))
     }
 
-    /// The name of the bus an entry gives, when the bus is there or is another region's (which answers for itself). One
-    /// that is not there fails its entry. No recording holds this case: of the codes the model lists for an entry,
-    /// `InvalidArgument` ("a specified parameter is not valid") is the one that fits, with the words of the other operations.
-    fn bus_there(&mut self, r: &In<'_>, given: &str) -> Result<String, Rejected> {
-        let missing = |name: &str| Rejected {
-            code: "InvalidArgument",
-            message: no_bus(name).message,
-        };
+    /// That the bus an entry names is there, when it is one of this region's (another region's answers for itself).
+    fn check_bus(&mut self, r: &In<'_>, entry: &In<'_>) -> Result<(), ApiError> {
+        let given = entry.nonempty("EventBusName").unwrap_or(DEFAULT_BUS);
         let (region, account) = self.bus_home(given, r);
-        let bus = bus_name(given).ok_or_else(|| missing(given))?;
-        if region == r.region() {
-            self.ensure_default(&account, &region);
-            if self
-                .buses
-                .get(&crate::model::key(&account, &[bus]))
-                .is_none()
-            {
-                return Err(missing(bus));
-            }
+        let bus = bus_name(given).ok_or_else(|| no_bus(given))?;
+        if region != r.region() {
+            return Ok(());
         }
-        Ok(bus.to_owned())
+        self.ensure_default(&account, &region);
+        if self
+            .buses
+            .get(&crate::model::key(&account, &[bus]))
+            .is_none()
+        {
+            return Err(no_bus(bus));
+        }
+        Ok(())
     }
 
     /// The region and account a bus name or ARN lives in: the caller's own, unless an ARN says otherwise.
