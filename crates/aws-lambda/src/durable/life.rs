@@ -26,6 +26,8 @@ pub(crate) enum DurableAsk {
         outcome: Result<Option<String>, String>,
     },
     Tick,
+    /// The process has started: a tick that also makes again the chained invokes that were out when it stopped.
+    Resume,
     /// The execution as it is now.
     Peek(String),
 }
@@ -111,7 +113,11 @@ impl Core {
                 DurableReply::Done
             }
             DurableAsk::Tick => {
-                self.durable_tick();
+                self.durable_tick(false);
+                DurableReply::Done
+            }
+            DurableAsk::Resume => {
+                self.durable_tick(true);
                 DurableReply::Done
             }
             DurableAsk::Peek(arn) => {

@@ -226,3 +226,41 @@ async fn the_execution_timeout_ends_a_wait_and_a_restart_keeps_the_state() {
         .clone();
     assert_eq!(last["EventType"], "ExecutionTimedOut");
 }
+
+#[tokio::test]
+async fn a_chained_invoke_is_made_again_when_the_process_starts_not_when_the_region_reopens() {
+    let dir = TempDir::new("durable-chain");
+    let clock = Arc::new(ManualClock::at(T0));
+    let arn = {
+        let mut core = open(&dir, &clock);
+        let arn = start(&mut core);
+        let token = begin(&mut core, &arn)["CheckpointToken"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let updates = json!([
+            {"Id": "c", "Type": "CHAINED_INVOKE", "Action": "START", "Payload": "{}",
+             "ChainedInvokeOptions": {"FunctionName": "child"}}
+        ]);
+        let body =
+            json!({"DurableExecutionArn": arn, "CheckpointToken": token, "Updates": updates});
+        core.checkpoint_durable(&In::of(&TABLES, &call("CheckpointDurableExecution", &body)))
+            .unwrap();
+        finish(&mut core, &arn, "PENDING");
+        if let Ok(Some(ack)) = core.flush() {
+            ack.await.unwrap();
+        }
+        arn
+    };
+    // The region was quiet, its actor closed, and a timer opens it again: the chained call is still out.
+    let mut core = open(&dir, &clock);
+    let wake = core.durable_ask(DurableAsk::Tick).wake;
+    assert!(
+        wake.chained.is_empty(),
+        "a second call would run the child twice"
+    );
+    // The process starts: the call went with the old process and is made again.
+    let wake = core.durable_ask(DurableAsk::Resume).wake;
+    assert_eq!(wake.chained.len(), 1);
+    assert_eq!(wake.chained[0].execution, arn);
+}

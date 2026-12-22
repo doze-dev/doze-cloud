@@ -78,7 +78,7 @@ impl Inner {
     /// else would wake a region nobody calls after a restart.
     pub(crate) async fn resume_durable(self: &Arc<Self>) {
         for region in self.driver.regions() {
-            if let Ok(done) = self.durable(&region, DurableAsk::Tick).await {
+            if let Ok(done) = self.durable(&region, DurableAsk::Resume).await {
                 self.after(&region, done.wake);
             }
         }
@@ -113,6 +113,10 @@ impl Inner {
             self.tasks
                 .spawn(async move { me.chained(&region, c).await });
         }
+    }
+
+    fn invoking_set(&self) -> std::sync::MutexGuard<'_, std::collections::HashSet<String>> {
+        self.invoking.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn waiter(&self, arn: &str) -> oneshot::Receiver<()> {
@@ -233,14 +237,28 @@ impl Inner {
 
     /// One invocation of an execution: its payload from the actor, the function run, and what it answered back to the actor.
     async fn invocation(self: &Arc<Self>, region: &str, arn: &str) {
-        let Ok(done) = self
+        // One invocation of an execution at a time. The region's actor knows that only for as long as it is open, and it is
+        // closed and opened again while a long invocation runs; the service knows it for the life of the process. The
+        // execution stays marked to be woken, so the invocation that is running is followed by another.
+        let key = format!("{region}/{arn}");
+        if !self.invoking_set().insert(key.clone()) {
+            return;
+        }
+        let begun = match self
             .durable(region, DurableAsk::Begin(arn.to_owned()))
             .await
-        else {
-            return;
+        {
+            Ok(done) => {
+                self.after(region, done.wake);
+                match done.reply {
+                    DurableReply::Begun(Some(begun)) => Some(begun),
+                    _ => None,
+                }
+            }
+            Err(_) => None,
         };
-        self.after(region, done.wake);
-        let DurableReply::Begun(Some(begun)) = done.reply else {
+        let Some(begun) = begun else {
+            self.invoking_set().remove(&key);
             return;
         };
         let Begun {
@@ -266,6 +284,8 @@ impl Inner {
             Err(e) => Err(e),
         };
         let (request_id, outcome) = outcome_of(ran);
+        // Before the actor is told: its answer may ask for the next invocation at once.
+        self.invoking_set().remove(&key);
         let finish = Finish {
             execution: arn.to_owned(),
             request_id,
