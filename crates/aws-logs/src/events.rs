@@ -64,6 +64,13 @@ impl Core {
         }
         self.forward_lines(r, &group, (accepted, &transformed));
         self.tail(&group, r.s("logStreamName"), accepted, now);
+        if !accepted.is_empty() {
+            // The cap makes room before the batch is queued, counting it in: it removes by a range of row keys, and a
+            // back-dated event queued first would sit inside the range and go with the old ones.
+            let count = self.held_of(&key) + accepted.len() as u64;
+            self.held.insert(key.clone(), count);
+            self.cap(&group);
+        }
         let stream = self.streams.get_mut(&key).ok_or_else(no_stream)?;
         for (e, t) in accepted.iter().zip(transformed) {
             let bytes = Event {
@@ -86,11 +93,6 @@ impl Core {
         let mut out = json!({"nextSequenceToken": token_of(stream)});
         if let Some(rejected) = verdict.rejected() {
             out.put("rejectedLogEventsInfo", rejected);
-        }
-        if !accepted.is_empty() {
-            let count = self.held_of(&key) + accepted.len() as u64;
-            self.held.insert(key, count);
-            self.cap(&group);
         }
         Ok(out)
     }

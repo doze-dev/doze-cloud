@@ -341,3 +341,37 @@ fn a_group_past_its_event_cap_loses_its_oldest_events() {
         3 * (5 + 26) + 6 * (5 + 26)
     );
 }
+
+#[test]
+fn a_back_dated_event_written_to_a_full_group_is_kept() {
+    let mut w = world();
+    w.core.max_events = 10;
+    let old: Vec<String> = (0..10).map(|i| format!("old {i}")).collect();
+    let old: Vec<&str> = old.iter().map(String::as_str).collect();
+    w.put("/g", "app", NOW, &old);
+    // Older than everything the stream holds, and the write that takes the group past its cap.
+    w.put("/g", "app", NOW - 60_000, &["late"]);
+    let all = w.ok("FilterLogEvents", &json!({"logGroupName": "/g"}));
+    let left = messages(&all);
+    assert_eq!(left.first().map(String::as_str), Some("late"), "{left:?}");
+    assert_eq!(
+        left.len(),
+        9,
+        "the oldest of the earlier writes went: {left:?}"
+    );
+    assert_eq!(w.core.held_of(&crate::model::stream_key("/g", "app")), 9);
+}
+
+#[test]
+fn a_token_from_an_empty_page_does_not_reach_behind_the_start_time() {
+    let mut w = world();
+    w.put("/g", "app", NOW, &["old a", "old b"]);
+    let ask = json!({"logGroupName": "/g", "logStreamName": "app", "startFromHead": true, "startTime": NOW + 500});
+    let empty = w.ok("GetLogEvents", &ask);
+    assert_eq!(messages(&empty), Vec::<String>::new());
+    let mut next = ask.clone();
+    next["nextToken"] = empty["nextForwardToken"].clone();
+    assert_eq!(messages(&w.ok("GetLogEvents", &next)), Vec::<String>::new());
+    w.put("/g", "app", NOW + 1000, &["new"]);
+    assert_eq!(messages(&w.ok("GetLogEvents", &next)), ["new"]);
+}
