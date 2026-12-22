@@ -440,3 +440,79 @@ fn two_replicas_made_at_once_are_both_in_the_set_everywhere() {
         );
     }
 }
+
+impl Regions {
+    /// `ReplicateKey` as the primary's actor answers it, with nothing of what it leaves for other regions done: the replica
+    /// to make is handed back.
+    fn replica_to_make(&self, id: &str, region: &str) -> Box<crate::multi::Seed> {
+        let ix = self.h.op("ReplicateKey");
+        let mut call = self
+            .h
+            .call(ix, &json!({"KeyId": id, "ReplicaRegion": region}))
+            .unwrap();
+        call.caller.region = EAST.to_owned();
+        let ask = crate::core::Ask::Call(Box::new(call));
+        let (_, mut answer) = self.rt.block_on(self.kms.driver.ask(EAST, ask)).unwrap();
+        answer.reply.unwrap();
+        answer.fanout.take().unwrap().create.unwrap().1
+    }
+
+    fn hand(&self, region: &str, ask: crate::core::Ask) -> Option<crate::multi::Fanout> {
+        self.rt
+            .block_on(crate::send(&self.kms.driver, region, ask))
+            .unwrap()
+            .1
+    }
+}
+
+#[test]
+fn a_change_that_reaches_a_new_replica_before_the_whole_set_is_not_undone_by_it() {
+    use crate::core::Ask;
+    use crate::multi::Change;
+    let r = Regions::new();
+    let id = r.set(&[]);
+    // West's replica is made, and before the primary's set reaches it, it hears of a replica made in the EU at the same moment.
+    let seed = r.replica_to_make(&id, WEST);
+    r.hand(WEST, Ask::Replica(seed));
+    r.hand(WEST, Ask::Set(id.clone(), Change::Join(EU.to_owned())));
+    // Now the set as the primary held it when it welcomed West, which was before the EU's.
+    let left = r
+        .hand(EAST, Ask::Here(id.clone(), WEST.to_owned()))
+        .unwrap();
+    for (id, change, regions) in left.sets {
+        for region in regions {
+            r.hand(&region, Ask::Set(id.clone(), change.clone()));
+        }
+    }
+    assert_eq!(
+        r.shape(WEST, &id),
+        (EAST.to_owned(), regions(&[EU, WEST])),
+        "West still knows of the EU's replica"
+    );
+}
+
+#[test]
+fn a_replica_its_primary_does_not_list_is_listed_when_it_is_asked_for_again() {
+    let r = Regions::new();
+    let id = r.set(&[]);
+    // The process stopped after West's replica was made and before the primary heard of it.
+    let seed = r.replica_to_make(&id, WEST);
+    r.hand(WEST, crate::core::Ask::Replica(seed));
+    assert_eq!(r.shape(EAST, &id), (EAST.to_owned(), regions(&[])));
+    // Asked again, it is refused as a second replica is, and the two regions agree from here on.
+    assert_eq!(
+        r.code(
+            EAST,
+            "ReplicateKey",
+            &json!({"KeyId": id, "ReplicaRegion": WEST})
+        ),
+        "AlreadyExistsException"
+    );
+    for region in [EAST, WEST] {
+        assert_eq!(
+            r.shape(region, &id),
+            (EAST.to_owned(), regions(&[WEST])),
+            "as {region} holds it"
+        );
+    }
+}

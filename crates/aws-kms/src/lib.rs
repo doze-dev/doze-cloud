@@ -156,13 +156,23 @@ async fn send(
     region: &str,
     ask: crate::core::Ask,
 ) -> Result<(aws_wire::service::Output, Option<multi::Fanout>), ApiError> {
+    let (reply, fanout) = send_for(driver, region, ask).await?;
+    Ok((reply?, fanout))
+}
+
+/// [`send`], with the region's refusal kept apart from what it leaves for other regions all the same.
+async fn send_for(
+    driver: &Driver<Core>,
+    region: &str,
+    ask: crate::core::Ask,
+) -> Result<(Reply, Option<multi::Fanout>), ApiError> {
     let (_, mut answer) = driver.ask(region, ask).await?;
     driver
         .owner()
         .after(region, answer.durable.take())
         .await
         .map_err(|e| ApiError::internal(e.to_string()))?;
-    Ok((answer.reply?, answer.fanout.take()))
+    Ok((answer.reply, answer.fanout.take()))
 }
 
 /// Tells each region named what changed in a set, then what the key shares. A region that cannot take it is logged and passed
@@ -211,7 +221,16 @@ async fn announce(driver: &Driver<Core>, id: &str, region: &str, ask: Vec<String
 async fn spread(driver: &Driver<Core>, fanout: multi::Fanout, mut reply: Reply) -> Reply {
     use crate::core::Ask;
     if let Some((region, seed)) = fanout.create {
-        reply = Ok(send(driver, &region, Ask::Replica(seed)).await?.0);
+        let (made, left) = send_for(driver, &region, Ask::Replica(seed)).await?;
+        if made.is_err() {
+            // The replica was there already and the primary did not list it: the call is refused as AWS refuses a second
+            // replica, and the list is put right so the two regions agree from here on.
+            if let Some((id, region, ask)) = left.and_then(|l| l.here) {
+                announce(driver, &id, &region, ask).await;
+            }
+            return made;
+        }
+        reply = made;
     }
     if let Some((id, region, ask)) = fanout.here {
         announce(driver, &id, &region, ask).await;

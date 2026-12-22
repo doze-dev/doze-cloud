@@ -69,8 +69,14 @@ impl Set {
             }
             Change::Whole(set) => *self = set,
         }
+        // A region is never both: whatever order the changes came in.
+        let primary = self.primary.clone();
+        self.replicas.retain(|r| *r != primary);
     }
 }
+
+/// The most changes kept for a region between joining a set and being handed the whole of it (a few replicas made at once).
+const MOST_SINCE: usize = 32;
 
 /// A change to a set, as the regions of it are told.
 #[derive(Clone, Debug)]
@@ -284,7 +290,20 @@ impl Core {
             account,
             set,
         } = seed;
-        if self.keys.get(&key.id).is_some() {
+        if let Some(there) = self.keys.get(&key.id) {
+            // The primary asked because its set does not name this region. A replica that is here and in use was made by a
+            // call that stopped before the primary heard of it: it says so now, and the primary's list is put right.
+            if there.state != State::PendingDeletion {
+                self.fanout = Some(Fanout {
+                    here: Some((
+                        key.id.clone(),
+                        region_of(&there.arn).to_owned(),
+                        vec![set.primary.clone()],
+                    )),
+                    ..Fanout::default()
+                });
+                self.joining.insert(key.id.clone(), Vec::new());
+            }
             // (memory)
             return Err(ApiError::modeled(
                 "AlreadyExistsException",
@@ -292,6 +311,7 @@ impl Core {
             ));
         }
         key.materials = self.seal_materials(materials)?;
+        self.joining.insert(key.id.clone(), Vec::new());
         self.sets.insert(key.id.clone(), set.clone());
         self.keys.insert(key.id.clone(), key.clone());
         let region = region_of(&key.arn).to_owned();
@@ -336,11 +356,30 @@ impl Core {
     }
 
     /// Applies a change to the set of `id`, if this region has the key.
+    ///
+    /// The whole set and the single changes are sent by different calls' tasks, so a region that has just joined can be told
+    /// of a later change (another replica made at the same moment) before it is handed the whole set, which was read before
+    /// that change. The whole set must not undo it: the changes taken since the region joined are laid over the set again.
     pub(crate) fn take_set(&mut self, id: &str, change: Change) {
         let Some(mut set) = self.keys.get(id).and_then(|k| self.set_of(k)) else {
             return;
         };
-        set.apply(change);
+        match change {
+            Change::Whole(whole) => {
+                set = whole;
+                for since in self.joining.remove(id).unwrap_or_default() {
+                    set.apply(since);
+                }
+            }
+            change => {
+                if let Some(since) = self.joining.get_mut(id)
+                    && since.len() < MOST_SINCE
+                {
+                    since.push(change.clone());
+                }
+                set.apply(change);
+            }
+        }
         self.sets.insert(id.to_owned(), set);
     }
 
@@ -458,6 +497,11 @@ impl Core {
         };
         let mut others = set.regions();
         others.retain(|r| r != region);
+        // Away, nothing is taken; back, what is taken counts from now.
+        self.joining.remove(id);
+        if present {
+            self.joining.insert(id.to_owned(), Vec::new());
+        }
         self.fanout = Some(if present {
             Fanout {
                 here: Some((id.to_owned(), region.to_owned(), others)),
@@ -491,7 +535,8 @@ impl Core {
             }
         };
         Answer {
-            fanout: self.fanout.take().filter(|_| reply.is_ok()),
+            // A refused replica may still leave work: the list of a primary that did not know of it (`make_replica`).
+            fanout: self.fanout.take(),
             reply,
             durable,
             next: None,

@@ -37,6 +37,9 @@ pub(crate) struct Core {
     pub(crate) fanout: Option<Fanout>,
     /// Each key's last successful cryptographic use since this actor started (in memory only).
     pub(crate) used: std::collections::HashMap<String, Used>,
+    /// For each key this region has just joined the set of (a new replica, or one back from pending deletion): the changes
+    /// to the set taken since, until the region that welcomed it hands over the whole set. See `Core::take_set`.
+    pub(crate) joining: std::collections::HashMap<String, Vec<crate::multi::Change>>,
     /// When this actor started: when last use began to be tracked.
     pub(crate) started_ms: i64,
     pub(crate) sealer: Sealer,
@@ -266,6 +269,7 @@ impl Core {
             sets,
             fanout: None,
             used: std::collections::HashMap::new(),
+            joining: std::collections::HashMap::new(),
             started_ms,
             sealer,
             clock,
@@ -329,6 +333,7 @@ impl Core {
         for id in &gone {
             self.keys.remove(id);
             self.sets.remove(id);
+            self.joining.remove(id);
             self.used.remove(id);
         }
         self.expire_imports(now);
