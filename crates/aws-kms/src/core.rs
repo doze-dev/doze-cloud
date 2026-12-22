@@ -14,7 +14,7 @@ use doze_store::{Ack, Db, StoreError};
 
 use crate::agree::Used;
 use crate::model::{Alias, Key};
-use crate::multi::{Fanout, Open, Seed, Set};
+use crate::multi::{Fanout, Seed, Set};
 
 const FILE: &str = "kms.redb";
 const KEYS: &str = "keys";
@@ -63,10 +63,12 @@ pub(crate) enum Ask {
     Data(Box<aws_actor::DataCall>),
     /// From the region of a multi-Region primary: make this replica.
     Replica(Box<Seed>),
-    /// From another region of a multi-Region key: the set's new shape.
-    Set(String, Set),
-    /// From a multi-Region primary: its material after a rotation.
-    Materials(String, Vec<Open>),
+    /// From another region of a multi-Region key: a change to the set.
+    Set(String, crate::multi::Change),
+    /// From a region that holds a multi-Region key: what the key shares (its material, its rotation setting).
+    Shared(String, Box<crate::multi::Shared>),
+    /// From a region that holds the key (again), named second: add it to the set and hand it the set and what the key shares.
+    Here(String, String),
 }
 
 /// What the actor answers: the reply, and the commit it must wait for.

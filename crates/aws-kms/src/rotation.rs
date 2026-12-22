@@ -55,6 +55,7 @@ impl Core {
         key.rotation_enabled = true;
         key.rotation_days = days;
         key.next_rotation_ms = Some(now + days * DAY_MS);
+        self.spread_shared(&id)?;
         empty()
     }
 
@@ -69,6 +70,7 @@ impl Core {
         only_symmetric(key)?;
         key.rotation_enabled = false;
         key.next_rotation_ms = None;
+        self.spread_shared(&id)?;
         empty()
     }
 
@@ -108,7 +110,7 @@ impl Core {
             key.next_rotation_ms = Some(now + key.rotation_days * DAY_MS);
         }
         let arn = key.arn.clone();
-        self.spread_materials(&id)?;
+        self.spread_shared(&id)?;
         reply::<Rotated>(|o| {
             o.put(Rotated::KEY_ID, &arn);
         })
