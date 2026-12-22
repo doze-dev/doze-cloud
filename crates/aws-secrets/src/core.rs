@@ -20,6 +20,7 @@ pub(crate) const FILE: &str = "secrets.redb";
 const SECRETS: &str = "secrets";
 const ROTATIONS: &str = "rotations";
 const REPLICATION: &str = "replication";
+const FAILED: &str = "rotation_failures";
 /// The version of every record here. A change of a record's shape is a new version with a branch that reads the old one.
 pub(crate) const VERSION: u8 = 1;
 
@@ -35,9 +36,12 @@ pub(crate) struct Core {
     /// Whether the call in hand asked to overwrite a secret of the same name in a replica's region. Taken when the call's
     /// handler returns, so it never reaches a later call.
     pub(crate) force_overwrite: bool,
-    /// The secrets whose last rotation failed, and when: the schedule waits for the window after it. In memory only, so a
-    /// region that was closed for quiet tries once when it is next opened.
-    pub(crate) failed: std::collections::HashMap<String, i64>,
+    /// The secrets whose last rotation failed, and when: the schedule waits for the window after it. Kept on disk, in a
+    /// table of its own, so a function that keeps failing is not called again each time the region is opened.
+    pub(crate) failed: Records<i64>,
+    /// The secrets whose rotation in progress this actor started. A rotation stored as in progress and not among them was
+    /// started by a process that is gone.
+    pub(crate) begun: std::collections::HashSet<String>,
     /// How many copies this actor has sent to replicas, and the newest each secret here has taken from its primary: a copy
     /// that arrives after a newer one is passed over.
     pub(crate) mirrors_sent: u64,
@@ -213,6 +217,7 @@ impl Core {
                 Records::new(SECRETS, "secret", VERSION),
                 Records::new(ROTATIONS, "rotation", VERSION),
                 Records::new(REPLICATION, "replication", VERSION),
+                Records::new(FAILED, "rotation failure", VERSION),
             ),
             peers,
             None,
@@ -224,15 +229,16 @@ impl Core {
         clock: Arc<dyn Clock>,
         peers: Option<Arc<Peers>>,
     ) -> Result<Self, StoreError> {
-        let db = Db::open(dir, FILE, &[SECRETS, ROTATIONS, REPLICATION])?;
+        let db = Db::open(dir, FILE, &[SECRETS, ROTATIONS, REPLICATION, FAILED])?;
         let read = db.read()?;
         let secrets = Records::load(SECRETS, "secret", VERSION, &read)?;
         let rotations = Records::load(ROTATIONS, "rotation", VERSION, &read)?;
         let replication = Records::load(REPLICATION, "replication", VERSION, &read)?;
+        let failed = Records::load(FAILED, "rotation failure", VERSION, &read)?;
         drop(read);
         Ok(Self::with(
             clock,
-            (secrets, rotations, replication),
+            (secrets, rotations, replication, failed),
             peers,
             Some(db),
         ))
@@ -240,10 +246,11 @@ impl Core {
 
     fn with(
         clock: Arc<dyn Clock>,
-        (secrets, rotations, replication): (
+        (secrets, rotations, replication, failed): (
             Records<Secret>,
             Records<Rotation>,
             Records<Replication>,
+            Records<i64>,
         ),
         peers: Option<Arc<Peers>>,
         db: Option<Db>,
@@ -255,7 +262,8 @@ impl Core {
             replication,
             pushes: Vec::new(),
             force_overwrite: false,
-            failed: std::collections::HashMap::new(),
+            failed,
+            begun: std::collections::HashSet::new(),
             mirrors_sent: 0,
             mirrors_taken: std::collections::HashMap::new(),
             started_ms: clock.now_ms(),
@@ -306,6 +314,7 @@ impl Core {
         self.rotations.remove(name);
         self.replication.remove(name);
         self.failed.remove(name);
+        self.begun.remove(name);
         self.mirrors_taken.remove(name);
     }
 
@@ -315,6 +324,7 @@ impl Core {
             self.secrets.stage()?,
             self.rotations.stage()?,
             self.replication.stage()?,
+            self.failed.stage()?,
         ];
         Ok(self.db.as_ref().and_then(|db| db.submit(changes)))
     }

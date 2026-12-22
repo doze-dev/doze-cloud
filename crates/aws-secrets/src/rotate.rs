@@ -238,13 +238,14 @@ impl Core {
         }
     }
 
-    /// At the start of the process: a rotation stored as in progress has no run to finish it. Each is closed; the tick that
-    /// follows starts those that are due again.
+    /// At the start of the process: a rotation stored as in progress that this actor did not start has no run to finish it
+    /// (its run went with the last process). Each is closed; the tick that follows starts those that are due again. One this
+    /// actor started, by a call that arrived before this was asked, has its run and is left alone.
     pub(crate) fn close_stale(&mut self) {
         let stale: Vec<String> = self
             .rotations
             .iter()
-            .filter(|(_, r)| r.pending.is_some())
+            .filter(|(name, r)| r.pending.is_some() && !self.begun.contains(*name))
             .map(|(name, _)| name.to_owned())
             .collect();
         for name in stale {

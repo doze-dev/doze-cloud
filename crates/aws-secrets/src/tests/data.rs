@@ -135,3 +135,31 @@ fn data_now(
         .unwrap()
         .block_on(core.data(region, ask))
 }
+
+#[test]
+fn a_failed_rotation_is_not_tried_again_because_the_region_was_closed_and_opened() {
+    let dir = super::temp();
+    let mut w = on_disk(dir.path());
+    w.create("db", "orig");
+    let started = w.ok(
+        "RotateSecret",
+        &serde_json::json!({"SecretId": "db", "RotationLambdaARN": "arn:aws:lambda:us-east-1:000000000000:function:rotate",
+            "RotationRules": {"AutomaticallyAfterDays": 1}}),
+    );
+    let token = started["VersionId"].as_str().unwrap().to_owned();
+    w.core.close_failed("db", &token);
+    // Two days on the timer tries again, and it fails again.
+    w.clock.advance(2 * 86_400_000);
+    let mut ticked = w.core.tick();
+    let again = ticked.runs.pop().expect("the timer started it").token;
+    w.core.close_failed("db", &again);
+    let held = w.core.next_due().expect("the schedule waits for a window");
+    w.core.flush().unwrap();
+    // The region is quiet, its actor closed, and a timer or a call opens it again.
+    let w = reopen(w, dir.path());
+    assert_eq!(
+        w.core.next_due(),
+        Some(held),
+        "the window after the failure is still what is waited for"
+    );
+}

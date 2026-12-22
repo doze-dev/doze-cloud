@@ -146,6 +146,11 @@ impl Core {
         for key in replicated {
             self.replication.remove(&key);
         }
+        let failed: Vec<String> = self.failed.iter().map(|(k, _)| k.to_owned()).collect();
+        for key in failed {
+            self.failed.remove(&key);
+        }
+        self.begun.clear();
         self.forget_due();
         done.freed = aws_actor::store::settle(
             None,

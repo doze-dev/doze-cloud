@@ -164,6 +164,7 @@ impl Core {
         let secret_arn = secret.arn.clone();
         r.pending = Some(token.clone());
         self.rotations.insert(name.to_owned(), r);
+        self.begun.insert(name.to_owned());
         self.failed.remove(name);
         self.runs.push(Run {
             name: name.to_owned(),

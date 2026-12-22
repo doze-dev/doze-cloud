@@ -271,9 +271,28 @@ fn a_rotation_left_in_progress_by_a_stopped_process_is_closed_at_start() {
         "RotateSecret",
         &json!({"SecretId": "db", "RotationLambdaARN": FUNCTION}),
     );
+    // The process stops and another starts: the new actor began nothing, and has no run.
     w.core.runs.clear();
+    w.core.begun.clear();
     w.core.close_stale();
     w.ok("RotateSecret", &json!({"SecretId": "db"}));
+}
+
+#[test]
+fn a_rotation_asked_for_before_the_start_up_pass_reaches_its_region_is_left_running() {
+    let mut w = World::new();
+    w.create("db", "orig");
+    // The server answers calls while the start-up pass is still on its way to this region.
+    let started = w.ok(
+        "RotateSecret",
+        &json!({"SecretId": "db", "RotationLambdaARN": FUNCTION}),
+    );
+    let token = started["VersionId"].as_str().unwrap().to_owned();
+    w.core.close_stale();
+    assert!(
+        w.core.still_rotating("db", &token).is_ok(),
+        "the rotation this process started has its run"
+    );
 }
 
 #[test]
