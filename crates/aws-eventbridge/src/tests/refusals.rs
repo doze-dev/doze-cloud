@@ -55,18 +55,16 @@ fn an_entry_that_cannot_be_accepted_fails_alone_in_awss_words() {
 }
 
 #[test]
-fn an_entry_for_a_bus_that_is_not_there_fails_the_call_and_the_time_may_be_given() {
+fn an_entry_for_a_bus_that_is_not_there_fails_alone_and_the_time_may_be_given() {
     let mut w = World::new();
-    let (code, message) = w.err(
+    let got = w.ok(
         "PutEvents",
         &json!({"Entries": [entry(&json!({"EventBusName": "absent"}))]}),
     );
+    assert_eq!(got["FailedEntryCount"], 1);
     assert_eq!(
-        (code.as_str(), message.as_str()),
-        (
-            "ResourceNotFoundException",
-            "Event bus absent does not exist."
-        )
+        got["Entries"][0]["ErrorMessage"],
+        "Event bus absent does not exist."
     );
     let rule = w.rule("default", "r", &json!({"source": ["s"]}));
     let q = w.queue("q", &rule);
