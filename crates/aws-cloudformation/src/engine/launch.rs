@@ -89,7 +89,7 @@ async fn adopted(rc: &Rc, props: &Value) -> Result<Option<Made>, String> {
         peers,
         caller: rc.caller.clone(),
     };
-    crate::adopt::existing(&probe, &rc.ty, name).await
+    crate::adopt::existing(&probe, &rc.ty, name, props).await
 }
 
 /// The context a resource of `ty` is made in.

@@ -168,15 +168,37 @@ impl Cfn {
         self.call("CreateStack", form).map(|_| ())
     }
 
-    /// Creates the stack so that a failed create deletes what it made, `Retain` or not (`RetainExceptOnCreate`): the
-    /// module face's first converge, which must not leave retained resources that block the next try.
-    pub(crate) fn create_stack_clean(&self, name: &str, body: &str) -> R<()> {
-        let form = vec![
+    /// Makes a change set for the stack doze keeps and answers its id: one that creates the stack (`create`) or updates it, and
+    /// that takes over a declared resource already there under its name (`ImportExistingResources`), so a block put back into
+    /// doze.hcl, or a resource a killed converge made, joins the stack with its data instead of failing "already exists".
+    pub(crate) fn create_adopting_change_set(
+        &self,
+        name: &str,
+        set: &str,
+        body: &str,
+        create: bool,
+    ) -> R<String> {
+        let kind = if create { "CREATE" } else { "UPDATE" };
+        let mut form = vec![
             field("StackName", name),
+            field("ChangeSetName", set),
+            field("ChangeSetType", kind),
             field("TemplateBody", body),
+            field("ImportExistingResources", "true"),
+        ];
+        add_params(&mut form, &[]);
+        let out = self.call("CreateChangeSet", form)?;
+        Ok(own(&out, "Id"))
+    }
+
+    /// Executes a change set so that a failure deletes what this run made, `Retain` or not (`RetainExceptOnCreate`): a
+    /// converge that fails must not leave retained resources the stack does not hold.
+    pub(crate) fn execute_change_set_clean(&self, id: &str) -> R<()> {
+        let form = vec![
+            field("ChangeSetName", id),
             field("RetainExceptOnCreate", "true"),
         ];
-        self.call("CreateStack", form).map(|_| ())
+        self.call("ExecuteChangeSet", form).map(|_| ())
     }
 
     /// One of the calls that move a stuck stack on (`RollbackStack`, `ContinueUpdateRollback`).

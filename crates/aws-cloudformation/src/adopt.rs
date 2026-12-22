@@ -26,10 +26,15 @@ const ADOPTABLE: &[&str] = &[
     "AWS::IAM::Role",
     "AWS::Lambda::Function",
     "AWS::SecretsManager::Secret",
+    "AWS::Events::Rule",
+    "AWS::Events::EventBus",
+    "AWS::KMS::Alias",
+    "AWS::StepFunctions::StateMachine",
 ];
 
 /// The static custom name of a declared resource that may be imported: a named type, a literal name and a retaining deletion
-/// policy. `None` for a resource that is simply created.
+/// policy. `None` for a resource that is simply created. A rule on a bus of its own is found by both names, so its bus must be
+/// a literal too.
 pub(crate) fn candidate(declared: &Value) -> Option<(String, String)> {
     let ty = declared.get("Type")?.as_str()?;
     let policy = declared.get("DeletionPolicy").and_then(Value::as_str);
@@ -40,6 +45,10 @@ pub(crate) fn candidate(declared: &Value) -> Option<(String, String)> {
         .get("Properties")?
         .get(name_property(ty)?)?
         .as_str()?;
+    let bus = declared.pointer("/Properties/EventBusName");
+    if ty == "AWS::Events::Rule" && bus.is_some_and(|b| !b.is_string()) {
+        return None;
+    }
     Some((ty.to_owned(), name.to_owned()))
 }
 
@@ -58,13 +67,35 @@ pub(crate) fn refuse(ty: &str, logical: &str) -> Result<(), ApiError> {
     ))
 }
 
-/// The resource of `ty` named `name` as the stack takes it over, or `None` when there is none.
+/// The resource of `ty` named `name` as the stack takes it over, or `None` when there is none. `props` are the properties it is
+/// declared with: a rule is looked for on the bus they name.
 ///
 /// # Errors
 /// The service's error, other than not found.
-pub(crate) async fn existing(p: &Probe, ty: &str, name: &str) -> Result<Option<Made>, String> {
+pub(crate) async fn existing(
+    p: &Probe,
+    ty: &str,
+    name: &str,
+    props: &Value,
+) -> Result<Option<Made>, String> {
     let (region, account) = (&p.caller.region, &p.caller.account_id);
     let got = match ty {
+        "AWS::Events::Rule" => return rule(p, name, props).await,
+        "AWS::Events::EventBus" => {
+            p.call("events", "DescribeEventBus", json!({"Name": name}))
+                .await
+        }
+        // An alias is there when a key answers to it.
+        "AWS::KMS::Alias" => p.call("kms", "DescribeKey", json!({"KeyId": name})).await,
+        "AWS::StepFunctions::StateMachine" => {
+            let arn = format!("arn:aws:states:{region}:{account}:stateMachine:{name}");
+            p.call(
+                "states",
+                "DescribeStateMachine",
+                json!({"stateMachineArn": arn}),
+            )
+            .await
+        }
         "AWS::SQS::Queue" => {
             p.call("sqs", "GetQueueUrl", json!({"QueueName": name}))
                 .await
@@ -159,7 +190,39 @@ fn made(ty: &str, name: &str, v: &Value, region: &str, account: &str) -> Made {
             let arn = v.at("ARN").as_str().unwrap_or_default().to_owned();
             Made::new(&arn).with("Id", arn)
         }
+        "AWS::Events::EventBus" => Made::new(name).with("Arn", text("/Arn")).with("Name", name),
+        "AWS::StepFunctions::StateMachine" => {
+            let arn = v
+                .at("stateMachineArn")
+                .as_str()
+                .unwrap_or_default()
+                .to_owned();
+            Made::new(&arn)
+                .with("Arn", arn)
+                .with("Name", name)
+                .with("StateMachineRevisionId", text("/revisionId"))
+        }
         _ => Made::new(name),
+    }
+}
+
+/// A rule, on the bus its properties name: its identity carries the bus when that is not the default one, as a made rule's does.
+async fn rule(p: &Probe, name: &str, props: &Value) -> Result<Option<Made>, String> {
+    let bus = props
+        .at("EventBusName")
+        .as_str()
+        .filter(|b| *b != "default");
+    let mut ask = json!({"Name": name});
+    if let (Some(bus), Some(o)) = (bus, ask.as_object_mut()) {
+        o.insert("EventBusName".into(), bus.into());
+    }
+    match p.call("events", "DescribeRule", ask).await {
+        Ok(v) => {
+            let id = bus.map_or_else(|| name.to_owned(), |b| format!("{b}|{name}"));
+            Ok(Some(Made::new(id).with("Arn", v.at("Arn").clone())))
+        }
+        Err(e) if gone(&e) => Ok(None),
+        Err(e) => Err(format!("{}: {}", e.code, e.message)),
     }
 }
 
@@ -229,7 +292,10 @@ impl crate::core::Core {
             let Some(probe) = self.probe(r) else {
                 continue;
             };
-            let made = existing(&probe, &ty, &name)
+            let declared = processed
+                .pointer(&format!("/Resources/{id}/Properties"))
+                .unwrap_or(&Value::Null);
+            let made = existing(&probe, &ty, &name, declared)
                 .await
                 .map_err(ApiError::internal)?;
             let Some(made) = made else { continue };
