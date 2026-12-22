@@ -176,6 +176,8 @@ impl doze_runtime::Service for Core {
             && peers.mode() != Mode::Off
             && let Err(refusal) = peers.authorize(&call.caller, self.needs(&call)).await
         {
+            // What a job made for this call is not left for the next one to take.
+            self.offload.made = None;
             return Answer::of(Err(refusal));
         }
         let mut reply = self.dispatch(&call);
@@ -311,7 +313,8 @@ impl Core {
         self.next_purge_ms = Some(self.next_purge_ms.map_or(at_ms, |n| n.min(at_ms)));
     }
 
-    /// Removes the keys whose deletion window has run out, and the aliases that pointed at them.
+    /// Removes the keys whose deletion window has run out, with what is kept by their id (a multi-Region key's set, the last
+    /// use) and the aliases that pointed at them.
     fn sweep(&mut self) {
         let now = self.now_ms();
         if self.next_purge_ms.is_none_or(|at| at > now) {
@@ -325,6 +328,8 @@ impl Core {
             .collect();
         for id in &gone {
             self.keys.remove(id);
+            self.sets.remove(id);
+            self.used.remove(id);
         }
         self.expire_imports(now);
         let orphans: Vec<String> = self
