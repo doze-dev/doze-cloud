@@ -51,6 +51,8 @@ pub(crate) struct Core {
     pub(crate) peers: Option<Arc<Peers>>,
     /// What the call in hand was given from off the loop, and leaves to be done there.
     pub(crate) offload: crate::offload::Offload,
+    /// The call in hand was refused on a key AWS manages: the refusal, to be worded again for the caller IAM knows.
+    pub(crate) refused: Option<crate::keys::Refused>,
 }
 
 /// What the actor is asked.
@@ -183,7 +185,13 @@ impl doze_runtime::Service for Core {
             self.offload.made = None;
             return Answer::of(Err(refusal));
         }
+        self.refused = None;
         let mut reply = self.dispatch(&call);
+        if let Some(refused) = self.refused.take()
+            && let Some(who) = Self::who(self.peers.clone(), &call).await
+        {
+            reply = Err(refused.told(&who));
+        }
         let pending = self.pending(reply.is_ok());
         if reply.is_ok() && pending.is_none() {
             self.note_use(&call);
@@ -212,6 +220,22 @@ impl doze_runtime::Service for Core {
 }
 
 impl Core {
+    /// The caller as IAM names it, when IAM runs and the caller is not the root already: asked only once a call is refused.
+    async fn who(peers: Option<Arc<Peers>>, call: &Call) -> Option<String> {
+        let peers = peers?;
+        let asked = peers
+            .call(
+                "kms",
+                &call.caller,
+                "sts",
+                "GetCallerIdentity",
+                &serde_json::json!({}),
+            )
+            .await
+            .ok()?;
+        asked.get("Arn")?.as_str().map(str::to_owned)
+    }
+
     /// KMS with no disk and a fixed sealing key (the rules alone are under test).
     #[cfg(test)]
     pub(crate) fn in_memory(clock: Arc<dyn Clock>) -> Option<Self> {
@@ -268,6 +292,7 @@ impl Core {
             meta,
             sets,
             fanout: None,
+            refused: None,
             used: std::collections::HashMap::new(),
             joining: std::collections::HashMap::new(),
             started_ms,

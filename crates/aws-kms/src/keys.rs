@@ -85,19 +85,29 @@ fn spec_and_usage(v: &aws_schema::view::View<'_, Create>) -> Result<(Spec, Usage
     Ok((spec, usage))
 }
 
-/// Refuses `action` on a key AWS manages for a service (`alias/aws/ssm`): a customer cannot disable or delete it, and here
-/// every secret and `SecureString` sealed under the default key would stop opening. (memory) AWS answers an access denial.
-fn customer_managed(key: &Key, action: &str) -> Result<(), ApiError> {
-    if key.aws_managed {
-        return Err(ApiError::modeled(
+/// A refusal of `action` on a key AWS manages, to be worded for whoever asked.
+#[derive(Debug)]
+pub(crate) struct Refused {
+    action: &'static str,
+    key: String,
+}
+
+impl Refused {
+    /// The refusal as AWS words an access denial (memory; no recording holds one for a managed key), for the caller `who`.
+    pub(crate) fn told(&self, who: &str) -> ApiError {
+        ApiError::modeled(
             "AccessDeniedException",
             format!(
-                "{action} is not allowed on {}: the key is managed by AWS.",
-                key.arn
+                "User: {who} is not authorized to perform: {} on resource: {}",
+                self.action, self.key
             ),
-        ));
+        )
     }
-    Ok(())
+}
+
+/// The account's root, which is who calls when nothing names anyone else.
+pub(crate) fn root_of(call: &Call) -> String {
+    format!("arn:aws:iam::{}:root", call.caller.account_id)
 }
 
 impl Core {
@@ -244,16 +254,37 @@ impl Core {
         })
     }
 
+    /// Refuses `action` on a key AWS manages for a service (`alias/aws/ssm`): a customer cannot disable or delete it, and here
+    /// every secret and `SecureString` sealed under the default key would stop opening. The refusal names the account's root;
+    /// it is kept too, for the actor to name the caller IAM knows.
+    fn customer_managed(
+        &mut self,
+        call: &Call,
+        id: &str,
+        action: &'static str,
+    ) -> Result<(), ApiError> {
+        let Some(key) = self.keys.get(id).filter(|k| k.aws_managed) else {
+            return Ok(());
+        };
+        let refused = Refused {
+            action,
+            key: key.arn.clone(),
+        };
+        let told = refused.told(&root_of(call));
+        self.refused = Some(refused);
+        Err(told)
+    }
+
     /// Moves a key that is not pending deletion to `to`.
     fn set_state(&mut self, call: &Call, given: &str, to: State) -> Reply {
         let id = self.locate(call, given)?;
+        if to == State::Disabled {
+            self.customer_managed(call, &id, "kms:DisableKey")?;
+        }
         let key = self
             .keys
             .get_mut(&id)
             .ok_or_else(|| crate::find::not_found_key(call, &id))?;
-        if to == State::Disabled {
-            customer_managed(key, "kms:DisableKey")?;
-        }
         if key.state == State::PendingDeletion {
             return Err(invalid_state(format!("{} is pending deletion.", key.arn)));
         }
@@ -292,12 +323,12 @@ impl Core {
         }
         let id = self.locate(call, v.get(Schedule::KEY_ID).unwrap_or_default())?;
         self.before_deletion(call, &id)?;
+        self.customer_managed(call, &id, "kms:ScheduleKeyDeletion")?;
         let at = self.now_ms() + days * DAY_MS;
         let key = self
             .keys
             .get_mut(&id)
             .ok_or_else(|| crate::find::not_found_key(call, &id))?;
-        customer_managed(key, "kms:ScheduleKeyDeletion")?;
         if key.state == State::PendingDeletion {
             return Err(invalid_state(format!("{} is pending deletion.", key.arn)));
         }
