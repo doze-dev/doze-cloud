@@ -253,3 +253,56 @@ async fn websocket_routes_call_http_backends_with_and_without_templates() {
     soon(running.shutdown()).await;
     w.tasks.shutdown().await;
 }
+
+#[tokio::test]
+async fn a_deleted_apis_connections_are_closed_and_gone() {
+    let w = World::new();
+    let api = w
+        .http("CreateApi", json!({"name": "ws", "protocolType": "WEBSOCKET", "routeSelectionExpression": "$request.body.action"}))
+        .await
+        .unwrap();
+    let id = api["apiId"].as_str().unwrap().to_owned();
+    let iid = ws_route(&w, &id, "echo", json!({"integrationType": "MOCK"})).await;
+    w.http(
+        "CreateIntegrationResponse",
+        json!({"ApiId": id, "IntegrationId": iid, "integrationResponseKey": "$default",
+        "responseTemplates": {"$default": "$context.connectionId"}}),
+    )
+    .await
+    .unwrap();
+    w.http(
+        "CreateStage",
+        json!({"ApiId": id, "stageName": "prod", "autoDeploy": true}),
+    )
+    .await
+    .unwrap();
+    let gateway =
+        aws_gateway::Gateway::new(aws_gateway::Config::new("127.0.0.1:0".parse().unwrap()))
+            .with(Arc::new(w.v1.clone()))
+            .with(Arc::new(w.v2.clone()))
+            .with(Arc::new(w.v1.management()));
+    let running = gateway.bind().await.unwrap();
+    let addr = running.local_addr();
+    let mut ws = open(addr, &id).await;
+    ws.write_all(&text_frame(r#"{"action": "echo"}"#))
+        .await
+        .unwrap();
+    let conn = soon(read_frame(&mut ws)).await.1;
+    let at = format!(
+        "/_aws/execute-api/{id}/prod/@connections/{}",
+        conn.replace('=', "%3D")
+            .replace('/', "%2F")
+            .replace('+', "%2B")
+    );
+    assert_eq!(http(addr, "GET", &at, "").await.0, 200);
+
+    w.http("DeleteApi", json!({"ApiId": id})).await.unwrap();
+    assert_eq!(
+        soon(read_frame(&mut ws)).await.0,
+        8,
+        "the client is sent a close frame"
+    );
+    assert_eq!(http(addr, "POST", &at, "late").await.0, 410);
+    running.shutdown().await;
+    w.tasks.shutdown().await;
+}
