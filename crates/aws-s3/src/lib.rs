@@ -256,8 +256,8 @@ impl Inner {
     }
 
     /// Asks the actor to keep a blob made outside it. One it refuses (the bucket went, a condition failed: a 4xx, which comes before
-    /// anything refers to the blob) is removed; after a 5xx it is left for the sweep at the next unclean start, in case a record
-    /// already names it.
+    /// anything refers to the blob) is removed; after a 5xx it is left, in case a record already names it. If none does, the
+    /// sweep after an unclean stop removes it; after an orderly stop no sweep runs and it stays on disk.
     async fn keep(&self, region: &str, call: Call, staged: crate::ask::Staged) -> Answer {
         let blob = staged.blob.clone();
         let kept = self.ask(region, Ask::Call(call, Some(staged))).await;

@@ -72,8 +72,9 @@ enum Resolved {
 }
 
 impl Core {
-    /// Whether `caller` may do all of `needs`. In soft mode the answer is always yes (a refusal is logged). Every question is kept
-    /// in [`Core::seen`] for the access log, and the credential's last use is noted.
+    /// Whether `caller` may do all of `needs`. In soft mode a policy's refusal is logged and the answer is yes; a session token
+    /// that is expired or not ours is refused in every mode but off. Every question is kept in [`Core::seen`] for the access
+    /// log, and the credential's last use is noted.
     pub(crate) fn authorize(&mut self, caller: &Caller, needs: &[Need]) -> Result<(), ApiError> {
         if self.mode == Mode::Off {
             return Ok(());
