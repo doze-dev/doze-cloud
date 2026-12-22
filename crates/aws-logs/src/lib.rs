@@ -93,6 +93,8 @@ pub(crate) struct Ext {
     pub(crate) peers: Option<Arc<aws_peers::Peers>>,
     pub(crate) settings: Settings,
     pub(crate) queries: Arc<queries::Registry>,
+    /// The open Live Tail sessions, which outlive a region's actor.
+    pub(crate) tails: Arc<tail::Tails>,
 }
 
 /// The CloudWatch Logs service. Nothing runs until the first request.
@@ -124,6 +126,7 @@ impl Logs {
                 peers: core::peers_of(&ctx),
                 settings,
                 queries: Arc::new(queries::Registry::default()),
+                tails: Arc::default(),
             })),
         });
         let driver = aws_actor::Driver::keyed("logs", Arc::clone(&ctx), aws_core::regions::HOME);

@@ -63,8 +63,8 @@ pub(crate) struct Core {
     pub(crate) queries: Arc<Registry>,
     /// Where query runs and Live Tail sessions are started; `None` under test, where a query runs in line.
     pub(crate) tasks: Option<Tasks>,
-    /// The open Live Tail sessions.
-    pub(crate) tails: Vec<crate::tail::Tail>,
+    /// The process's open Live Tail sessions (kept outside the actor, like the queries).
+    pub(crate) tails: Arc<crate::tail::Tails>,
     /// The export the last call made, run before it is answered.
     pub(crate) export: Option<crate::export::Pending>,
     /// The destination the last call put, whose stream is looked up before it is answered.
@@ -108,6 +108,9 @@ impl doze_runtime::Service for Core {
         let mut core = Self::open_in(&ctx.dir, Arc::clone(&ctx.clock), peers_of(ctx))?;
         core.set(settings_of(ctx));
         core.queries = queries_of(ctx);
+        if let Some(ext) = ext_of(ctx) {
+            core.tails = Arc::clone(&ext.tails);
+        }
         core.tasks = Some(ctx.tasks.clone());
         Ok(core)
     }
@@ -263,7 +266,7 @@ impl Core {
             max_events: settings.max_events,
             queries: Arc::new(Registry::default()),
             tasks: None,
-            tails: Vec::new(),
+            tails: Arc::default(),
             export: None,
             check: None,
         }

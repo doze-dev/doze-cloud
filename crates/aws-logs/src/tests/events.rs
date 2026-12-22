@@ -375,3 +375,23 @@ fn a_token_from_an_empty_page_does_not_reach_behind_the_start_time() {
     w.put("/g", "app", NOW + 1000, &["new"]);
     assert_eq!(messages(&w.ok("GetLogEvents", &next)), ["new"]);
 }
+
+#[test]
+fn a_live_tail_outlives_the_actor_that_opened_it() {
+    let mut w = world();
+    let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+    let call =
+        w.h.call(
+            w.h.op("StartLiveTail"),
+            &json!({"logGroupIdentifiers": ["arn:aws:logs:us-east-1:000000000000:log-group:/g"]}),
+        )
+        .unwrap();
+    w.core.open_tail(&call, tx).unwrap();
+    // The group is quiet, the region's actor is closed and a later write opens a new one: the same service, so the same sessions.
+    let mut again = world();
+    again.core.tails = std::sync::Arc::clone(&w.core.tails);
+    drop(w);
+    again.put("/g", "app", NOW, &["hello"]);
+    let got = rx.try_recv().expect("the session is handed the event");
+    assert_eq!(got[0]["message"], "hello");
+}

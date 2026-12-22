@@ -63,7 +63,7 @@ impl Core {
             self.emf_points(accepted, now);
         }
         self.forward_lines(r, &group, (accepted, &transformed));
-        self.tail(&group, r.s("logStreamName"), accepted, now);
+        self.tail(r.region(), (&group, r.s("logStreamName")), accepted, now);
         if !accepted.is_empty() {
             // The cap makes room before the batch is queued, counting it in: it removes by a range of row keys, and a
             // back-dated event queued first would sit inside the range and go with the old ones.
