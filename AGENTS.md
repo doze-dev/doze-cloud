@@ -40,6 +40,7 @@ compatible with; `doze-aws` is the command a person types.
 | `tools/ci-plan` | what CI runs for a change, and what a Mac must check (bun); the rest of `tools/` is recorders and reports run by hand |
 | `.github/ci`, `.github/workflows` | CI's scripts; `ci.yml` and `modules-release.yml` |
 | `docs/aws`, `docs/port` | the compatibility listing; design notes, plans and the weight log |
+| `tools/release-mac` | a release's macOS files: built on the owner's Mac, checked and published by the workflow (bun). The same in doze, doze-containers and doze-broker, apart from `recipe.ts` and its test |
 
 ## Build and check
 
@@ -66,7 +67,8 @@ not passed the gates: a full `cargo xtask gates` that passes writes the tree's h
 the hook compares the pushed commit's tree with it. `DOZE_SKIP_GATES=1 git push` bypasses it (a docs-only push).
 
 The macOS checks are local. CI has no macOS job for any event, the nightly run included (owner 2026-12-24: GitHub
-rarely has a Mac runner free); only the module release uses macOS runners. `cargo xtask mac-check`
+rarely has a Mac runner free); nor has the module release, whose macOS files
+are built on the owner's Mac ("Releases"). `cargo xtask mac-check`
 runs the parts the planner names for the branch against `origin/main` (`bun tools/ci-plan/plan.ts --mac-checks`), the
 lint and tests only for the crates the change reaches, says which it runs and which it leaves out, and writes what
 passed beside the tree's hash in `<git-dir>/doze-mac-ok`. `pre-push` asks the planner again and wants all of it there.
@@ -120,8 +122,11 @@ merge queue, which runs every job, and `all-green` is the one required check. Ne
 
 - A tag `module/aws/v<version>` on main, pushed here, runs `modules-release.yml`: tests and builds per target, then
   publishes the module archives and index to this repository's rolling `aws` release.
+- The macOS files are built on the owner's Mac: `just release-mac module/aws/v<version> --upload`. Until they are there,
+  signed by a key `tools/release-mac/allowed-signers` on main lists, the workflow stops at `mac-files` and publishes
+  nothing. An agent never signs or uploads them. `docs/release.md` has the steps.
 - Dry run: `gh workflow run modules-release --ref <branch> -f version=<version> -f dry_run=true`, or the label
-  `modules-release-dry-run` on a pull request. It publishes nothing.
+  `modules-release-dry-run` on a pull request. It publishes nothing and has no macOS files; `just release-mac --dry-run` is that half.
 - doze-registry signs what doze installs, from that release.
 
 ## Where to read more

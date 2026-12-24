@@ -57,7 +57,7 @@ bypasses it), or one that could reach macOS and `just mac-check` has not passed 
 no macOS job. Pull requests run CI (`.github/workflows/ci.yml`) when they get the `ci` label, only the jobs their
 changes can reach ([tools/ci-plan](tools/ci-plan/README.md)), and merge through the merge queue, which runs every job;
 main is changed only through the queue. [AGENTS.md](AGENTS.md) has the rules a change is held to. A module release is
-a `module/aws/vX.Y.Z` tag (`.github/workflows/modules-release.yml`), which doze's registry signs from this repository's
+a `module/aws/vX.Y.Z` tag ([docs/release.md](docs/release.md)), which doze's registry signs from this repository's
 `aws` release.
 
 ## Trademarks
