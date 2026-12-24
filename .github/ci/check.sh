@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The workspace check (ci.yml `check` on Linux, `macos-check` on macOS): format, lint, test, the generated model crates,
+# The workspace check (ci.yml `check` on Linux, `cargo xtask mac-check` on a Mac): format, lint, test, the generated model crates,
 # file sizes, fuzz markers and the docs. On Linux it needs bun on PATH (the planner's own tests).
 #
 # With no settings it checks everything (a person's run, the merge queue, the nightly run). CI's plan narrows a pull

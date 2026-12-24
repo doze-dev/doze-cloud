@@ -15,6 +15,10 @@ name: ci
 # touches, through the crate graph, and each job runs only if the change can reach it. A change to CI itself, xtask, the
 # root manifest or lock, the toolchain, or a file no rule places runs everything. `bun tools/ci-plan/plan.ts` shows the
 # plan for a branch before CI runs it.
+#
+# No job here runs on macOS, for any event (owner 2026-12-24: GitHub rarely has a Mac runner free). What the macOS jobs
+# checked is `cargo xtask mac-check`, run on a Mac before a push: .githooks/pre-push asks for its stamp when the
+# planner says the change could reach macOS. A module release (modules-release.yml) still builds and tests on macOS.
 on:
   workflow_dispatch:
     inputs:
@@ -66,7 +70,6 @@ jobs:
       check_scope: ${{ steps.plan.outputs.check_scope }}
       fuzz_matrix: ${{ steps.plan.outputs.fuzz_matrix }}
       run_check: ${{ steps.plan.outputs.run_check }}
-      run_macos_check: ${{ steps.plan.outputs.run_macos_check }}
       run_windows: ${{ steps.plan.outputs.run_windows }}
       run_modules: ${{ steps.plan.outputs.run_modules }}
       run_weight_aws: ${{ steps.plan.outputs.run_weight_aws }}
@@ -128,28 +131,6 @@ jobs:
           CI_SCOPE: ${{ needs.plan.outputs.check_scope }}
           CI_CRATES: ${{ needs.plan.outputs.crates }}
 
-  # The same on macOS, where doze-aws mostly runs: what can differ by platform (lint, tests).
-  macos-check:
-    needs: plan
-    if: needs.plan.outputs.run_macos_check == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
-        with:
-          cache: false
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: macos-debug
-          save-if: ${{ github.event_name == 'schedule' }}
-      - run: .github/ci/check.sh
-        env:
-          DOZE_REQUIRE_TOOLS: "1"
-          CI_PLATFORM_ONLY: true
-          CI_SCOPE: ${{ needs.plan.outputs.check_scope }}
-          CI_CRATES: ${{ needs.plan.outputs.crates }}
-
   # Windows: every crate must at least compile there (a Windows-only lint in aws-lambda was once caught here alone). Runs
   # when any crate is affected.
   windows:
@@ -168,8 +149,8 @@ jobs:
       - shell: bash
         run: cargo check --workspace --all-targets
 
-  # The aws module's face against the real aws CLI (.github/ci/modules.sh), on every target it ships for. Runs when
-  # doze-aws is affected.
+  # The aws module's face against the real aws CLI (.github/ci/modules.sh), on the Linux targets it ships for (on
+  # macOS, `cargo xtask mac-check`). Runs when doze-aws is affected.
   modules:
     needs: plan
     if: needs.plan.outputs.run_modules == 'true'
@@ -181,8 +162,6 @@ jobs:
             os: ubuntu-24.04
           - target: aarch64-unknown-linux-gnu
             os: ubuntu-24.04-arm
-          - target: aarch64-apple-darwin
-            os: macos-latest
     name: modules (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
@@ -337,7 +316,7 @@ jobs:
   # a plan that never ran (a label other than `ci` or `ci-all`).
   all-green:
     if: always()
-    needs: [gate, plan, check, macos-check, windows, modules, weight-aws, console-check, console-e2e, supply-chain, fuzz]
+    needs: [gate, plan, check, windows, modules, weight-aws, console-check, console-e2e, supply-chain, fuzz]
     runs-on: ubuntu-24.04
     steps:
       - name: Every planned job passed
