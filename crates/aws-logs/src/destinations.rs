@@ -183,7 +183,7 @@ impl Core {
             })
             .collect();
         let refs: Vec<&(String, Value)> = all.iter().collect();
-        let (page, token) = crate::groups::paged(&refs, r, 50, |(n, _)| n.as_str());
+        let (page, token) = crate::groups::paged(&refs, r, 50, |(n, _)| (*n).clone());
         let mut out =
             json!({"destinations": page.iter().map(|(_, v)| shown(v)).collect::<Vec<_>>()});
         if let Some(t) = token {

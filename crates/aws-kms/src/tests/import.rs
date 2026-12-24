@@ -215,3 +215,73 @@ fn imports_are_held_to_their_rules() {
         "ExpiredImportTokenException"
     );
 }
+
+/// Imports `material` (not the usual bytes) under RSAES_OAEP_SHA_256.
+fn import_of(w: &mut World, id: &str, material: &[u8; 32]) -> Result<serde_json::Value, String> {
+    let p = w.ok(
+        "GetParametersForImport",
+        &json!({"KeyId": id, "WrappingAlgorithm": "RSAES_OAEP_SHA_256", "WrappingKeySpec": "RSA_2048"}),
+    );
+    let public = unb64(p["PublicKey"].as_str().unwrap());
+    let blob = b64(&encrypt_to_public("RSAES_OAEP_SHA_256", &public, material).unwrap());
+    w.run(
+        "ImportKeyMaterial",
+        &json!({"KeyId": id, "ImportToken": p["ImportToken"], "EncryptedKeyMaterial": blob}),
+    )
+    .map_err(|e| {
+        e.shape
+            .map_or_else(|| e.code.to_string(), |s| s.to_string())
+    })
+}
+
+#[test]
+fn other_material_is_refused_after_the_keys_own_was_deleted_or_expired() {
+    let mut w = World::new();
+    let other = [0x5a_u8; 32];
+    // Deleted.
+    let id = w.key(&json!({"Origin": "EXTERNAL"}));
+    import(&mut w, &id, "RSAES_OAEP_SHA_256", json!({})).unwrap();
+    w.ok("DeleteImportedKeyMaterial", &json!({"KeyId": id}));
+    assert_eq!(
+        import_of(&mut w, &id, &other).unwrap_err(),
+        "IncorrectKeyMaterialException"
+    );
+    assert_eq!(
+        w.err("DeleteImportedKeyMaterial", &json!({"KeyId": id})).0,
+        "KMSInvalidStateException",
+        "there is nothing to delete twice"
+    );
+    // Expired.
+    let id = w.key(&json!({"Origin": "EXTERNAL"}));
+    let at = (START / 1000 + 3600) as f64;
+    import(
+        &mut w,
+        &id,
+        "RSAES_OAEP_SHA_256",
+        json!({"ExpirationModel": "KEY_MATERIAL_EXPIRES", "ValidTo": at}),
+    )
+    .unwrap();
+    let sealed = w.ok("Encrypt", &json!({"KeyId": id, "Plaintext": b64(b"keep")}));
+    w.clock.set(START + 2 * 3_600_000);
+    assert_eq!(
+        import_of(&mut w, &id, &other).unwrap_err(),
+        "IncorrectKeyMaterialException"
+    );
+    // Its own material is taken, and opens what it sealed.
+    import(&mut w, &id, "RSAES_OAEP_SHA_256", json!({})).unwrap();
+    assert_eq!(
+        w.ok(
+            "Decrypt",
+            &json!({"CiphertextBlob": sealed["CiphertextBlob"]})
+        )["Plaintext"],
+        b64(b"keep")
+    );
+    // A key scheduled for deletion while it waits comes back waiting.
+    w.ok("DeleteImportedKeyMaterial", &json!({"KeyId": id}));
+    w.ok("ScheduleKeyDeletion", &json!({"KeyId": id}));
+    w.ok("CancelKeyDeletion", &json!({"KeyId": id}));
+    assert_eq!(
+        w.ok("DescribeKey", &json!({"KeyId": id}))["KeyMetadata"]["KeyState"],
+        "PendingImport"
+    );
+}

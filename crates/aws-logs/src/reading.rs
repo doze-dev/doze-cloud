@@ -111,14 +111,25 @@ impl Core {
         let token = r.opt("nextToken");
         let everything = &|_: &Row| true;
         let rows = match token.map(split_token) {
-            Some(Some((true, pos))) => self.rows(
-                stream.no,
-                (&format!("{pos}\u{0}"), &hi),
-                limit,
-                false,
-                everything,
-            )?,
-            Some(Some((false, pos))) => self.newest(stream.no, (&lo, &pos), limit)?,
+            // A token is a place in the stream, and the request's times still bound the read: a token from an empty page (the
+            // start of the stream) must not bring back events from before `startTime`.
+            Some(Some((true, pos))) => {
+                let after = format!("{pos}\u{0}");
+                let from = if after.as_str() < lo.as_str() {
+                    &lo
+                } else {
+                    &after
+                };
+                self.rows(stream.no, (from, &hi), limit, false, everything)?
+            }
+            Some(Some((false, pos))) => {
+                let to = if pos.as_str() < hi.as_str() {
+                    &pos
+                } else {
+                    &hi
+                };
+                self.newest(stream.no, (&lo, to), limit)?
+            }
             Some(None) => return Err(invalid("The specified nextToken is invalid.")),
             None if r.flag("startFromHead") == Some(true) => {
                 self.rows(stream.no, (&lo, &hi), limit, false, everything)?

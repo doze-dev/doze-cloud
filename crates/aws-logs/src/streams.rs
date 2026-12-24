@@ -83,7 +83,7 @@ impl Core {
         if r.flag("descending") == Some(true) {
             all.reverse();
         }
-        let (page, token) = paged(&all, r, 50, |s| s.name.as_str());
+        let (page, token) = paged(&all, r, 50, |s| s.name.clone());
         let shown: Vec<Value> = page
             .iter()
             .map(|s| stream_json(s, g, r.region(), r.account()))

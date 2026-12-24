@@ -147,3 +147,26 @@ fn a_value_cannot_be_moved_to_another_secret() {
         "DecryptionFailure"
     );
 }
+
+#[test]
+fn a_rotation_whose_test_the_key_refuses_is_not_switched_on() {
+    let mut w = World::new();
+    let id = w.kms("CreateKey", &json!({})).unwrap()["KeyMetadata"]["KeyId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    w.ok(
+        "CreateSecret",
+        &json!({"Name": "own", "SecretString": "v", "KmsKeyId": id}),
+    );
+    w.kms("DisableKey", &json!({"KeyId": id})).unwrap();
+    w.err(
+        "RotateSecret",
+        &json!({"SecretId": "own", "RotateImmediately": false,
+            "RotationLambdaARN": "arn:aws:lambda:us-east-1:000000000000:function:rotator",
+            "RotationRules": {"AutomaticallyAfterDays": 2}}),
+    );
+    let shown = w.ok("DescribeSecret", &json!({"SecretId": "own"}));
+    assert_ne!(shown["RotationEnabled"], json!(true), "{shown}");
+    assert!(shown.get("RotationLambdaARN").is_none(), "{shown}");
+}

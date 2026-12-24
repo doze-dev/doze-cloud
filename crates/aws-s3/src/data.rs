@@ -185,7 +185,7 @@ impl Core {
         self.forget_uploads();
         let freed = self.settle().await?;
         // Blobs a crash left behind with nothing pointing at them go too: after a reset nothing points at any.
-        done.freed = freed + self.blobs.sweep(Some(&HashSet::new()));
+        done.freed = freed + self.blobs.sweep(Some(&HashSet::new())).bytes;
         self.sync_marker();
         Ok(done)
     }

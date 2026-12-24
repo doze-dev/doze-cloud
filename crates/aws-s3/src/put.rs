@@ -133,8 +133,9 @@ impl Core {
         found.unwrap_or_else(|| ("AES256".to_owned(), None))
     }
 
-    /// A conditional write: `If-None-Match: *` and `If-Match`.
-    fn check_write_conditions(
+    /// A conditional write: `If-None-Match: *` and `If-Match`, against the key's latest version. Every operation that makes an
+    /// object under a key holds to it: a put, a copy, a completed multipart upload.
+    pub(crate) fn check_write_conditions(
         &self,
         req: &In<'_>,
         current: Option<&Version>,

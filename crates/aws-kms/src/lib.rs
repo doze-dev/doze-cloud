@@ -150,42 +150,92 @@ impl Kms {
     }
 }
 
-/// Sends one region's actor work from another, and waits for it to be on disk.
-async fn send(driver: &Driver<Core>, region: &str, ask: crate::core::Ask) -> Reply {
+/// Sends one region's actor work from another, and waits for it to be on disk: its reply, and what it leaves for other regions.
+async fn send(
+    driver: &Driver<Core>,
+    region: &str,
+    ask: crate::core::Ask,
+) -> Result<(aws_wire::service::Output, Option<multi::Fanout>), ApiError> {
+    let (reply, fanout) = send_for(driver, region, ask).await?;
+    Ok((reply?, fanout))
+}
+
+/// [`send`], with the region's refusal kept apart from what it leaves for other regions all the same.
+async fn send_for(
+    driver: &Driver<Core>,
+    region: &str,
+    ask: crate::core::Ask,
+) -> Result<(Reply, Option<multi::Fanout>), ApiError> {
     let (_, mut answer) = driver.ask(region, ask).await?;
     driver
         .owner()
         .after(region, answer.durable.take())
         .await
         .map_err(|e| ApiError::internal(e.to_string()))?;
-    answer.reply
+    Ok((answer.reply, answer.fanout.take()))
+}
+
+/// Tells each region named what changed in a set, then what the key shares. A region that cannot take it is logged and passed
+/// over: the call itself was done, and nothing sends it again.
+async fn deliver(
+    driver: &Driver<Core>,
+    sets: Vec<(String, multi::Change, Vec<String>)>,
+    shared: Option<(String, multi::Shared, Vec<String>)>,
+) {
+    use crate::core::Ask;
+    for (id, change, regions) in sets {
+        for region in regions {
+            if let Err(e) = send(driver, &region, Ask::Set(id.clone(), change.clone())).await {
+                tracing::warn!(key = %id, %region, "a multi-Region key's set was not updated in a region: {}", e.message);
+            }
+        }
+    }
+    if let Some((id, shared, regions)) = shared {
+        for region in regions {
+            let ask = Ask::Shared(id.clone(), Box::new(shared.clone()));
+            if let Err(e) = send(driver, &region, ask).await {
+                tracing::warn!(key = %id, %region, "a multi-Region key's material did not reach a region: {}", e.message);
+            }
+        }
+    }
+}
+
+/// Says `region` holds `id` to the first of `ask` that still holds the set, and does what that region leaves to be done: the
+/// others told, the set and the material handed to `region`. When none of them holds it, `region` keeps the set it had and
+/// the regions it names are told it is back.
+async fn announce(driver: &Driver<Core>, id: &str, region: &str, ask: Vec<String>) {
+    use crate::core::Ask;
+    for other in &ask {
+        let here = Ask::Here(id.to_owned(), region.to_owned());
+        if let Ok((_, Some(left))) = send(driver, other, here).await {
+            deliver(driver, left.sets, left.shared).await;
+            return;
+        }
+    }
+    let back = multi::Change::Join(region.to_owned());
+    deliver(driver, vec![(id.to_owned(), back, ask)], None).await;
 }
 
 /// Does the work a multi-Region call leaves for other regions, outside every actor (no actor waits on another): the replica first
-/// (its answer is the call's), then the set's new shape in each region of it, then new material for the replicas.
+/// (its answer is the call's), then a region that is here (again) announced, then the set's changes and what the key shares.
 async fn spread(driver: &Driver<Core>, fanout: multi::Fanout, mut reply: Reply) -> Reply {
     use crate::core::Ask;
     if let Some((region, seed)) = fanout.create {
-        reply = Ok(send(driver, &region, Ask::Replica(seed)).await?);
-    }
-    if let Some((id, set, regions)) = fanout.set {
-        for region in regions {
-            // WHY: a region that cannot take the new shape reports it on its own next call; the call itself was done.
-            drop(send(driver, &region, Ask::Set(id.clone(), set.clone())).await);
+        let (made, left) = send_for(driver, &region, Ask::Replica(seed)).await?;
+        if made.is_err() {
+            // The replica was there already and the primary did not list it: the call is refused as AWS refuses a second
+            // replica, and the list is put right so the two regions agree from here on.
+            if let Some((id, region, ask)) = left.and_then(|l| l.here) {
+                announce(driver, &id, &region, ask).await;
+            }
+            return made;
         }
+        reply = made;
     }
-    if let Some((id, materials, regions)) = fanout.materials {
-        for region in regions {
-            drop(
-                send(
-                    driver,
-                    &region,
-                    Ask::Materials(id.clone(), materials.clone()),
-                )
-                .await,
-            );
-        }
+    if let Some((id, region, ask)) = fanout.here {
+        announce(driver, &id, &region, ask).await;
     }
+    deliver(driver, fanout.sets, fanout.shared).await;
     reply
 }
 

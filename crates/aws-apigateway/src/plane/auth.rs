@@ -225,8 +225,18 @@ async fn cached_call(
         .get("authorizerResultTtlInSeconds")
         .and_then(Value::as_i64)
         .unwrap_or(300);
+    // The key names the stage and the authorizer as it was found (a hash of its settings and the stage's variables), not only
+    // its id: an answer of the authorizer as it was before a change, or of another stage whose variables name another function,
+    // is never served for this one, whenever it was put.
+    let as_found = {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        auth.to_string().hash(&mut h);
+        found.stage.to_string().hash(&mut h);
+        h.finish()
+    };
     let key = format!(
-        "{}/{}/{}",
+        "{}/{}/{as_found:016x}/{}",
         found.api_id(),
         text(auth, "id")
             .or_else(|| text(auth, "authorizerId"))

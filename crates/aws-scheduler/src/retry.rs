@@ -5,7 +5,7 @@
 //! `TARGET_ARN`). A failure the target refused as wrong is not retried.
 //!
 //! The wait between attempts doubles from one second to a minute (ours: AWS says only that it backs off). The waits run in a task off
-//! the actor and a restart loses them, as EventBridge's do. At most [`MAX_RETRYING`] invocations wait for another try at once (a
+//! the actor and a restart loses them (EventBridge keeps its own on disk; the Scheduler does not). At most [`MAX_RETRYING`] invocations wait for another try at once (a
 //! frequent schedule whose target is broken would otherwise add a waiting task at every firing for a day); past that a failure is
 //! dead-lettered at once, as EventBridge does when its retry room is full.
 

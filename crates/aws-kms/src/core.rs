@@ -14,7 +14,7 @@ use doze_store::{Ack, Db, StoreError};
 
 use crate::agree::Used;
 use crate::model::{Alias, Key};
-use crate::multi::{Fanout, Open, Seed, Set};
+use crate::multi::{Fanout, Seed, Set};
 
 const FILE: &str = "kms.redb";
 const KEYS: &str = "keys";
@@ -37,6 +37,9 @@ pub(crate) struct Core {
     pub(crate) fanout: Option<Fanout>,
     /// Each key's last successful cryptographic use since this actor started (in memory only).
     pub(crate) used: std::collections::HashMap<String, Used>,
+    /// For each key this region has just joined the set of (a new replica, or one back from pending deletion): the changes
+    /// to the set taken since, until the region that welcomed it hands over the whole set. See `Core::take_set`.
+    pub(crate) joining: std::collections::HashMap<String, Vec<crate::multi::Change>>,
     /// When this actor started: when last use began to be tracked.
     pub(crate) started_ms: i64,
     pub(crate) sealer: Sealer,
@@ -48,6 +51,8 @@ pub(crate) struct Core {
     pub(crate) peers: Option<Arc<Peers>>,
     /// What the call in hand was given from off the loop, and leaves to be done there.
     pub(crate) offload: crate::offload::Offload,
+    /// The call in hand was refused on a key AWS manages: the refusal, to be worded again for the caller IAM knows.
+    pub(crate) refused: Option<crate::keys::Refused>,
 }
 
 /// What the actor is asked.
@@ -63,10 +68,12 @@ pub(crate) enum Ask {
     Data(Box<aws_actor::DataCall>),
     /// From the region of a multi-Region primary: make this replica.
     Replica(Box<Seed>),
-    /// From another region of a multi-Region key: the set's new shape.
-    Set(String, Set),
-    /// From a multi-Region primary: its material after a rotation.
-    Materials(String, Vec<Open>),
+    /// From another region of a multi-Region key: a change to the set.
+    Set(String, crate::multi::Change),
+    /// From a region that holds a multi-Region key: what the key shares (its material, its rotation setting).
+    Shared(String, Box<crate::multi::Shared>),
+    /// From a region that holds the key (again), named second: add it to the set and hand it the set and what the key shares.
+    Here(String, String),
 }
 
 /// What the actor answers: the reply, and the commit it must wait for.
@@ -174,9 +181,17 @@ impl doze_runtime::Service for Core {
             && peers.mode() != Mode::Off
             && let Err(refusal) = peers.authorize(&call.caller, self.needs(&call)).await
         {
+            // What a job made for this call is not left for the next one to take.
+            self.offload.made = None;
             return Answer::of(Err(refusal));
         }
+        self.refused = None;
         let mut reply = self.dispatch(&call);
+        if let Some(refused) = self.refused.take()
+            && let Some(who) = Self::who(self.peers.clone(), &call).await
+        {
+            reply = Err(refused.told(&who));
+        }
         let pending = self.pending(reply.is_ok());
         if reply.is_ok() && pending.is_none() {
             self.note_use(&call);
@@ -205,6 +220,22 @@ impl doze_runtime::Service for Core {
 }
 
 impl Core {
+    /// The caller as IAM names it, when IAM runs and the caller is not the root already: asked only once a call is refused.
+    async fn who(peers: Option<Arc<Peers>>, call: &Call) -> Option<String> {
+        let peers = peers?;
+        let asked = peers
+            .call(
+                "kms",
+                &call.caller,
+                "sts",
+                "GetCallerIdentity",
+                &serde_json::json!({}),
+            )
+            .await
+            .ok()?;
+        asked.get("Arn")?.as_str().map(str::to_owned)
+    }
+
     /// KMS with no disk and a fixed sealing key (the rules alone are under test).
     #[cfg(test)]
     pub(crate) fn in_memory(clock: Arc<dyn Clock>) -> Option<Self> {
@@ -261,7 +292,9 @@ impl Core {
             meta,
             sets,
             fanout: None,
+            refused: None,
             used: std::collections::HashMap::new(),
+            joining: std::collections::HashMap::new(),
             started_ms,
             sealer,
             clock,
@@ -309,7 +342,8 @@ impl Core {
         self.next_purge_ms = Some(self.next_purge_ms.map_or(at_ms, |n| n.min(at_ms)));
     }
 
-    /// Removes the keys whose deletion window has run out, and the aliases that pointed at them.
+    /// Removes the keys whose deletion window has run out, with what is kept by their id (a multi-Region key's set, the last
+    /// use) and the aliases that pointed at them.
     fn sweep(&mut self) {
         let now = self.now_ms();
         if self.next_purge_ms.is_none_or(|at| at > now) {
@@ -323,6 +357,9 @@ impl Core {
             .collect();
         for id in &gone {
             self.keys.remove(id);
+            self.sets.remove(id);
+            self.joining.remove(id);
+            self.used.remove(id);
         }
         self.expire_imports(now);
         let orphans: Vec<String> = self

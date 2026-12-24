@@ -20,6 +20,9 @@ pub(super) struct Op {
     /// Resources this operation replaced, with what they were (their old physical resource is deleted at cleanup, or put back by a
     /// rollback).
     pub(super) replaced: BTreeMap<String, Res>,
+    /// Those of `replaced` that were updates in place whose handler answered another physical id (a custom resource). A
+    /// rollback does not put their old record back unasked: the handler is sent the old properties, as for any update.
+    pub(super) renamed: BTreeSet<String>,
     /// Physical resources left to delete at cleanup: logical id and the record as it was.
     pub(super) leftovers: Vec<(String, Res)>,
     /// What failed, and whether it was being created.
@@ -97,6 +100,7 @@ impl Op {
             w,
             created: BTreeSet::new(),
             replaced: BTreeMap::new(),
+            renamed: BTreeSet::new(),
             leftovers: Vec::new(),
             warned: BTreeSet::new(),
             failed: Vec::new(),

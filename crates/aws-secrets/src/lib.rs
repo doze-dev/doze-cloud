@@ -39,10 +39,13 @@ use crate::core::{Answer, Core, Request};
 #[derive(Debug)]
 pub struct Secrets {
     /// The actors, their timers, and what follows their answers.
-    hands: Hands,
+    hands: Regions,
     /// Where rotations are run (the task set) and what they call (the peer bus).
     ctx: Arc<Ctx>,
 }
+
+/// What the timers' closure is given once both exist: the driver, and the timers themselves (weakly: they own the closure).
+type Later = (Arc<Driver<Core>>, std::sync::Weak<Deadlines<Core>>);
 
 impl Secrets {
     /// Registers Secrets Manager. `ctx` says where its files live and how it reads the time.
@@ -55,23 +58,37 @@ impl Secrets {
             aws_core::regions::HOME,
         ));
         let ticked = driver.owner().clone();
+        // The timer starts rotations, and a rotation's run asks its region's actor (and arms the timer): the timer's own
+        // closure is given the way to them once both are made.
+        let later: Arc<std::sync::OnceLock<Later>> = Arc::default();
+        let made = Arc::clone(&later);
         let due = Deadlines::new(
             Arc::clone(&ctx),
             || Request::Tick,
             Box::new(move |mut answer: Answer| {
                 let (ctx, owner) = (Arc::clone(&started), ticked.clone());
+                let regions = made.get().and_then(|(driver, due)| {
+                    Some(Regions {
+                        driver: Arc::clone(driver),
+                        due: due.upgrade()?,
+                    })
+                });
                 Box::pin(async move {
                     // A save that failed starts no rotation; the actor reopens from disk and the next tick judges again.
                     if !owner.after_tick(answer.durable.take()).await {
                         return answer.next_due;
                     }
-                    start(&ctx, std::mem::take(&mut answer.runs));
+                    if let Some(regions) = regions {
+                        start(&ctx, &regions, std::mem::take(&mut answer.runs));
+                    }
                     answer.next_due
                 })
             }),
         );
+        // WHY: set once, here; it cannot have been set before.
+        drop(later.set((Arc::clone(&driver), Arc::downgrade(&due))));
         Self {
-            hands: Hands { driver, due },
+            hands: Regions { driver, due },
             ctx,
         }
     }
@@ -97,8 +114,9 @@ impl Secrets {
             let Ok(actor) = self.hands.driver.actor(&region) else {
                 continue;
             };
-            // A tick starts what came due while the process was stopped, and answers when the next window opens.
-            if let Ok(mut answer) = actor.call(Request::Tick).await {
+            // A rotation stored as in progress is closed (its run went with the last process); then a tick starts what came due
+            // while the process was stopped, and answers when the next window opens.
+            if let Ok(mut answer) = actor.call(Request::Resume).await {
                 if self
                     .hands
                     .driver
@@ -107,7 +125,7 @@ impl Secrets {
                     .await
                     .is_ok()
                 {
-                    start(&self.ctx, std::mem::take(&mut answer.runs));
+                    start(&self.ctx, &self.hands, std::mem::take(&mut answer.runs));
                 }
                 self.hands.due.arm(&region, &actor, answer.next_due);
             }
@@ -139,7 +157,7 @@ impl Secrets {
         let effects = !(runs.is_empty() && pushes.is_empty());
         let (ctx, hands) = (Arc::clone(&self.ctx), self.hands.clone());
         let then = effects.then_some(async move {
-            start(&ctx, runs);
+            start(&ctx, &hands, runs);
             for push in pushes {
                 hands.push(push).await;
             }
@@ -149,18 +167,19 @@ impl Secrets {
     }
 }
 
-/// What carries a change over to other regions, as a task of the service's holds it.
+/// The way to each region's actor and its rotation timer, as a task of the service's holds it: what carries a change over to
+/// other regions, and what a rotation's run asks its own region through.
 #[derive(Clone, Debug)]
-struct Hands {
+pub(crate) struct Regions {
     /// One actor per region (a secret belongs to the region that made it), and what follows their answers.
     driver: Arc<Driver<Core>>,
     /// One timer per region, asleep until the soonest scheduled rotation window opens, and none while no rotation is scheduled.
     due: Arc<Deadlines<Core>>,
 }
 
-impl Hands {
-    /// Sends one region's actor work from another, and waits for it to be on disk.
-    async fn send(&self, region: &str, request: Request) -> Reply {
+impl Regions {
+    /// Sends a region's actor work from outside it, and waits for it to be on disk.
+    pub(crate) async fn send(&self, region: &str, request: Request) -> Reply {
         let (actor, mut answer) = self.driver.ask(region, request).await?;
         self.driver
             .owner()
@@ -192,9 +211,12 @@ impl Hands {
                     .map_err(|e| e.message);
                 Some((primary, status(name, region, outcome, false)))
             }
-            Push::Drop(region, name) => {
+            Push::RemoveReplica(region, name, primary) => {
                 // WHY: a replica that cannot be removed is left; its primary no longer lists it, as asked.
-                drop(self.send(&region, Request::Drop(name)).await);
+                drop(
+                    self.send(&region, Request::RemoveReplica(name, primary))
+                        .await,
+                );
                 None
             }
             Push::Detach(primary, name, from) => Some((primary, status(name, from, Ok(()), true))),
@@ -261,7 +283,7 @@ impl Service for Secrets {
 }
 
 /// Starts rotations once their answer is saved, outside the actor: the function calls this service back.
-fn start(ctx: &Ctx, runs: Vec<rotate::Run>) {
+fn start(ctx: &Ctx, regions: &Regions, runs: Vec<rotate::Run>) {
     let Some(peers) = ctx
         .ext
         .as_ref()
@@ -270,7 +292,8 @@ fn start(ctx: &Ctx, runs: Vec<rotate::Run>) {
         return;
     };
     for run in runs {
-        ctx.tasks.spawn(rotate::run(Arc::clone(&peers), run));
+        ctx.tasks
+            .spawn(rotate::run(Arc::clone(&peers), regions.clone(), run));
     }
 }
 

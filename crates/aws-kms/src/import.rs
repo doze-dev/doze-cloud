@@ -8,7 +8,7 @@ use aes_kw::KwpAes256;
 use aws_model_kms::keys::{
     DeleteImportedKeyMaterialRequest as Delete, DeleteImportedKeyMaterialResponse as Deleted,
     GetParametersForImportRequest as Params, GetParametersForImportResponse as ParamsMade,
-    ImportKeyMaterialRequest as Import_, ImportKeyMaterialResponse as Imported,
+    ImportKeyMaterialRequest as Importing, ImportKeyMaterialResponse as Imported,
 };
 use aws_wire::ApiError;
 use aws_wire::handler::{reply, request};
@@ -137,22 +137,23 @@ impl Core {
     }
 
     pub(crate) fn import_key_material(&mut self, call: &Call) -> Reply {
-        let v = request::<Import_>(call)?;
-        let id = self.locate(call, v.get(Import_::KEY_ID).unwrap_or_default())?;
+        let v = request::<Importing>(call)?;
+        let id = self.locate(call, v.get(Importing::KEY_ID).unwrap_or_default())?;
         let now = self.now_ms();
         let raw = self.unwrap_import(
             call,
             &id,
-            v.get(Import_::IMPORT_TOKEN),
-            v.get(Import_::ENCRYPTED_KEY_MATERIAL).unwrap_or_default(),
+            v.get(Importing::IMPORT_TOKEN),
+            v.get(Importing::ENCRYPTED_KEY_MATERIAL).unwrap_or_default(),
         )?;
         let (model, valid_to) = expiry(
-            v.get(Import_::EXPIRATION_MODEL),
-            v.get(Import_::VALID_TO),
+            v.get(Importing::EXPIRATION_MODEL),
+            v.get(Importing::VALID_TO),
             now,
         )?;
         let material_hex = aws_core::hex::encode(&material_id(&raw));
         let key = self.keys.get(&id).ok_or_else(|| not_found_key(call, &id))?;
+        // The id of material that was deleted or has expired is kept (with nothing sealed), so this holds then too.
         if key.current().is_some_and(|m| m.id != material_hex) {
             return Err(bad(
                 "IncorrectKeyMaterialException",
@@ -162,14 +163,16 @@ impl Core {
         let sealed = self.sealer.seal(&raw).ok_or_else(no_randomness)?;
         let arn = key.arn.clone();
         if let Some(k) = self.keys.get_mut(&id) {
-            if k.materials.is_empty() {
-                k.materials.push(Material {
+            match k.materials.last_mut() {
+                Some(m) if m.sealed.is_empty() => m.sealed = sealed,
+                Some(_) => {}
+                None => k.materials.push(Material {
                     id: material_hex.clone(),
                     sealed,
                     created_ms: now,
                     retired_by: None,
                     retired_ms: None,
-                });
+                }),
             }
             k.import = None;
             k.expiration_model = Some(model);
@@ -195,17 +198,25 @@ impl Core {
             .get_mut(&id)
             .ok_or_else(|| not_found_key(call, &id))?;
         external(key)?;
-        let gone = key
-            .materials
-            .pop()
-            .ok_or_else(|| invalid_state(format!("{} has no imported key material.", key.arn)))?;
+        if key.awaits_import() {
+            return Err(invalid_state(format!(
+                "{} has no imported key material.",
+                key.arn
+            )));
+        }
+        // The bytes go and the id stays: the key is bound to this material, and only it is taken again.
+        let mut gone = String::new();
+        for m in &mut key.materials {
+            m.sealed.clear();
+            gone.clone_from(&m.id);
+        }
         key.state = State::PendingImport;
         key.valid_to_ms = None;
         key.expiration_model = None;
         let arn = key.arn.clone();
         reply::<Deleted>(|o| {
             o.put(Deleted::KEY_ID, &arn);
-            o.put(Deleted::KEY_MATERIAL_ID, &gone.id);
+            o.put(Deleted::KEY_MATERIAL_ID, &gone);
         })
     }
 
@@ -219,7 +230,9 @@ impl Core {
             .collect();
         for id in due {
             if let Some(k) = self.keys.get_mut(&id) {
-                k.materials.clear();
+                for m in &mut k.materials {
+                    m.sealed.clear();
+                }
                 k.valid_to_ms = None;
                 if k.state != State::PendingDeletion {
                     k.state = State::PendingImport;

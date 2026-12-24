@@ -92,8 +92,8 @@ impl Core {
     }
 
     /// Holds the group to `--logs-max-events`: past it, the oldest streams' oldest events go until the group is a tenth under the
-    /// cap (so the writes that follow do not each remove some). A local bound, not AWS behaviour. Only what is already on disk is
-    /// removed, so the batch just written stays.
+    /// cap (so the writes that follow do not each remove some). A local bound, not AWS behaviour. It runs before a write
+    /// queues its batch (with the batch counted in), so only events of earlier writes are removed.
     pub(crate) fn cap(&mut self, group: &str) {
         if self.max_events == 0 {
             return;

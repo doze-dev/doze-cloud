@@ -4,7 +4,7 @@
 use aws_model_secrets_manager::keys::{
     DeleteResourcePolicyRequest as Delete, DeleteResourcePolicyResponse as Deleted,
     GetResourcePolicyRequest as Get, GetResourcePolicyResponse as Got,
-    PutResourcePolicyRequest as Put, PutResourcePolicyResponse as Put_,
+    PutResourcePolicyRequest as Put, PutResourcePolicyResponse as Stored,
     ValidateResourcePolicyRequest as Validate, ValidateResourcePolicyResponse as Validated,
 };
 use aws_wire::ApiError;
@@ -40,9 +40,9 @@ impl Core {
         let secret = self.secrets.get_mut(&name).ok_or_else(not_found)?;
         secret.policy = Some(text.to_owned());
         let arn = secret.arn.clone();
-        reply::<Put_>(|o| {
-            o.put(Put_::ARN, &arn);
-            o.put(Put_::NAME, &name);
+        reply::<Stored>(|o| {
+            o.put(Stored::ARN, &arn);
+            o.put(Stored::NAME, &name);
         })
     }
 

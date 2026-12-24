@@ -269,7 +269,13 @@ impl Op {
                 )
                 .await;
         };
+        let renamed = std::mem::take(&mut self.renamed);
         for (name, old) in std::mem::take(&mut self.replaced) {
+            // An update in place that answered a new id stays as it is for now: the pass below sends its handler the old
+            // properties, which may have changed something the handler keeps in place.
+            if renamed.contains(&name) {
+                continue;
+            }
             if let Some(new) = self.w.resources.insert(name.clone(), old) {
                 self.leftovers.push((name, new));
             }
@@ -304,6 +310,11 @@ impl Op {
         }
         self.stack_status(Status::UpdateRollbackCompleteCleanupInProgress, None)
             .await;
+        // What the pass back left behind: the id an update had answered, when the handler answered another on the way back.
+        self.renamed.clear();
+        for (name, new) in std::mem::take(&mut self.replaced) {
+            self.leftovers.push((name, new));
+        }
         self.remove_leftovers().await;
         let extra: Vec<String> = self
             .w

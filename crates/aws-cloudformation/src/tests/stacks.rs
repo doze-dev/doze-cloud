@@ -422,3 +422,144 @@ async fn a_document_and_a_public_image_parameter_deploy() {
             .is_err()
     );
 }
+
+async fn topic_names(w: &World) -> Vec<String> {
+    let got = w.call("sns", "ListTopics", json!({})).await.unwrap();
+    got["Topics"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|t| {
+            let arn = t["TopicArn"].as_str().unwrap();
+            arn.rsplit(':').next().unwrap().to_owned()
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_create_that_fails_after_making_its_resource_is_rolled_back_through_its_service() {
+    let w = World::new();
+    // The topic is made, then its subscription is refused: the create fails holding a topic.
+    let half = json!({"Resources": {"T": {"Type": "AWS::SNS::Topic", "Properties": {"TopicName": "half-made",
+        "Subscription": [{"Protocol": "carrier-pigeon", "Endpoint": "loft"}]}}}});
+    assert_eq!(w.create("half", half, &[]).await, "ROLLBACK_COMPLETE");
+    assert!(
+        !topic_names(&w).await.contains(&"half-made".to_owned()),
+        "the rollback deleted the topic the failed create had made"
+    );
+    // So the name is free for the corrected template.
+    let fixed = json!({"Resources": {"T": {"Type": "AWS::SNS::Topic", "Properties": {"TopicName": "half-made"}}}});
+    assert_eq!(w.create("fixed", fixed, &[]).await, "CREATE_COMPLETE");
+}
+
+async fn queue_names(w: &World) -> Vec<String> {
+    let got = w.call("sqs", "ListQueues", json!({})).await.unwrap();
+    let mut names: Vec<String> = got["QueueUrls"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|u| u.as_str().unwrap().rsplit('/').next().unwrap().to_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+async fn update_to(w: &World, name: &str, template: &serde_json::Value) -> String {
+    w.cfn(
+        "UpdateStack",
+        json!({"StackName": name, "TemplateBody": template.to_string()}),
+    )
+    .await
+    .unwrap();
+    w.settle(name).await
+}
+
+#[tokio::test]
+async fn a_replaced_resource_stays_the_stacks_and_goes_with_it() {
+    let w = World::new();
+    let queue = |name: &str, visibility: u32| {
+        json!({"Resources": {"Q": {"Type": "AWS::SQS::Queue",
+            "Properties": {"QueueName": name, "VisibilityTimeout": visibility}}}})
+    };
+    assert_eq!(
+        w.create("rep", queue("first", 30), &[]).await,
+        "CREATE_COMPLETE"
+    );
+    // A new name replaces the queue; the old one is deleted in the clean-up.
+    assert_eq!(
+        update_to(&w, "rep", &queue("second", 30)).await,
+        "UPDATE_COMPLETE"
+    );
+    assert_eq!(queue_names(&w).await, ["second"]);
+    let shown = w
+        .cfn("DescribeStackResources", json!({"StackName": "rep"}))
+        .await
+        .unwrap();
+    let q = &shown["StackResources"][0];
+    assert_eq!(
+        q["ResourceStatus"], "UPDATE_COMPLETE",
+        "the new queue is the stack's, not deleted"
+    );
+    assert!(
+        q["PhysicalResourceId"]
+            .as_str()
+            .unwrap()
+            .ends_with("/second")
+    );
+    // An update in place changes that queue; it does not make another.
+    assert_eq!(
+        update_to(&w, "rep", &queue("second", 45)).await,
+        "UPDATE_COMPLETE"
+    );
+    assert_eq!(queue_names(&w).await, ["second"]);
+    // And the stack's delete takes it.
+    assert_eq!(w.delete("rep").await, "DELETE_COMPLETE");
+    assert_eq!(queue_names(&w).await, Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn an_update_refused_for_its_during_update_policy_leaves_the_stack_as_it_was() {
+    let w = World::new();
+    let queue = |visibility: u32| json!({"Resources": {"Q": {"Type": "AWS::SQS::Queue", "Properties": {"VisibilityTimeout": visibility}}}});
+    assert_eq!(w.create("pol", queue(30), &[]).await, "CREATE_COMPLETE");
+    w.cfn(
+        "UpdateStack",
+        json!({"StackName": "pol", "TemplateBody": queue(45).to_string(),
+            "StackPolicyDuringUpdateURL": "https://no-such-bucket.s3.amazonaws.com/policy.json"}),
+    )
+    .await
+    .unwrap_err();
+    let shown = w
+        .cfn("DescribeStacks", json!({"StackName": "pol"}))
+        .await
+        .unwrap();
+    assert_eq!(
+        shown["Stacks"][0]["StackStatus"], "CREATE_COMPLETE",
+        "refused before anything was written: not left in progress"
+    );
+    // And it can still be updated and deleted.
+    assert_eq!(update_to(&w, "pol", &queue(45)).await, "UPDATE_COMPLETE");
+    assert_eq!(w.delete("pol").await, "DELETE_COMPLETE");
+}
+
+#[tokio::test]
+async fn a_rule_that_was_there_is_not_written_over_or_deleted_by_a_stack_that_names_it() {
+    let w = World::new();
+    w.call(
+        "events",
+        "PutRule",
+        json!({"Name": "nightly", "ScheduleExpression": "rate(1 day)", "Description": "by hand"}),
+    )
+    .await
+    .unwrap();
+    // The stack's rule has the same name and a target the service refuses.
+    let t = json!({"Resources": {"R": {"Type": "AWS::Events::Rule", "Properties": {"Name": "nightly",
+        "ScheduleExpression": "rate(1 hour)", "Targets": [{"Id": "", "Arn": "not-an-arn"}]}}}});
+    assert_eq!(w.create("taker", t, &[]).await, "ROLLBACK_COMPLETE");
+    let rule = w
+        .call("events", "DescribeRule", json!({"Name": "nightly"}))
+        .await
+        .expect("the rule made by hand is still there");
+    assert_eq!(rule["Description"], "by hand");
+    assert_eq!(rule["ScheduleExpression"], "rate(1 day)");
+}

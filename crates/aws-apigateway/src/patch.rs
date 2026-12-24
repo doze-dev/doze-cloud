@@ -72,7 +72,8 @@ pub(crate) fn invalid_path(p: &Patch, _fields: &[Field]) -> ApiError {
     bad(format!("Invalid patch path {}", p.path))
 }
 
-/// Applies every patch to `doc`, in order. Nothing is applied when one fails: the caller works on a copy.
+/// Applies every patch to `doc`, in order. The patches before one that fails stay applied to `doc`: a caller that must
+/// change nothing on a refusal hands in a copy.
 pub(crate) fn apply(doc: &mut Value, patches: &[Patch], fields: &[Field]) -> Result<(), ApiError> {
     for p in patches {
         apply_one(doc, p, fields)?;

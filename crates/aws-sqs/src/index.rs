@@ -22,7 +22,8 @@ pub(crate) struct Messages {
     changed: BTreeSet<u64>,
     /// Rows to delete at the next flush.
     gone: BTreeSet<u64>,
-    /// A message was added, or one shows sooner than it did: a waiting receive may now find something.
+    /// A message was added, one shows sooner than it did, or one that held its group back has gone: a waiting receive may now
+    /// find something.
     arrived: bool,
 }
 
@@ -121,6 +122,11 @@ impl Messages {
 
     pub(crate) fn remove(&mut self, ord: u64) -> Option<Message> {
         let m = self.items.remove(&ord)?;
+        // WHY: a FIFO group gives nothing while one of its messages is in flight, so that message going (deleted, or past its
+        // retention) is what lets a waiting receive have the group's next one. A wake-up with nothing to find costs one ask.
+        if m.group_id.is_some() && !self.ready.contains(&ord) {
+            self.arrived = true;
+        }
         self.unindex(&m);
         self.gone.insert(ord);
         Some(m)

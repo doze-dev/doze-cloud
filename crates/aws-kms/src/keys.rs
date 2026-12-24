@@ -9,7 +9,7 @@ use aws_model_kms::keys::{
     DescribeKeyResponse as Described, DisableKeyRequest as Disable, EnableKeyRequest as Enable,
     KeyListEntry, ListKeysRequest as List, ListKeysResponse as Listed,
     ScheduleKeyDeletionRequest as Schedule, ScheduleKeyDeletionResponse as Scheduled, Tag,
-    UpdateKeyDescriptionRequest as Describe_,
+    UpdateKeyDescriptionRequest as Redescribe,
 };
 use aws_schema::build::Object;
 use aws_wire::ApiError;
@@ -83,6 +83,31 @@ fn spec_and_usage(v: &aws_schema::view::View<'_, Create>) -> Result<(Spec, Usage
         ));
     }
     Ok((spec, usage))
+}
+
+/// A refusal of `action` on a key AWS manages, to be worded for whoever asked.
+#[derive(Debug)]
+pub(crate) struct Refused {
+    action: &'static str,
+    key: String,
+}
+
+impl Refused {
+    /// The refusal as AWS words an access denial (memory; no recording holds one for a managed key), for the caller `who`.
+    pub(crate) fn told(&self, who: &str) -> ApiError {
+        ApiError::modeled(
+            "AccessDeniedException",
+            format!(
+                "User: {who} is not authorized to perform: {} on resource: {}",
+                self.action, self.key
+            ),
+        )
+    }
+}
+
+/// The account's root, which is who calls when nothing names anyone else.
+pub(crate) fn root_of(call: &Call) -> String {
+    format!("arn:aws:iam::{}:root", call.caller.account_id)
 }
 
 impl Core {
@@ -229,9 +254,33 @@ impl Core {
         })
     }
 
+    /// Refuses `action` on a key AWS manages for a service (`alias/aws/ssm`): a customer cannot disable or delete it, and here
+    /// every secret and `SecureString` sealed under the default key would stop opening. The refusal names the account's root;
+    /// it is kept too, for the actor to name the caller IAM knows.
+    fn customer_managed(
+        &mut self,
+        call: &Call,
+        id: &str,
+        action: &'static str,
+    ) -> Result<(), ApiError> {
+        let Some(key) = self.keys.get(id).filter(|k| k.aws_managed) else {
+            return Ok(());
+        };
+        let refused = Refused {
+            action,
+            key: key.arn.clone(),
+        };
+        let told = refused.told(&root_of(call));
+        self.refused = Some(refused);
+        Err(told)
+    }
+
     /// Moves a key that is not pending deletion to `to`.
     fn set_state(&mut self, call: &Call, given: &str, to: State) -> Reply {
         let id = self.locate(call, given)?;
+        if to == State::Disabled {
+            self.customer_managed(call, &id, "kms:DisableKey")?;
+        }
         let key = self
             .keys
             .get_mut(&id)
@@ -274,6 +323,7 @@ impl Core {
         }
         let id = self.locate(call, v.get(Schedule::KEY_ID).unwrap_or_default())?;
         self.before_deletion(call, &id)?;
+        self.customer_managed(call, &id, "kms:ScheduleKeyDeletion")?;
         let at = self.now_ms() + days * DAY_MS;
         let key = self
             .keys
@@ -311,7 +361,7 @@ impl Core {
             )));
         }
         // Recorded 2026-11-09: a key whose deletion is cancelled comes back Disabled, not Enabled.
-        key.state = if key.materials.is_empty() {
+        key.state = if key.awaits_import() {
             State::PendingImport
         } else {
             State::Disabled
@@ -326,8 +376,8 @@ impl Core {
     }
 
     pub(crate) fn update_key_description(&mut self, call: &Call) -> Reply {
-        let v = request::<Describe_>(call)?;
-        let id = self.locate(call, v.get(Describe_::KEY_ID).unwrap_or_default())?;
+        let v = request::<Redescribe>(call)?;
+        let id = self.locate(call, v.get(Redescribe::KEY_ID).unwrap_or_default())?;
         let key = self
             .keys
             .get_mut(&id)
@@ -335,7 +385,10 @@ impl Core {
         if key.state == State::PendingDeletion {
             return Err(invalid_state(format!("{} is pending deletion.", key.arn)));
         }
-        key.description = v.get(Describe_::DESCRIPTION).unwrap_or_default().to_owned();
+        key.description = v
+            .get(Redescribe::DESCRIPTION)
+            .unwrap_or_default()
+            .to_owned();
         empty()
     }
 }

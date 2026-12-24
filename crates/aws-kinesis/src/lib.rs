@@ -53,6 +53,14 @@ pub fn sequence_value(text: &str) -> Option<u128> {
     model::seq_parse(text)
 }
 
+/// The sequence number a shard iterator made here has passed, as the API writes one: reading `AFTER_SEQUENCE_NUMBER` from it
+/// gives the records the iterator would. A reader that outlives an iterator's five minutes (a Lambda event source mapping) keeps
+/// this, which does not expire. `None` for an iterator at the very start of its shard, and for text that is not an iterator.
+#[must_use]
+pub fn iterator_resumes_after(iterator: &str) -> Option<String> {
+    reading::passed_by_iterator(iterator).map(model::seq_wire)
+}
+
 /// The key a stream is watched by: streams are kept per region, by name.
 /// Wakes the readers of the shards records were appended to.
 fn tell(signals: &doze_runtime::Signals, region: &str, appended: &[(String, Vec<String>)]) {

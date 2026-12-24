@@ -211,10 +211,9 @@ impl Core {
             None => self.pending.del(Space::Items, key),
         }
         for ix in t.gsis.iter().chain(&t.lsis) {
-            let before = old
-                .map(|o| index_entry(t, ix, o, &pk))
-                .transpose()?
-                .flatten();
+            // The old image may have no entry it could have had: an item the backfill of this index left out (its attribute is
+            // not of the key's type) was never filed, so it has no entry to move. Only the new image is held to the index.
+            let before = old.and_then(|o| index_entry(t, ix, o, &pk).ok().flatten());
             let after = new
                 .map(|n| index_entry(t, ix, n, &pk))
                 .transpose()?

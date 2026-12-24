@@ -210,3 +210,123 @@ async fn the_timer_is_armed_by_the_schedule_and_again_by_resume() {
     assert!(again.timer_armed("us-east-1"), "resume arms it again");
     second.shutdown().await;
 }
+
+#[test]
+fn a_secret_made_again_under_a_deleted_secrets_name_does_not_rotate() {
+    let mut w = World::new();
+    w.create("db", "one");
+    w.ok(
+        "RotateSecret",
+        &json!({"SecretId": "db", "RotationLambdaARN": FUNCTION, "RotationRules": {"AutomaticallyAfterDays": 1}}),
+    );
+    w.ok(
+        "DeleteSecret",
+        &json!({"SecretId": "db", "ForceDeleteWithoutRecovery": true}),
+    );
+    w.create("db", "two");
+    let md = w.ok("DescribeSecret", &json!({"SecretId": "db"}));
+    assert_ne!(md["RotationEnabled"], json!(true), "{md}");
+    assert!(md.get("RotationLambdaARN").is_none(), "{md}");
+    assert_eq!(w.core.next_due(), None, "and nothing is scheduled for it");
+}
+
+#[test]
+fn a_rotation_that_failed_is_closed_and_tried_again_at_the_window_after() {
+    let mut w = World::new();
+    w.create("db", "orig");
+    let started = w.ok(
+        "RotateSecret",
+        &json!({"SecretId": "db", "RotationLambdaARN": FUNCTION, "RotationRules": {"AutomaticallyAfterDays": 1}}),
+    );
+    let token = started["VersionId"].as_str().unwrap().to_owned();
+    let now = w.core.now_ms();
+    assert!(w.core.still_rotating("db", &token).is_ok());
+    assert_eq!(
+        w.core.next_due(),
+        None,
+        "nothing is scheduled while one runs"
+    );
+    // The function failed at its first step.
+    w.core.close_failed("db", &token);
+    assert!(
+        w.core.still_rotating("db", &token).is_err(),
+        "a run that asks is told to stop"
+    );
+    assert_eq!(
+        stages(&mut w).as_object().unwrap().len(),
+        1,
+        "the pending version that never had a value is gone"
+    );
+    let due = w.core.next_due().expect("the schedule is on again");
+    assert!(due > now, "at the window after the failure, not at once");
+    // And the caller can ask again.
+    w.ok("RotateSecret", &json!({"SecretId": "db"}));
+}
+
+#[test]
+fn a_rotation_left_in_progress_by_a_stopped_process_is_closed_at_start() {
+    let mut w = World::new();
+    w.create("db", "orig");
+    w.ok(
+        "RotateSecret",
+        &json!({"SecretId": "db", "RotationLambdaARN": FUNCTION}),
+    );
+    // The process stops and another starts: the new actor began nothing, and has no run.
+    w.core.runs.clear();
+    w.core.begun.clear();
+    w.core.close_stale();
+    w.ok("RotateSecret", &json!({"SecretId": "db"}));
+}
+
+#[test]
+fn a_rotation_asked_for_before_the_start_up_pass_reaches_its_region_is_left_running() {
+    let mut w = World::new();
+    w.create("db", "orig");
+    // The server answers calls while the start-up pass is still on its way to this region.
+    let started = w.ok(
+        "RotateSecret",
+        &json!({"SecretId": "db", "RotationLambdaARN": FUNCTION}),
+    );
+    let token = started["VersionId"].as_str().unwrap().to_owned();
+    w.core.close_stale();
+    assert!(
+        w.core.still_rotating("db", &token).is_ok(),
+        "the rotation this process started has its run"
+    );
+}
+
+#[test]
+fn a_cancelled_rotation_tells_its_run_to_stop() {
+    let mut w = World::new();
+    w.create("db", "orig");
+    let started = w.ok(
+        "RotateSecret",
+        &json!({"SecretId": "db", "RotationLambdaARN": FUNCTION}),
+    );
+    let token = started["VersionId"].as_str().unwrap().to_owned();
+    w.ok("CancelRotateSecret", &json!({"SecretId": "db"}));
+    assert!(w.core.still_rotating("db", &token).is_err());
+}
+
+#[test]
+fn a_value_put_as_current_under_the_rotations_token_completes_the_rotation() {
+    let mut w = World::new();
+    w.create("db", "orig");
+    let started = w.ok(
+        "RotateSecret",
+        &json!({"SecretId": "db", "RotationLambdaARN": FUNCTION}),
+    );
+    let token = started["VersionId"].as_str().unwrap().to_owned();
+    // What a rotation function does when it puts the new value with no stages named.
+    w.ok(
+        "PutSecretValue",
+        &json!({"SecretId": "db", "ClientRequestToken": token, "SecretString": "new"}),
+    );
+    let md = w.ok("DescribeSecret", &json!({"SecretId": "db"}));
+    assert!(md["LastRotatedDate"].is_number(), "{md}");
+    assert!(
+        w.core.still_rotating("db", &token).is_err(),
+        "nothing is in progress any more"
+    );
+    w.ok("RotateSecret", &json!({"SecretId": "db"}));
+}

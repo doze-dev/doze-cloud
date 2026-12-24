@@ -16,6 +16,13 @@ use doze_fs::fs::{Fs, FsFile};
 const DIR: &str = "blobs";
 const PART: &str = ".part";
 
+/// What a sweep removed.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Swept {
+    pub(crate) files: u64,
+    pub(crate) bytes: u64,
+}
+
 /// The blobs of one region.
 #[derive(Debug)]
 pub(crate) struct Blobs<F: Fs> {
@@ -139,21 +146,27 @@ impl<F: Fs> Blobs<F> {
         }
     }
 
-    /// Removes staging files that belong to no running process and, when `live` is given, blobs nothing refers to. Answers the
-    /// bytes removed.
-    pub(crate) fn sweep(&self, live: Option<&HashSet<String>>) -> u64 {
+    /// Removes staging files that belong to no running process and, when `live` is given, blobs nothing refers to. Without
+    /// `live` no blob is touched. Answers what was removed.
+    pub(crate) fn sweep(&self, live: Option<&HashSet<String>>) -> Swept {
+        let mut swept = Swept::default();
         let Ok(entries) = self.fs.list_dir(&self.dir) else {
-            return 0;
+            return swept;
         };
-        let mut freed = 0;
         for e in entries.iter().filter(|e| !e.is_dir) {
             let stale_part = e.name.ends_with(PART) && !e.name.starts_with(&self.run);
             let orphan = !e.name.ends_with(PART) && live.is_some_and(|l| !l.contains(&e.name));
             if stale_part || orphan {
-                freed += self.remove_counted(&e.name);
+                swept.bytes += self.remove_counted(&e.name);
+                swept.files += 1;
             }
         }
-        freed
+        swept
+    }
+
+    /// The name of this process's run.
+    pub(crate) fn run(&self) -> &str {
+        &self.run
     }
 
     /// The file system.

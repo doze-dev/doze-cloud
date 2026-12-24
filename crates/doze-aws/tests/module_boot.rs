@@ -128,6 +128,77 @@ async fn converge_updates_in_place_keeps_what_left_and_says_what_failed() {
     b.stop(Duration::from_secs(20)).await;
 }
 
+/// One block of every kind a stack names, so that taking each out and putting it back is tried for all of them.
+const EVERY_KIND: &str = r#"aws "local" {
+  bucket "files" {}
+  queue "jobs" {}
+  queue "ordered" { fifo = true }
+  topic "news" {}
+  table "sessions" {
+    key = "id:S"
+  }
+  secret "token" { value = "one" }
+  parameter "/app/mode" { value = "one" }
+  key "signing" {}
+  rule "nightly" {
+    pattern = "{\"source\":[\"app\"]}"
+    bus = "audit"
+  }
+  state_machine "flow" {
+    definition = "{\"StartAt\":\"A\",\"States\":{\"A\":{\"Type\":\"Pass\",\"End\":true}}}"
+  }
+}
+"#;
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_block_taken_out_and_put_back_is_taken_over_not_refused() {
+    let b = harness().boot(EVERY_KIND).await.unwrap();
+    // Every block but one leaves; what each made is kept where it is.
+    let only = "aws \"local\" {\n  parameter \"/app/other\" { value = \"x\" }\n}\n";
+    converge(&b, only).await.unwrap();
+    // Put back, the stack takes over what is still there: no \"already exists\", now or on the converge after.
+    converge(&b, EVERY_KIND).await.unwrap();
+    converge(&b, EVERY_KIND).await.unwrap();
+    // A changed argument of a block that came back is applied.
+    let changed = EVERY_KIND.replace(
+        "queue \"jobs\" {}",
+        "queue \"jobs\" {\n    visibility = 45\n  }",
+    );
+    converge(&b, &changed).await.unwrap();
+    if have_cli() {
+        // A stack that is gone while what it made is still there, as after a create that a kill cut short and the next converge
+        // cleared: a message sent before must still be in its queue once the stack is made again.
+        let url = aws(&b, &["sqs", "get-queue-url", "--queue-name", "jobs"])["QueueUrl"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        aws(
+            &b,
+            &[
+                "sqs",
+                "send-message",
+                "--queue-url",
+                &url,
+                "--message-body",
+                "kept",
+            ],
+        );
+        aws(
+            &b,
+            &["cloudformation", "delete-stack", "--stack-name", "doze"],
+        );
+        converge(&b, &changed).await.unwrap();
+        let got = aws(&b, &["sqs", "receive-message", "--queue-url", &url]);
+        assert_eq!(got["Messages"][0]["Body"], "kept");
+        let stack = aws(
+            &b,
+            &["cloudformation", "describe-stacks", "--stack-name", "doze"],
+        );
+        assert_eq!(stack["Stacks"][0]["StackStatus"], "CREATE_COMPLETE");
+    }
+    b.stop(Duration::from_secs(20)).await;
+}
+
 #[tokio::test(flavor = "current_thread")]
 async fn a_mistake_is_refused_before_boot_at_its_line() {
     let e = harness()

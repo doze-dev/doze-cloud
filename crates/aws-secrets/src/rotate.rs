@@ -4,9 +4,12 @@
 //! that has no value yet and carries `AWSPENDING` (AWS's rotation templates check for exactly that before `createSecret`), then
 //! invokes the function over the peer bus for `createSecret`, `setSecret`, `testSecret` and `finishSecret` in turn. The function
 //! calls back into this service like any client, so the run never holds the actor. A rotation is complete when `AWSCURRENT` is
-//! moved to the token's version (what `finishSecret` does): that is when `LastRotatedDate` is set and `AWSPENDING` removed. A
-//! step that fails stops the run and leaves the pending version, so the next `RotateSecret` is refused until it is cancelled, as on
-//! AWS. The steps never run inside the request, so a slow or failing function cannot hold the caller, and a function that reads
+//! moved to the token's version (what `finishSecret` does): that is when `LastRotatedDate` is set and `AWSPENDING` removed. While
+//! a run is in flight the next `RotateSecret` is refused. A step that fails stops the run and closes the rotation: a pending
+//! version that was given a value keeps its label (as on AWS), `RotateSecret` can be called again, and the schedule tries again
+//! at the window after the failure. Before each step the run asks whether its rotation is still the one in progress, so a
+//! cancelled rotation goes no further. A rotation stored as in progress when the process starts has no run left and is closed
+//! the same way. The steps never run inside the request, so a slow or failing function cannot hold the caller, and a function that reads
 //! the secret back is not deadlocked against the request that started it.
 //!
 //! `RotateImmediately: false` does what the model documents: the configuration is stored, the next rotation waits for the schedule's
@@ -45,6 +48,8 @@ pub(crate) enum Step {
 /// A rotation to run after the request that started it has been answered and saved.
 #[derive(Clone, Debug)]
 pub(crate) struct Run {
+    /// The secret's name, as its region's actor keys it.
+    pub(crate) name: String,
     pub(crate) function: String,
     pub(crate) secret_arn: String,
     pub(crate) token: String,
@@ -93,11 +98,14 @@ impl Core {
         r.enabled = true;
         r.pending = None;
         r.configured_ms = Some(self.now_ms());
+        // The test opens the secret with its key, which can refuse the call (a disabled key, no permission). The settings are
+        // stored only after it, so a call that answers an error has not switched rotation on.
+        if !immediately {
+            self.open_test(call, &name, &function, &token).await?;
+        }
         self.rotations.insert(name.clone(), r);
         if immediately {
             self.begin(&name, token.clone(), call.caller.clone());
-        } else {
-            self.open_test(call, &name, &function, &token).await?;
         }
         reply::<Rotated>(|o| {
             o.put(Rotated::ARN, &arn);
@@ -146,6 +154,7 @@ impl Core {
             },
         );
         self.runs.push(Run {
+            name: name.to_owned(),
             function: function.to_owned(),
             secret_arn: secret.arn.clone(),
             token: token.to_owned(),
@@ -199,6 +208,7 @@ impl Core {
         let mut r: Rotation = r.clone();
         r.pending = None;
         r.last_ms = Some(now);
+        self.failed.remove(name);
         if let (Some(id), Some(secret)) = (to, self.secrets.get_mut(name))
             && let Some(version) = secret.versions.get_mut(id)
         {
@@ -208,15 +218,93 @@ impl Core {
     }
 }
 
-/// Drives the rotation function through its steps. A step that fails (a call that fails, or a function error) stops the run. A
-/// `testSecret`-only run then takes `AWSPENDING` off the version it tested, whatever the step said.
-pub(crate) async fn run(peers: Arc<Peers>, run: Run) {
+impl Core {
+    /// Whether the rotation of `name` under `token` is still the one in progress: not cancelled, not closed, not replaced.
+    pub(crate) fn still_rotating(&self, name: &str, token: &str) -> Reply {
+        let current = self.rotations.get(name).and_then(|r| r.pending.as_deref());
+        if current == Some(token) {
+            aws_wire::handler::empty()
+        } else {
+            Err(invalid_request("The rotation is no longer in progress."))
+        }
+    }
+
+    /// Closes the rotation of `name` under `token` as failed: nothing is in progress any more, and the schedule waits for the
+    /// window after now.
+    pub(crate) fn close_failed(&mut self, name: &str, token: &str) {
+        if self.close(name, Some(token)) {
+            let now = self.now_ms();
+            self.failed.insert(name.to_owned(), now);
+        }
+    }
+
+    /// At the start of the process: a rotation stored as in progress that this actor did not start has no run to finish it
+    /// (its run went with the last process). Each is closed; the tick that follows starts those that are due again. One this
+    /// actor started, by a call that arrived before this was asked, has its run and is left alone.
+    pub(crate) fn close_stale(&mut self) {
+        let stale: Vec<String> = self
+            .rotations
+            .iter()
+            .filter(|(name, r)| r.pending.is_some() && !self.begun.contains(*name))
+            .map(|(name, _)| name.to_owned())
+            .collect();
+        for name in stale {
+            self.close(&name, None);
+        }
+    }
+
+    /// Ends the rotation in progress of `name` (only the one under `token`, when one is given) without completing it. The
+    /// pending version goes if it was never given a value, and keeps its label if it was.
+    fn close(&mut self, name: &str, token: Option<&str>) -> bool {
+        let Some(mut r) = self.rotations.get(name).cloned() else {
+            return false;
+        };
+        let Some(pending) = r.pending.take() else {
+            return false;
+        };
+        if token.is_some_and(|t| t != pending) {
+            return false;
+        }
+        if let Some(secret) = self.secrets.get_mut(name)
+            && secret.versions.get(&pending).is_some_and(|v| !has_value(v))
+        {
+            secret.versions.remove(&pending);
+        }
+        self.rotations.insert(name.to_owned(), r);
+        true
+    }
+}
+
+/// Drives the rotation function through its steps. Before each step of a whole rotation the secret's actor is asked whether the
+/// rotation is still in progress (it may have been cancelled). A step that fails (a call that fails, or a function error)
+/// stops the run, and the actor is told. A `testSecret`-only run then takes `AWSPENDING` off the version it tested, whatever
+/// the step said.
+pub(crate) async fn run(peers: Arc<Peers>, regions: crate::Regions, run: Run) {
     let steps: &[&str] = match run.step {
         Step::All => &STEPS,
         Step::TestOnly => &["testSecret"],
     };
+    let region = run.caller.region.clone();
+    let about = || (run.name.clone(), run.token.clone());
     for step in steps {
+        if run.step == Step::All {
+            let (name, token) = about();
+            let asked = regions.send(&region, crate::core::Request::Rotating { name, token });
+            if asked.await.is_err() {
+                tracing::info!(secret = %run.secret_arn, step, "secretsmanager: the rotation is no longer in progress; stopping");
+                return;
+            }
+        }
         if !invoke(&peers, &run, step).await {
+            if run.step == Step::All {
+                let (name, token) = about();
+                // WHY: if the actor cannot be told, the rotation stays in progress until the process starts again.
+                drop(
+                    regions
+                        .send(&region, crate::core::Request::Failed { name, token })
+                        .await,
+                );
+            }
             break;
         }
     }
@@ -260,7 +348,7 @@ async fn invoke(peers: &Peers, run: &Run, step: &str) -> bool {
         secret = %run.secret_arn,
         step,
         error = %error,
-        "secretsmanager: the rotation function failed; the rotation stops with AWSPENDING in place"
+        "secretsmanager: the rotation function failed; the rotation stops"
     );
     false
 }

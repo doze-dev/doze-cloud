@@ -48,6 +48,11 @@ impl Core {
                 "Total size of the entries in the request is over the limit.",
             ));
         }
+        // A bus that is not there fails the whole call, so every entry's bus is looked up before the first entry is accepted: a
+        // call that answers an error has delivered nothing, and a retry of it repeats nothing.
+        for entry in &entries {
+            self.check_bus(r, entry)?;
+        }
         let mut lines = Vec::with_capacity(entries.len());
         let mut failed = 0;
         for entry in &entries {
@@ -114,6 +119,25 @@ impl Core {
         let id = event.id.clone();
         self.send_to_bus(r.caller(), &region, &account, &bus, event)?;
         Ok(Ok(id))
+    }
+
+    /// That the bus an entry names is there, when it is one of this region's (another region's answers for itself).
+    fn check_bus(&mut self, r: &In<'_>, entry: &In<'_>) -> Result<(), ApiError> {
+        let given = entry.nonempty("EventBusName").unwrap_or(DEFAULT_BUS);
+        let (region, account) = self.bus_home(given, r);
+        let bus = bus_name(given).ok_or_else(|| no_bus(given))?;
+        if region != r.region() {
+            return Ok(());
+        }
+        self.ensure_default(&account, &region);
+        if self
+            .buses
+            .get(&crate::model::key(&account, &[bus]))
+            .is_none()
+        {
+            return Err(no_bus(bus));
+        }
+        Ok(())
     }
 
     /// The region and account a bus name or ARN lives in: the caller's own, unless an ARN says otherwise.

@@ -124,6 +124,7 @@ impl Core {
     pub(crate) fn delete_object(&mut self, req: &In<'_>) -> Answer {
         let (bucket, key) = (req.s("Bucket"), req.s("Key"));
         let bypass = req.flag("BypassGovernanceRetention") == Some(true);
+        self.check_delete_condition(req, bucket, key)?;
         let removed = self.remove_key(bucket, key, req.opt("VersionId"), bypass)?;
         self.note_removed(req, key, &removed);
         let mut out = Map::new();
@@ -134,6 +135,30 @@ impl Core {
             out.insert("VersionId".into(), json!(id));
         }
         Out::json(Value::Object(out))
+    }
+
+    /// `If-Match` on a delete: the object's ETag, or `*` for any object that is there. The size and last-modified conditions
+    /// are for directory buckets, which are not served.
+    fn check_delete_condition(
+        &self,
+        req: &In<'_>,
+        bucket: &str,
+        key: &str,
+    ) -> Result<(), ApiError> {
+        let Some(want) = req.opt("IfMatch") else {
+            return Ok(());
+        };
+        self.require(bucket)?;
+        let target = match req.opt("VersionId") {
+            Some(id) => self.find(bucket, key, id)?,
+            None => self.latest(bucket, key)?,
+        };
+        let live = target.filter(|v| !v.delete_marker);
+        let want = want.trim_matches('"');
+        if live.is_none_or(|v| want != "*" && v.etag != want) {
+            return Err(crate::errors::precondition_failed("If-Match"));
+        }
+        Ok(())
     }
 
     pub(crate) fn delete_objects(&mut self, req: &In<'_>) -> Answer {

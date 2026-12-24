@@ -181,3 +181,19 @@ fn describe_parameters_lists_aws_parameters_inside_a_namespace() {
             .all(|p| p["Name"].as_str().unwrap().starts_with(prefix))
     );
 }
+
+#[test]
+fn a_setting_with_no_default_keeps_its_value_when_its_reset_is_refused() {
+    let mut w = World::new();
+    let id = "/ssm/managed-instance/default-ec2-instance-management-role";
+    w.ok(
+        "UpdateServiceSetting",
+        &json!({"SettingId": id, "SettingValue": "service-role/r"}),
+    );
+    assert_eq!(
+        w.err("ResetServiceSetting", &json!({"SettingId": id})).0,
+        "ServiceSettingNotFound"
+    );
+    let now = w.ok("GetServiceSetting", &json!({"SettingId": id}))["ServiceSetting"].clone();
+    assert_eq!(now["SettingValue"], "service-role/r");
+}

@@ -107,8 +107,10 @@ async fn only_a_retained_resource_is_adopted_and_an_absent_one_is_made() {
 #[tokio::test]
 async fn a_named_type_that_cannot_be_adopted_is_refused_by_name() {
     let w = World::new();
-    let body = json!({"Resources": {"B": {"Type": "AWS::Events::EventBus", "DeletionPolicy": "Retain", "Properties": {"Name": "bus"}}}});
-    let e = change_set(&w, "bus", body.to_string()).await.unwrap_err();
+    let body = json!({"Resources": {"B": {"Type": "AWS::Kinesis::Stream", "DeletionPolicy": "Retain", "Properties": {"Name": "stream"}}}});
+    let e = change_set(&w, "stream", body.to_string())
+        .await
+        .unwrap_err();
     assert_eq!((e.status, e.code.as_ref()), (501, "NotImplemented"));
-    assert!(e.message.contains("AWS::Events::EventBus"), "{}", e.message);
+    assert!(e.message.contains("AWS::Kinesis::Stream"), "{}", e.message);
 }

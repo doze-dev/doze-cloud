@@ -300,3 +300,52 @@ fn a_trust_policy_that_names_an_external_id_is_met_only_by_that_external_id() {
     );
     assert!(got["Credentials"]["SessionToken"].is_string());
 }
+
+#[test]
+fn a_role_session_cannot_make_a_session_token() {
+    let mut w = World::new();
+    let role = w.ok(
+        "CreateRole",
+        &json!({"RoleName": "r", "AssumeRolePolicyDocument": TRUST}),
+    )["Role"]
+        .clone();
+    let got = w.sts_ok(
+        "AssumeRole",
+        &json!({"RoleArn": role["Arn"], "RoleSessionName": "sess"}),
+    );
+    w.sts.session_token = got["Credentials"]["SessionToken"]
+        .as_str()
+        .map(str::to_owned);
+    // It would be a session with no user behind it, which is read as the root's.
+    let (code, message) = w.sts_err("GetSessionToken", &json!({}));
+    assert_eq!(code, "AccessDenied");
+    assert_eq!(
+        message,
+        "Cannot call GetSessionToken with session credentials"
+    );
+}
+
+#[test]
+fn a_users_own_session_cannot_make_a_session_token_or_a_federation_token() {
+    let mut w = World::new();
+    w.ok("CreateUser", &json!({"UserName": "ana"}));
+    let key = w.ok("CreateAccessKey", &json!({"UserName": "ana"}))["AccessKey"].clone();
+    w.sts.access_key_id = key["AccessKeyId"].as_str().unwrap().to_owned();
+    let got = w.sts_ok("GetSessionToken", &json!({}));
+    w.sts.session_token = got["Credentials"]["SessionToken"]
+        .as_str()
+        .map(str::to_owned);
+    // The session shows as the user (its ARN is the user's), and is a session all the same.
+    let (code, message) = w.sts_err("GetSessionToken", &json!({}));
+    assert_eq!(code, "AccessDenied");
+    assert_eq!(
+        message,
+        "Cannot call GetSessionToken with session credentials"
+    );
+    let (code, message) = w.sts_err("GetFederationToken", &json!({"Name": "fed"}));
+    assert_eq!(code, "AccessDenied");
+    assert_eq!(
+        message,
+        "Cannot call GetFederationToken with session credentials"
+    );
+}

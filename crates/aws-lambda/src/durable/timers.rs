@@ -10,12 +10,12 @@ use crate::core::Core;
 const DAY_MS: i64 = 86_400_000;
 
 impl Core {
-    /// Does whatever is due, and asks for the invocations that are owed. The first tick after the region opened also starts what
-    /// was in flight when the process stopped: the invocations (from their last checkpoint) and the chained invokes (again).
-    pub(crate) fn durable_tick(&mut self) {
+    /// Does whatever is due, and asks for the invocations that are owed. `started` is the tick the process makes when it starts:
+    /// it also makes again the chained invokes that were out when the process stopped. A tick after the region was only closed
+    /// for quiet does not: their calls are still out, and a second would run the child twice.
+    pub(crate) fn durable_tick(&mut self, started: bool) {
         let now = self.now_ms();
-        let first = !self.live.ticked;
-        self.live.ticked = true;
+        let first = started;
         let keys: Vec<String> = self.durable.iter().map(|(k, _)| k.to_owned()).collect();
         for key in keys {
             let Some(e) = self.durable.get_mut(&key) else {

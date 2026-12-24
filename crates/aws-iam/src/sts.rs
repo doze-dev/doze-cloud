@@ -124,6 +124,28 @@ impl Core {
     }
 
     /// The IAM user behind the call, by name: whose MFA device a `SerialNumber` must be.
+    /// Refuses `action` to a caller that holds a session, of whatever kind. The model: a role's temporary credentials "cannot
+    /// call the STS GetFederationToken or GetSessionToken API operations", those of `GetSessionToken` "cannot call any STS API
+    /// except AssumeRole or GetCallerIdentity", and those of `GetFederationToken` none "except GetCallerIdentity". A user's own
+    /// session shows as the user, so it is told by its token and not by how it is named.
+    fn long_term(&self, r: &In<'_>, action: &str) -> Result<(), ApiError> {
+        let key = self.account().signing_key;
+        let held = r
+            .caller()
+            .session_token
+            .as_deref()
+            .is_some_and(|token| Session::verify(token, &key, self.now_ms()).is_ok());
+        if held {
+            // Memory: the words are AWS's; no recording holds them.
+            return Err(ApiError::new(
+                403,
+                "AccessDenied",
+                format!("Cannot call {action} with session credentials"),
+            ));
+        }
+        Ok(())
+    }
+
     fn calling_user(&self, r: &In<'_>) -> Option<String> {
         let arn = self.identify(r).arn;
         arn.split_once(":user/")
@@ -284,9 +306,10 @@ impl Core {
                 "DurationSeconds must be between 900 and 129600.",
             ));
         }
+        self.long_term(r, "GetSessionToken")?;
+        let who = self.identify(r);
         let user = self.calling_user(r);
         let mfa = self.spend_mfa(r, user.as_deref())?;
-        let who = self.identify(r);
         let mut s = self.session(
             Who {
                 kind: SessionKind::User,
@@ -308,6 +331,7 @@ impl Core {
                 "DurationSeconds must be between 900 and 129600.",
             ));
         }
+        self.long_term(r, "GetFederationToken")?;
         let name = r.s("Name");
         let s = self.session(
             Who {

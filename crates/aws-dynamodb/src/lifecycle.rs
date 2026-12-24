@@ -19,10 +19,17 @@ impl Core {
     /// appended (a time-to-live deletion on a table with a stream), so consumers can be woken.
     pub(crate) async fn housekeeping(&mut self) -> Result<bool, ApiError> {
         let now = self.clock.now_ms();
+        // The sweep goes first, while nothing else is queued: one that fails part way drops the rows it queued, as a refused
+        // call does, so half an expiry is never written by whichever call saves next.
+        let swept = self.sweep_expired(now);
+        if swept.is_err() {
+            self.pending = crate::disk::Writes::default();
+            self.appended = false;
+        }
         self.settle(now);
         self.expire_backups(now);
-        self.sweep_expired(now)?;
         self.save().await?;
+        swept?;
         Ok(std::mem::take(&mut self.appended))
     }
 

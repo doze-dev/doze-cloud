@@ -1,10 +1,9 @@
 //! A key's first RSA material is made once, however many calls want it at once.
 //!
 //! An RSA key gets its material at its first use (`rsa_ops.rs`, `Core::ensure_material`), made off the actor on a blocking thread
-//! (`offload.rs`): half a second to two seconds at 4,096 bits. Before, every call that asked before the first one's material was in
-//! made its own, and all but one were thrown away (the actor keeps the first): eight concurrent first Signs made eight keys and held
-//! eight threads. Now the first call to ask leads: it makes the material and hands it to the actor; the others wait here, holding no
-//! thread, and are asked again once the leader's material is in, when they find it there.
+//! (`offload.rs`): half a second to two seconds at 4,096 bits. The first call to ask makes the material and hands it to the actor; calls
+//! that arrive meanwhile wait here, holding no thread, and are asked again once it is in. (Were each to make its own, eight
+//! first Signs at once would make eight keys on eight threads and keep one.)
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

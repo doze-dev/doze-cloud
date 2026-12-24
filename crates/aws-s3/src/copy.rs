@@ -211,6 +211,8 @@ impl Core {
             acl,
             ..
         } = self.check_copy(req)?;
+        let current = self.latest(&bucket, &key)?;
+        self.check_write_conditions(req, current.as_ref())?;
         let Staged {
             blob, len, done, ..
         } = copied(staged, &src)?;

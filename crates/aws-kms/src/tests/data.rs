@@ -108,3 +108,65 @@ fn data_now(
         .unwrap()
         .block_on(core.data(region, ask))
 }
+
+#[test]
+fn a_key_aws_manages_is_not_disabled_deleted_or_unnamed() {
+    let dir = temp();
+    let clock = Arc::new(ManualClock::at(START));
+    let mut w = World::with(Core::open_in(dir.path(), clock.clone()).unwrap(), clock);
+    ssm_encrypts(&mut w);
+    let id = "alias/aws/ssm";
+    let arn = w.ok("DescribeKey", &json!({"KeyId": id}))["KeyMetadata"]["Arn"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_eq!(
+        w.err("DisableKey", &json!({"KeyId": id})),
+        (
+            "AccessDeniedException".to_owned(),
+            format!(
+                "User: arn:aws:iam::000000000000:root is not authorized to perform: kms:DisableKey on resource: {arn}"
+            )
+        )
+    );
+    assert_eq!(
+        w.err("ScheduleKeyDeletion", &json!({"KeyId": id})).0,
+        "AccessDeniedException"
+    );
+    assert_eq!(
+        w.err("DeleteAlias", &json!({"AliasName": id})).0,
+        "NotAuthorizedException"
+    );
+    let own = w.key(&json!({}));
+    assert_eq!(
+        w.err("UpdateAlias", &json!({"AliasName": id, "TargetKeyId": own}))
+            .0,
+        "NotAuthorizedException"
+    );
+    assert_eq!(
+        w.ok("DescribeKey", &json!({"KeyId": id}))["KeyMetadata"]["KeyState"],
+        "Enabled"
+    );
+}
+
+#[test]
+fn a_purged_keys_set_goes_with_it() {
+    let mut w = World::new();
+    let id = w.key(&json!({"MultiRegion": true}));
+    let set = crate::multi::Set {
+        primary: "us-east-1".into(),
+        replicas: Vec::new(),
+    };
+    w.core.take_set(&id, crate::multi::Change::Whole(set));
+    w.ok(
+        "ScheduleKeyDeletion",
+        &json!({"KeyId": id, "PendingWindowInDays": 7}),
+    );
+    w.clock.set(START + 8 * 86_400_000);
+    w.ok("ListKeys", &json!({}));
+    assert!(w.core.keys.get(&id).is_none());
+    assert!(
+        w.core.sets.get(&id).is_none(),
+        "the set's row is removed too"
+    );
+}

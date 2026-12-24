@@ -76,33 +76,83 @@ pub(crate) async fn follow(
         );
         return;
     }
-    let (mut partial, mut lines): (Vec<u8>, Vec<(i64, String)>) = (Vec::new(), Vec::new());
+    let mut held = Held::default();
     loop {
-        let next = tokio::time::timeout(EVERY, logs.next()).await;
-        let ended = matches!(next, Ok(None));
-        let quiet = next.is_err();
-        if let Ok(Some((_, bytes))) = next {
-            partial.extend_from_slice(&bytes);
-            while let Some(at) = partial.iter().position(|b| *b == b'\n') {
-                let line: Vec<u8> = partial.drain(..=at).collect();
-                let text = String::from_utf8_lossy(&line)
-                    .trim_end_matches(['\n', '\r'])
-                    .to_owned();
-                lines.push((clock.now_ms(), text));
-            }
+        let read = read(&mut logs, held.due).await;
+        let ended = matches!(read, Ok(None));
+        if let Ok(Some((_, bytes))) = &read {
+            held.take(bytes, clock.now_ms());
         }
-        if ended && !partial.is_empty() {
-            lines.push((
-                clock.now_ms(),
-                String::from_utf8_lossy(&partial).into_owned(),
-            ));
-            partial.clear();
+        if ended {
+            held.end(clock.now_ms());
         }
-        if !lines.is_empty() && (ended || quiet || lines.len() >= BATCH) {
-            put(&peers, &target, std::mem::take(&mut lines)).await;
+        let due = ended || read.is_err() || held.lines.len() >= BATCH;
+        if due && !held.lines.is_empty() {
+            held.due = None;
+            put(&peers, &target, std::mem::take(&mut held.lines)).await;
         }
         if ended {
             return;
+        }
+    }
+}
+
+/// A piece of the container's output, or `None` at its end.
+type Read = <aws_containers::Next<'static> as Future>::Output;
+
+/// The oldest line held has waited [`EVERY`].
+#[derive(Debug, PartialEq, Eq)]
+struct Due;
+
+/// The container's next output, or the moment the lines held are due. With no line held there is nothing to be late with: the
+/// follower sleeps until the container writes, however long that is, and a silent container costs no wake-up.
+async fn read(logs: &mut LogStream, due: Option<tokio::time::Instant>) -> Result<Read, Due> {
+    match due {
+        Some(at) => tokio::time::timeout_at(at, logs.next())
+            .await
+            .map_err(|_| Due),
+        None => Ok(logs.next().await),
+    }
+}
+
+/// The lines read and not yet sent, with the text after the last line end.
+#[derive(Debug, Default)]
+struct Held {
+    partial: Vec<u8>,
+    lines: Vec<(i64, String)>,
+    /// When the oldest line held is sent at the latest.
+    due: Option<tokio::time::Instant>,
+}
+
+impl Held {
+    /// Takes a piece of output: each whole line in it becomes an event at `now`. One pass over the piece, whatever the number
+    /// of lines in it.
+    fn take(&mut self, bytes: &[u8], now: i64) {
+        let mut rest = bytes;
+        while let Some(at) = rest.iter().position(|b| *b == b'\n') {
+            let (line, after) = rest.split_at(at);
+            self.partial.extend_from_slice(line);
+            self.line(now);
+            rest = after.get(1..).unwrap_or_default();
+        }
+        self.partial.extend_from_slice(rest);
+    }
+
+    /// The output ended: what follows the last line end is a line too.
+    fn end(&mut self, now: i64) {
+        if !self.partial.is_empty() {
+            self.line(now);
+        }
+    }
+
+    fn line(&mut self, now: i64) {
+        let text = String::from_utf8_lossy(&self.partial)
+            .trim_end_matches('\r')
+            .to_owned();
+        self.partial.clear();
+        self.lines.push((now, text));
+        if self.due.is_none() {
+            self.due = Some(tokio::time::Instant::now() + EVERY);
         }
     }
 }
@@ -124,5 +174,56 @@ async fn put(peers: &Peers, target: &Target, lines: Vec<(i64, String)>) {
             target.stream,
             e.message
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A container that has written what it was given and now says nothing.
+    struct Silent(Vec<&'static str>);
+
+    impl aws_containers::Source for Silent {
+        fn next(&mut self) -> aws_containers::Next<'_> {
+            Box::pin(async move {
+                if self.0.is_empty() {
+                    std::future::pending::<()>().await;
+                }
+                Some((aws_containers::Output::Stdout, self.0.remove(0).into()))
+            })
+        }
+    }
+
+    #[test]
+    fn output_is_cut_into_lines_across_pieces() {
+        let mut held = Held::default();
+        held.take(b"one\r\ntw", 1);
+        held.take(b"o\n\nthr", 2);
+        held.end(3);
+        let lines: Vec<(i64, &str)> = held.lines.iter().map(|(t, l)| (*t, l.as_str())).collect();
+        assert_eq!(lines, [(1, "one"), (2, "two"), (2, ""), (3, "thr")]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_silent_container_is_waited_on_with_no_timer_until_a_line_is_held() {
+        let mut logs = LogStream(Box::new(Silent(vec!["a\n"])));
+        let mut held = Held::default();
+        // Nothing held: no moment to wake at, however long the container says nothing first.
+        assert_eq!(held.due, None);
+        let Ok(Some((_, bytes))) = read(&mut logs, held.due).await else {
+            panic!("the container wrote");
+        };
+        held.take(&bytes, 0);
+        // A line is held: it is sent a second after it was read.
+        let due = held.due.expect("a held line has a moment it is sent by");
+        assert_eq!(due, tokio::time::Instant::now() + EVERY);
+        assert_eq!(read(&mut logs, held.due).await.err(), Some(Due));
+        // Sent, and nothing held again: an hour of silence returns nothing.
+        held.lines.clear();
+        held.due = None;
+        let waited =
+            tokio::time::timeout(Duration::from_secs(3600), read(&mut logs, held.due)).await;
+        assert!(waited.is_err(), "the follower woke with nothing to send");
     }
 }

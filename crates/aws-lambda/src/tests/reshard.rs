@@ -77,3 +77,69 @@ async fn a_split_keeps_each_keys_records_in_order_and_skips_none() {
     assert_eq!(got, want);
     w.stop().await;
 }
+
+/// A split appends nothing, so nobody is woken for the parent it closed. A mapping that had read the parent to its end must still
+/// find that end, or the children wait for it for ever.
+#[tokio::test]
+async fn a_split_of_a_shard_the_mapping_had_caught_up_with_does_not_stop_delivery() {
+    if !have("python3") {
+        return;
+    }
+    let w = World::new();
+    w.create(
+        "p",
+        "python3.12",
+        "index.handler",
+        &[("index.py", PRINTER, 0o644)],
+    )
+    .await;
+    w.peer(
+        "kinesis",
+        "CreateStream",
+        json!({"StreamName": "s", "ShardCount": 1}),
+    )
+    .await;
+    let arn = w
+        .peer(
+            "kinesis",
+            "DescribeStreamSummary",
+            json!({"StreamName": "s"}),
+        )
+        .await["StreamDescriptionSummary"]["StreamARN"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    w.ok("CreateEventSourceMapping", json!({"FunctionName": "p", "EventSourceArn": arn, "StartingPosition": "LATEST", "BatchSize": 100})).await;
+    let put = |n: u32| {
+        w.peer(
+            "kinesis",
+            "PutRecord",
+            json!({"StreamName": "s", "PartitionKey": "k", "Data": base64::encode(format!("r{n}").as_bytes())}),
+        )
+    };
+    put(1).await;
+    w.eventually("the first record", || async {
+        !logged(&w, "p", "aws:kinesis").await.is_empty()
+    })
+    .await;
+    // Caught up: the poller sleeps on the parent. Give it time to make the empty read that follows the batch.
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    let listed = w
+        .peer("kinesis", "ListShards", json!({"StreamName": "s"}))
+        .await;
+    let parent = listed["Shards"][0]["ShardId"].as_str().unwrap().to_owned();
+    w.peer(
+        "kinesis",
+        "SplitShard",
+        json!({"StreamName": "s", "ShardToSplit": parent, "NewStartingHashKey": (1_u128 << 127).to_string()}),
+    )
+    .await;
+    for n in 2..=3 {
+        put(n).await;
+    }
+    w.eventually("the records put after the split", || async {
+        logged(&w, "p", "aws:kinesis").await.len() >= 3
+    })
+    .await;
+    w.stop().await;
+}

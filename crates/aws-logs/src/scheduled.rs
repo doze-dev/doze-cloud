@@ -14,7 +14,7 @@ use crate::core::Core;
 use crate::errors::backend;
 use crate::model::{Doc, doc_key};
 use crate::names::name_of_identifier;
-use crate::queries::Status;
+use crate::queries::{QueryRun, Status};
 
 pub(crate) const SCHEDULED: &str = "scheduled-query";
 /// Runs kept in a scheduled query's history.
@@ -325,6 +325,20 @@ impl Core {
     /// A history record with the run's status as it is now.
     fn resolved(&self, h: &Value) -> Value {
         let mut h = h.clone();
+        self.bring_up_to_date(&mut h);
+        if let Value::Object(m) = &mut h {
+            m.retain(|k, _| !k.starts_with('_'));
+        }
+        h
+    }
+
+    /// Writes into a history record what is known of its run now. A run is stored as `Running` when it starts, and its outcome
+    /// is stored with it when it ends (`Core::ran`). A record still `Running` is either going, and its query says how far, or
+    /// was going when the process stopped: its query is not there, it has no outcome to wait for, and it reads `Failed`.
+    pub(crate) fn bring_up_to_date(&self, h: &mut Value) {
+        if h.get("executionStatus").and_then(Value::as_str) != Some("Running") {
+            return;
+        }
         let id = h
             .get("queryId")
             .and_then(Value::as_str)
@@ -340,34 +354,81 @@ impl Core {
                 .unwrap_or_default()
                 .to_owned(),
         );
-        if let Some(run) = self.queries.get(&id, &region, &account) {
-            let status = match run.status() {
-                Status::Scheduled | Status::Running => "Running",
-                Status::Complete => "Complete",
-                Status::Failed | Status::Cancelled => "Failed",
-            };
-            h.put("executionStatus", json!(status));
-            if let Some(why) = run.with_state(|s| s.failure.clone()) {
-                h.put("errorMessage", json!(why));
+        let Some(run) = self.queries.get(&id, &region, &account) else {
+            h.put("executionStatus", json!("Failed"));
+            if h.get("errorMessage").is_none() {
+                h.put(
+                    "errorMessage",
+                    json!(
+                        "The outcome of this run was not kept: doze-cloud stopped before it ended."
+                    ),
+                );
             }
-            if let (Some(d), Some(Value::Array(dests))) =
-                (run.delivery(), h.get_mut("destinations"))
-            {
-                for dest in dests {
-                    dest.put("status", json!(d.status));
-                    dest.put("processedIdentifier", json!(d.key));
-                    if let Some(e) = &d.error {
-                        dest.put("errorMessage", json!(e));
-                    }
+            return;
+        };
+        outcome_into(h, &run);
+    }
+
+    /// A run of the scheduled query stored under `key` has ended: its outcome is written into its history record, where it
+    /// stays whatever becomes of the process's list of queries.
+    pub(crate) fn ran(&mut self, key: &str, run: &QueryRun) {
+        let Some(mut v) = self
+            .docs
+            .get(key)
+            .and_then(|d| serde_json::from_str::<Value>(&d.json).ok())
+        else {
+            return;
+        };
+        let Some(Value::Array(history)) = v.get_mut("_history") else {
+            return;
+        };
+        let Some(record) = history
+            .iter_mut()
+            .find(|h| h.get("queryId").and_then(Value::as_str) == Some(run.id.as_str()))
+        else {
+            return;
+        };
+        outcome_into(record, run);
+        let (newest, status) = (
+            history.last().and_then(|h| h.get("queryId").cloned()),
+            history
+                .last()
+                .and_then(|h| h.get("executionStatus").cloned()),
+        );
+        if newest.as_ref().and_then(Value::as_str) == Some(run.id.as_str())
+            && let Some(status) = status
+        {
+            v.put("lastExecutionStatus", status);
+        }
+        self.keep_scheduled(key.to_owned(), &v);
+    }
+}
+
+/// Writes a run's status, failure and delivery into its history record.
+fn outcome_into(h: &mut Value, run: &QueryRun) {
+    {
+        let status = match run.status() {
+            Status::Scheduled | Status::Running => "Running",
+            Status::Complete => "Complete",
+            Status::Failed | Status::Cancelled => "Failed",
+        };
+        h.put("executionStatus", json!(status));
+        if let Some(why) = run.with_state(|s| s.failure.clone()) {
+            h.put("errorMessage", json!(why));
+        }
+        if let (Some(d), Some(Value::Array(dests))) = (run.delivery(), h.get_mut("destinations")) {
+            for dest in dests {
+                dest.put("status", json!(d.status));
+                dest.put("processedIdentifier", json!(d.key));
+                if let Some(e) = &d.error {
+                    dest.put("errorMessage", json!(e));
                 }
             }
         }
-        if let Value::Object(m) = &mut h {
-            m.retain(|k, _| !k.starts_with('_'));
-        }
-        h
     }
+}
 
+impl Core {
     /// A scheduled query as `GetScheduledQuery` shows it: its last run's status brought up to date, and nothing kept for doze.
     fn shown_scheduled(&self, v: &Value) -> Value {
         let mut out = v.clone();

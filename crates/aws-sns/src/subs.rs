@@ -56,14 +56,16 @@ impl Core {
                 PENDING.to_owned()
             }
         };
-        if let Some(same) = self
+        let same = self
             .subs
             .iter()
             .map(|(_, s)| s)
             .find(|s| s.topic == topic.name && s.protocol == protocol && s.endpoint == endpoint)
-        {
-            return same_subscription(same, &attrs)
-                .map(|()| json!({"SubscriptionArn": shown(same)}));
+            .map(|same| same_subscription(same, &attrs).map(|()| (same.arn.clone(), shown(same))))
+            .transpose()?;
+        if let Some((key, answer)) = same {
+            self.ask_again(&key, &r.caller().endpoint)?;
+            return Ok(json!({"SubscriptionArn": answer}));
         }
         self.check_filter_limits(&topic, &attrs)?;
         if attrs.contains_key("FilterPolicy") {
@@ -78,6 +80,25 @@ impl Core {
         let answer = shown(&sub);
         self.subs.insert(sub.arn.clone(), sub);
         Ok(json!({"SubscriptionArn": answer}))
+    }
+
+    /// A `Subscribe` repeated for an HTTP endpoint that has not confirmed: it is asked again, with a new token. The first
+    /// asking is posted once, so an endpoint that was down then would otherwise wait for ever (a pending subscription cannot
+    /// be unsubscribed either). (memory) That AWS sends the confirmation again.
+    fn ask_again(&mut self, key: &str, endpoint: &str) -> Result<(), ApiError> {
+        let now = self.now_ms();
+        let Some(sub) = self
+            .subs
+            .get_mut(key)
+            .filter(|s| !s.confirmed && matches!(s.protocol.as_str(), "http" | "https"))
+        else {
+            return Ok(());
+        };
+        sub.token = Some(token()?);
+        sub.token_expires_ms = now + TOKEN_LIFE_MS;
+        let sub = sub.clone();
+        self.ask_to_confirm(&sub, endpoint);
+        Ok(())
     }
 
     /// The subscription as it is made: confirmed at once for a protocol whose endpoint is the owner's own, else waiting for a token.

@@ -59,6 +59,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
             body.put("Tags", Value::Array(tags));
         }
         call(rc, "CreateScheduleGroup", body).await?;
+        rc.holds(&name);
         return group_made(rc, &name).await;
     }
     let name = text(p, "Name").map_or_else(|| super::generated_name(rc, 64, false), Ok)?;
