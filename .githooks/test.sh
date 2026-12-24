@@ -165,6 +165,7 @@ if command -v bun > /dev/null 2>&1; then
   git checkout -q main
   mkdir -p tools/ci-plan
   printf '%s\n' 'if (!process.argv.includes("--mac-checks")) process.exit(2);' \
+    'console.log(JSON.stringify({ type: "message", message: "a version manager, first" }));' \
     'const f = require("node:fs"); if (f.existsSync("needs-mac")) console.log("macos-check:a\nmacos-check:b\nmacos-modules");' > tools/ci-plan/plan.ts
   stamp
   g add -A
