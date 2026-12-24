@@ -37,7 +37,7 @@ compatible with; `doze-aws` is the command a person types.
 | `models/`, `codegen/` | the vendored service models (`PROVENANCE.md`); the generator |
 | `conformance/` | boto3 scenarios compared with recordings of real AWS (`cargo xtask conformance`, by hand) |
 | `xtask/` | `gates`, `codegen`, `lint-size`, `fuzz-check`, `weight`, `conformance`, and `weight-limits.txt` |
-| `tools/ci-plan` | what CI runs for a change (bun); the rest of `tools/` is recorders and reports run by hand |
+| `tools/ci-plan` | what CI runs for a change, and what a Mac must check (bun); the rest of `tools/` is recorders and reports run by hand |
 | `.github/ci`, `.github/workflows` | CI's scripts; `ci.yml` and `modules-release.yml` |
 | `docs/aws`, `docs/port` | the compatibility listing; design notes, plans and the weight log |
 
@@ -49,6 +49,7 @@ a nightly toolchain and `cargo-fuzz`. `just` lists every task; each is a name fo
 ```sh
 cargo xtask gates              # fmt --check, clippy -D warnings, codegen --check, lint-size, fuzz-check, the tests
 cargo xtask gates --quick      # the same without the tests (stamps nothing)
+cargo xtask mac-check          # on a Mac: everything CI cannot check there (below); stamps the tree for pre-push
 .github/ci/check.sh            # CI's check job: the planner's tests and guard, the gates' steps, the docs
 cargo xtask codegen            # rewrite crates/aws-model-* from models/ and codegen/overlays (--check only compares)
 cargo xtask weight doze-aws    # release-aws size, package count, idle memory against xtask/weight-limits.txt
@@ -63,11 +64,18 @@ The hooks: `pre-commit` runs `cargo fmt --all --check` and rewrites nothing. `pr
 not passed the gates: a full `cargo xtask gates` that passes writes the tree's hash to `<git-dir>/doze-gates-ok`, and
 the hook compares the pushed commit's tree with it. `DOZE_SKIP_GATES=1 git push` bypasses it (a docs-only push).
 
+The macOS checks are local. CI has no macOS job for any event, the nightly run included (owner 2026-12-24: GitHub
+rarely has a Mac runner free); only the module release uses macOS runners. When the planner says a change could reach
+macOS (`bun tools/ci-plan/plan.ts --mac-checks`), `pre-push` wants the pushed tree in `<git-dir>/doze-mac-ok`, which
+`cargo xtask mac-check` writes when it passes on a Mac (it needs the aws CLI and node). Run it after the gates, on the
+tree you push. `DOZE_SKIP_MAC=1 git push` bypasses it, from a machine that is not a Mac: then nothing has checked the
+change on macOS, so say so in the pull request. No run looks at `main` on macOS either: run mac-check on `main` before a release.
+
 ## Rules that will fail a review or CI
 
 - Push only after `cargo xtask gates` exits 0. Afterwards `git status --short` must show only what you meant to change:
   the gates can rewrite `Cargo.lock`, and they fail, stamping nothing, when the tree changed while they ran.
-- Linux differs from macOS. CI's runners are x86_64 Linux (and macOS, Windows, Linux arm64 for some jobs): run
+- Linux differs from macOS. CI's runners are x86_64 Linux (and Windows, Linux arm64 for some jobs), never macOS: run
   `cargo clippy --workspace --all-targets -- -D warnings` on Linux too when you can, and never let a test assume the
   host's architecture, path separator or line endings.
 - No `.rs` file under `crates/`, `xtask/` or `codegen/` passes 1000 lines (`cargo xtask lint-size`; it lists files

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The aws module's face against the real aws CLI (ci.yml `modules` on Linux, `macos-modules` on macOS): doze-aws booted
+# The aws module's face against the real aws CLI (ci.yml `modules` on Linux, `cargo xtask mac-check` on a Mac): doze-aws booted
 # as doze boots a module, answering the CLI through the address doze grants. DOZE_ACCEPTANCE turns a missing CLI into a
 # failure, so a skip cannot pass for a pass; a release's `--accepted` may only come from here.
 # Usage: modules.sh <target triple>.

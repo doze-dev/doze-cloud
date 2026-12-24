@@ -68,7 +68,7 @@ pub(crate) fn run(args: &[String]) -> ExitCode {
     }
     let code = summary(&failed);
     if failed.is_empty() && !quick {
-        return stamp::passed(Path::new("."), before);
+        return stamp::passed(Path::new("."), &stamp::GATES, before);
     }
     code
 }

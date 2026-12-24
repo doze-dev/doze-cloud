@@ -1,23 +1,56 @@
 #!/bin/sh
-# Before a push: the tree being pushed has passed `cargo xtask gates`. When the gates pass they write the hash of the
-# working tree they checked to <git-dir>/doze-gates-ok (xtask/src/stamp.rs: the tree a commit of those files has; the
-# last 20 are kept, so two branches can be pushed; the file is replaced by a rename, so it is never read half written).
-# This hook compares the tree of each pushed commit with that file, which takes no time. A deleted branch and a tag
-# pass. `DOZE_SKIP_GATES=1 git push` bypasses it (a docs-only push; CI still runs). Opt in with `just hooks` (git config
-# core.hooksPath .githooks).
-if [ "${DOZE_SKIP_GATES:-}" = 1 ]; then
+# Before a push, two checks on the tree of each pushed commit. A deleted branch and a tag pass. Opt in with `just hooks`
+# (git config core.hooksPath .githooks).
+#
+# 1. It has passed `cargo xtask gates`. When the gates pass they write the hash of the working tree they checked to
+#    <git-dir>/doze-gates-ok (xtask/src/stamp.rs: the tree a commit of those files has; the last 20 are kept, so two
+#    branches can be pushed; the file is replaced by a rename, so it is never read half written). Comparing the pushed
+#    tree with that file takes no time. `DOZE_SKIP_GATES=1 git push` bypasses it (a docs-only push; CI still runs).
+# 2. A Mac has checked it, when the change could reach macOS. CI has no macOS job for any event (owner 2026-12-24), so
+#    when the planner names a part of `cargo xtask mac-check` the change reaches (`bun tools/ci-plan/plan.ts
+#    --mac-checks`), the tree must be in <git-dir>/doze-mac-ok, which mac-check writes when it passes. A stamped tree
+#    is not planned again, so a matching stamp costs nothing. Without bun or origin/main the planner cannot say, and
+#    the stamp is asked for. `DOZE_SKIP_MAC=1 git push` bypasses it, from a machine that is not a Mac, say: then
+#    nothing has checked the change on macOS until someone runs mac-check on one.
+gates_skipped=${DOZE_SKIP_GATES:-}
+mac_skipped=${DOZE_SKIP_MAC:-}
+if [ "$gates_skipped" = 1 ]; then
   echo "pre-push: DOZE_SKIP_GATES=1, the gates check was bypassed (CI still runs)" >&2
-  exit 0
 fi
-stamps=$(git rev-parse --git-dir)/doze-gates-ok
+git_dir=$(git rev-parse --git-dir) || exit 1
+stamps=$git_dir/doze-gates-ok
+mac_stamps=$git_dir/doze-mac-ok
+top=$(git rev-parse --show-toplevel) || exit 1
+
+# The parts of mac-check the change in commit $1 reaches, one a line; `unknown` when the planner cannot say.
+mac_checks() {
+  planner=$top/tools/ci-plan/plan.ts
+  if ! [ -f "$planner" ] || ! command -v bun > /dev/null 2>&1; then echo unknown; return; fi
+  base=$(git merge-base origin/main "$1" 2> /dev/null) || { echo unknown; return; }
+  bun "$planner" --base "$base" --head "$1" --mac-checks 2> /dev/null || echo unknown
+}
+
 while read -r local_ref local_sha remote_ref _; do
   # A deleted branch pushes a hash of zeros.
   case "$local_sha" in *[!0]*) ;; *) continue ;; esac
   case "$remote_ref" in refs/tags/*) continue ;; esac
   tree=$(git rev-parse "$local_sha^{tree}") || exit 1
-  if ! [ -f "$stamps" ] || ! grep -qx "$tree" "$stamps"; then
+  if [ "$gates_skipped" != 1 ] && { ! [ -f "$stamps" ] || ! grep -qx "$tree" "$stamps"; }; then
     echo "pre-push: $local_ref has not passed the gates: run \`cargo xtask gates\`, commit what it checked, then push (DOZE_SKIP_GATES=1 git push bypasses)" >&2
     exit 1
   fi
+  if [ -f "$mac_stamps" ] && grep -qx "$tree" "$mac_stamps"; then continue; fi
+  checks=$(mac_checks "$local_sha" | tr '\n' ' ' | sed 's/ *$//')
+  [ -n "$checks" ] || continue
+  if [ "$mac_skipped" = 1 ]; then
+    echo "pre-push: DOZE_SKIP_MAC=1, the macOS check was bypassed for $local_ref ($checks); CI has no macOS job, so nothing has checked it on macOS" >&2
+    continue
+  fi
+  if [ "$(uname -s)" = Darwin ]; then
+    echo "pre-push: $local_ref could reach macOS, which CI does not check ($checks): run \`cargo xtask mac-check\`, commit what it checked, then push (DOZE_SKIP_MAC=1 git push bypasses)" >&2
+  else
+    echo "pre-push: $local_ref could reach macOS, which CI does not check ($checks), and this is not a Mac: run \`cargo xtask mac-check\` on one, or push with DOZE_SKIP_MAC=1 and say in the pull request that no Mac has checked it" >&2
+  fi
+  exit 1
 done
 exit 0

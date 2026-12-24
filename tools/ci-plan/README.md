@@ -7,6 +7,7 @@ run and a run started by hand run everything, and so does a pull request with th
 ```sh
 bun tools/ci-plan/plan.ts                     # what CI will run for this branch (against origin/main)
 bun tools/ci-plan/plan.ts --base A --head B   # between two commits
+bun tools/ci-plan/plan.ts --mac-checks        # the parts of `cargo xtask mac-check` it reaches (.githooks/pre-push)
 bun tools/ci-plan/replay.ts 200               # what it would have run for the last 200 commits on main
 bun tools/ci-plan/guard.ts                    # the assumptions below, checked against the code
 bun test tools/ci-plan                        # the rules' tests
@@ -36,14 +37,19 @@ bun test tools/ci-plan                        # the rules' tests
 
    | Job | Runs when |
    |---|---|
-   | check, macos-check | any crate is affected; they lint, test and document those crates. check runs `codegen --check` when a generated crate or the generator is among them |
+   | check; macos-check | any crate is affected; they lint, test and document those crates. check runs `codegen --check` when a generated crate or the generator is among them |
    | windows | any crate is affected (`cargo check` of the workspace) |
-   | modules | doze-aws is affected (nearly every crate reaches it) |
+   | modules; macos-modules | doze-aws is affected (nearly every crate reaches it) |
    | weight-aws | a crate doze-aws is *built* from changed: its normal and build dependencies, and only their own files (the console's sources reach the binary through `web-dist`, which is aws-console's) |
    | console-check | `console/**` changed, or aws-console did (it holds the bundle, and writes the API types `console/` compiles against) |
    | console-e2e | `console/**` changed, or a crate the console's server is built from did: doze-aws, aws-console, and aws-console's normal dependencies (the gateway, the bus, the wire, schema, auth, core and seal crates) |
    | supply-chain | a `Cargo.toml` changed (the root manifest, `Cargo.lock` and `deny.toml` run everything) |
    | fuzz | a fuzzed crate or a crate it is built from changed, or its fuzz folder did, or a crate its fuzz manifest names; only those crates' targets, each in its usual shard |
+
+   **The `macos-*` names are not CI jobs.** CI has no macOS job for any event (owner 2026-12-24). They are the parts of
+   `cargo xtask mac-check` (`MAC_CHECKS` in `decide.ts`), planned by the same rules into the plan's `mac`, apart from
+   its `jobs`, so `all-green` never looks for them. When the change reaches one, `.githooks/pre-push` asks for
+   mac-check's stamp, and the plan's summary names it.
 
 `all-green`, the check main requires, fails if any job the plan wanted did not pass, or if a job ran that the plan
 skipped.
@@ -71,7 +77,7 @@ skipped.
 - **The tests** pin each rule on a made-up workspace with this repository's shape, and hold `ci.yml` to the plan: every
   job asks it, and `all-green` waits for every job.
 - **The merge queue** runs every job over every crate on main plus the change: nothing reaches main on a plan alone.
-- **The nightly run** runs everything too, fuzzes each target for a minute and checks today's advisories. It opens
+- **The nightly run** runs everything too (no macOS), fuzzes each target for a minute and checks today's advisories. It opens
   "Nightly CI is red" when it fails, and is the only run that saves the build caches.
 - **`ci-all`**: the label on a pull request makes every `ci` run a full one.
 

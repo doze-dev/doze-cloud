@@ -6,7 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Change, decide, FUZZ_SHARDS, JOBS } from "./decide";
+import { type Change, decide, FUZZ_SHARDS, JOBS, MAC_CHECKS } from "./decide";
 import { closure, parseLock, workspace } from "./graph";
 import { DIFF, fuzzMatrix } from "./plan";
 import { EVERYTHING, EXTRA, GENERATED, GENERATORS, INERT } from "./rules";
@@ -43,9 +43,11 @@ const FUZZ = ["aws-auth", "aws-console", "aws-core", "aws-cron", "aws-schema", "
 const FUZZ_DEPS = { "aws-schema": ["aws-schema", "aws-model-sqs"] };
 const plan = (files: string[], more: Partial<Change> = {}) => decide(ws, FUZZ, { files, fuzzDeps: FUZZ_DEPS, ...more });
 const ran = (p: ReturnType<typeof plan>) => Object.entries(p.jobs).filter(([, j]) => j.run).map(([n]) => n);
+/** The parts of `cargo xtask mac-check` the plan asks a Mac for. */
+const mac = (p: ReturnType<typeof plan>) => MAC_CHECKS.filter((n) => p.mac[n].run);
 const ALL = [...JOBS];
 const EVERY = Object.keys(GRAPH).sort();
-const RUST = ["check", "macos-check", "windows"];
+const RUST = ["check", "windows"];
 
 describe("the graph", () => {
   test("every crate that depends on a crate, directly or not", () => {
@@ -272,8 +274,26 @@ describe("the fuzz shards", () => {
   });
 });
 
+describe("macOS: checked on a Mac, never in CI", () => {
+  test("no macOS part is a job of the plan, whatever changed", () => {
+    for (const p of [plan(["crates/doze-aws/src/main.rs"]), plan([], { full: "the nightly run" })]) expect(Object.keys(p.jobs)).toEqual(ALL);
+  });
+  test("any crate asks for the lint and tests there, doze-aws for the module too", () => {
+    expect(mac(plan(["crates/doze-aws/src/main.rs"]))).toEqual(["macos-check", "macos-modules"]);
+    expect(mac(plan(["crates/aws-modelcheck/tests/agree.rs"]))).toEqual(["macos-check"]);
+    expect(mac(plan([".githooks/pre-push"]))).toEqual(["macos-check"]);
+  });
+  test("a file that runs everything asks for all of it; docs for nothing", () => {
+    for (const f of ["Cargo.lock", ".github/ci/modules.sh", "newfolder/thing.txt"]) expect(mac(plan([f]))).toEqual([...MAC_CHECKS]);
+    for (const f of ["README.md", "docs/port/weight.md"]) expect(mac(plan([f]))).toEqual([]);
+  });
+});
+
 describe("ci.yml", () => {
-  const yml = Bun.YAML.parse(readFileSync(join(import.meta.dir, "../../.github/workflows/ci.yml"), "utf8")) as { jobs: Record<string, { if?: string; needs?: string | string[]; outputs?: Record<string, string> }> };
+  const yml = Bun.YAML.parse(readFileSync(join(import.meta.dir, "../../.github/workflows/ci.yml"), "utf8")) as { jobs: Record<string, { if?: string; needs?: string | string[]; outputs?: Record<string, string>; "runs-on": string; strategy?: unknown }> };
+  test("no job runs on macOS", () => {
+    for (const [name, j] of Object.entries(yml.jobs)) expect(`${name} ${JSON.stringify([j["runs-on"], j.strategy])}`).not.toMatch(/macos|darwin/i);
+  });
   test("every planned job is a job that asks the plan, and all-green waits for it", () => {
     for (const j of ALL) {
       const key = `run_${j.replaceAll("-", "_")}`;
