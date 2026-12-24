@@ -11,6 +11,9 @@
 //!
 //! The stamps are replaced whole (a temporary file renamed over them), under a lock, so the hook never reads half a
 //! file and two runs that pass together both keep their line.
+//!
+//! `cargo xtask mac-check` (`mac_check.rs`) stamps the same way in `<git-dir>/doze-mac-ok`, which the hook asks for
+//! when the change could reach macOS (`MAC`): CI has no macOS job. After the hash its line has what was run, a word each.
 
 use std::fs::{self, File};
 use std::io;
@@ -18,8 +21,25 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-/// The stamps, one tree hash per line, newest last.
-const FILE: &str = "doze-gates-ok";
+/// A kind of stamp: the file in the git dir that holds its trees, one hash per line, newest last; and the task that
+/// writes it, as its messages name it.
+pub(crate) struct Stamp {
+    file: &'static str,
+    task: &'static str,
+}
+
+/// `cargo xtask gates`.
+pub(crate) const GATES: Stamp = Stamp {
+    file: "doze-gates-ok",
+    task: "gates",
+};
+/// `cargo xtask mac-check`: the macOS checks, which CI does not run.
+pub(crate) const MAC: Stamp = Stamp {
+    file: "doze-mac-ok",
+    task: "mac-check",
+};
+#[cfg(test)]
+const FILE: &str = GATES.file;
 /// How many are kept: enough to push a few branches checked one after another.
 const KEEP: usize = 20;
 
@@ -96,14 +116,38 @@ pub(crate) fn tree(dir: &Path) -> Option<String> {
     hash.filter(|h| !h.is_empty())
 }
 
-/// The stamps with `hash` added as the newest: once, and at most `KEEP` of them.
-fn with(stamps: &str, hash: &str) -> String {
+/// What the stamp of `hash` in `stamps` says was run: the words after it on its line. The gates have none.
+fn words_of<'a>(stamps: &'a str, hash: &str) -> Vec<&'a str> {
+    let line = stamps
+        .lines()
+        .rev()
+        .find(|l| l.split_whitespace().next() == Some(hash));
+    line.into_iter()
+        .flat_map(|l| l.split_whitespace().skip(1))
+        .collect()
+}
+
+/// The stamps with `hash` as the newest: on one line, and at most `KEEP` of them. The words `ran` are added to those its
+/// line had, so two runs on one tree add up.
+fn with(stamps: &str, hash: &str, ran: &[String]) -> String {
+    let mut line = vec![hash];
+    line.extend(words_of(stamps, hash));
+    for word in ran {
+        if !line.contains(&word.as_str()) {
+            line.push(word);
+        }
+    }
+    let line = line.join(" ");
     let mut lines: Vec<&str> = stamps
         .lines()
         .map(str::trim)
-        .filter(|l| !l.is_empty() && *l != hash)
+        .filter(|l| {
+            l.split_whitespace()
+                .next()
+                .is_some_and(|first| first != hash)
+        })
         .collect();
-    lines.push(hash);
+    lines.push(&line);
     let skip = lines.len().saturating_sub(KEEP);
     lines
         .into_iter()
@@ -112,17 +156,17 @@ fn with(stamps: &str, hash: &str) -> String {
         .collect()
 }
 
-/// Adds `hash` to the checkout's stamps. One run at a time reads them and replaces them (a lock on
-/// `doze-gates-ok.lock`, which stays), and the replacement is a rename, so a reader sees the old stamps or the new.
-fn record(dir: &Path, hash: &str) -> Option<PathBuf> {
+/// Adds `hash` to the checkout's stamps, with the words `ran` (what mac-check ran; the gates have none). One run at a time reads them and replaces them (a lock on
+/// `<file>.lock`, which stays), and the replacement is a rename, so a reader sees the old stamps or the new.
+fn record(dir: &Path, stamp: &Stamp, hash: &str, ran: &[String]) -> Option<PathBuf> {
     let git_dir = git_dir(dir)?;
-    let file = git_dir.join(FILE);
-    let lock = File::create(git_dir.join(format!("{FILE}.lock"))).ok()?;
+    let file = git_dir.join(stamp.file);
+    let lock = File::create(git_dir.join(format!("{}.lock", stamp.file))).ok()?;
     // Where the filesystem has no locks the rename still keeps the file whole.
     lock.lock().ok();
     let stamps = fs::read_to_string(&file).unwrap_or_default();
-    let new = own_name(&git_dir, FILE);
-    let replaced = fs::write(&new, with(&stamps, hash)).and_then(|()| fs::rename(&new, &file));
+    let new = own_name(&git_dir, stamp.file);
+    let replaced = fs::write(&new, with(&stamps, hash, ran)).and_then(|()| fs::rename(&new, &file));
     if replaced.is_err() {
         fs::remove_file(&new).ok();
     }
@@ -130,29 +174,47 @@ fn record(dir: &Path, hash: &str) -> Option<PathBuf> {
     Some(file)
 }
 
-/// After the gates passed: stamp the tree, if it is the one they started on. `before` is `tree` taken before the first
+/// What this checkout's stamp of `hash` says was run.
+pub(crate) fn parts(dir: &Path, stamp: &Stamp, hash: &str) -> Vec<String> {
+    let stamps = git_dir(dir)
+        .and_then(|d| fs::read_to_string(d.join(stamp.file)).ok())
+        .unwrap_or_default();
+    words_of(&stamps, hash)
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
+}
+
+/// After the checks `stamp` is for passed: stamp the tree, if it is the one they started on. `before` is `tree` taken before the first
 /// step. A tree that changed while they ran (a rewritten Cargo.lock, an edit) was not checked as it now stands: that
 /// fails, and names the files.
-pub(crate) fn passed(dir: &Path, before: Option<String>) -> ExitCode {
+pub(crate) fn passed(
+    dir: &Path,
+    stamp: &Stamp,
+    before: Option<String>,
+    ran: &[String],
+) -> ExitCode {
+    let task = stamp.task;
     let (Some(before), Some(after)) = (before, tree(dir)) else {
-        println!("gates: no stamp (not a git checkout, or git could not write the tree)");
+        println!("{task}: no stamp (not a git checkout, or git could not write the tree)");
         return ExitCode::SUCCESS;
     };
     if before != after {
         let changed = git(dir, None, &["diff", "--name-only", &before, &after]).unwrap_or_default();
         println!(
-            "gates: passed, but the working tree changed while they ran ({}); nothing is stamped. Run them again.",
+            "{task}: passed, but the working tree changed while they ran ({}); nothing is stamped. Run them again.",
             changed.split_whitespace().collect::<Vec<_>>().join(", ")
         );
         return ExitCode::FAILURE;
     }
-    match record(dir, &after) {
+    match record(dir, stamp, &after, ran) {
         Some(file) => println!(
-            "gates: stamped tree {} in {} (.githooks/pre-push lets a commit of it through)",
+            "{task}: stamped tree {} in {} (.githooks/pre-push lets a commit of it through{})",
             after.get(..12).unwrap_or(&after),
-            file.display()
+            file.display(),
+            if ran.is_empty() { "" } else { ", for what ran" }
         ),
-        None => println!("gates: could not write the stamp"),
+        None => println!("{task}: could not write the stamp"),
     }
     ExitCode::SUCCESS
 }
@@ -288,7 +350,7 @@ mod tests {
         let repo = Repo::new("left");
         let git_dir = git_dir(&repo.0).unwrap();
         let before = tree(&repo.0);
-        assert_eq!(passed(&repo.0, before), ExitCode::SUCCESS);
+        assert_eq!(passed(&repo.0, &GATES, before, &[]), ExitCode::SUCCESS);
         // From a checkout with no index yet, too.
         fs::remove_file(git_dir.join("index")).unwrap();
         assert!(tree(&repo.0).is_some());
@@ -326,7 +388,7 @@ mod tests {
             let writers: Vec<_> = (0..KEEP)
                 .map(|i| {
                     let dir = &repo.0;
-                    scope.spawn(move || record(dir, &hash(i)).unwrap())
+                    scope.spawn(move || record(dir, &GATES, &hash(i), &[]).unwrap())
                 })
                 .collect();
             for writer in writers {
@@ -351,18 +413,18 @@ mod tests {
         // The temp dir could itself sit in a checkout; only assert when it does not.
         if git_dir(&dir).is_none() {
             assert_eq!(tree(&dir), None);
-            assert_eq!(passed(&dir, None), ExitCode::SUCCESS);
+            assert_eq!(passed(&dir, &GATES, None, &[]), ExitCode::SUCCESS);
         }
         fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
     fn the_newest_stamp_is_last_and_twenty_are_kept() {
-        assert_eq!(with("", "a"), "a\n");
-        assert_eq!(with("a\nb\n", "a"), "b\na\n");
-        assert_eq!(with("a\n\n b \n", "c"), "a\nb\nc\n");
+        assert_eq!(with("", "a", &[]), "a\n");
+        assert_eq!(with("a\nb\n", "a", &[]), "b\na\n");
+        assert_eq!(with("a\n\n b \n", "c", &[]), "a\nb\nc\n");
         let many: String = (0..30).map(|i| format!("h{i}\n")).collect();
-        let kept = with(&many, "new");
+        let kept = with(&many, "new", &[]);
         let lines: Vec<_> = kept.lines().collect();
         assert_eq!(lines.len(), KEEP);
         assert_eq!(lines.first(), Some(&"h11"));
@@ -370,24 +432,56 @@ mod tests {
     }
 
     #[test]
+    fn two_runs_on_one_tree_add_up_and_another_tree_starts_empty() {
+        let ran = |text: &str| -> Vec<String> { text.split(' ').map(str::to_owned).collect() };
+        // A line from before stamps had words holds none.
+        let stamps = with("t1\nt2\n", "t1", &ran("macos-check:a"));
+        assert_eq!(stamps, "t2\nt1 macos-check:a\n");
+        assert!(words_of(&stamps, "t2").is_empty());
+        let stamps = with(&stamps, "t1", &ran("macos-check:a macos-x"));
+        assert_eq!(stamps, "t2\nt1 macos-check:a macos-x\n");
+        assert!(words_of(&stamps, "t").is_empty() && words_of(&stamps, "t3").is_empty());
+
+        let repo = Repo::new("parts");
+        let before = tree(&repo.0).unwrap();
+        for word in ["macos-check:a", "macos-x"] {
+            let done = passed(&repo.0, &MAC, Some(before.clone()), &ran(word));
+            assert_eq!(done, ExitCode::SUCCESS);
+        }
+        assert_eq!(parts(&repo.0, &MAC, &before), ["macos-check:a", "macos-x"]);
+        assert!(parts(&repo.0, &GATES, &before).is_empty());
+        fs::write(repo.0.join("a.txt"), "two\n").unwrap();
+        assert!(parts(&repo.0, &MAC, &tree(&repo.0).unwrap()).is_empty());
+    }
+
+    #[test]
     fn passing_stamps_the_tree_and_a_tree_that_moved_is_not_stamped() {
         let repo = Repo::new("passed");
         let file = git_dir(&repo.0).unwrap().join(FILE);
         let before = tree(&repo.0);
-        assert_eq!(passed(&repo.0, before.clone()), ExitCode::SUCCESS);
+        assert_eq!(
+            passed(&repo.0, &GATES, before.clone(), &[]),
+            ExitCode::SUCCESS
+        );
         assert_eq!(
             fs::read_to_string(&file).unwrap(),
             format!("{}\n", before.clone().unwrap())
         );
         // Cargo.lock rewritten while the gates ran: they checked a tree that is gone.
         fs::write(repo.0.join("Cargo.lock"), "moved\n").unwrap();
-        assert_eq!(passed(&repo.0, before.clone()), ExitCode::FAILURE);
+        assert_eq!(
+            passed(&repo.0, &GATES, before.clone(), &[]),
+            ExitCode::FAILURE
+        );
         assert_eq!(
             fs::read_to_string(&file).unwrap(),
             format!("{}\n", before.unwrap())
         );
         // Run again on the tree as it stands: stamped, after the first.
-        assert_eq!(passed(&repo.0, tree(&repo.0)), ExitCode::SUCCESS);
+        assert_eq!(
+            passed(&repo.0, &GATES, tree(&repo.0), &[]),
+            ExitCode::SUCCESS
+        );
         assert_eq!(fs::read_to_string(&file).unwrap().lines().count(), 2);
     }
 

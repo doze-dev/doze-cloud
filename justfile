@@ -15,6 +15,11 @@ default:
 gates *args:
     cargo xtask gates {{ args }}
 
+# CI has no macOS job. What passes is stamped beside the tree, which the pre-push hook looks for.
+# What this branch needs checked on a Mac: lint and tests, and the module against the real aws CLI. `--all`: every part.
+mac-check *args:
+    cargo xtask mac-check {{ args }}
+
 # The gates without the slow steps.
 quick:
     cargo xtask gates --quick
@@ -24,7 +29,7 @@ fmt:
     cargo fmt
 
 # pre-commit checks the format; pre-push refuses a tree the gates have not passed (`DOZE_SKIP_GATES=1 git push`
-# bypasses it). `git config --unset core.hooksPath` opts out.
+# bypasses it), and one that could reach macOS and `just mac-check` has not passed (`DOZE_SKIP_MAC=1`). `git config --unset core.hooksPath` opts out.
 # Opt in to the committed git hooks (.githooks).
 hooks:
     git config core.hooksPath .githooks

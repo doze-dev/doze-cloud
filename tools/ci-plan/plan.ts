@@ -3,11 +3,13 @@
 //   bun tools/ci-plan/plan.ts                     what this branch changes against origin/main
 //   bun tools/ci-plan/plan.ts --base A --head B   between two commits
 //   bun tools/ci-plan/plan.ts --full "reason"     everything
+//   bun tools/ci-plan/plan.ts --mac-checks        only the parts of `cargo xtask mac-check` the change reaches, one a
+//                                                 line (mac-check and .githooks/pre-push; no macOS in CI)
 //
 // In CI it also writes the plan to $GITHUB_OUTPUT and a table to $GITHUB_STEP_SUMMARY.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { decide, FUZZ_SHARDS, type Plan } from "./decide";
+import { decide, FUZZ_SHARDS, MAC_CHECKS, type Plan } from "./decide";
 import { parseLock, workspace } from "./graph";
 
 export const root = resolve(import.meta.dir, "../..");
@@ -82,6 +84,7 @@ export function compact(p: Plan): Plan & { unplacedCount: number } {
 }
 
 function summary(p: Plan): string {
+  const mac = MAC_CHECKS.filter((n) => p.mac[n].run);
   const rows = Object.entries(p.jobs).map(([name, j]) => `| ${name} | ${j.run ? "runs" : "skipped"} | ${j.why} |`);
   return [
     `### CI plan: ${p.full ? "everything" : "selective"}`,
@@ -93,6 +96,8 @@ function summary(p: Plan): string {
     "| Job | | Why |",
     "|---|---|---|",
     ...rows,
+    "",
+    mac.length ? `On a Mac before the push, not in CI (\`cargo xtask mac-check\`): ${mac.map((n) => `${n} (${p.mac[n].why})`).join("; ")}` : "Nothing here needs a Mac's check.",
     "",
   ].join("\n");
 }
@@ -106,6 +111,10 @@ if (import.meta.main) {
   const head = opt("--head") ?? "HEAD";
   const base = opt("--base") ?? git("merge-base", "origin/main", head).trim();
   const p = planFor(base, head, opt("--full"));
+  if (args.includes("--mac-checks")) {
+    for (const w of p.macWords) console.log(w);
+    process.exit(0);
+  }
   const out = process.env.GITHUB_OUTPUT;
   if (out) {
     const lines = [

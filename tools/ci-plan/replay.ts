@@ -5,13 +5,13 @@
 //
 // The rules are today's and so are the fuzz workspaces; the crate graph is each commit's own. Minutes are each job's time
 // in a full run of 2026-12-06 (a merge group, warm of main's cache; a job of several runners counts all of them: three
-// browsers, three module targets, two fuzz shards); they compare plans, they are not a forecast (a check over a few
+// browsers, two module targets, two fuzz shards); they compare plans, they are not a forecast (a check over a few
 // crates, or a fuzz run of a few, is counted as a whole one).
 import { JOBS } from "./decide";
 import { planFor } from "./plan";
 
 const MINUTES: Record<string, number> = {
-  check: 5, "macos-check": 4, windows: 2, modules: 1 + 1 + 1, "weight-aws": 3, "console-check": 1,
+  check: 5, windows: 2, modules: 1 + 1, "weight-aws": 3, "console-check": 1,
   "console-e2e": 28 + 31 + 32, "supply-chain": 1, fuzz: 12 + 11,
 };
 const TODAY = Object.values(MINUTES).reduce((a, b) => a + b, 0);
@@ -54,5 +54,5 @@ console.log(`Planned: ${full} run everything, ${replayed - full - none} run some
 console.log("| Job | Planned runs | Today |\n|---|---|---|");
 for (const [name, k] of ran) console.log(`| ${name} | ${k} | ${replayed} |`);
 console.log(`\nconsole-e2e (three browsers, about half an hour each) runs for ${ran.get("console-e2e")} of ${replayed}.`);
-console.log(`check and macos-check: ${scopes.all} runs over every crate, ${scopes.crates} over the affected crates only, ${scopes.none} with no Rust step.`);
+console.log(`check: ${scopes.all} runs over every crate, ${scopes.crates} over the affected crates only, ${scopes.none} with no Rust step.`);
 console.log(`Runner-minutes per commit: about ${Math.round(total / Math.max(replayed, 1))} planned against ${TODAY} today.`);
