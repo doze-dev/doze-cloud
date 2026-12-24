@@ -15,10 +15,10 @@ default:
 gates *args:
     cargo xtask gates {{ args }}
 
-# CI has no macOS job. A pass stamps the tree, which the pre-push hook looks for when the change could reach macOS.
-# Everything only a Mac can check: lint and tests, and the module against the real aws CLI.
-mac-check:
-    cargo xtask mac-check
+# CI has no macOS job. What passes is stamped beside the tree, which the pre-push hook looks for.
+# What this branch needs checked on a Mac: lint and tests, and the module against the real aws CLI. `--all`: every part.
+mac-check *args:
+    cargo xtask mac-check {{ args }}
 
 # The gates without the slow steps.
 quick:

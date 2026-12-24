@@ -22,6 +22,10 @@ export type Plan = {
   /** The parts of `cargo xtask mac-check` the change reaches. No CI job runs them, so they are not in `jobs`: when any
    * of them runs, `.githooks/pre-push` asks for a Mac's stamp (`plan.ts --mac-checks`). */
   mac: Record<MacCheck, JobPlan>;
+  /** Those parts as `cargo xtask mac-check` is asked for them (`plan.ts --mac-checks`), in words: `macos-check` is that part
+   * whole, `macos-check:<crate>` that part for one crate, narrowed as CI's plan narrowed the job. A Mac's stamp holds the
+   * same words, and `.githooks/pre-push` wants every one of them. */
+  macWords: string[];
   /** What check.sh lints and tests: every crate, the affected ones, or no Rust at all (its other steps still run). */
   checkScope: "all" | "crates" | "none";
   /** Fuzz crates (crates/<name>/fuzz) whose targets run. */
@@ -144,6 +148,7 @@ export function decide(ws: Workspace, fuzzCrates: string[], c: Change): Plan {
     changed: [...new Set([...direct, ...local])].filter((d) => ws.dirs.has(d)).sort(),
     jobs: j,
     mac,
+    macWords: MAC_CHECKS.filter((n) => mac[n].run).flatMap((n) => (n === "macos-check" && !isFull ? crates.map((c) => `${n}:${c}`) : [n])),
     checkScope: isFull ? "all" : rust ? "crates" : "none",
     fuzz,
     unplaced,

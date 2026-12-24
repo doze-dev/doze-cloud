@@ -1,107 +1,232 @@
-//! `cargo xtask mac-check` (`just mac-check`): what CI's macOS jobs ran, on this Mac; a pass stamps the tree in
-//! `<git-dir>/doze-mac-ok` (`stamp.rs`).
+//! `cargo xtask mac-check` (`just mac-check`): what CI's macOS jobs ran, on this Mac. CI has no macOS job for any event
+//! since 2026-12-24 (the owner's call: GitHub rarely has a Mac runner free), so this is the only thing that checks a
+//! change on macOS before a release builds it. The parts are in `mac_parts.rs`.
 //!
-//! CI has no macOS job for any event since 2026-12-24 (the owner's call: GitHub rarely has a Mac runner free), so this
-//! is the only thing that checks a change on macOS before a release builds it. `.githooks/pre-push` asks for the stamp
-//! when the planner says the change could reach macOS (`MAC_CHECKS` in `tools/ci-plan/decide.ts`; the parts below are
-//! held to that list). Elsewhere this refuses to run: the stamp says a Mac checked the tree.
+//! By default it runs what the change needs: the planner (`bun tools/ci-plan/plan.ts --mac-checks`) reads the working
+//! tree against `origin/main` and names the parts, narrowed to the crates the change reaches, as it did for the jobs. `--all` runs every part
+//! whole: for `main` before a release.
 //!
-//! It checks every crate, with CI's build settings, so it builds apart from what the gates built. It takes four jobs
-//! unless `CARGO_BUILD_JOBS` and `RUST_TEST_THREADS` say otherwise; run it under `nice -n 10` on a Mac in use.
+//! What passed is stamped beside the tree in `<git-dir>/doze-mac-ok` (`stamp.rs`), in the planner's own words: `macos-check`
+//! is that part whole, `macos-check:<crate>` that part for one crate, and `all` is `--all`. `.githooks/pre-push` asks the planner again and lets a
+//! tree through only when its stamp has every word. So two runs on one tree add up, the parts that passed before one
+//! failed are kept, and a word already stamped is not run again (but by `--all`).
+//!
+//! It builds with CI's settings, so apart from what the gates built, and takes four jobs unless `CARGO_BUILD_JOBS` and
+//! `RUST_TEST_THREADS` say otherwise; run it under `nice -n 10` on a Mac in use.
 
 use std::path::Path;
 use std::process::{Command, ExitCode};
 use std::time::Instant;
 
+use crate::mac_parts::{CI_ENV, NARROWING, NEEDS, PARTS, Part};
 use crate::stamp;
 
-/// One part: the CI job it stands in for, and its script with its argument and settings.
-struct Part {
-    job: &'static str,
-    script: &'static str,
-    arg: Option<&'static str>,
-    env: &'static [(&'static str, &'static str)],
-}
-
-const PARTS: &[Part] = &[
-    // Lint and tests, with every tool they drive required.
-    Part {
-        job: "macos-check",
-        script: ".github/ci/check.sh",
-        arg: None,
-        env: &[("CI_PLATFORM_ONLY", "true"), ("DOZE_REQUIRE_TOOLS", "1")],
-    },
-    // The aws module booted as doze boots it, answering the real aws CLI.
-    Part {
-        job: "macos-modules",
-        script: ".github/ci/modules.sh",
-        arg: Some("aarch64-apple-darwin"),
-        env: &[],
-    },
-];
-
-/// ci.yml's `env:`, so that a warning fails a build here as it does there.
-const CI_ENV: &[(&str, &str)] = &[
-    ("RUSTFLAGS", "-D warnings"),
-    ("CARGO_PROFILE_DEV_DEBUG", "0"),
-    ("CARGO_PROFILE_TEST_DEBUG", "0"),
-];
-
-/// What CI's plan narrows `check.sh` with: left in the caller's environment, it would stamp a tree half checked.
-const NARROWING: &[&str] = &["CI_SCOPE", "CI_CRATES"];
-
-/// Programs the tests drive, the flag that has each say its version, and how to get it. Each is run first: no script
-/// then installs one unasked, and no test fails for one half an hour in. Run, not looked up: a version manager's shim is
-/// on `PATH` and does not run until a version is chosen.
-const NEEDS: &[(&str, &str, &str)] = &[
-    ("aws", "--version", "brew install awscli"),
-    (
-        "node",
-        "--version",
-        "brew install node, or choose a version in your version manager",
-    ),
-    ("python3", "--version", "xcode-select --install"),
-    ("zip", "-v", "macOS ships it in /usr/bin"),
-    ("curl", "--version", "macOS ships it in /usr/bin"),
-];
+/// The word a stamp has when every part was run whole.
+const ALL: &str = "all";
 
 pub(crate) fn run(args: &[String]) -> ExitCode {
-    if let Some(other) = args.first() {
-        eprintln!("mac-check: unknown argument `{other}` (it takes none)");
-        return ExitCode::from(2);
-    }
+    let all = match args {
+        [] => false,
+        [one] if one == "--all" => true,
+        _ => {
+            eprintln!("usage: cargo xtask mac-check [--all]");
+            return ExitCode::from(2);
+        }
+    };
     if !cfg!(target_os = "macos") {
         eprintln!("mac-check: this is not a Mac, and only a Mac can run these checks");
         return ExitCode::FAILURE;
     }
-    if let Some((tool, _, how)) = NEEDS.iter().find(|(tool, flag, _)| !runs(tool, flag)) {
-        eprintln!("mac-check: `{tool}` does not run, and the tests need it ({how})");
-        return ExitCode::FAILURE;
-    }
-    let before = stamp::tree(Path::new("."));
-    if !PARTS.iter().all(run_part) {
-        println!("mac-check: failed; nothing is stamped");
-        return ExitCode::FAILURE;
-    }
-    stamp::passed(Path::new("."), &stamp::MAC, before)
+    check(all).unwrap_or_else(|why| {
+        eprintln!("mac-check: {why}");
+        ExitCode::FAILURE
+    })
 }
 
-fn runs(tool: &str, flag: &str) -> bool {
-    Command::new(tool)
-        .arg(flag)
-        .output()
-        .is_ok_and(|o| o.status.success())
+fn check(all: bool) -> Result<ExitCode, String> {
+    let here = Path::new(".");
+    let tree = stamp::tree(here)
+        .ok_or("not a git checkout, or git cannot write its tree (an unresolved merge?)")?;
+    let every: Vec<String> = PARTS.iter().map(|p| p.job.to_owned()).collect();
+    let (asked, have) = if all {
+        (every, Vec::new())
+    } else {
+        (planned(&tree)?, stamp::parts(here, &stamp::MAC, &tree))
+    };
+    known(&asked)?;
+    let todo = left(&asked, &have);
+    for part in PARTS {
+        println!("mac-check: {}", said(part.job, &asked, &todo));
+    }
+    if todo.is_empty() {
+        println!("mac-check: nothing to run (--all runs every part)");
+        return Ok(ExitCode::SUCCESS);
+    }
+    if let Some(need) = NEEDS
+        .iter()
+        .find(|n| reaches(&todo, n.word) && !n.answers())
+    {
+        return Err(format!("`{}` does not run, and {}", need.tool, need.how));
+    }
+    // What the parts download or build beside `target/` goes here, and goes away with it.
+    let tmp = std::env::temp_dir().join(format!("doze-mac-check-{}", std::process::id()));
+    std::fs::create_dir_all(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    let (mut ran, failed) = run_parts(&todo, &tmp);
+    std::fs::remove_dir_all(&tmp).ok();
+    if all && failed.is_none() {
+        ran.push(ALL.to_owned());
+    }
+    let mut code = ExitCode::SUCCESS;
+    if !ran.is_empty() {
+        code = stamped(here, tree, &ran);
+    }
+    if let Some(part) = failed {
+        println!("mac-check: {part} failed; only what passed before it is stamped");
+        code = ExitCode::FAILURE;
+    }
+    Ok(code)
 }
 
-fn run_part(part: &Part) -> bool {
+fn stamped(here: &Path, tree: String, ran: &[String]) -> ExitCode {
+    stamp::passed(here, &stamp::MAC, Some(tree), ran)
+}
+
+/// Runs what `todo` names, part by part, until one fails: the words that passed, and the part that did not.
+fn run_parts(todo: &[String], tmp: &Path) -> (Vec<String>, Option<&'static str>) {
+    let mut ran = Vec::new();
+    for part in PARTS {
+        let words = words_of(part.job, todo);
+        if words.is_empty() {
+            continue;
+        }
+        if !run_part(part, &words, tmp) {
+            return (ran, Some(part.job));
+        }
+        ran.extend(words);
+    }
+    (ran, None)
+}
+
+/// What the planner says the working tree needs. It plans commits, so the tree about to be checked is given to it as
+/// one, a child of HEAD that no branch names (git drops it in time): an edit not yet committed is planned too.
+fn planned(tree: &str) -> Result<Vec<String>, String> {
+    let mut commit = Command::new("git");
+    commit
+        .args(["commit-tree", tree, "-p", "HEAD", "-m", "mac-check"])
+        .envs([
+            ("GIT_AUTHOR_NAME", "mac-check"),
+            ("GIT_AUTHOR_EMAIL", "mac-check@example.invalid"),
+            ("GIT_COMMITTER_NAME", "mac-check"),
+            ("GIT_COMMITTER_EMAIL", "mac-check@example.invalid"),
+        ]);
+    let head = output(&mut commit)?;
+    let mut plan = Command::new("bun");
+    plan.args(["tools/ci-plan/plan.ts", "--mac-checks", "--head", &head]);
+    let words = output(&mut plan).map_err(|e| {
+        format!("the planner cannot say what this change needs ({e}); --all runs every part")
+    })?;
+    Ok(words.split_whitespace().map(str::to_owned).collect())
+}
+
+fn output(command: &mut Command) -> Result<String, String> {
+    let name = command.get_program().to_string_lossy().into_owned();
+    let out = command.output().map_err(|e| format!("{name}: {e}"))?;
+    if out.status.success() {
+        Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
+    } else {
+        Err(format!(
+            "{name}: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ))
+    }
+}
+
+/// The part a word is about: `macos-check` for `macos-check:doze-cli`.
+fn part_of(word: &str) -> &str {
+    word.split_once(':').map_or(word, |(part, _)| part)
+}
+
+/// Every word must name a part that is here: one the planner knows and this does not would be left out unseen.
+fn known(words: &[String]) -> Result<(), String> {
+    match words
+        .iter()
+        .find(|w| !PARTS.iter().any(|p| p.job == part_of(w)))
+    {
+        Some(word) => Err(format!(
+            "the planner names `{word}`, which no part in mac_parts.rs is"
+        )),
+        None => Ok(()),
+    }
+}
+
+/// Whether `have` holds `word`: itself, its part whole, or everything. (`.githooks/pre-push` reads a stamp the same way.)
+fn holds(have: &[String], word: &str) -> bool {
+    have.iter()
+        .any(|h| h == word || h == part_of(word) || h == ALL)
+}
+
+/// The words of `asked` that `have` does not hold.
+fn left(asked: &[String], have: &[String]) -> Vec<String> {
+    asked.iter().filter(|w| !holds(have, w)).cloned().collect()
+}
+
+/// The words of `words` about `part`: only the part itself when it is among them whole.
+fn words_of(part: &str, words: &[String]) -> Vec<String> {
+    if words.iter().any(|w| w == part) {
+        return vec![part.to_owned()];
+    }
+    words
+        .iter()
+        .filter(|w| part_of(w) == part)
+        .cloned()
+        .collect()
+}
+
+/// Whether a run of `todo` gets to `word`: the word itself, its part whole, or, when `word` is a part, any of it.
+fn reaches(todo: &[String], word: &str) -> bool {
+    holds(todo, word) || todo.iter().any(|t| part_of(t) == word)
+}
+
+/// The names a part's words narrow it to; none when it runs whole.
+fn names(words: &[String]) -> Vec<&str> {
+    words
+        .iter()
+        .filter_map(|w| w.split_once(':').map(|(_, name)| name))
+        .collect()
+}
+
+/// One line on a part: that it runs, and for what, or why it does not.
+fn said(part: &str, asked: &[String], todo: &[String]) -> String {
+    let words = words_of(part, todo);
+    let only = names(&words);
+    if !only.is_empty() {
+        format!("{part:<13} runs, for {}", only.join(", "))
+    } else if !words.is_empty() {
+        format!("{part:<13} runs whole")
+    } else if words_of(part, asked).is_empty() {
+        format!("{part:<13} left out: the change does not reach it")
+    } else {
+        format!("{part:<13} left out: it passed on this tree already")
+    }
+}
+
+fn run_part(part: &Part, words: &[String], tmp: &Path) -> bool {
     let started = Instant::now();
-    let mut command = Command::new(part.script);
-    command
-        .args(part.arg)
-        .envs(CI_ENV.iter().copied())
-        .envs(part.env.iter().copied());
+    let mut command = Command::new(part.program);
+    let at = tmp.display().to_string();
+    // What narrows a part comes from the planner's words alone: left in the caller's environment, it would stamp more
+    // than was run.
     for name in NARROWING {
         command.env_remove(name);
+    }
+    command
+        .args(part.args.iter().map(|a| a.replace("{tmp}", &at)))
+        .envs(CI_ENV.iter().copied())
+        .envs(part.env.iter().copied())
+        .env("RUNNER_TEMP", tmp);
+    let only = names(words);
+    if !only.is_empty() {
+        command.envs(part.narrow.iter().flat_map(|n| n.env(&only)));
     }
     for name in ["CARGO_BUILD_JOBS", "RUST_TEST_THREADS"] {
         if std::env::var_os(name).is_none() {
@@ -122,51 +247,85 @@ fn run_part(part: &Part) -> bool {
 mod tests {
     use super::*;
 
-    fn read(path: &str) -> String {
-        std::fs::read_to_string(format!("{}/../{path}", env!("CARGO_MANIFEST_DIR"))).unwrap()
-    }
-
-    /// The hook asks for the stamp by the planner's list, so a part the planner names must be one that runs here.
-    #[test]
-    fn the_parts_are_the_ones_the_planner_asks_for() {
-        let planner = read("tools/ci-plan/decide.ts");
-        let list = planner
-            .split_once("export const MAC_CHECKS = [")
-            .and_then(|(_, rest)| rest.split_once(']'))
-            .unwrap()
-            .0;
-        let asked: Vec<&str> = list
-            .split(',')
-            .map(|n| n.trim().trim_matches('"'))
-            .collect();
-        let run: Vec<&str> = PARTS.iter().map(|p| p.job).collect();
-        assert_eq!(asked, run);
+    fn words(text: &str) -> Vec<String> {
+        text.split_whitespace().map(str::to_owned).collect()
     }
 
     #[test]
-    fn every_script_is_there_and_builds_with_cis_settings() {
-        for part in PARTS {
-            assert!(read(part.script).starts_with("#!"), "{}", part.script);
-        }
-        let ci = read(".github/workflows/ci.yml");
-        for (name, value) in CI_ENV {
-            assert!(ci.contains(&format!("\n  {name}: {value}\n")), "{name}");
-        }
+    fn only_what_no_stamp_holds_is_left_to_run() {
+        let asked = words("macos-check:a macos-check:b macos-x");
+        assert_eq!(left(&asked, &[]), asked);
+        assert_eq!(
+            left(&asked, &words("macos-check:a")),
+            words("macos-check:b macos-x")
+        );
+        assert_eq!(left(&asked, &words("macos-check")), words("macos-x"));
+        assert_eq!(left(&asked, &words("all")), words(""));
+        // Some of a part is not the part, and a name is compared whole.
+        assert_eq!(
+            left(&words("macos-check"), &words("macos-check:a")),
+            words("macos-check")
+        );
+        assert_eq!(
+            left(&words("macos-check:ab"), &words("macos-check:a")),
+            words("macos-check:ab")
+        );
     }
 
-    /// Every `CI_` setting a script reads is one a part sets or `run_part` clears.
     #[test]
-    fn nothing_in_the_callers_environment_narrows_a_part() {
-        for part in PARTS {
-            for word in read(part.script).split(|c: char| !(c.is_ascii_uppercase() || c == '_')) {
-                if word.starts_with("CI_") && word.len() > 3 {
-                    assert!(
-                        NARROWING.contains(&word) || part.env.iter().any(|(name, _)| *name == word),
-                        "{} reads {word}",
-                        part.script
-                    );
-                }
-            }
-        }
+    fn a_part_runs_whole_or_for_its_names() {
+        let todo = words("macos-check:a macos-check:b macos-x macos-x:c");
+        assert_eq!(
+            words_of("macos-check", &todo),
+            words("macos-check:a macos-check:b")
+        );
+        assert_eq!(names(&words_of("macos-check", &todo)), ["a", "b"]);
+        assert_eq!(words_of("macos-x", &todo), words("macos-x"));
+        assert!(names(&words_of("macos-x", &todo)).is_empty());
+        assert!(words_of("macos", &todo).is_empty());
+    }
+
+    #[test]
+    fn each_part_is_said_to_run_or_to_be_left_out() {
+        let asked = words("macos-check:a macos-x");
+        let say = |part, todo| {
+            said(part, &asked, &words(todo))
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        assert_eq!(
+            say("macos-check", "macos-check:a"),
+            "macos-check runs, for a"
+        );
+        assert_eq!(say("macos-x", "macos-x"), "macos-x runs whole");
+        assert_eq!(
+            say("macos-x", ""),
+            "macos-x left out: it passed on this tree already"
+        );
+        assert_eq!(
+            say("macos-y", ""),
+            "macos-y left out: the change does not reach it"
+        );
+    }
+
+    #[test]
+    fn a_word_no_part_is_named_by_is_refused() {
+        let every: Vec<String> = PARTS.iter().map(|p| p.job.to_owned()).collect();
+        assert_eq!(known(&every), Ok(()));
+        assert!(
+            known(&words("macos-new:a"))
+                .unwrap_err()
+                .contains("macos-new:a")
+        );
+    }
+
+    #[test]
+    fn a_tool_is_needed_only_by_a_run_that_gets_to_it() {
+        assert!(reaches(&words("macos-check:a"), "macos-check:a"));
+        assert!(reaches(&words("macos-check"), "macos-check:a"));
+        assert!(reaches(&words("macos-check:a"), "macos-check"));
+        assert!(!reaches(&words("macos-check:b macos-x"), "macos-check:a"));
+        assert!(!reaches(&words("macos-check:b"), "macos-x"));
     }
 }

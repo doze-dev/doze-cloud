@@ -49,7 +49,8 @@ a nightly toolchain and `cargo-fuzz`. `just` lists every task; each is a name fo
 ```sh
 cargo xtask gates              # fmt --check, clippy -D warnings, codegen --check, lint-size, fuzz-check, the tests
 cargo xtask gates --quick      # the same without the tests (stamps nothing)
-cargo xtask mac-check          # on a Mac: everything CI cannot check there (below); stamps the tree for pre-push
+cargo xtask mac-check          # on a Mac: what this branch needs of what CI cannot check there (below); stamps the tree
+cargo xtask mac-check --all    # the same, every part whole: for `main` before a release
 .github/ci/check.sh            # CI's check job: the planner's tests and guard, the gates' steps, the docs
 cargo xtask codegen            # rewrite crates/aws-model-* from models/ and codegen/overlays (--check only compares)
 cargo xtask weight doze-aws    # release-aws size, package count, idle memory against xtask/weight-limits.txt
@@ -65,11 +66,14 @@ not passed the gates: a full `cargo xtask gates` that passes writes the tree's h
 the hook compares the pushed commit's tree with it. `DOZE_SKIP_GATES=1 git push` bypasses it (a docs-only push).
 
 The macOS checks are local. CI has no macOS job for any event, the nightly run included (owner 2026-12-24: GitHub
-rarely has a Mac runner free); only the module release uses macOS runners. When the planner says a change could reach
-macOS (`bun tools/ci-plan/plan.ts --mac-checks`), `pre-push` wants the pushed tree in `<git-dir>/doze-mac-ok`, which
-`cargo xtask mac-check` writes when it passes on a Mac (it needs the aws CLI and node). Run it after the gates, on the
-tree you push. `DOZE_SKIP_MAC=1 git push` bypasses it, from a machine that is not a Mac: then nothing has checked the
-change on macOS, so say so in the pull request. No run looks at `main` on macOS either: run mac-check on `main` before a release.
+rarely has a Mac runner free); only the module release uses macOS runners. `cargo xtask mac-check`
+runs the parts the planner names for the branch against `origin/main` (`bun tools/ci-plan/plan.ts --mac-checks`), the
+lint and tests only for the crates the change reaches, says which it runs and which it leaves out, and writes what
+passed beside the tree's hash in `<git-dir>/doze-mac-ok`. `pre-push` asks the planner again and wants all of it there.
+It needs the aws CLI, and Node 22 for aws-lambda's tests, and says so before it builds. Run it after the gates, on the
+tree you push; a second run on one tree runs only what is not stamped. `DOZE_SKIP_MAC=1 git push` bypasses it, from a machine that is not a Mac: then nothing has checked the
+change on macOS, so say so in the pull request. No run looks at `main` on macOS either: run
+`mac-check --all` on `main` before a release.
 
 ## Rules that will fail a review or CI
 

@@ -7,7 +7,7 @@ run and a run started by hand run everything, and so does a pull request with th
 ```sh
 bun tools/ci-plan/plan.ts                     # what CI will run for this branch (against origin/main)
 bun tools/ci-plan/plan.ts --base A --head B   # between two commits
-bun tools/ci-plan/plan.ts --mac-checks        # the parts of `cargo xtask mac-check` it reaches (.githooks/pre-push)
+bun tools/ci-plan/plan.ts --mac-checks        # what `cargo xtask mac-check` runs for it, in words
 bun tools/ci-plan/replay.ts 200               # what it would have run for the last 200 commits on main
 bun tools/ci-plan/guard.ts                    # the assumptions below, checked against the code
 bun test tools/ci-plan                        # the rules' tests
@@ -48,8 +48,9 @@ bun test tools/ci-plan                        # the rules' tests
 
    **The `macos-*` names are not CI jobs.** CI has no macOS job for any event (owner 2026-12-24). They are the parts of
    `cargo xtask mac-check` (`MAC_CHECKS` in `decide.ts`), planned by the same rules into the plan's `mac`, apart from
-   its `jobs`, so `all-green` never looks for them. When the change reaches one, `.githooks/pre-push` asks for
-   mac-check's stamp, and the plan's summary names it.
+   its `jobs`, so `all-green` never looks for them. `plan.ts --mac-checks` prints them as words, a line each:
+   `macos-modules` is a part whole, `macos-check:<crate>` a part for one crate. mac-check runs those words and stamps the
+   ones that passed, and `.githooks/pre-push` wants every one of them in the stamp.
 
 `all-green`, the check main requires, fails if any job the plan wanted did not pass, or if a job ran that the plan
 skipped.
