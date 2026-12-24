@@ -40,6 +40,7 @@ compatible with; `doze-aws` is the command a person types.
 | `tools/ci-plan` | what CI runs for a change (bun); the rest of `tools/` is recorders and reports run by hand |
 | `.github/ci`, `.github/workflows` | CI's scripts; `ci.yml` and `modules-release.yml` |
 | `docs/aws`, `docs/port` | the compatibility listing; design notes, plans and the weight log |
+| `tools/release-mac` | a release's macOS files: built on the owner's Mac, checked and published by the workflow (bun). The same in doze, doze-containers and doze-broker, apart from `recipe.ts` and its test |
 
 ## Build and check
 
@@ -108,8 +109,11 @@ merge queue, which runs every job, and `all-green` is the one required check. Ne
 
 - A tag `module/aws/v<version>` on main, pushed here, runs `modules-release.yml`: tests and builds per target, then
   publishes the module archives and index to this repository's rolling `aws` release.
+- The macOS files are built on the owner's Mac: `just release-mac module/aws/v<version> --upload`. Until they are there,
+  signed by a key `tools/release-mac/allowed-signers` on main lists, the workflow stops at `mac-files` and publishes
+  nothing. An agent never signs or uploads them. `docs/release.md` has the steps.
 - Dry run: `gh workflow run modules-release --ref <branch> -f version=<version> -f dry_run=true`, or the label
-  `modules-release-dry-run` on a pull request. It publishes nothing.
+  `modules-release-dry-run` on a pull request. It publishes nothing and has no macOS files; `just release-mac --dry-run` is that half.
 - doze-registry signs what doze installs, from that release.
 
 ## Where to read more

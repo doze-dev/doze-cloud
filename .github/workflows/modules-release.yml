@@ -6,10 +6,17 @@
 # - The label `modules-release-dry-run` on a pull request: a dry run of that pull request's code (a manual run can only
 #   start a workflow that is already on main).
 #
+# The macOS program is built on the owner's Mac (owner 2026-12-24: GitHub rarely has a Mac runner free), by `just
+# release-mac module/aws/v<version> --upload`, which leaves it on a draft release of the tag. `mac-files` checks it. Until
+# it is there that job fails and says what to type, and nothing is published; then `gh run rerun <run> --failed` goes on
+# from there without building the rest again (within 30 days). A dry run has no macOS program: `just release-mac
+# --dry-run`, on a Mac, is that half of it. docs/release.md has the steps, and who vouches for what.
+#
 # The aws module is the module face of doze-aws: one binary is the stack and, started as `aws-plugin`, the module. Each
 # target runs the binary's unit tests and its boot test (tests/module_boot.rs: the published example boots and
 # converges, checked with the aws CLI) with DOZE_ACCEPTANCE=1, then builds it in release-aws; only that job's binary is
-# packaged, with `--accepted` (a release's `--accepted` comes only from the job that ran them). doze-module-release,
+# packaged, with `--accepted` (a release's `--accepted` comes only from the job that ran them; for macOS, from the owner's
+# signed word in mac-build.json that they passed on the Mac, which `mac-files` checked). doze-module-release,
 # built from doze-dev/doze at the SDK commit Cargo.toml pins, writes the archives, the merged index.yaml and meta.yaml,
 # starting from the index already published here.
 #
@@ -54,6 +61,12 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       dry_run: ${{ steps.plan.outputs.dry_run }}
     steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      # The scripts that decide whether this is published, before anything is built.
+      - run: bun test tools/release-mac
       - id: plan
         env:
           EVENT: ${{ github.event_name }}
@@ -74,7 +87,7 @@ jobs:
           { echo "version=$version"; echo "dry_run=$dry_run"; } >> "$GITHUB_OUTPUT"
           echo "aws $version · dry run: $dry_run"
 
-  # Acceptance, then the build, on each target.
+  # Acceptance, then the build, on each Linux target. (macOS: tools/release-mac/recipe.ts, on the owner's Mac.)
   build:
     needs: plan
     strategy:
@@ -83,7 +96,6 @@ jobs:
         include:
           - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
           - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
-          - { os: macos-latest, target: aarch64-apple-darwin }
     runs-on: ${{ matrix.os }}
     env:
       VERSION: ${{ needs.plan.outputs.version }}
@@ -98,12 +110,8 @@ jobs:
         shell: bash
         run: |
           if ! command -v aws >/dev/null; then
-            if [ "$(uname -s)" = Linux ]; then
-              curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o "$RUNNER_TEMP/awscli.zip"
-              unzip -q -o "$RUNNER_TEMP/awscli.zip" -d "$RUNNER_TEMP" && sudo "$RUNNER_TEMP/aws/install" >/dev/null
-            else
-              brew install awscli >/dev/null
-            fi
+            curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o "$RUNNER_TEMP/awscli.zip"
+            unzip -q -o "$RUNNER_TEMP/awscli.zip" -d "$RUNNER_TEMP" && sudo "$RUNNER_TEMP/aws/install" >/dev/null
           fi
           aws --version
       # The binary's unit tests and the module's boot test (the other suites are the stack's, which ci.yml runs).
@@ -122,13 +130,50 @@ jobs:
           name: module-${{ matrix.target }}
           path: dist/doze-module-*
           if-no-files-found: error
+          retention-days: 30
 
-  # The registry release directory: the published index.yaml (if any) plus each accepted target.
-  package:
+  # The macOS program, built and tested on the owner's Mac, checked here before anything is published
+  # (tools/release-mac/check.ts says what it refuses). It never waits: it comes after the Linux builds, and without the
+  # Mac's files it fails at once, with what to type. The jobs after it take the files it checked from this run, never from
+  # the draft again. `contents: write` is only because GitHub shows a draft release to no lesser token.
+  mac-files:
     needs: [plan, build]
+    if: needs.plan.outputs.dry_run != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      - name: The owner's signature, the tag, the commit, the checks that passed, and each sha256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun tools/release-mac/check.ts --tag "module/$MODULE/v$VERSION" --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: module-aarch64-apple-darwin
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+  # The registry release directory: the published index.yaml (if any) plus each accepted target. A dry run packages the
+  # Linux targets alone, and says so.
+  package:
+    needs: [plan, build, mac-files]
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.mac-files.result == 'success' || (needs.plan.outputs.dry_run == 'true' && needs.mac-files.result == 'skipped'))
     runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.plan.outputs.version }}
+      DRY_RUN: ${{ needs.plan.outputs.dry_run }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions-rust-lang/setup-rust-toolchain@v1
@@ -159,11 +204,19 @@ jobs:
           echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
       - name: doze-module-release, once per target
         run: |
-          chmod 0755 bin/*
+          chmod 0755 bin/doze-module-*
+          targets="x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu"
+          if [ "$DRY_RUN" = true ]; then
+            echo "::notice::A dry run: the Linux targets only. The macOS half is \`just release-mac --dry-run\` on a Mac."
+          else
+            targets="$targets aarch64-apple-darwin"
+            # Where the macOS program was built, and the owner's signature on that, published beside its archive.
+            for f in mac-build.json mac-build.json.sig; do cp "bin/$f" "dist/$MODULE/$MODULE-plugin-$VERSION-aarch64-apple-darwin.$f"; done
+          fi
           # The x86_64 Linux build answers --describe here; each target's own binary goes into its archive. doze-aws
           # answers it only under its plugin name (aws-plugin), as doze starts it.
           mkdir -p describe && cp "bin/doze-module-$MODULE-x86_64-unknown-linux-gnu" "describe/$MODULE-plugin"
-          for t in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin; do
+          for t in $targets; do
             doze-module-release --binary "bin/doze-module-$MODULE-$t" \
               --describe-with "describe/$MODULE-plugin" \
               --target "$t" --version "$VERSION" --out dist --accepted
@@ -175,6 +228,7 @@ jobs:
           name: ${{ env.MODULE }}-${{ env.VERSION }}
           path: dist/${{ env.MODULE }}
           if-no-files-found: error
+          retention-days: 30
 
   # The module's rolling release in this repository (tag = its name). Real runs only.
   publish:
@@ -186,22 +240,19 @@ jobs:
     env:
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
       - uses: actions/download-artifact@v4
         with:
           name: ${{ env.MODULE }}-${{ env.VERSION }}
           path: release
+      # The archives first and index.yaml last; a version already in the published index is refused
+      # (tools/release-mac/publish.ts). Then the tag's draft, whose program is now in an archive, is deleted.
       - name: Upload to ${{ github.repository }} release ${{ env.MODULE }}
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
         run: |
-          gh release view "$MODULE" -R "$REPO" > /dev/null 2>&1 || \
-            gh release create "$MODULE" -R "$REPO" --title "$MODULE module" \
-              --notes "The doze $MODULE module (protocol 2): index.yaml, meta.yaml and an archive per target. doze-registry signs from here."
-          for attempt in 1 2 3; do
-            gh release upload "$MODULE" -R "$REPO" release/* --clobber && break
-            [ "$attempt" = 3 ] && exit 1
-            echo "upload failed (attempt $attempt), retrying in 15s"
-            sleep 15
-          done
-          echo "::notice::$MODULE $VERSION is on $REPO's '$MODULE' release. doze-registry signs it from there."
+          bun tools/release-mac/publish.ts rolling --tag "module/$MODULE/v$VERSION" --module "$MODULE" --version "$VERSION" --dir release --drop-draft true
+          echo "::notice::doze-registry signs $MODULE $VERSION from the '$MODULE' release."

@@ -24,6 +24,8 @@ if [ "$platform_only" != true ]; then
   # path a crate reads outside its folder is tied to it; every model has its generated crate).
   step bun test tools/ci-plan
   step bun tools/ci-plan/guard.ts
+  # What the Mac refuses to build or upload, and what the release workflow refuses to publish.
+  step bun test tools/release-mac
   step cargo fmt --all --check
 fi
 
