@@ -160,3 +160,84 @@ async fn a_folded_prefix_of_versions_is_read_as_one_row_not_all_its_keys() {
     core.db.close();
     drop(std::fs::remove_dir_all(&dir));
 }
+
+fn version_row(key: &str, seq: u64) -> (String, Vec<u8>) {
+    let (row_key, _) = row(key, seq);
+    let mut v: Version = crate::store::decode_version(&row(key, seq).1).unwrap();
+    v.version_id = format!("v{seq}");
+    (
+        row_key,
+        doze_store::record::encode("version", crate::core::ROW_VERSION, &v).unwrap(),
+    )
+}
+
+/// A caller that empties a versioned bucket lists a page, deletes it, and asks for the next page with markers that name a
+/// version it has just deleted.
+#[tokio::test]
+async fn a_versions_page_after_a_deleted_marker_goes_on_from_its_place() {
+    let dir = std::env::temp_dir().join(format!("aws-s3-listv-marker-{}", std::process::id()));
+    drop(std::fs::remove_dir_all(&dir));
+    let clock = Arc::new(doze_runtime::SystemClock);
+    let mut core = Core::open_in(&dir, clock, None).unwrap();
+    core.buckets.insert("bkt".into(), Bucket::default());
+    // `a` has versions 3, 2, 1 (newest first); `b` has 4.
+    for (key, seq) in [("a", 1), ("a", 2), ("a", 3), ("b", 4)] {
+        core.batch.puts.push(version_row(key, seq));
+    }
+    if let Some(ack) = core.flush().unwrap() {
+        ack.await.unwrap();
+    }
+    let list = |core: &Core, after: &str, marker: Option<&str>| {
+        let q = Query {
+            bucket: "bkt",
+            prefix: "",
+            delimiter: None,
+            after,
+            max: 2,
+        };
+        let found = core
+            .collect(&q, marker, crate::list::Enc(false), "000000000000")
+            .unwrap();
+        let rows: Vec<(String, String, bool)> = found
+            .versions
+            .iter()
+            .map(|v| {
+                (
+                    v["Key"].as_str().unwrap().to_owned(),
+                    v["VersionId"].as_str().unwrap().to_owned(),
+                    v["IsLatest"].as_bool().unwrap(),
+                )
+            })
+            .collect();
+        (rows, found.next)
+    };
+    let row_of = |k: &str, id: &str, latest: bool| (k.to_owned(), id.to_owned(), latest);
+    let (first, next) = list(&core, "", None);
+    assert_eq!(first, [row_of("a", "v3", true), row_of("a", "v2", false)]);
+    assert_eq!(next, Some(("a".to_owned(), "v2".to_owned())));
+    // The marker still there: the page goes on within the key, and what follows is not the key's latest.
+    let (second, _) = list(&core, "a", Some("v2"));
+    assert_eq!(second, [row_of("a", "v1", false), row_of("b", "v4", true)]);
+    // The first page deleted, the same markers: the rest is listed, none passed over.
+    for seq in [2, 3] {
+        core.batch
+            .deletes
+            .push(crate::store::row_key("bkt", "a", seq));
+    }
+    if let Some(ack) = core.flush().unwrap() {
+        ack.await.unwrap();
+    }
+    let (second, _) = list(&core, "a", Some("v2"));
+    assert_eq!(second, [row_of("a", "v1", true), row_of("b", "v4", true)]);
+    // Every version of the marker's key deleted.
+    core.batch
+        .deletes
+        .push(crate::store::row_key("bkt", "a", 1));
+    if let Some(ack) = core.flush().unwrap() {
+        ack.await.unwrap();
+    }
+    let (second, _) = list(&core, "a", Some("v2"));
+    assert_eq!(second, [row_of("b", "v4", true)]);
+    core.db.close();
+    drop(std::fs::remove_dir_all(&dir));
+}

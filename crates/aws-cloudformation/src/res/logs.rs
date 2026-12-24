@@ -127,6 +127,7 @@ async fn group(rc: &Rc, p: &Value) -> Done {
     rc.call(SVC, "CreateLogGroup", body)
         .await
         .map_err(|e| rc.fail(SVC, &e))?;
+    rc.holds(&name);
     retention(rc, &name, &Value::Null, p).await?;
     Ok(Made::new(&name).with("Arn", group_arn(rc, &name)))
 }

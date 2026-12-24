@@ -1,7 +1,9 @@
 //! Converge: the declared resources (`template.rs`) kept as one CloudFormation stack, `doze`, on the instance's own
 //! CloudFormation: created on the first converge, then updated through a change set, so only what changed is touched
-//! and an unchanged doze.hcl changes nothing. A failure names the resources that failed and why, from the stack's
-//! events; CloudFormation has rolled the stack back by then, so a converge never leaves half of a change made.
+//! and an unchanged doze.hcl changes nothing. A declared resource that is already there under its name (a block taken
+//! out and put back, or what a converge made before it was killed) is taken over with its data and settings as they
+//! are. A failure names the resources that failed and why, from the stack's events; CloudFormation has rolled the stack
+//! back by then, so a converge never leaves half of a change made.
 
 use std::time::{Duration, Instant};
 
@@ -66,22 +68,19 @@ fn apply(cfn: &Cfn, body: &str, empty: bool) -> Result<()> {
     };
     match (there, empty) {
         (false, true) => Ok(()),
-        (false, false) => {
-            let seen = seen(cfn);
-            cfn.create_stack_clean(STACK, body)
-                .map_err(|e| failed(&e))?;
-            outcome(cfn, &settle(cfn)?, "CREATE_COMPLETE", &seen)
-        }
-        (true, _) => update(cfn, body),
+        (false, false) => change(cfn, body, true),
+        (true, _) => change(cfn, body, false),
     }
 }
 
-fn update(cfn: &Cfn, body: &str) -> Result<()> {
+/// Creates the stack (`create`) or updates it, through a change set that takes over what is already there under a declared
+/// name: a block taken out of doze.hcl keeps its resource, and putting it back must find it, not refuse it.
+fn change(cfn: &Cfn, body: &str, create: bool) -> Result<()> {
     // A name of its own per converge: a stack keeps its executed change sets' names.
     let now = aws_core::time::now_ms();
     let set = format!("doze-{now}");
     let id = cfn
-        .create_change_set(STACK, &set, body, &[])
+        .create_adopting_change_set(STACK, &set, body, create)
         .map_err(|e| failed(&e))?;
     let started = Instant::now();
     let changes = loop {
@@ -111,8 +110,13 @@ fn update(cfn: &Cfn, body: &str) -> Result<()> {
         ));
     }
     let seen = seen(cfn);
-    cfn.execute_change_set(&id).map_err(|e| failed(&e))?;
-    outcome(cfn, &settle(cfn)?, "UPDATE_COMPLETE", &seen)
+    cfn.execute_change_set_clean(&id).map_err(|e| failed(&e))?;
+    let want = if create {
+        "CREATE_COMPLETE"
+    } else {
+        "UPDATE_COMPLETE"
+    };
+    outcome(cfn, &settle(cfn)?, want, &seen)
 }
 
 /// Moves on a stack a converge cannot update (a first create that failed, an update or delete a stop cut short,

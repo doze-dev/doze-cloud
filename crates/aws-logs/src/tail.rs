@@ -3,8 +3,9 @@
 //! 500 events (sampled down past that, `sampled: true`), the events a slow reader has not taken buffered to 5,000 and the oldest
 //! dropped past it, and a `SessionTimeoutException` after three hours. The session ends when the reader goes away.
 //!
-//! The actor keeps each open session's filter and hands it the events `PutLogEvents` takes (`Core::tail`); a task per session (only
-//! while one is open) writes the frames. A JSON-protocol event stream opens with an `initial-response` event, which botocore reads
+//! The service keeps each open session's filter ([`Tails`], for the life of the process: a region's actor is closed when it has
+//! been quiet, and a session on a quiet group must not end with it). The actor hands a session the events `PutLogEvents` takes
+//! (`Core::tail`); a task per session (only while one is open) writes the frames. A JSON-protocol event stream opens with an `initial-response` event, which botocore reads
 //! before the members (memory: botocore's `JSONParser`).
 
 use std::collections::VecDeque;
@@ -37,9 +38,25 @@ const SESSION: Duration = Duration::from_secs(3 * 3600);
 /// Sessions open at once in a region (memory: AWS's quota is 15 concurrent Live Tail sessions).
 const MAX_SESSIONS: usize = 15;
 
-/// An open session, as the actor holds it.
+/// The open sessions of every region. A lock on a small list (at most [`MAX_SESSIONS`] a region): a write looks through it.
+#[derive(Debug, Default)]
+pub(crate) struct Tails(std::sync::Mutex<Vec<Tail>>);
+
+impl Tails {
+    fn with<T>(&self, f: impl FnOnce(&mut Vec<Tail>) -> T) -> T {
+        let mut open = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        open.retain(|t| !t.tx.is_closed());
+        f(&mut open)
+    }
+}
+
+/// An open session.
 #[derive(Debug)]
 pub(crate) struct Tail {
+    region: String,
     groups: Vec<(String, String)>,
     streams: Vec<String>,
     prefixes: Vec<String>,
@@ -94,8 +111,11 @@ impl Core {
         }
         let text = r.s("logEventFilterPattern");
         let pattern = pattern::parse(text).map_err(crate::filters::refused)?;
-        self.tails.retain(|t| !t.tx.is_closed());
-        if self.tails.len() >= MAX_SESSIONS {
+        let region = call.caller.region.clone();
+        let open = self
+            .tails
+            .with(|t| t.iter().filter(|t| t.region == region).count());
+        if open >= MAX_SESSIONS {
             return Err(ApiError::modeled(
                 "LimitExceededException",
                 format!("At most {MAX_SESSIONS} Live Tail sessions can be open at once."),
@@ -117,43 +137,57 @@ impl Core {
         if r.get("logEventFilterPattern").is_some() {
             crate::answer::Put::put(&mut start, "logEventFilterPattern", json!(text));
         }
-        self.tails.push(Tail {
-            groups,
-            streams,
-            prefixes,
-            pattern,
-            tx,
+        self.tails.with(|t| {
+            t.push(Tail {
+                region,
+                groups,
+                streams,
+                prefixes,
+                pattern,
+                tx,
+            });
         });
         Ok(start)
     }
 
-    /// Hands the sessions watching `group` the events of a `PutLogEvents` they select.
-    pub(crate) fn tail(&mut self, group: &str, stream: &str, events: &[Incoming], now: i64) {
-        if self.tails.is_empty() {
+    /// Hands the sessions of `region` watching `group` the events of a `PutLogEvents` they select.
+    pub(crate) fn tail(
+        &mut self,
+        region: &str,
+        (group, stream): (&str, &str),
+        events: &[Incoming],
+        now: i64,
+    ) {
+        self.tails.with(|open| {
+            for t in open.iter().filter(|t| t.region == region) {
+                t.hand(group, stream, events, now);
+            }
+        });
+    }
+}
+
+impl Tail {
+    /// Hands the session the events of a write to `stream` of `group` that it selects.
+    fn hand(&self, group: &str, stream: &str, events: &[Incoming], now: i64) {
+        let Some((_, id)) = self.groups.iter().find(|(g, _)| g == group) else {
+            return;
+        };
+        let wanted = (self.streams.is_empty() || self.streams.iter().any(|s| s == stream))
+            && (self.prefixes.is_empty()
+                || self.prefixes.iter().any(|p| stream.starts_with(p.as_str())));
+        if !wanted {
             return;
         }
-        self.tails.retain(|t| !t.tx.is_closed());
-        for t in &self.tails {
-            let Some((_, id)) = t.groups.iter().find(|(g, _)| g == group) else {
-                continue;
-            };
-            let wanted = (t.streams.is_empty() || t.streams.iter().any(|s| s == stream))
-                && (t.prefixes.is_empty()
-                    || t.prefixes.iter().any(|p| stream.starts_with(p.as_str())));
-            if !wanted {
-                continue;
-            }
-            let picked: Vec<Value> = events
-                .iter()
-                .filter(|e| t.pattern.matches(&e.message))
-                .map(|e| {
-                    json!({"logStreamName": stream, "logGroupIdentifier": id, "message": e.message,
-                           "timestamp": e.ts, "ingestionTime": now})
-                })
-                .collect();
-            if !picked.is_empty() && t.tx.try_send(picked).is_err() {
-                // WHY: a session whose buffer is full drops what it cannot take, as AWS drops the oldest past its buffer.
-            }
+        let picked: Vec<Value> = events
+            .iter()
+            .filter(|e| self.pattern.matches(&e.message))
+            .map(|e| {
+                json!({"logStreamName": stream, "logGroupIdentifier": id, "message": e.message,
+                       "timestamp": e.ts, "ingestionTime": now})
+            })
+            .collect();
+        if !picked.is_empty() && self.tx.try_send(picked).is_err() {
+            // WHY: a session whose buffer is full drops what it cannot take, as AWS drops the oldest past its buffer.
         }
     }
 }

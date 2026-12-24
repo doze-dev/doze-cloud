@@ -154,7 +154,7 @@ impl Core {
             region: r.region().to_owned(),
             account: r.account().to_owned(),
         };
-        let id = self.begin(plan, None)?;
+        let id = self.begin(plan, None, None)?;
         Ok(json!({"queryId": id}))
     }
 
@@ -163,6 +163,7 @@ impl Core {
         &mut self,
         plan: Plan,
         deliver: Option<Deliver>,
+        scheduled: Option<&str>,
     ) -> Result<String, ApiError> {
         let own = plan
             .query
@@ -195,7 +196,8 @@ impl Core {
             cap,
         };
         self.queries.add(run);
-        self.launch(job, deliver);
+        let home = scheduled.map(|key| (plan.region.clone(), key.to_owned()));
+        self.launch(job, deliver, home);
         Ok(id)
     }
 
@@ -231,8 +233,9 @@ impl Core {
     }
 
     /// Starts a run: on the blocking pool, after its turn, when the service has a runtime; at once otherwise (under test). Then
-    /// its delivery, if it has one.
-    fn launch(&self, job: Job, deliver: Option<Deliver>) {
+    /// its delivery, if it has one; then, for a scheduled query's run (`home`: its region and the key it is stored under),
+    /// its region's actor is told it ended, so the outcome is stored with the schedule.
+    fn launch(&self, job: Job, deliver: Option<Deliver>, home: Option<(String, String)>) {
         let run = Arc::clone(&job.run);
         let Some(tasks) = &self.tasks else {
             job.execute();
@@ -246,6 +249,7 @@ impl Core {
             return;
         };
         let (turns, peers) = (Arc::clone(&self.queries.turns), self.peers.clone());
+        let actors = self.ext.as_ref().and_then(|e| e.actors.get().cloned());
         tasks.spawn(async move {
             let Ok(turn) = turns.acquire_owned().await else {
                 return;
@@ -256,6 +260,9 @@ impl Core {
             drop(turn);
             if let Some(d) = deliver {
                 crate::scheduled_run::deliver(peers.as_deref(), &run, d).await;
+            }
+            if let (Some((region, key)), Some(driver)) = (home, actors.and_then(|a| a.upgrade())) {
+                crate::scheduled_run::ended(&driver, &region, key, run).await;
             }
         });
     }

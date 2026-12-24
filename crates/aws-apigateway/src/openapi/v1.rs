@@ -34,16 +34,18 @@ pub(crate) fn put_rest_api(core: &mut Core, r: &Req) -> Res {
     let spec = body_of(r, true)?;
     let id = r.s("restApiId");
     let overwrite = r.opt("mode") != Some("merge");
-    let doc = core
+    // The document is applied to a copy, and the copy is kept only once nothing refused it: a refused call changes nothing.
+    let mut doc = core
         .rest
-        .get_mut(id)
-        .map(|d| &mut d.0)
+        .get(id)
+        .map(|d| d.0.clone())
         .ok_or_else(|| no_api(r.account(), id))?;
-    let warnings = apply(doc, &spec, overwrite, r)?;
-    let mut shown = crate::v1::view(doc);
+    let warnings = apply(&mut doc, &spec, overwrite, r)?;
+    let mut shown = crate::v1::view(&doc);
     if !warnings.is_empty() {
         put(&mut shown, "warnings", json!(warnings));
     }
+    core.rest.insert(id.to_owned(), Doc(doc));
     Ok(shown.into())
 }
 

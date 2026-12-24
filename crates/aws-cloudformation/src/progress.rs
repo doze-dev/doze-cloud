@@ -84,19 +84,25 @@ impl Core {
             self.note_operation(&sid, &op);
         }
         let key = event_key(stack_id, seq);
-        let (logical, status, is_detailed) = (
+        let (logical, physical, status, is_detailed) = (
             event.logical.clone(),
+            event.physical.clone(),
             event.status,
             event.detailed.is_some(),
         );
         self.events.insert(key, event);
-        // A resource's status and time follow its newest event.
+        // A resource's status and time follow its newest event, when the event is about the physical resource the stack holds
+        // under that name. A replacement's old resource (or a rollback's new one) is deleted under the same logical name, and
+        // that delete says nothing about the one the stack keeps.
         if !is_stack
             && !is_detailed
             && let Some(r) = self
                 .stacks
                 .get_mut(stack_id)
                 .and_then(|s| s.resources.get_mut(&logical))
+                .filter(|r| {
+                    physical.is_empty() || r.physical.as_deref().is_none_or(|p| p == physical)
+                })
         {
             r.updated_ms = now;
             if status.is_complete() {

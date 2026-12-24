@@ -117,6 +117,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
         .call(SVC, "CreateFunction", body)
         .await
         .map_err(|e| rc.fail(SVC, &e))?;
+    rc.holds(&name);
     settings(rc, &name, &Value::Null, p).await?;
     Ok(described(&made, &name))
 }

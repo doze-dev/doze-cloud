@@ -302,7 +302,8 @@ fn multi_region_sets_survive_a_restart() {
     };
     let mut w = World::with(core, clock.clone());
     let id = w.key(&json!({"MultiRegion": true}));
-    w.core.take_set(&id, set.clone());
+    w.core
+        .take_set(&id, crate::multi::Change::Whole(set.clone()));
     if let Some(saved) = w.core.flush().unwrap() {
         saved.wait().unwrap();
     }
@@ -313,4 +314,205 @@ fn multi_region_sets_survive_a_restart() {
     assert!(bytes > 0);
     core.wipe().unwrap();
     assert!(core.sets.is_empty());
+}
+
+const SOUTH: &str = "ap-south-1";
+
+impl Regions {
+    /// A multi-Region key whose primary is in `EAST`, with a replica in each of `replicas`.
+    fn set(&self, replicas: &[&str]) -> String {
+        let id = self.ok(EAST, "CreateKey", &json!({"MultiRegion": true}))["KeyMetadata"]["KeyId"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        for region in replicas {
+            self.ok(
+                EAST,
+                "ReplicateKey",
+                &json!({"KeyId": id, "ReplicaRegion": region}),
+            );
+        }
+        id
+    }
+
+    /// The set as `region` holds it: the primary's region, and the replicas' sorted.
+    fn shape(&self, region: &str, id: &str) -> (String, Vec<String>) {
+        let c = self.config(region, id);
+        let mut replicas: Vec<String> = c["ReplicaKeys"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|k| k["Region"].as_str().unwrap().to_owned())
+            .collect();
+        replicas.sort();
+        (
+            c["PrimaryKey"]["Region"].as_str().unwrap().to_owned(),
+            replicas,
+        )
+    }
+}
+
+fn regions(names: &[&str]) -> Vec<String> {
+    let mut all: Vec<String> = names.iter().map(|n| (*n).to_owned()).collect();
+    all.sort();
+    all
+}
+
+#[test]
+fn a_replica_back_from_pending_deletion_takes_the_set_as_it_is_now() {
+    let r = Regions::new();
+    let id = r.set(&[WEST, EU]);
+    r.ok(EU, "ScheduleKeyDeletion", &json!({"KeyId": id}));
+    // While the replica is away the primary moves and another replica is made: it is told of neither.
+    r.ok(
+        EAST,
+        "UpdatePrimaryRegion",
+        &json!({"KeyId": id, "PrimaryRegion": WEST}),
+    );
+    r.ok(
+        WEST,
+        "ReplicateKey",
+        &json!({"KeyId": id, "ReplicaRegion": SOUTH}),
+    );
+    r.ok(EU, "CancelKeyDeletion", &json!({"KeyId": id}));
+    for region in [EAST, WEST, EU, SOUTH] {
+        assert_eq!(
+            r.shape(region, &id),
+            (WEST.to_owned(), regions(&[EAST, EU, SOUTH])),
+            "as {region} holds it"
+        );
+    }
+}
+
+#[test]
+fn a_replica_back_from_pending_deletion_opens_what_was_sealed_meanwhile() {
+    let r = Regions::new();
+    let id = r.set(&[WEST]);
+    r.ok(WEST, "ScheduleKeyDeletion", &json!({"KeyId": id}));
+    r.ok(EAST, "RotateKeyOnDemand", &json!({"KeyId": id}));
+    let sealed =
+        r.ok(EAST, "Encrypt", &json!({"KeyId": id, "Plaintext": "aGk="}))["CiphertextBlob"].clone();
+    r.ok(WEST, "CancelKeyDeletion", &json!({"KeyId": id}));
+    r.ok(WEST, "EnableKey", &json!({"KeyId": id}));
+    assert_eq!(
+        r.ok(WEST, "Decrypt", &json!({"CiphertextBlob": sealed}))["Plaintext"],
+        "aGk="
+    );
+}
+
+#[test]
+fn the_rotation_setting_is_the_same_in_every_region() {
+    let r = Regions::new();
+    let id = r.set(&[WEST]);
+    r.ok(
+        EAST,
+        "EnableKeyRotation",
+        &json!({"KeyId": id, "RotationPeriodInDays": 100}),
+    );
+    let west = r.ok(WEST, "GetKeyRotationStatus", &json!({"KeyId": id}));
+    assert_eq!(west["KeyRotationEnabled"], true, "{west}");
+    assert_eq!(west["RotationPeriodInDays"], 100);
+    r.ok(EAST, "DisableKeyRotation", &json!({"KeyId": id}));
+    let west = r.ok(WEST, "GetKeyRotationStatus", &json!({"KeyId": id}));
+    assert_eq!(west["KeyRotationEnabled"], false, "{west}");
+}
+
+#[test]
+fn two_replicas_made_at_once_are_both_in_the_set_everywhere() {
+    let r = Regions::new();
+    let id = r.set(&[]);
+    let call = |region: &str| {
+        let ix = r.h.op("ReplicateKey");
+        let mut call =
+            r.h.call(ix, &json!({"KeyId": id, "ReplicaRegion": region}))
+                .unwrap();
+        call.caller.region = EAST.to_owned();
+        r.kms.call(call)
+    };
+    let (west, eu) = r.rt.block_on(async { tokio::join!(call(WEST), call(EU)) });
+    west.unwrap();
+    eu.unwrap();
+    for region in [EAST, WEST, EU] {
+        assert_eq!(
+            r.shape(region, &id),
+            (EAST.to_owned(), regions(&[EU, WEST])),
+            "as {region} holds it"
+        );
+    }
+}
+
+impl Regions {
+    /// `ReplicateKey` as the primary's actor answers it, with nothing of what it leaves for other regions done: the replica
+    /// to make is handed back.
+    fn replica_to_make(&self, id: &str, region: &str) -> Box<crate::multi::Seed> {
+        let ix = self.h.op("ReplicateKey");
+        let mut call = self
+            .h
+            .call(ix, &json!({"KeyId": id, "ReplicaRegion": region}))
+            .unwrap();
+        call.caller.region = EAST.to_owned();
+        let ask = crate::core::Ask::Call(Box::new(call));
+        let (_, mut answer) = self.rt.block_on(self.kms.driver.ask(EAST, ask)).unwrap();
+        answer.reply.unwrap();
+        answer.fanout.take().unwrap().create.unwrap().1
+    }
+
+    fn hand(&self, region: &str, ask: crate::core::Ask) -> Option<crate::multi::Fanout> {
+        self.rt
+            .block_on(crate::send(&self.kms.driver, region, ask))
+            .unwrap()
+            .1
+    }
+}
+
+#[test]
+fn a_change_that_reaches_a_new_replica_before_the_whole_set_is_not_undone_by_it() {
+    use crate::core::Ask;
+    use crate::multi::Change;
+    let r = Regions::new();
+    let id = r.set(&[]);
+    // West's replica is made, and before the primary's set reaches it, it hears of a replica made in the EU at the same moment.
+    let seed = r.replica_to_make(&id, WEST);
+    r.hand(WEST, Ask::Replica(seed));
+    r.hand(WEST, Ask::Set(id.clone(), Change::Join(EU.to_owned())));
+    // Now the set as the primary held it when it welcomed West, which was before the EU's.
+    let left = r
+        .hand(EAST, Ask::Here(id.clone(), WEST.to_owned()))
+        .unwrap();
+    for (id, change, regions) in left.sets {
+        for region in regions {
+            r.hand(&region, Ask::Set(id.clone(), change.clone()));
+        }
+    }
+    assert_eq!(
+        r.shape(WEST, &id),
+        (EAST.to_owned(), regions(&[EU, WEST])),
+        "West still knows of the EU's replica"
+    );
+}
+
+#[test]
+fn a_replica_its_primary_does_not_list_is_listed_when_it_is_asked_for_again() {
+    let r = Regions::new();
+    let id = r.set(&[]);
+    // The process stopped after West's replica was made and before the primary heard of it.
+    let seed = r.replica_to_make(&id, WEST);
+    r.hand(WEST, crate::core::Ask::Replica(seed));
+    assert_eq!(r.shape(EAST, &id), (EAST.to_owned(), regions(&[])));
+    // Asked again, it is refused as a second replica is, and the two regions agree from here on.
+    assert_eq!(
+        r.code(
+            EAST,
+            "ReplicateKey",
+            &json!({"KeyId": id, "ReplicaRegion": WEST})
+        ),
+        "AlreadyExistsException"
+    );
+    for region in [EAST, WEST] {
+        assert_eq!(
+            r.shape(region, &id),
+            (EAST.to_owned(), regions(&[WEST])),
+            "as {region} holds it"
+        );
+    }
 }

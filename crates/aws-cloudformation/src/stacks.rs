@@ -234,6 +234,15 @@ impl Core {
         let policy = self
             .policy_text(r, "StackPolicyBody", "StackPolicyURL")
             .await?;
+        // Fetched here, with everything else that can refuse the call, before the stack is moved to in progress: a URL that
+        // cannot be read must leave the stack as it was, not in progress with no job to finish it.
+        let during = self
+            .policy_text(
+                r,
+                "StackPolicyDuringUpdateBody",
+                "StackPolicyDuringUpdateURL",
+            )
+            .await?;
         let op = aws_seal::random::uuid_v4()?;
         let now = self.now_ms();
         let disable = r.flag("DisableRollback") == Some(true);
@@ -265,15 +274,8 @@ impl Core {
         };
         if let Some(mut job) = self.job_for(Kind::Update, &stack.id, &r.call.caller, failure) {
             job.tags_changed = tags_changed;
-            if let Some(during) = self
-                .policy_text(
-                    r,
-                    "StackPolicyDuringUpdateBody",
-                    "StackPolicyDuringUpdateURL",
-                )
-                .await?
-            {
-                job.policy = Some(during);
+            if during.is_some() {
+                job.policy = during;
             }
             self.started.push(job);
         }

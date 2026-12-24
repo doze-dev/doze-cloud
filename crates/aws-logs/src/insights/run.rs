@@ -82,7 +82,7 @@ impl<'q> Engine<'q> {
         }
     }
 
-    /// Whether reading more events can change the answer.
+    /// Whether the answer is settled: the result is full or the query has failed, so reading more events cannot change it.
     pub(crate) fn done(&self) -> bool {
         self.full || self.failed.is_some()
     }

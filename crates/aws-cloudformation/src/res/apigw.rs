@@ -140,6 +140,7 @@ async fn rest_api(rc: &Rc, p: &Value) -> Done {
         }
     };
     let id = made.at("id").as_str().unwrap_or_default().to_owned();
+    rc.holds(&id);
     let root = match made.get("rootResourceId") {
         Some(r) => r.clone(),
         None => {

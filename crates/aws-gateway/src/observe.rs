@@ -300,7 +300,8 @@ pub(crate) fn begin(shared: &Shared, id: &RequestId, parts: &mut Parts) -> Optio
     let seen = Arc::new(Seen::default());
     if let (true, Some(flight)) = (observed, &shared.config.would_deny) {
         id.as_str().clone_into(&mut seen.notes().request_id);
-        flight.enter(&seen);
+        // Kept with the request, so a request that is dropped unanswered (its client hung up) leaves the list too.
+        parts.extensions.insert(Arc::new(flight.entered(&seen)));
     }
     parts.extensions.insert(seen);
     Some(Instant::now())

@@ -327,6 +327,9 @@ impl Core {
             take_change_set(s, &c, creating, now);
             s.status = status;
             s.disable_rollback = disable;
+            if r.has("RetainExceptOnCreate") {
+                s.retain_except_on_create = r.flag("RetainExceptOnCreate") == Some(true);
+            }
             s.last_op = Some((op, op_type.to_owned()));
         }
         for (_, other) in self

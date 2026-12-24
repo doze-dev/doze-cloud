@@ -76,6 +76,22 @@ impl Connections {
     pub(crate) fn remove(&self, id: &str) {
         self.with(|m| m.remove(id));
     }
+
+    /// Closes every connection of `api`, which has been deleted: they are gone to the management API at once, and each session
+    /// is told to end.
+    pub(crate) fn close_api(&self, api: &str) {
+        self.with(|m| {
+            m.retain(|_, c| {
+                if c.api != api {
+                    return true;
+                }
+                // WHY: a full or closed queue means the session is ending or far behind; it finds its API gone at its next
+                // message either way.
+                drop(c.tx.try_send(Out::Close));
+                false
+            });
+        });
+    }
 }
 
 /// What the management API asks of a connection.

@@ -133,6 +133,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     rc.rest(SVC, "CreateBucket", body)
         .await
         .map_err(|e| rc.fail(SVC, &e))?;
+    rc.holds(&name);
     for s in SETTINGS {
         if let Some(v) = (s.read)(p) {
             put(rc, &name, s, v).await?;

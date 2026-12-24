@@ -63,8 +63,10 @@ pub(crate) struct Core {
     pub(crate) queries: Arc<Registry>,
     /// Where query runs and Live Tail sessions are started; `None` under test, where a query runs in line.
     pub(crate) tasks: Option<Tasks>,
-    /// The open Live Tail sessions.
-    pub(crate) tails: Vec<crate::tail::Tail>,
+    /// What the service hands every region's actor (none under test).
+    pub(crate) ext: Option<Arc<crate::Ext>>,
+    /// The process's open Live Tail sessions (kept outside the actor, like the queries).
+    pub(crate) tails: Arc<crate::tail::Tails>,
     /// The export the last call made, run before it is answered.
     pub(crate) export: Option<crate::export::Pending>,
     /// The destination the last call put, whose stream is looked up before it is answered.
@@ -87,6 +89,8 @@ pub(crate) enum Ask {
     Data(Box<aws_actor::DataCall>),
     Tail(Box<crate::tail::TailAsk>),
     Tick,
+    /// A run of the scheduled query stored under this key has ended.
+    Ran(String, Arc<crate::queries::QueryRun>),
 }
 
 impl Answer {
@@ -108,6 +112,10 @@ impl doze_runtime::Service for Core {
         let mut core = Self::open_in(&ctx.dir, Arc::clone(&ctx.clock), peers_of(ctx))?;
         core.set(settings_of(ctx));
         core.queries = queries_of(ctx);
+        if let Some(ext) = ext_of(ctx) {
+            core.tails = Arc::clone(&ext.tails);
+            core.ext = Some(ext);
+        }
         core.tasks = Some(ctx.tasks.clone());
         Ok(core)
     }
@@ -123,6 +131,15 @@ impl doze_runtime::Service for Core {
                 return Answer::bare(Err(ApiError::internal("not a call")), self.next_due());
             }
             Ask::Tail(t) => return self.handle_tail(*t).await,
+            Ask::Ran(key, run) => {
+                self.ran(&key, &run);
+                let durable = self.flush().ok().flatten();
+                return Answer {
+                    reply: Err(ApiError::internal("not a call")),
+                    durable,
+                    next_due: self.next_due(),
+                };
+            }
             Ask::Tick => {
                 let next_due = self.tick();
                 let durable = self.flush().ok().flatten();
@@ -263,7 +280,8 @@ impl Core {
             max_events: settings.max_events,
             queries: Arc::new(Registry::default()),
             tasks: None,
-            tails: Vec::new(),
+            ext: None,
+            tails: Arc::default(),
             export: None,
             check: None,
         }
@@ -313,7 +331,7 @@ pub(crate) fn peers_of(ctx: &Ctx) -> Option<Arc<Peers>> {
     Arc::clone(ext).downcast::<Peers>().ok()
 }
 
-fn ext_of(ctx: &Ctx) -> Option<Arc<crate::Ext>> {
+pub(crate) fn ext_of(ctx: &Ctx) -> Option<Arc<crate::Ext>> {
     ctx.ext
         .as_ref()
         .and_then(|e| Arc::clone(e).downcast::<crate::Ext>().ok())

@@ -95,6 +95,7 @@ impl World {
             Arc::new(aws_secrets::Secrets::new(ctx("secretsmanager"))),
             Arc::new(aws_s3::S3::new(ctx("s3"))),
             Arc::new(aws_dynamodb::Dynamodb::new(ctx("dynamodb"))),
+            Arc::new(aws_eventbridge::Eventbridge::new(ctx("eventbridge"))),
             Arc::clone(&service) as Arc<dyn Service>,
         ];
         for s in services {

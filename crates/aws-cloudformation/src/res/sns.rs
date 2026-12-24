@@ -100,6 +100,7 @@ async fn topic(rc: &Rc, p: &Value) -> Done {
     rc.call(SVC, "CreateTopic", body)
         .await
         .map_err(|e| rc.fail(SVC, &e))?;
+    rc.holds(&arn);
     if let Some(dp) = document(p, "DataProtectionPolicy") {
         rc.call(
             SVC,

@@ -16,18 +16,25 @@ use crate::model::{Alias, State};
 
 const LIST_PAGE: usize = 100;
 
-fn check_name(name: &str) -> Result<(), ApiError> {
-    if !name.starts_with("alias/") {
-        return Err(validation(
-            "Alias must start with the prefix \"alias/\". Please see https://docs.aws.amazon.com/kms/latest/developerguide/kms-alias.html",
-        ));
-    }
+/// The aliases under `alias/aws/` are AWS's: a customer makes, moves or deletes none of them. (Were one deleted here, the
+/// service it serves would make a second managed key at its next call.)
+fn reserved(name: &str) -> Result<(), ApiError> {
     if name.starts_with("alias/aws/") {
         return Err(ApiError::modeled(
             "NotAuthorizedException",
             "The alias name for a customer managed CMK cannot begin with alias/aws/.",
         ));
     }
+    Ok(())
+}
+
+fn check_name(name: &str) -> Result<(), ApiError> {
+    if !name.starts_with("alias/") {
+        return Err(validation(
+            "Alias must start with the prefix \"alias/\". Please see https://docs.aws.amazon.com/kms/latest/developerguide/kms-alias.html",
+        ));
+    }
+    reserved(name)?;
     if !name
         .bytes()
         .all(|b| b.is_ascii_alphanumeric() || b"/_-:".contains(&b))
@@ -80,6 +87,7 @@ impl Core {
     pub(crate) fn update_alias(&mut self, call: &Call) -> Reply {
         let v = request::<Update>(call)?;
         let name = v.get(Update::ALIAS_NAME).unwrap_or_default();
+        reserved(name)?;
         if self.aliases.get(name).is_none() {
             return Err(not_found_alias(call, name));
         }
@@ -95,6 +103,7 @@ impl Core {
     pub(crate) fn delete_alias(&mut self, call: &Call) -> Reply {
         let v = request::<Delete>(call)?;
         let name = v.get(Delete::ALIAS_NAME).unwrap_or_default();
+        reserved(name)?;
         self.aliases
             .remove(name)
             .ok_or_else(|| not_found_alias(call, name))?;

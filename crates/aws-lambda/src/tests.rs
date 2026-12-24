@@ -80,14 +80,29 @@ impl World {
 
     /// As [`Self::with_config`], with Lambda reading `clock` (a clock that does not move makes every moment the same millisecond).
     pub(crate) fn with_clock(config: Config, clock: Arc<dyn doze_runtime::Clock>) -> Self {
-        Self::built(aws_peers::Mode::Off, config, clock)
+        Self::built(aws_peers::Mode::Off, config, clock, Arc::new(SystemClock))
+    }
+
+    /// As [`Self::new`], with the services beside Lambda (Kinesis among them) reading `clock`, so a test can let a shard iterator
+    /// grow old without waiting.
+    pub(crate) fn with_sources_clock(clock: Arc<dyn doze_runtime::Clock>) -> Self {
+        let config = Config {
+            quiet: true,
+            ..Config::default()
+        };
+        Self::built(aws_peers::Mode::Off, config, Arc::new(SystemClock), clock)
     }
 
     fn build(mode: aws_peers::Mode, config: Config) -> Self {
-        Self::built(mode, config, Arc::new(SystemClock))
+        Self::built(mode, config, Arc::new(SystemClock), Arc::new(SystemClock))
     }
 
-    fn built(mode: aws_peers::Mode, config: Config, clock: Arc<dyn doze_runtime::Clock>) -> Self {
+    fn built(
+        mode: aws_peers::Mode,
+        config: Config,
+        clock: Arc<dyn doze_runtime::Clock>,
+        sources_clock: Arc<dyn doze_runtime::Clock>,
+    ) -> Self {
         let dir = TempDir::new("lambda");
         let tasks = Tasks::new();
         let peers = Peers::new();
@@ -98,7 +113,7 @@ impl World {
                 dir: dir.path().join(name),
                 idle: Duration::from_secs(300),
                 tasks: tasks.clone(),
-                clock: Arc::new(SystemClock),
+                clock: Arc::clone(&sources_clock),
                 ext: Some(Arc::clone(&ext)),
             })
         };

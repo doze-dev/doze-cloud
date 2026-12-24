@@ -112,6 +112,11 @@ pub(super) async fn kinesis(run: Run, kinesis: Arc<aws_kinesis::Kinesis>) {
         {
             shards = poll.shards().await;
             relist = false;
+            // A reshard closes a shard without appending to it, so nothing wakes its reader: a shard the new list shows closed
+            // (another names it as a parent) is read once more to find its end, or its children would wait for ever.
+            for closed in shards.iter().flat_map(|s| &s.parents) {
+                wants.forget(closed);
+            }
         }
         let mut any = false;
         for shard in poll.lineage.ready(&shards) {
@@ -157,6 +162,11 @@ pub(super) struct Wants {
 impl Wants {
     pub(super) fn read(&self, shard: &str, count: u64) -> bool {
         self.more.contains(shard) || self.seen.get(shard) != Some(&count)
+    }
+
+    /// Makes the next wake read `shard` whatever its count: something other than an append changed it.
+    pub(super) fn forget(&mut self, shard: &str) {
+        self.seen.remove(shard);
     }
 
     /// A read of `shard`, begun when its count was `count`, found records or not.
@@ -257,25 +267,33 @@ impl Poll {
             .collect()
     }
 
-    /// The next records of a shard, and the iterator after them kept; `None` when the shard could not be read (it is read again on the
-    /// next wake, as before).
+    /// The next records of a shard, and the iterator after them kept; `None` when the shard could not be read. An iterator is good
+    /// for five minutes and the poller reads only when records arrive, so after a quiet spell the one it holds has expired: a
+    /// failed read drops it and reads again at once with a fresh one, made from the position the mapping has saved. Waiting for
+    /// the next wake instead would hold the record that woke it until another arrived.
     async fn read(&mut self, shard: &Shard) -> Option<Vec<Rec>> {
         let horizon = self.lineage.starts_at_horizon(shard);
         let id = shard.id.as_str();
-        let iterator = shard_iterator(
-            &self.run,
-            &self.peers,
-            &self.arn,
-            id,
-            &mut self.iterators,
-            horizon,
-        )
-        .await?;
-        let ask = json!({"StreamARN": self.arn, "ShardIterator": iterator, "Limit": self.batch});
-        let Some(got) = self.kinesis("GetRecords", ask).await else {
+        let mut got = None;
+        for _attempt in 0..2 {
+            let iterator = shard_iterator(
+                &self.run,
+                &self.peers,
+                &self.arn,
+                id,
+                &mut self.iterators,
+                horizon,
+            )
+            .await?;
+            let ask =
+                json!({"StreamARN": self.arn, "ShardIterator": iterator, "Limit": self.batch});
+            got = self.kinesis("GetRecords", ask).await;
+            if got.is_some() {
+                break;
+            }
             self.iterators.remove(id);
-            return None;
-        };
+        }
+        let got = got?;
         let next = got.get("NextShardIterator").and_then(Value::as_str);
         // A shard that ends at its first read was still followed if the mapping holds a saved position in it (from before a restart).
         let resumed = next.is_none()
@@ -317,7 +335,9 @@ pub(super) async fn shard_iterator(
         return Some(it.clone());
     }
     let mut ask = json!({"StreamARN": arn, "ShardId": shard});
-    match run.position(shard).await {
+    let saved = run.position(shard).await;
+    let resuming = saved.is_some();
+    match saved {
         Some(pos) => {
             crate::set(
                 &mut ask,
@@ -351,6 +371,12 @@ pub(super) async fn shard_iterator(
         .await
         .ok()?;
     let it = got.get("ShardIterator")?.as_str()?.to_owned();
+    // A start that is not a saved position (`LATEST`, a timestamp) is where the stream stood just now. It is saved at once, so a
+    // new poller (a restart, a changed mapping) or a fresh iterator after this one expires starts from the same place and not
+    // from a later "latest" that skips what arrived in between.
+    if !resuming && let Some(passed) = aws_kinesis::iterator_resumes_after(&it) {
+        run.save_position(shard, &passed).await;
+    }
     held.insert(shard.to_owned(), it.clone());
     Some(it)
 }

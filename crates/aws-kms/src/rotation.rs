@@ -1,6 +1,6 @@
 //! Key rotation: the setting, and `RotateKeyOnDemand`. Rotation adds a generation of material; the earlier ones stay, so what they
-//! sealed still opens. Nothing rotates by itself: the schedule is recorded and reported, and a rotation happens when it is asked
-//! for (decision: SCOPE.md, "NOT NEEDED").
+//! sealed still opens. Nothing rotates by itself: the schedule is stored and shown, and material changes only when
+//! `RotateKeyOnDemand` is called.
 
 use aws_model_kms::keys::{
     DisableKeyRotationRequest as Disable, EnableKeyRotationRequest as Enable,
@@ -55,6 +55,7 @@ impl Core {
         key.rotation_enabled = true;
         key.rotation_days = days;
         key.next_rotation_ms = Some(now + days * DAY_MS);
+        self.spread_shared(&id)?;
         empty()
     }
 
@@ -69,6 +70,7 @@ impl Core {
         only_symmetric(key)?;
         key.rotation_enabled = false;
         key.next_rotation_ms = None;
+        self.spread_shared(&id)?;
         empty()
     }
 
@@ -108,7 +110,7 @@ impl Core {
             key.next_rotation_ms = Some(now + key.rotation_days * DAY_MS);
         }
         let arn = key.arn.clone();
-        self.spread_materials(&id)?;
+        self.spread_shared(&id)?;
         reply::<Rotated>(|o| {
             o.put(Rotated::KEY_ID, &arn);
         })

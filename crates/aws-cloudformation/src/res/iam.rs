@@ -89,6 +89,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
         .await
         .map_err(|e| rc.fail(SVC, &e))?;
     let entity = &made.at(kind.noun);
+    rc.holds(&name);
     inline(rc, kind, &name, &Value::Null, p).await?;
     managed(rc, kind, &name, &Value::Null, p).await?;
     if kind.noun == "User" {
@@ -607,6 +608,7 @@ async fn instance_profile(rc: &Rc, p: &Value) -> Done {
         body.put("Path", path.into());
     }
     let made = call(rc, "CreateInstanceProfile", body).await?;
+    rc.holds(&name);
     roles(rc, &name, &Value::Null, p).await?;
     Ok(Made::new(&name).with("Arn", made.at("InstanceProfile").at("Arn").clone()))
 }

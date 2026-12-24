@@ -195,3 +195,93 @@ async fn an_http_api_is_imported_reimported_and_exported() {
     assert_eq!(routes["items"].as_array().unwrap().len(), 1);
     assert_eq!(routes["items"][0]["routeKey"], "POST /b");
 }
+
+async fn rest_paths(w: &World, api: &str) -> Vec<String> {
+    let got = w
+        .rest("GetResources", json!({"restApiId": api}))
+        .await
+        .unwrap();
+    let mut paths: Vec<String> = got["item"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["path"].as_str().unwrap().to_owned())
+        .collect();
+    paths.sort();
+    paths
+}
+
+#[tokio::test]
+async fn a_refused_put_rest_api_leaves_the_api_as_it_was() {
+    let w = World::new();
+    let made = w
+        .rest(
+            "ImportRestApi",
+            json!({"body": aws_core::base64::encode(PETS.as_bytes())}),
+        )
+        .await
+        .unwrap();
+    let api = made["id"].as_str().unwrap().to_owned();
+    let before = rest_paths(&w, &api).await;
+    assert_eq!(before, ["/", "/pets", "/pets/{id}"]);
+
+    // A document that warns (its security names no scheme), with the flag Terraform and CDK set.
+    let warned = r#"{"openapi": "3.0.1", "info": {"title": "warned"}, "paths": {"/only": {"get": {"security": [{"nope": []}], "x-amazon-apigateway-integration": {"type": "mock"}}}}}"#;
+    let e = w
+        .rest("PutRestApi", json!({"restApiId": api, "mode": "overwrite", "failOnWarnings": true, "body": aws_core::base64::encode(warned.as_bytes())}))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "BadRequestException");
+    assert_eq!(
+        rest_paths(&w, &api).await,
+        before,
+        "refused: nothing replaced"
+    );
+    let shown = w
+        .rest("GetRestApi", json!({"restApiId": api}))
+        .await
+        .unwrap();
+    assert_eq!(shown["name"], "pets", "refused: not renamed");
+
+    // A path part that is not valid stops the import part way: no half-built tree is left.
+    let bad_path = r#"{"openapi": "3.0.1", "info": {"title": "half"}, "paths": {"/fine": {"get": {"x-amazon-apigateway-integration": {"type": "mock"}}}, "/not valid!": {"get": {"x-amazon-apigateway-integration": {"type": "mock"}}}}}"#;
+    for mode in ["overwrite", "merge"] {
+        w.rest("PutRestApi", json!({"restApiId": api, "mode": mode, "body": aws_core::base64::encode(bad_path.as_bytes())}))
+            .await
+            .unwrap_err();
+        assert_eq!(rest_paths(&w, &api).await, before, "{mode}");
+    }
+}
+
+#[tokio::test]
+async fn a_refused_reimport_leaves_the_http_api_as_it_was() {
+    let w = World::new();
+    let doc = json!({"openapi": "3.0.1", "info": {"title": "h"}, "paths": {
+        "/a": {"get": {"x-amazon-apigateway-integration": {"type": "http_proxy", "httpMethod": "GET", "uri": "http://127.0.0.1:9/a", "payloadFormatVersion": "1.0"}}}}});
+    let api = w
+        .http("ImportApi", json!({"body": doc.to_string()}))
+        .await
+        .unwrap();
+    let id = api["apiId"].as_str().unwrap().to_owned();
+    // A route with no integration is a warning.
+    let warned =
+        json!({"openapi": "3.0.1", "info": {"title": "h2"}, "paths": {"/b": {"post": {}}}});
+    let e = w
+        .http(
+            "ReimportApi",
+            json!({"ApiId": id, "FailOnWarnings": true, "body": warned.to_string()}),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(e.code, "BadRequestException");
+    let routes = w.http("GetRoutes", json!({"ApiId": id})).await.unwrap();
+    assert_eq!(routes["items"].as_array().unwrap().len(), 1);
+    assert_eq!(routes["items"][0]["routeKey"], "GET /a");
+    let shown = w.http("GetApi", json!({"ApiId": id})).await.unwrap();
+    assert_eq!(shown["name"], "h", "refused: not renamed");
+    let integrations = w
+        .http("GetIntegrations", json!({"ApiId": id}))
+        .await
+        .unwrap();
+    assert_eq!(integrations["items"].as_array().unwrap().len(), 1);
+}

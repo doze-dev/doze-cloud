@@ -53,6 +53,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     let made = call(rc, "CreateKey", body).await?;
     let meta = made.at("KeyMetadata");
     let id = meta.at("KeyId").as_str().unwrap_or_default().to_owned();
+    rc.holds(&id);
     settings(rc, &id, &Value::Null, p).await?;
     Ok(Made::new(&id)
         .with("KeyId", id.clone())

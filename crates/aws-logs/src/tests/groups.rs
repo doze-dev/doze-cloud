@@ -298,3 +298,67 @@ fn stored_documents_come_back_as_sent() {
         "{\"Name\":\"x\"}"
     );
 }
+
+#[test]
+fn streams_page_through_the_order_asked_for() {
+    let mut w = World::new();
+    w.group("/p");
+    for i in 0..12 {
+        let name = format!("s{i:02}");
+        w.stream("/p", &name);
+        // The later a stream's name sorts, the older its last event: by time, the order is the reverse of by name.
+        w.put("/p", &name, super::NOW - i64::from(i) * 1000, &["x"]);
+    }
+    for ask in [
+        json!({"logGroupName": "/p", "descending": true, "limit": 5}),
+        json!({"logGroupName": "/p", "orderBy": "LastEventTime", "limit": 5}),
+        json!({"logGroupName": "/p", "orderBy": "LastEventTime", "descending": true, "limit": 5}),
+    ] {
+        let mut whole = ask.clone();
+        whole["limit"] = json!(50);
+        let want = names(&w.ok("DescribeLogStreams", &whole));
+        let (mut got, mut ask) = (Vec::new(), ask);
+        loop {
+            let page = w.ok("DescribeLogStreams", &ask);
+            got.extend(names(&page));
+            match page.get("nextToken") {
+                Some(t) => ask["nextToken"] = t.clone(),
+                None => break,
+            }
+        }
+        assert_eq!(got, want, "{ask}");
+        assert_eq!(got.len(), 12);
+    }
+}
+
+fn names(page: &serde_json::Value) -> Vec<String> {
+    page["logStreams"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["logStreamName"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn a_group_made_again_under_a_deleted_groups_name_starts_clean() {
+    let mut w = World::new();
+    w.group("/again");
+    w.ok(
+        "PutTransformer",
+        &json!({"logGroupIdentifier": "/again", "transformerConfig": [{"parseJSON": {}}]}),
+    );
+    w.ok(
+        "PutIndexPolicy",
+        &json!({"logGroupIdentifier": "/again", "policyDocument": r#"{"Fields":["requestId"]}"#}),
+    );
+    w.ok("DeleteLogGroup", &json!({"logGroupName": "/again"}));
+    w.group("/again");
+    let shown = w.ok("GetTransformer", &json!({"logGroupIdentifier": "/again"}));
+    assert_eq!(shown["transformerConfig"], json!([]), "{shown}");
+    let policies = w.ok(
+        "DescribeIndexPolicies",
+        &json!({"logGroupIdentifiers": ["/again"]}),
+    );
+    assert_eq!(policies["indexPolicies"], json!([]), "{policies}");
+}

@@ -2,7 +2,7 @@
 
 use aws_model_secrets_manager::keys::{
     CreateSecretRequest as Create, CreateSecretResponse as Created, PutSecretValueRequest as Put,
-    PutSecretValueResponse as Put_, Tag, UpdateSecretRequest as Update,
+    PutSecretValueResponse as Stored, Tag, UpdateSecretRequest as Update,
     UpdateSecretResponse as Updated,
 };
 use aws_wire::ApiError;
@@ -275,13 +275,16 @@ impl Core {
                 .unwrap_or_default(),
         );
         if shown.contains(crate::model::CURRENT) {
+            // A rotation function may put its new value straight to `AWSCURRENT` under the rotation's token: that completes
+            // the rotation as moving the label does.
+            self.note_stage_moved(&name, crate::model::CURRENT, Some(&id));
             self.note_manual_rotation(&name);
         }
-        reply::<Put_>(|o| {
-            o.put(Put_::ARN, &arn);
-            o.put(Put_::NAME, &name);
-            o.put(Put_::VERSION_ID, &id);
-            o.put_list(Put_::VERSION_STAGES, |l| {
+        reply::<Stored>(|o| {
+            o.put(Stored::ARN, &arn);
+            o.put(Stored::NAME, &name);
+            o.put(Stored::VERSION_ID, &id);
+            o.put_list(Stored::VERSION_STAGES, |l| {
                 for s in &shown {
                     l.push(s);
                 }

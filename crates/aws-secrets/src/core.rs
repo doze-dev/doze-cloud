@@ -20,6 +20,7 @@ pub(crate) const FILE: &str = "secrets.redb";
 const SECRETS: &str = "secrets";
 const ROTATIONS: &str = "rotations";
 const REPLICATION: &str = "replication";
+const FAILED: &str = "rotation_failures";
 /// The version of every record here. A change of a record's shape is a new version with a branch that reads the old one.
 pub(crate) const VERSION: u8 = 1;
 
@@ -32,8 +33,21 @@ pub(crate) struct Core {
     pub(crate) replication: Records<Replication>,
     /// What the call leaves for other regions, done once it is saved.
     pub(crate) pushes: Vec<Push>,
-    /// Whether the call asked to overwrite a secret of the same name in a replica's region.
+    /// Whether the call in hand asked to overwrite a secret of the same name in a replica's region. Taken when the call's
+    /// handler returns, so it never reaches a later call.
     pub(crate) force_overwrite: bool,
+    /// The secrets whose last rotation failed, and when: the schedule waits for the window after it. Kept on disk, in a
+    /// table of its own, so a function that keeps failing is not called again each time the region is opened.
+    pub(crate) failed: Records<i64>,
+    /// The secrets whose rotation in progress this actor started. A rotation stored as in progress and not among them was
+    /// started by a process that is gone.
+    pub(crate) begun: std::collections::HashSet<String>,
+    /// How many copies this actor has sent to replicas, and the newest each secret here has taken from its primary: a copy
+    /// that arrives after a newer one is passed over.
+    pub(crate) mirrors_sent: u64,
+    pub(crate) mirrors_taken: std::collections::HashMap<String, (i64, u64)>,
+    /// When this actor started: with `mirrors_sent`, the order of the copies it sends.
+    pub(crate) started_ms: i64,
     /// The rotations the call (or the timer's tick) just started, run after the answer is saved.
     pub(crate) runs: Vec<Run>,
     /// The other services (KMS keeps every secret's value), when there are any.
@@ -49,12 +63,24 @@ pub(crate) struct Core {
 pub(crate) enum Request {
     Call(Box<Call>),
     Tick,
+    /// The process has started: a rotation stored as in progress has no run left, so it is closed as failed; then a tick.
+    Resume,
+    /// From a rotation's run, before each step: is the rotation under `token` still the one in progress? An error says no.
+    Rotating {
+        name: String,
+        token: String,
+    },
+    /// From a rotation's run: a step failed, and the rotation under `token` stops.
+    Failed {
+        name: String,
+        token: String,
+    },
     /// From `doze-aws data`: what the secrets hold, or remove some of it.
     Data(Box<aws_actor::DataCall>),
     /// From a primary's region: take this secret as its replica.
     Mirror(Box<Mirror>),
-    /// From a primary's region: remove this replica.
-    Drop(String),
+    /// From a primary's region (named second): remove its replica of this name.
+    RemoveReplica(String, String),
     /// To a primary's region: how replicating a secret to a region went, or that the replica there left.
     Status {
         name: String,
@@ -116,7 +142,15 @@ impl doze_runtime::Service for Core {
         let call = match request {
             Request::Call(call) => *call,
             Request::Tick => return self.tick(),
-            Request::Mirror(_) | Request::Drop(_) | Request::Status { .. } => {
+            Request::Resume => {
+                self.close_stale();
+                return self.tick();
+            }
+            Request::Mirror(_)
+            | Request::RemoveReplica(..)
+            | Request::Status { .. }
+            | Request::Rotating { .. }
+            | Request::Failed { .. } => {
                 return self.region_work(request).await;
             }
             Request::Data(asked) => {
@@ -183,6 +217,7 @@ impl Core {
                 Records::new(SECRETS, "secret", VERSION),
                 Records::new(ROTATIONS, "rotation", VERSION),
                 Records::new(REPLICATION, "replication", VERSION),
+                Records::new(FAILED, "rotation failure", VERSION),
             ),
             peers,
             None,
@@ -194,15 +229,16 @@ impl Core {
         clock: Arc<dyn Clock>,
         peers: Option<Arc<Peers>>,
     ) -> Result<Self, StoreError> {
-        let db = Db::open(dir, FILE, &[SECRETS, ROTATIONS, REPLICATION])?;
+        let db = Db::open(dir, FILE, &[SECRETS, ROTATIONS, REPLICATION, FAILED])?;
         let read = db.read()?;
         let secrets = Records::load(SECRETS, "secret", VERSION, &read)?;
         let rotations = Records::load(ROTATIONS, "rotation", VERSION, &read)?;
         let replication = Records::load(REPLICATION, "replication", VERSION, &read)?;
+        let failed = Records::load(FAILED, "rotation failure", VERSION, &read)?;
         drop(read);
         Ok(Self::with(
             clock,
-            (secrets, rotations, replication),
+            (secrets, rotations, replication, failed),
             peers,
             Some(db),
         ))
@@ -210,10 +246,11 @@ impl Core {
 
     fn with(
         clock: Arc<dyn Clock>,
-        (secrets, rotations, replication): (
+        (secrets, rotations, replication, failed): (
             Records<Secret>,
             Records<Rotation>,
             Records<Replication>,
+            Records<i64>,
         ),
         peers: Option<Arc<Peers>>,
         db: Option<Db>,
@@ -225,6 +262,11 @@ impl Core {
             replication,
             pushes: Vec::new(),
             force_overwrite: false,
+            failed,
+            begun: std::collections::HashSet::new(),
+            mirrors_sent: 0,
+            mirrors_taken: std::collections::HashMap::new(),
+            started_ms: clock.now_ms(),
             runs: Vec::new(),
             peers,
             clock,
@@ -260,10 +302,20 @@ impl Core {
             .map(|(name, _)| name.to_owned())
             .collect();
         for name in gone {
-            self.secrets.remove(&name);
-            self.replication.remove(&name);
+            self.remove_secret(&name);
         }
         self.next_purge_ms = self.secrets.iter().filter_map(|(_, s)| s.purge_ms).min();
+    }
+
+    /// Removes a secret and everything kept under its name: its rotation settings and its place in replication. A secret made
+    /// later under the name starts with neither. Every way a secret goes ends here.
+    pub(crate) fn remove_secret(&mut self, name: &str) {
+        self.secrets.remove(name);
+        self.rotations.remove(name);
+        self.replication.remove(name);
+        self.failed.remove(name);
+        self.begun.remove(name);
+        self.mirrors_taken.remove(name);
     }
 
     /// Sends what the last call changed to the writer; the [`Ack`] resolves when it is on disk.
@@ -272,6 +324,7 @@ impl Core {
             self.secrets.stage()?,
             self.rotations.stage()?,
             self.replication.stage()?,
+            self.failed.stage()?,
         ];
         Ok(self.db.as_ref().and_then(|db| db.submit(changes)))
     }
@@ -323,11 +376,12 @@ impl Core {
             return Err(read_only());
         }
         let reply = self.dispatch(call).await;
+        let force = std::mem::take(&mut self.force_overwrite);
         let follows = op.is_some_and(|o| changes(o) || o == Operation::CreateSecret);
         if reply.is_ok()
             && follows
             && let Some(name) = target.or_else(|| target_of(call))
-            && let Err(e) = self.mirror(&call.caller, &name).await
+            && let Err(e) = self.mirror(&call.caller, &name, force).await
         {
             // WHY: the change is made; a replica that cannot follow it says so in its status.
             self.mark_failed(&name, &e.message);
@@ -343,8 +397,13 @@ impl Core {
                 .await
                 .map_err(invalid_request)
                 .and_then(|()| aws_wire::handler::empty()),
-            Request::Drop(name) => {
-                self.drop_replica(&name);
+            Request::RemoveReplica(name, primary) => {
+                self.drop_replica(&name, &primary);
+                aws_wire::handler::empty()
+            }
+            Request::Rotating { name, token } => self.still_rotating(&name, &token),
+            Request::Failed { name, token } => {
+                self.close_failed(&name, &token);
                 aws_wire::handler::empty()
             }
             Request::Status {

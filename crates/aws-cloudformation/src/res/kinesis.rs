@@ -63,6 +63,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
         body.put("Tags", Value::Object(tags));
     }
     call(rc, "CreateStream", body).await?;
+    rc.holds(&name);
     settings(rc, &name, &Value::Null, p).await?;
     Ok(Made::new(&name).with("Arn", arn(rc, &name)))
 }

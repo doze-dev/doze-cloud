@@ -259,3 +259,66 @@ async fn a_long_poll_is_answered_when_an_in_flight_message_shows() {
         "{took:?}"
     );
 }
+
+/// A FIFO group gives nothing while one of its messages is in flight. Deleting that message frees the next one, and a receive
+/// that waits must get it then, not when its own wait or the deleted message's visibility timeout ends.
+// Real time: the writer is a thread.
+#[tokio::test]
+async fn a_waiting_receive_gets_the_groups_next_message_when_the_one_in_flight_is_deleted() {
+    let (sqs, patterns) = (service(), Patterns::new(&TABLES));
+    let url = queue_url(&sqs, &patterns, "q.fifo", json!({"FifoQueue": "true"})).await;
+    for (body, dedup) in [("first", "1"), ("second", "2")] {
+        run(
+            &sqs,
+            &patterns,
+            Operation::SendMessage,
+            json!({"QueueUrl": url, "MessageBody": body, "MessageGroupId": "g", "MessageDeduplicationId": dedup}),
+        )
+        .await;
+    }
+    let held = run(
+        &sqs,
+        &patterns,
+        Operation::ReceiveMessage,
+        json!({"QueueUrl": url, "MaxNumberOfMessages": 1}),
+    )
+    .await;
+    assert_eq!(held["Messages"][0]["Body"], "first");
+    let handle = held["Messages"][0]["ReceiptHandle"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let started = tokio::time::Instant::now();
+    let waiter = {
+        let (sqs, url) = (sqs.clone(), url.clone());
+        tokio::spawn(async move {
+            let patterns = Patterns::new(&TABLES);
+            run(
+                &sqs,
+                &patterns,
+                Operation::ReceiveMessage,
+                json!({"QueueUrl": url, "WaitTimeSeconds": 20}),
+            )
+            .await
+        })
+    };
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    assert!(
+        !waiter.is_finished(),
+        "the group is held by the first message"
+    );
+    run(
+        &sqs,
+        &patterns,
+        Operation::DeleteMessage,
+        json!({"QueueUrl": url, "ReceiptHandle": handle}),
+    )
+    .await;
+    let got = waiter.await.unwrap();
+    assert_eq!(got["Messages"][0]["Body"], "second");
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "it did not wait out the 20 s: {:?}",
+        started.elapsed()
+    );
+}

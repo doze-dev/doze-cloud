@@ -139,6 +139,18 @@ impl Inner {
         out
     }
 
+    /// The id of the API a `DeleteApi` call names: its open WebSocket connections go with it.
+    fn deleted_api(&self, api: Api, call: &Call) -> Option<String> {
+        let delete = aws_model_apigatewayv2::Operation::DeleteApi;
+        if api != Api::V2 || aws_model_apigatewayv2::Operation::from_index(call.op) != Some(delete)
+        {
+            return None;
+        }
+        let tables = &aws_model_apigatewayv2::tables::TABLES;
+        let r = req::Req::new(call, tables, self.clock.now_ms());
+        Some(r.s("ApiId").to_owned())
+    }
+
     async fn run(&self, api: Api, call: Call) -> Result<RestReply, ApiError> {
         let region = call.caller.region.clone();
         let op = call.op;
@@ -150,6 +162,7 @@ impl Inner {
         } else {
             None
         };
+        let deleted = self.deleted_api(api, &call);
         let answer = self
             .ask(&region, Ask::Call(api, Box::new(call), made))
             .await?;
@@ -161,6 +174,9 @@ impl Inner {
         // The plane forgets what it cached of authorizers at once (harmless before the save, and never lost to a caller that goes
         // away); the reply waits for the save.
         self.plane.after_change(api, op);
+        if let (Some(id), true) = (deleted, reply.is_ok()) {
+            self.plane.ws.close_api(&id);
+        }
         self.driver.saved(&region, durable).await?;
         let mut out = reply?;
         if let Some(test) = out.pending.take() {

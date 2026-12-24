@@ -365,3 +365,29 @@ fn subscriptions_are_listed_for_the_account_and_for_a_topic() {
         "NotFoundException"
     );
 }
+
+#[test]
+fn a_subscribe_repeated_for_an_endpoint_that_has_not_confirmed_asks_it_again() {
+    let mut w = World::new();
+    let topic = w.topic("t");
+    let ask =
+        json!({"TopicArn": topic, "Protocol": "https", "Endpoint": "https://example.invalid/hook"});
+    w.ok("Subscribe", &ask);
+    let token_of = |w: &World| {
+        let (_, sub) = w.core.subs.iter().next().unwrap();
+        sub.token.clone().unwrap()
+    };
+    let first = token_of(&w);
+    // The endpoint was down for the first asking. The same call again sends a new confirmation, and its token confirms.
+    assert_eq!(
+        w.ok("Subscribe", &ask)["SubscriptionArn"],
+        "pending confirmation"
+    );
+    assert_eq!(w.core.subs.len(), 1);
+    let second = token_of(&w);
+    assert_ne!(first, second, "a new token was made and sent");
+    w.ok(
+        "ConfirmSubscription",
+        &json!({"TopicArn": topic, "Token": second}),
+    );
+}

@@ -250,6 +250,7 @@ dependencies = [
  "aws-actor",
  "aws-core",
  "aws-dynamodb",
+ "aws-eventbridge",
  "aws-iam",
  "aws-kms",
  "aws-model-cloudformation",
@@ -643,6 +644,7 @@ dependencies = [
  "sha1",
  "sha2",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -998,6 +1000,7 @@ dependencies = [
  "sha1",
  "sha2",
  "tokio",
+ "tracing",
 ]
 
 [[package]]

@@ -190,12 +190,18 @@ impl Core {
         }
         let tags = message_tags(r, "DefaultEmailTags");
         let entries = r.list("BulkEmailEntries");
-        let mut results = Vec::new();
+        // Every entry's mail is made before the first is sent: data that is not JSON, or a template that cannot be read, fails
+        // the call, and a call that fails has sent nothing. Whether AWS fails the call or the entry is not recorded, and the
+        // model allows both (`BadRequestException` on the call, `INVALID_PARAMETER` on an entry).
+        let mut bodies = Vec::with_capacity(entries.len());
         for e in &entries {
             let own =
                 e.pointer("/ReplacementEmailContent/ReplacementTemplate/ReplacementTemplateData");
             let own = data_of(Api::V2, own.and_then(|o| o.as_str()).unwrap_or_default())?;
-            let mut body = self.template_content(r, t, &merged(&default, &own))?;
+            bodies.push(self.template_content(r, t, &merged(&default, &own))?);
+        }
+        let mut results = Vec::new();
+        for (e, mut body) in entries.iter().zip(bodies) {
             if let Body::Simple(s) = &mut body {
                 s.headers = headers(t, "Headers");
                 s.headers.extend(headers(Some(*e), "ReplacementHeaders"));

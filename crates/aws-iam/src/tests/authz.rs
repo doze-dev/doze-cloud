@@ -327,3 +327,28 @@ fn the_credential_behind_a_key_is_its_secret_while_the_key_is_active_and_a_sessi
     let expired = w.core.credential(&key, Some(&token)).unwrap();
     assert!(expired.expires_at.unwrap() <= w.core.now_ms() / 1000);
 }
+
+#[test]
+fn a_key_switched_off_opens_nothing_under_enforce() {
+    let mut w = World::new();
+    w.core.mode = Mode::Enforce;
+    let key = user_with_key(&mut w, "alice");
+    w.ok(
+        "PutUserPolicy",
+        &json!({"UserName": "alice", "PolicyName": "send", "PolicyDocument": SEND}),
+    );
+    let c = caller(&key, None);
+    assert_eq!(refusal(&mut w, &c, "sqs:SendMessage"), None);
+    w.ok(
+        "UpdateAccessKey",
+        &json!({"UserName": "alice", "AccessKeyId": key, "Status": "Inactive"}),
+    );
+    let e = w
+        .core
+        .authorize(&c, &[Need::new("sqs:SendMessage", QUEUE)])
+        .unwrap_err();
+    assert_eq!(e.code, "InvalidClientTokenId");
+    // Soft mode refuses nothing.
+    w.core.mode = Mode::Soft;
+    assert_eq!(refusal(&mut w, &c, "sqs:SendMessage"), None);
+}

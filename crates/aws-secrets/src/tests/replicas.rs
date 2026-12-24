@@ -19,6 +19,7 @@ const EU: &str = "eu-west-1";
 
 struct Regions {
     secrets: Arc<Secrets>,
+    peers: Arc<Peers>,
     h: Harness<Secrets>,
     rt: tokio::runtime::Runtime,
     _dir: aws_testkit::TempDir,
@@ -42,6 +43,7 @@ impl Regions {
         let secrets = Arc::new(Secrets::new(ctx("secretsmanager", Some(ext))));
         Self {
             secrets,
+            peers,
             h: Harness::new(Secrets::new(ctx("unused", None))),
             rt: tokio::runtime::Builder::new_current_thread()
                 .enable_all()
@@ -68,6 +70,21 @@ impl Regions {
         let e = self.run(region, op, request).unwrap_err();
         e.shape
             .map_or_else(|| e.code.to_string(), |s| s.to_string())
+    }
+
+    /// A call to KMS in `EAST`, as a client would make it.
+    fn kms(&self, op: &str, body: &Value) -> Value {
+        let caller = aws_wire::service::Caller {
+            access_key_id: "test".into(),
+            account_id: "000000000000".into(),
+            region: EAST.into(),
+            endpoint: "http://localhost:4566".into(),
+            service: None,
+            session_token: None,
+        };
+        self.rt
+            .block_on(self.peers.call("test", &caller, "kms", op, body))
+            .unwrap()
     }
 
     fn value(&self, region: &str, id: &str) -> Value {
@@ -282,4 +299,74 @@ fn a_secret_of_the_same_name_fails_replication_unless_overwritten() {
     let status =
         r.ok(EAST, "DescribeSecret", &json!({"SecretId": "taken"}))["ReplicationStatus"][0].clone();
     assert_eq!(status["Status"], "InSync");
+}
+
+#[test]
+fn an_overwrite_asked_for_one_secret_does_not_pass_to_the_next_call() {
+    let r = Regions::new();
+    let key = r.kms("CreateKey", &json!({}))["KeyMetadata"]["KeyId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    r.ok(
+        EAST,
+        "CreateSecret",
+        &json!({"Name": "locked", "SecretString": "v", "KmsKeyId": key}),
+    );
+    r.kms("DisableKey", &json!({"KeyId": key}));
+    // The copy cannot be made (the value does not open), so the overwrite it asked for is never used.
+    r.ok(
+        EAST,
+        "ReplicateSecretToRegions",
+        &json!({"SecretId": "locked", "ForceOverwriteReplicaSecret": true,
+        "AddReplicaRegions": [{"Region": WEST}]}),
+    );
+    // Another secret, whose name is taken in the replica's region, replicated without asking to overwrite.
+    r.ok(
+        WEST,
+        "CreateSecret",
+        &json!({"Name": "taken", "SecretString": "west"}),
+    );
+    r.ok(
+        EAST,
+        "CreateSecret",
+        &json!({"Name": "taken", "SecretString": "east"}),
+    );
+    r.ok(
+        EAST,
+        "ReplicateSecretToRegions",
+        &json!({"SecretId": "taken", "AddReplicaRegions": [{"Region": WEST}]}),
+    );
+    assert_eq!(r.value(WEST, "taken"), "west", "not overwritten");
+    let status =
+        r.ok(EAST, "DescribeSecret", &json!({"SecretId": "taken"}))["ReplicationStatus"][0].clone();
+    assert_eq!(status["Status"], "Failed");
+}
+
+#[test]
+fn removing_a_region_does_not_remove_another_primarys_replica() {
+    let r = Regions::new();
+    // EU's replica of `db` is EAST's.
+    r.ok(
+        EAST,
+        "CreateSecret",
+        &json!({"Name": "db", "SecretString": "east", "AddReplicaRegions": [{"Region": EU}]}),
+    );
+    // WEST has its own `db`, is refused in EU, and then takes EU off its list.
+    r.ok(
+        WEST,
+        "CreateSecret",
+        &json!({"Name": "db", "SecretString": "west"}),
+    );
+    r.ok(
+        WEST,
+        "ReplicateSecretToRegions",
+        &json!({"SecretId": "db", "AddReplicaRegions": [{"Region": EU}]}),
+    );
+    r.ok(
+        WEST,
+        "RemoveRegionsFromReplication",
+        &json!({"SecretId": "db", "RemoveReplicaRegions": [EU]}),
+    );
+    assert_eq!(r.value(EU, "db"), "east", "EAST's replica is still there");
 }

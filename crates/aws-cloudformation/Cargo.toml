@@ -43,4 +43,5 @@ aws-secrets = { path = "../aws-secrets" }
 aws-s3 = { path = "../aws-s3" }
 aws-iam = { path = "../aws-iam" }
 aws-dynamodb = { path = "../aws-dynamodb" }
+aws-eventbridge = { path = "../aws-eventbridge" }
 tokio = { version = "1", default-features = false, features = ["rt", "macros", "time", "test-util", "sync"] }

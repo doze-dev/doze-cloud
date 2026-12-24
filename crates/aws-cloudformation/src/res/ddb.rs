@@ -77,6 +77,7 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
         .await
         .map_err(|e| rc.fail(SVC, &e))?;
     let desc = &made.at("TableDescription");
+    rc.holds(&name);
     side_settings(rc, &name, &Value::Null, p).await?;
     Ok(described(desc))
 }

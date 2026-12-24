@@ -352,3 +352,44 @@ fn an_event_bus_target_puts_the_event_on_that_bus_and_a_loop_ends() {
     w.put("b", "x", &json!({}));
     assert!(!w.drain("q").is_empty());
 }
+
+#[test]
+fn a_put_events_that_names_a_missing_bus_accepts_none_of_its_entries() {
+    let mut w = World::new();
+    w.bus("shop");
+    wired(
+        &mut w,
+        "shop",
+        &json!({"source": ["shop.orders"]}),
+        &json!({}),
+    );
+    let entry = |bus: &str| json!({"EventBusName": bus, "Source": "shop.orders", "DetailType": "placed", "Detail": "{}"});
+    let (code, _) = w.err(
+        "PutEvents",
+        &json!({"Entries": [entry("shop"), entry("missing")]}),
+    );
+    assert_eq!(code, "ResourceNotFoundException");
+    assert!(
+        w.core.pending.is_empty(),
+        "the call failed, so the entry before the missing bus was not accepted"
+    );
+    w.deliver();
+    assert!(w.bodies("q").is_empty(), "and a retry repeats nothing");
+}
+
+#[test]
+fn an_event_for_a_bus_of_another_region_waits_on_disk_like_any_other() {
+    let mut w = World::new();
+    let there = "arn:aws:events:us-west-2:000000000000:event-bus/default";
+    w.ok(
+        "PutEvents",
+        &json!({"Entries": [{"EventBusName": there, "Source": "shop.orders", "DetailType": "placed", "Detail": "{}"}]}),
+    );
+    let waiting: Vec<String> = w.core.pending.iter().map(|(_, p)| p.bus.clone()).collect();
+    assert_eq!(waiting, [there], "accepted, and not yet handed over");
+    w.deliver();
+    assert!(
+        w.core.pending.is_empty(),
+        "handed to its region at its turn"
+    );
+}

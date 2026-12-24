@@ -272,3 +272,57 @@ async fn the_host_s_windows_reach_the_actor() {
     assert_eq!(described["Table"]["TableStatus"], "ACTIVE");
     tasks.shutdown().await;
 }
+
+/// An item the backfill of a new index left out (its attribute is not of the index key's type) is still an item: it can be
+/// replaced and deleted, and its time to live removes it with the stream record every expiry writes.
+#[test]
+fn an_item_an_index_backfill_left_out_can_still_be_changed_deleted_and_expired() {
+    let mut w = World::new();
+    w.ok("CreateTable", table_with_stream());
+    w.ok(
+        "UpdateTimeToLive",
+        json!({"TableName": "sessions", "TimeToLiveSpecification": {"Enabled": true, "AttributeName": "exp"}}),
+    );
+    let secs = NOW_MS / 1000;
+    // `colour` is a number in all three; the index added below keys it as a string.
+    for (pk, exp) in [
+        ("replaced", None),
+        ("deleted", None),
+        ("expired", Some(secs + 60)),
+    ] {
+        let mut item = json!({"pk": {"S": pk}, "colour": {"N": "7"}});
+        if let Some(exp) = exp {
+            item["exp"] = json!({"N": exp.to_string()});
+        }
+        w.put("sessions", item);
+    }
+    w.ok(
+        "UpdateTable",
+        json!({"TableName": "sessions",
+            "AttributeDefinitions": [{"AttributeName": "pk", "AttributeType": "S"}, {"AttributeName": "colour", "AttributeType": "S"}],
+            "GlobalSecondaryIndexUpdates": [{"Create": {"IndexName": "by-colour", "KeySchema": [{"AttributeName": "colour", "KeyType": "HASH"}], "Projection": {"ProjectionType": "ALL"}}}]}),
+    );
+    w.put(
+        "sessions",
+        json!({"pk": {"S": "replaced"}, "colour": {"S": "red"}}),
+    );
+    w.ok(
+        "DeleteItem",
+        json!({"TableName": "sessions", "Key": {"pk": {"S": "deleted"}}}),
+    );
+    assert_eq!(w.ok("Scan", json!({"TableName": "sessions"}))["Count"], 2);
+
+    w.clock.set((secs + 61) * 1000);
+    let answer = w.rt.block_on(doze_runtime::Service::handle(
+        w.core.as_mut().unwrap(),
+        Request::Tick,
+    ));
+    assert!(answer.appended, "the expiry is a stream record");
+    assert_eq!(
+        answer.next_due, None,
+        "nothing is left to expire, so no timer"
+    );
+    let left = w.ok("Scan", json!({"TableName": "sessions"}));
+    assert_eq!(left["Count"], 1);
+    assert_eq!(left["Items"][0]["pk"]["S"], "replaced");
+}

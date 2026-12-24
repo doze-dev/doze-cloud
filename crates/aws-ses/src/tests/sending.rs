@@ -267,3 +267,56 @@ fn list_management_adds_the_unsubscribe_headers_for_one_recipient() {
     let view = crate::parse::view(raw.as_bytes());
     assert_eq!(view["text"], json!(format!("Leave: {url}")));
 }
+
+#[test]
+fn a_bulk_send_with_bad_data_on_a_later_entry_sends_nothing() {
+    let mut w = World::new();
+    w.verify("shop.example");
+    w.v2(
+        "CreateEmailTemplate",
+        &json!({"TemplateName": "t", "TemplateContent": {"Subject": "Hi {{name}}", "Text": "x"}}),
+    );
+    let before = w.core.mail.len();
+    let (code, _) = w.err(Api::V2, "SendBulkEmail", &json!({"FromEmailAddress": "o@shop.example",
+        "DefaultContent": {"Template": {"TemplateName": "t", "TemplateData": r#"{"name":"you"}"#}},
+        "BulkEmailEntries": [
+            {"Destination": {"ToAddresses": ["a@example.com"]}},
+            {"Destination": {"ToAddresses": ["b@example.com"]}, "ReplacementEmailContent": {"ReplacementTemplate": {"ReplacementTemplateData": "not json"}}}
+        ]}));
+    assert_eq!(code, "BadRequestException");
+    assert_eq!(
+        w.core.mail.len(),
+        before,
+        "v2: the call failed, so no mail was stored"
+    );
+}
+
+#[test]
+fn a_v1_bulk_destination_with_bad_data_fails_alone() {
+    let mut w = World::new();
+    w.verify("shop.example");
+    w.v2(
+        "CreateEmailTemplate",
+        &json!({"TemplateName": "t", "TemplateContent": {"Subject": "Hi {{name}}", "Text": "x"}}),
+    );
+    let before = w.core.mail.len();
+    let got = w.v1("SendBulkTemplatedEmail", &json!({"Source": "o@shop.example", "Template": "t",
+        "DefaultTemplateData": r#"{"name":"you"}"#,
+        "Destinations": [
+            {"Destination": {"ToAddresses": ["a@example.com"]}},
+            {"Destination": {"ToAddresses": ["b@example.com"]}, "ReplacementTemplateData": "not json"},
+            {"Destination": {"ToAddresses": ["c@example.com"]}}
+        ]}));
+    let status: Vec<&str> = got["Status"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["Status"].as_str().unwrap())
+        .collect();
+    assert_eq!(status, ["Success", "InvalidParameterValue", "Success"]);
+    assert_eq!(
+        w.core.mail.len(),
+        before + 2,
+        "the two good mails were sent"
+    );
+}

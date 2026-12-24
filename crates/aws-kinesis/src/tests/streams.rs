@@ -183,6 +183,28 @@ fn put_records_reports_each_record_and_how_many_failed() {
 }
 
 #[test]
+fn a_batch_over_the_size_limit_is_refused_before_any_record_is_stored() {
+    let mut w = World::new();
+    w.stream("s", 1);
+    let one_mib = aws_core::base64::encode(&vec![b'x'; 1024 * 1024 - 16]);
+    let records: Vec<_> = (0..11)
+        .map(|_| json!({"PartitionKey": "k", "Data": one_mib}))
+        .collect();
+    let (code, _) = w.err(
+        "PutRecords",
+        &json!({"StreamName": "s", "Records": records}),
+    );
+    assert_eq!(code, "InvalidArgumentException");
+    let it = w.iterator("s", "shardId-000000000000", "TRIM_HORIZON");
+    let got = w.ok("GetRecords", &json!({"ShardIterator": it}));
+    assert_eq!(
+        got["Records"].as_array().unwrap().len(),
+        0,
+        "a refused batch stores nothing, so a retry in smaller batches duplicates nothing"
+    );
+}
+
+#[test]
 fn records_older_than_the_retention_are_removed_when_the_stream_is_next_used() {
     let mut w = World::new();
     w.stream("s", 1);

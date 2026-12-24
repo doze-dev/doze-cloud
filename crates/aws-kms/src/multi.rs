@@ -5,8 +5,13 @@
 //! record keeps the shape it had).
 //!
 //! Work across regions is done by the service outside the actors (`Kms::ask`), from a [`Fanout`] the actor of the calling region
-//! answers with: the replica is made in its region first (its answer is the call's), then the set's new shape is written in each
-//! region, then new material (a rotation of the primary) goes to each replica. No actor waits on another.
+//! answers with: the replica is made in its region first (its answer is the call's), then the set's regions are told what changed,
+//! then what the key shares (new material after a rotation, the rotation setting) goes to each replica. No actor waits on another.
+//!
+//! A region is told a [`Change`] and applies it to its own copy of the set, so two changes made at once both hold: no region
+//! sends a set built from its own copy for the others to replace theirs with. The one region handed a whole set is one that
+//! was away (a new replica, a replica whose deletion was cancelled): it says it is here to a region that stayed, which adds it,
+//! tells the others, and hands it the set and the material as they are now.
 //!
 //! Shared, as on AWS: the id, the spec and usage, the material (a rotation of the primary reaches every replica) and the rotation
 //! setting. Not shared: description, policy, tags, enabled state, aliases. Departures (`docs/port/aws/stages/ops1.md`): the primary
@@ -45,6 +50,56 @@ impl Set {
     }
 }
 
+impl Set {
+    /// Applies a change another region (or a call here) made.
+    pub(crate) fn apply(&mut self, change: Change) {
+        match change {
+            Change::Join(region) => {
+                if region != self.primary && !self.replicas.contains(&region) {
+                    self.replicas.push(region);
+                }
+            }
+            Change::Leave(region) => self.replicas.retain(|r| *r != region),
+            Change::Primary(next) => {
+                if next != self.primary {
+                    self.replicas.retain(|r| *r != next);
+                    let old = std::mem::replace(&mut self.primary, next);
+                    self.replicas.push(old);
+                }
+            }
+            Change::Whole(set) => *self = set,
+        }
+        // A region is never both: whatever order the changes came in.
+        let primary = self.primary.clone();
+        self.replicas.retain(|r| *r != primary);
+    }
+}
+
+/// The most changes kept for a region between joining a set and being handed the whole of it (a few replicas made at once).
+const MOST_SINCE: usize = 32;
+
+/// A change to a set, as the regions of it are told.
+#[derive(Clone, Debug)]
+pub(crate) enum Change {
+    /// A region holds a replica now.
+    Join(String),
+    /// A region's replica is scheduled for deletion.
+    Leave(String),
+    /// A replica's region is the primary now, and the primary's a replica.
+    Primary(String),
+    /// The set as a region that stayed in it holds it: only for a region that was away.
+    Whole(Set),
+}
+
+/// What the regions of a multi-Region key share beside its id and spec: the material, every generation, and the rotation setting.
+#[derive(Clone, Debug)]
+pub(crate) struct Shared {
+    pub(crate) materials: Vec<Open>,
+    pub(crate) rotation_enabled: bool,
+    pub(crate) rotation_days: i64,
+    pub(crate) next_rotation_ms: Option<i64>,
+}
+
 /// A generation of material, open, on its way to another region (which seals it under its own sealing key).
 #[derive(Clone, Debug)]
 pub(crate) struct Open {
@@ -69,10 +124,13 @@ pub(crate) struct Seed {
 pub(crate) struct Fanout {
     /// A replica to make in a region; its answer is the call's.
     pub(crate) create: Option<(String, Box<Seed>)>,
-    /// The set's new shape, for each region named.
-    pub(crate) set: Option<(String, Set, Vec<String>)>,
-    /// A key's material now, for each replica named.
-    pub(crate) materials: Option<(String, Vec<Open>, Vec<String>)>,
+    /// A region that holds a key (again), and the regions to say so to: the first that still holds the set adds it and tells
+    /// the rest.
+    pub(crate) here: Option<(String, String, Vec<String>)>,
+    /// Changes to a key's set, each for the regions named.
+    pub(crate) sets: Vec<(String, Change, Vec<String>)>,
+    /// What a key shares now, for each region named.
+    pub(crate) shared: Option<(String, Shared, Vec<String>)>,
 }
 
 fn unsupported(message: impl Into<String>) -> ApiError {
@@ -123,7 +181,7 @@ impl Core {
             .collect()
     }
 
-    /// The primary key of a set, held to what `operation` needs of it.
+    /// The key `given` names and its set, when the caller's region is the set's primary and the key is not pending deletion.
     fn primary(&self, call: &Call, given: &str) -> Result<(Key, Set), ApiError> {
         let key = self.key(call, given)?;
         let set = self.set_of(key).ok_or_else(|| {
@@ -192,10 +250,11 @@ impl Core {
             account,
             set: set.clone(),
         };
+        // The primary adds the region once the replica is there and says so: a replica that could not be made leaves no trace.
         self.fanout = Some(Fanout {
-            create: Some((region, Box::new(seed))),
-            set: Some((key.id.clone(), set.clone(), set.regions())),
-            materials: None,
+            create: Some((region.clone(), Box::new(seed))),
+            here: Some((key.id.clone(), region, vec![set.primary.clone()])),
+            ..Fanout::default()
         });
         // The replica's region answers the call.
         empty()
@@ -212,19 +271,12 @@ impl Core {
                 key.id
             )));
         }
-        let mut replicas: Vec<String> = set
-            .replicas
-            .iter()
-            .filter(|r| *r != next)
-            .cloned()
-            .collect();
-        replicas.push(set.primary.clone());
-        let new = Set {
-            primary: next.to_owned(),
-            replicas,
-        };
+        let change = Change::Primary(next.to_owned());
+        let mut new = set.clone();
+        new.apply(change.clone());
+        self.sets.insert(key.id.clone(), new);
         self.fanout = Some(Fanout {
-            set: Some((key.id.clone(), new.clone(), new.regions())),
+            sets: vec![(key.id.clone(), change, set.replicas)],
             ..Fanout::default()
         });
         empty()
@@ -238,7 +290,20 @@ impl Core {
             account,
             set,
         } = seed;
-        if self.keys.get(&key.id).is_some() {
+        if let Some(there) = self.keys.get(&key.id) {
+            // The primary asked because its set does not name this region. A replica that is here and in use was made by a
+            // call that stopped before the primary heard of it: it says so now, and the primary's list is put right.
+            if there.state != State::PendingDeletion {
+                self.fanout = Some(Fanout {
+                    here: Some((
+                        key.id.clone(),
+                        region_of(&there.arn).to_owned(),
+                        vec![set.primary.clone()],
+                    )),
+                    ..Fanout::default()
+                });
+                self.joining.insert(key.id.clone(), Vec::new());
+            }
             // (memory)
             return Err(ApiError::modeled(
                 "AlreadyExistsException",
@@ -246,6 +311,7 @@ impl Core {
             ));
         }
         key.materials = self.seal_materials(materials)?;
+        self.joining.insert(key.id.clone(), Vec::new());
         self.sets.insert(key.id.clone(), set.clone());
         self.keys.insert(key.id.clone(), key.clone());
         let region = region_of(&key.arn).to_owned();
@@ -289,39 +355,104 @@ impl Core {
             .collect()
     }
 
-    /// Writes the set's new shape for `id`, if this region has the key.
-    pub(crate) fn take_set(&mut self, id: &str, set: Set) {
-        if self.keys.get(id).is_some() {
-            self.sets.insert(id.to_owned(), set);
-        }
-    }
-
-    /// Takes the primary's material, if this region has the key.
-    pub(crate) fn take_materials(&mut self, id: &str, materials: Vec<Open>) {
-        if self.keys.get(id).is_none() {
+    /// Applies a change to the set of `id`, if this region has the key.
+    ///
+    /// The whole set and the single changes are sent by different calls' tasks, so a region that has just joined can be told
+    /// of a later change (another replica made at the same moment) before it is handed the whole set, which was read before
+    /// that change. The whole set must not undo it: the changes taken since the region joined are laid over the set again.
+    pub(crate) fn take_set(&mut self, id: &str, change: Change) {
+        let Some(mut set) = self.keys.get(id).and_then(|k| self.set_of(k)) else {
             return;
+        };
+        match change {
+            Change::Whole(whole) => {
+                set = whole;
+                for since in self.joining.remove(id).unwrap_or_default() {
+                    set.apply(since);
+                }
+            }
+            change => {
+                if let Some(since) = self.joining.get_mut(id)
+                    && since.len() < MOST_SINCE
+                {
+                    since.push(change.clone());
+                }
+                set.apply(change);
+            }
         }
-        if let Ok(sealed) = self.seal_materials(materials)
-            && let Some(key) = self.keys.get_mut(id)
-        {
-            key.materials = sealed;
-        }
+        self.sets.insert(id.to_owned(), set);
     }
 
-    /// After a rotation of `id`: its new material goes to its replicas.
-    pub(crate) fn spread_materials(&mut self, id: &str) -> Result<(), ApiError> {
+    /// What `key` shares with the other regions of its set, as it is here now.
+    fn shared(&self, key: &Key) -> Result<Shared, ApiError> {
+        Ok(Shared {
+            materials: self.open_materials(key)?,
+            rotation_enabled: key.rotation_enabled,
+            rotation_days: key.rotation_days,
+            next_rotation_ms: key.next_rotation_ms,
+        })
+    }
+
+    /// Takes what the key shares from a region that holds it, if this region has the key.
+    pub(crate) fn take_shared(&mut self, id: &str, shared: Shared) -> Reply {
+        if self.keys.get(id).is_none() {
+            return empty();
+        }
+        let sealed = self.seal_materials(shared.materials)?;
+        if let Some(key) = self.keys.get_mut(id) {
+            key.materials = sealed;
+            key.rotation_enabled = shared.rotation_enabled;
+            key.rotation_days = shared.rotation_days;
+            key.next_rotation_ms = shared.next_rotation_ms;
+        }
+        empty()
+    }
+
+    /// After a rotation of `id`, or a change to its rotation setting: what it shares goes to its replicas.
+    pub(crate) fn spread_shared(&mut self, id: &str) -> Result<(), ApiError> {
         let Some(key) = self.keys.get(id) else {
             return Ok(());
         };
         let Some(set) = self.set_of(key).filter(|s| !s.replicas.is_empty()) else {
             return Ok(());
         };
-        let materials = self.open_materials(key)?;
+        let shared = self.shared(key)?;
         self.fanout = Some(Fanout {
-            materials: Some((id.to_owned(), materials, set.replicas)),
+            shared: Some((id.to_owned(), shared, set.replicas)),
             ..Fanout::default()
         });
         Ok(())
+    }
+
+    /// `region` says it holds `id` (a new replica, or one whose deletion was cancelled). A region that stayed in the set adds it,
+    /// tells the others, and hands it the set and what the key shares as they are now. A region whose own key is pending
+    /// deletion was away too and refuses: what it holds may be as old.
+    pub(crate) fn welcome(&mut self, id: &str, region: &str) -> Reply {
+        let away = || ApiError::internal("this region does not hold the key's set");
+        let key = self
+            .keys
+            .get(id)
+            .filter(|k| k.state != State::PendingDeletion)
+            .ok_or_else(away)?;
+        let mut set = self.set_of(key).ok_or_else(away)?;
+        let here = region_of(&key.arn).to_owned();
+        let shared = self.shared(key)?;
+        set.apply(Change::Join(region.to_owned()));
+        let others: Vec<String> = set
+            .regions()
+            .into_iter()
+            .filter(|r| *r != here && r != region)
+            .collect();
+        self.sets.insert(id.to_owned(), set.clone());
+        self.fanout = Some(Fanout {
+            sets: vec![
+                (id.to_owned(), Change::Join(region.to_owned()), others),
+                (id.to_owned(), Change::Whole(set), vec![region.to_owned()]),
+            ],
+            shared: Some((id.to_owned(), shared, vec![region.to_owned()])),
+            ..Fanout::default()
+        });
+        empty()
     }
 
     /// Rotation is a shared property of a multi-Region key: it is set, and done, on the primary. The words are recorded for
@@ -354,22 +485,33 @@ impl Core {
     }
 
     /// A replica scheduled for deletion leaves its set (`present`: false), and one whose deletion is cancelled comes back.
+    ///
+    /// While it is away no region tells it anything, so its own copy of the set goes stale: leaving, it only says so to the
+    /// others; coming back, it asks a region that stayed (`welcome`) and takes the set from it.
     pub(crate) fn replica_membership(&mut self, id: &str, region: &str, present: bool) {
         let Some(key) = self.keys.get(id) else {
             return;
         };
-        let Some(mut set) = self.set_of(key).filter(|s| s.primary != region) else {
+        let Some(set) = self.set_of(key).filter(|s| s.primary != region) else {
             return;
         };
-        set.replicas.retain(|r| r != region);
+        let mut others = set.regions();
+        others.retain(|r| r != region);
+        // Away, nothing is taken; back, what is taken counts from now.
+        self.joining.remove(id);
         if present {
-            set.replicas.push(region.to_owned());
+            self.joining.insert(id.to_owned(), Vec::new());
         }
-        let mut regions = set.regions();
-        regions.retain(|r| r != region);
-        self.fanout = Some(Fanout {
-            set: Some((id.to_owned(), set, regions)),
-            ..Fanout::default()
+        self.fanout = Some(if present {
+            Fanout {
+                here: Some((id.to_owned(), region.to_owned(), others)),
+                ..Fanout::default()
+            }
+        } else {
+            Fanout {
+                sets: vec![(id.to_owned(), Change::Leave(region.to_owned()), others)],
+                ..Fanout::default()
+            }
         });
     }
 }
@@ -380,8 +522,9 @@ impl Core {
         let mut reply = aws_wire::handler::empty();
         match ask {
             Ask::Replica(seed) => reply = self.make_replica(*seed),
-            Ask::Set(id, set) => self.take_set(&id, set),
-            Ask::Materials(id, materials) => self.take_materials(&id, materials),
+            Ask::Set(id, change) => self.take_set(&id, change),
+            Ask::Shared(id, shared) => reply = self.take_shared(&id, *shared),
+            Ask::Here(id, region) => reply = self.welcome(&id, &region),
             Ask::Call(_) | Ask::Again(..) | Ask::Used(..) | Ask::Data(_) => {}
         }
         let durable = match self.flush() {
@@ -392,9 +535,10 @@ impl Core {
             }
         };
         Answer {
+            // A refused replica may still leave work: the list of a primary that did not know of it (`make_replica`).
+            fanout: self.fanout.take(),
             reply,
             durable,
-            fanout: None,
             next: None,
         }
     }

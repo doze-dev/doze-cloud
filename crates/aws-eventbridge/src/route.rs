@@ -39,14 +39,17 @@ impl Core {
         bus: &str,
         event: Event,
     ) -> Result<(), ApiError> {
-        if region != caller.region {
-            self.forward_to_region(caller, region, account, bus, &event);
-            return Ok(());
+        // An event for a bus of another region waits like any other, under the bus's ARN: it is on disk before the caller is
+        // answered, and handed to that region when its turn comes.
+        let elsewhere = (region != caller.region)
+            .then(|| format!("arn:aws:events:{region}:{account}:event-bus/{bus}"));
+        if elsewhere.is_none() {
+            self.ensure_default(account, region);
+            if self.buses.get(&key(account, &[bus])).is_none() {
+                return Err(no_bus(bus));
+            }
         }
-        self.ensure_default(account, region);
-        if self.buses.get(&key(account, &[bus])).is_none() {
-            return Err(no_bus(bus));
-        }
+        let bus = elsewhere.as_deref().unwrap_or(bus);
         let key = self.next_key();
         self.pending.insert(
             key,
@@ -68,8 +71,15 @@ impl Core {
                 continue;
             };
             let caller = p.caller.caller(self.endpoint());
-            self.publish(&caller, &p.account, &p.bus, p.event, None)
-                .await;
+            match bus_elsewhere(&p.bus, &caller.region) {
+                Some((region, bus)) => {
+                    self.forward_to_region(&caller, region, &p.account, bus, &p.event);
+                }
+                None => {
+                    self.publish(&caller, &p.account, &p.bus, p.event, None)
+                        .await;
+                }
+            }
         }
     }
 
@@ -205,7 +215,8 @@ impl Core {
             .collect()
     }
 
-    /// Hands the event to the service of another region as a `PutEvents` from EventBridge, off this actor.
+    /// Hands the event to the service of another region as a `PutEvents` from EventBridge, off this actor (two regions that
+    /// forward to each other must not each wait for the other).
     fn forward_to_region(
         &self,
         caller: &Caller,
@@ -237,4 +248,13 @@ impl Core {
             }
         });
     }
+}
+
+/// The region and name of the bus a waiting event is for, when it was accepted for a bus of another region than `here` (it
+/// waits under the bus's ARN; a bus of this region waits under its name).
+fn bus_elsewhere<'a>(bus: &'a str, here: &str) -> Option<(&'a str, &'a str)> {
+    let rest = bus.strip_prefix("arn:aws:events:")?;
+    let (region, rest) = rest.split_once(':')?;
+    let (_, name) = rest.split_once(":event-bus/")?;
+    (region != here).then_some((region, name))
 }

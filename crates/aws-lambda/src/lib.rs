@@ -139,6 +139,9 @@ pub(crate) struct Inner {
     pub(crate) timers: Arc<doze_runtime::Deadlines<Core>>,
     /// Who waits for a durable execution to end.
     pub(crate) waiters: durable::run::Waiters,
+    /// The durable executions with an invocation running, by region and ARN.
+    /// Each is marked when another invocation was asked for while it ran: it is begun when this one has ended.
+    pub(crate) invoking: std::sync::Mutex<std::collections::HashMap<String, bool>>,
 }
 
 impl Lambda {
@@ -158,6 +161,7 @@ impl Lambda {
         let inner = Arc::new_cyclic(|me| Inner {
             timers: durable::run::timers(Arc::clone(&ctx), me.clone()),
             waiters: durable::run::Waiters::default(),
+            invoking: std::sync::Mutex::default(),
             driver: aws_actor::Driver::keyed("lambda", Arc::clone(&ctx), aws_core::regions::HOME),
             dir: ctx.dir.clone(),
             tasks: ctx.tasks.clone(),

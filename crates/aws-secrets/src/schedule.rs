@@ -24,10 +24,16 @@ impl Rotation {
     /// When the next rotation window opens: what `NextRotationDate` shows and when the timer starts the rotation. `None` while
     /// rotation is off, a rotation is in progress, or there is no rule.
     pub(crate) fn next_ms(&self) -> Option<i64> {
+        self.next_from(None)
+    }
+
+    /// [`Rotation::next_ms`], counting from `failed_ms` when a rotation failed then: the window after the failure.
+    pub(crate) fn next_from(&self, failed_ms: Option<i64>) -> Option<i64> {
         if !self.enabled || self.pending.is_some() {
             return None;
         }
         let base = self.last_ms.or(self.configured_ms)?;
+        let base = failed_ms.map_or(base, |f| f.max(base));
         if let Some(days) = self.after_days {
             return Some(day_of(base) + days * DAY_MS);
         }
@@ -75,14 +81,22 @@ impl Core {
         self.rotations
             .iter()
             .filter(|(name, r)| r.function.is_some() && self.live(name))
-            .filter_map(|(_, r)| r.next_ms())
+            .filter_map(|(name, r)| self.due_of(name, r))
             .min()
     }
 
+    /// Whether a secret can rotate here: it is there, not marked for deletion, and not a replica (a replica is read-only, and
+    /// rotates when its primary does).
     fn live(&self, name: &str) -> bool {
         self.secrets
             .get(name)
             .is_some_and(|s| s.deleted_ms.is_none())
+            && !self.is_replica(name)
+    }
+
+    /// When the timer starts the next rotation of `name`: its next window, or the one after its last failure.
+    fn due_of(&self, name: &str, r: &Rotation) -> Option<i64> {
+        r.next_from(self.failed.get(name).copied())
     }
 
     /// The timer's tick: starts the rotation of every secret whose window has opened, as `RotateSecret` with no arguments would.
@@ -92,7 +106,9 @@ impl Core {
             .rotations
             .iter()
             .filter(|(name, r)| {
-                r.function.is_some() && self.live(name) && r.next_ms().is_some_and(|at| at <= now)
+                r.function.is_some()
+                    && self.live(name)
+                    && self.due_of(name, r).is_some_and(|at| at <= now)
             })
             .map(|(name, _)| name.to_owned())
             .collect();
@@ -148,7 +164,10 @@ impl Core {
         let secret_arn = secret.arn.clone();
         r.pending = Some(token.clone());
         self.rotations.insert(name.to_owned(), r);
+        self.begun.insert(name.to_owned());
+        self.failed.remove(name);
         self.runs.push(Run {
+            name: name.to_owned(),
             function,
             secret_arn,
             token,

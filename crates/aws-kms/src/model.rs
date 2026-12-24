@@ -102,6 +102,12 @@ impl Key {
         self.materials.last()
     }
 
+    /// Whether the key's material is imported and is not here: never imported, deleted or expired. A key whose material went
+    /// keeps the material's id with nothing sealed, so that only the same material is taken again.
+    pub(crate) fn awaits_import(&self) -> bool {
+        self.external && self.current().is_none_or(|m| m.sealed.is_empty())
+    }
+
     pub(crate) fn material(&self, id_hex: &str) -> Option<&Material> {
         self.materials.iter().find(|m| m.id == id_hex)
     }
