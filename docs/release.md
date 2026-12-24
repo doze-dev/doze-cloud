@@ -6,23 +6,26 @@ owner's Mac builds the macOS files (owner 2026-12-24: GitHub rarely has a Mac ru
 ## The steps
 
 ```sh
-# 1. If you like, a dry run of each half. Neither publishes anything.
+# 1. Main checked whole on this Mac: CI has no macOS job, and the release build runs only the tests a release always ran.
+cargo xtask mac-check --all
+
+# 2. If you like, a dry run of each half. Neither publishes anything.
 gh workflow run modules-release --ref main -f version=X.Y.Z -f dry_run=true    # on GitHub, everything but macOS
 just release-mac --dry-run                                                     # macOS, here
 
-# 2. The tag, on a green commit of main. This starts the workflow. The version is the tag's alone; it must be a new one.
+# 3. The tag, on that green commit of main. This starts the workflow. The version is the tag's alone; it must be a new one.
 git fetch origin
 git tag module/aws/vX.Y.Z <commit> && git push origin module/aws/vX.Y.Z
 
-# 3. The macOS files, on the Mac, in a clean checkout of the tag.
+# 4. The macOS files, on the Mac, in a clean checkout of the tag.
 git switch --detach module/aws/vX.Y.Z
 just release-mac module/aws/vX.Y.Z --upload
 
-# 4. If the workflow got to `mac-files` before the upload was there, it is red there and has published nothing. Go on
-#    from there (step 3 prints this line with the run's number):
+# 5. If the workflow got to `mac-files` before the upload was there, it is red there and has published nothing. Go on
+#    from there (step 4 prints this line with the run's number):
 gh run rerun <run> --failed -R doze-dev/doze-cloud
 
-# 5. doze-registry signs the new version within the hour. To have it at once:
+# 6. doze-registry signs the new version within the hour. To have it at once:
 gh workflow run publish.yml -R doze-dev/doze-registry -f modules="aws"
 ```
 

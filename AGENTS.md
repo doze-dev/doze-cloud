@@ -67,7 +67,8 @@ not passed the gates: a full `cargo xtask gates` that passes writes the tree's h
 the hook compares the pushed commit's tree with it. `DOZE_SKIP_GATES=1 git push` bypasses it (a docs-only push).
 
 The macOS checks are local. CI has no macOS job for any event, the nightly run included (owner 2026-12-24: GitHub
-rarely has a Mac runner free); only the module release uses macOS runners. `cargo xtask mac-check`
+rarely has a Mac runner free); nor has the module release, whose macOS files
+are built on the owner's Mac ("Releases"). `cargo xtask mac-check`
 runs the parts the planner names for the branch against `origin/main` (`bun tools/ci-plan/plan.ts --mac-checks`), the
 lint and tests only for the crates the change reaches, says which it runs and which it leaves out, and writes what
 passed beside the tree's hash in `<git-dir>/doze-mac-ok`. `pre-push` asks the planner again and wants all of it there.

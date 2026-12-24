@@ -18,7 +18,8 @@ name: ci
 #
 # No job here runs on macOS, for any event (owner 2026-12-24: GitHub rarely has a Mac runner free). What the macOS jobs
 # checked is `cargo xtask mac-check`, run on a Mac before a push: .githooks/pre-push asks for its stamp when the
-# planner says the change could reach macOS. A module release (modules-release.yml) still builds and tests on macOS.
+# planner says the change could reach macOS. A module release's macOS files are built and
+# tested on the owner's Mac too (tools/release-mac).
 on:
   workflow_dispatch:
     inputs:
