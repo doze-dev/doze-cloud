@@ -25,7 +25,8 @@ if [ "$platform_only" != true ]; then
   step bun test tools/ci-plan
   step bun tools/ci-plan/guard.ts
   # What the Mac refuses to build or upload, and what the release workflow refuses to publish.
-  step bun test tools/release-mac
+  # (`./`: without it bun looks for tests in the whole checkout, a full target/ included, and runs out of files.)
+  step bun test ./tools/release-mac
   step cargo fmt --all --check
 fi
 
