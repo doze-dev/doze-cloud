@@ -2,6 +2,8 @@
 //! a call names it as its operation takes it: a URL, an ARN with a kind, a version or a random suffix, a bucket with a key.
 //! [`named`] tries a rule's pattern on each reading of what the call wrote, and nothing is looked up.
 
+use aws_core::arn::Arn;
+
 use crate::glob;
 
 /// Whether `pattern` ([`glob`]) fits what a call to the service signed as `service` names: the text as written, its last name, or the
@@ -29,10 +31,8 @@ pub fn named(service: &str, resource: &str, pattern: &str) -> bool {
 
 /// The names `service` knows `resource` by, where neither the whole text nor its last name is one.
 fn own<'a>(service: &str, resource: &'a str) -> [Option<&'a str>; 2] {
-    let of_arn = resource
-        .starts_with("arn:")
-        .then(|| resource.splitn(6, ':').nth(5))
-        .flatten();
+    let arn = Arn::parse(resource);
+    let of_arn = arn.map(|a| a.resource);
     let written = of_arn.unwrap_or(resource);
     let one = |name: Option<&'a str>| [name.filter(|n| !n.is_empty()), None];
     match service {
@@ -47,16 +47,16 @@ fn own<'a>(service: &str, resource: &'a str) -> [Option<&'a str>; 2] {
             one(name.split(':').next())
         }
         // `…:log-group:/aws/lambda/resize:*`.
-        "logs" => one(of_arn.and_then(|r| r.split(':').nth(1))),
+        "logs" => one(arn.and_then(|a| a.resource_part(1))),
         // `…:secret:market/db-a1B2c3`: Secrets Manager adds a hyphen and six characters to the name; an ARN may be given without.
         "secretsmanager" => {
             let name = of_arn.and_then(|r| r.strip_prefix("secret:"));
             [name, name.and_then(without_suffix)]
         }
         // A subscription's topic.
-        "sns" => one(of_arn.and_then(|r| r.split(':').next())),
+        "sns" => one(arn.and_then(|a| a.resource_part(0))),
         // An execution's state machine, a version's or an alias's.
-        "states" => one(of_arn.and_then(|r| r.split(':').nth(1))),
+        "states" => one(arn.and_then(|a| a.resource_part(1))),
         // `table/orders/index/by-day`, `stream/clicks/consumer/c:1`, `stack/market/<id>`.
         "dynamodb" | "kinesis" | "cloudformation" => one(of_arn.and_then(|r| r.split('/').nth(1))),
         "kms" => one(of_arn.filter(|r| r.starts_with("alias/"))),
