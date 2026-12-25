@@ -38,7 +38,7 @@ use doze_module::proto::msg::instance::{
     Address, Connection, Instance, Listener, Toolchain, Transport,
 };
 use doze_module::proto::msg::run::{Pin, Plan, Process, Provisioned, Ready, Resolved, StopHow};
-use doze_module::proto::msg::value::Value;
+use doze_module::proto::msg::value::{Node, Value};
 use doze_module::{About, Cx, Module, Result, help, serve};
 
 pub(crate) use spec::AwsSpec;
@@ -348,12 +348,23 @@ impl Module for Aws {
 }
 
 impl doze_module::caps::Attributes for Aws {
-    /// What other blocks read: `module.<name>.region`.
+    /// What other blocks read: `module.<name>.region`, and `module.<name>.env` (what `env_of` answers) with everything a client
+    /// needs. doze's own `env` holds the address alone.
     fn attributes(&self, cx: &Cx<AwsSpec>) -> Result<BTreeMap<String, Value>> {
-        Ok(BTreeMap::from([(
-            "region".to_owned(),
-            Value::String(cx.spec.region().to_owned()),
-        )]))
+        let conn = self.connection(cx)?;
+        let mut env = conn.env;
+        env.insert(conn.env_var, conn.url);
+        let env = env
+            .into_iter()
+            .map(|(k, v)| (k, Node::bare(Value::String(v))))
+            .collect();
+        Ok(BTreeMap::from([
+            (
+                "region".to_owned(),
+                Value::String(cx.spec.region().to_owned()),
+            ),
+            ("env".to_owned(), Value::Map(env)),
+        ]))
     }
 }
 

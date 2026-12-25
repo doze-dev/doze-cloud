@@ -205,6 +205,30 @@ async fn a_block_taken_out_and_put_back_is_taken_over_not_refused() {
     b.stop(Duration::from_secs(20)).await;
 }
 
+/// `module.<name>.env` and `env_of`: an app given only the address could find a person's real keys in `~/.aws`.
+#[tokio::test(flavor = "current_thread")]
+async fn other_blocks_read_everything_a_client_needs() {
+    use doze_module_proto::msg::value::Value;
+    let block = "aws \"local\" {\n  region = \"eu-west-2\"\n}\n";
+    let b = harness().boot(block).await.unwrap();
+    let got = b.module.attributes(&b.instance).await.unwrap();
+    let Some(Value::Map(env)) = got.get("env") else {
+        panic!("no env in {got:?}");
+    };
+    let text = |k: &str| match env.get(k).map(|n| &n.value) {
+        Some(Value::String(s)) => s.clone(),
+        other => panic!("{k} is {other:?}"),
+    };
+    let conn = b.module.connection(&b.instance).await.unwrap();
+    assert_eq!(text("AWS_ENDPOINT_URL"), conn.url);
+    assert_eq!(text("AWS_REGION"), "eu-west-2");
+    assert_eq!(text("AWS_DEFAULT_REGION"), "eu-west-2");
+    assert_eq!(text("AWS_ACCESS_KEY_ID"), "test");
+    assert_eq!(text("AWS_SECRET_ACCESS_KEY"), "test");
+    assert_eq!(env.len(), 5);
+    b.stop(Duration::from_secs(20)).await;
+}
+
 #[tokio::test(flavor = "current_thread")]
 async fn a_mistake_is_refused_before_boot_at_its_line() {
     let e = harness()

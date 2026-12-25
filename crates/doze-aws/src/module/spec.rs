@@ -102,19 +102,17 @@ impl AwsSpec {
     }
 
     /// What a client of the instance needs beside `AWS_ENDPOINT_URL` (`module.<name>.env`): keys, since doze-cloud takes
-    /// any (an SDK given none stops before it asks: "Unable to locate credentials"), and a Region other than the default.
-    /// An app that sets its own keeps them.
+    /// any, and the Region the block's resources are in. An SDK given none stops before it asks ("Unable to locate credentials"),
+    /// or finds a person's real keys and another Region in `~/.aws`. An app that sets its own keeps them.
     pub(crate) fn client_env(&self) -> BTreeMap<String, String> {
-        let mut env = BTreeMap::from([
-            ("AWS_ACCESS_KEY_ID".to_owned(), "test".to_owned()),
-            ("AWS_SECRET_ACCESS_KEY".to_owned(), "test".to_owned()),
-        ]);
-        if self.region() != super::DEFAULT_REGION {
-            for k in ["AWS_REGION", "AWS_DEFAULT_REGION"] {
-                env.insert(k.to_owned(), self.region().to_owned());
-            }
-        }
-        env
+        [
+            ("AWS_ACCESS_KEY_ID", "test"),
+            ("AWS_SECRET_ACCESS_KEY", "test"),
+            ("AWS_REGION", self.region()),
+            ("AWS_DEFAULT_REGION", self.region()),
+        ]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .into()
     }
 }
 
@@ -123,39 +121,22 @@ mod client_env_tests {
     use super::AwsSpec;
 
     #[test]
-    fn a_client_gets_keys_doze_cloud_takes_and_a_region_only_when_it_is_not_the_default() {
-        let keys = [
-            ("AWS_ACCESS_KEY_ID", "test"),
-            ("AWS_SECRET_ACCESS_KEY", "test"),
-        ];
-        let got = AwsSpec::default().client_env();
-        assert_eq!(
-            got.iter()
-                .map(|(k, v)| (k.as_str(), v.as_str()))
-                .collect::<Vec<_>>(),
-            keys
-        );
-        let eu = AwsSpec {
-            region: "eu-west-1".into(),
-            ..AwsSpec::default()
-        }
-        .client_env();
-        assert_eq!(eu["AWS_REGION"], "eu-west-1");
-        assert_eq!(eu["AWS_DEFAULT_REGION"], "eu-west-1");
-        assert_eq!(eu["AWS_ACCESS_KEY_ID"], "test");
-        assert_eq!(
-            AwsSpec {
-                region: "us-east-1".into(),
+    fn a_client_gets_keys_doze_cloud_takes_and_the_blocks_region() {
+        for (set, region) in [("", "us-east-1"), ("eu-west-1", "eu-west-1")] {
+            let got = AwsSpec {
+                region: set.into(),
                 ..AwsSpec::default()
             }
-            .client_env()
-            .len(),
-            2
-        );
+            .client_env();
+            assert_eq!(got["AWS_ACCESS_KEY_ID"], "test");
+            assert_eq!(got["AWS_SECRET_ACCESS_KEY"], "test");
+            assert_eq!(got["AWS_REGION"], region);
+            assert_eq!(got["AWS_DEFAULT_REGION"], region);
+        }
     }
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Bucket {
     #[spec(label)]
     pub(crate) name: String,
