@@ -1,7 +1,7 @@
 //! A container engine for the services that run containers: Lambda's container-image functions now, ECS's tasks later.
 //!
 //! - [`Engine`] is the small interface they use: what the engine is and how its containers reach this machine; pull (with
-//!   credentials); create, start, stop, remove; follow the logs; wait; inspect; list by label; networks with aliases.
+//!   credentials); create, start, stop, remove; follow the logs; wait; inspect; list by label; networks with aliases; volumes.
 //! - Its one implementation is the Docker Engine API over a Unix socket (`docker.rs`), which doze-containers, Docker Desktop,
 //!   Colima, OrbStack and Podman all serve. It uses hyper's client, already in the binary through the gateway.
 //! - [`Containers`] finds the engine the first time it is needed (`find.rs` says in what order), so a server that runs no
@@ -29,13 +29,14 @@ mod networks;
 mod ready;
 pub mod reference;
 mod sweep;
+mod volumes;
 
 #[cfg(all(unix, feature = "fake"))]
 pub mod fake;
 
 pub use api::{
     About, Archived, Auth, Create, Engine, Error, Fut, Health, HostRoute, ImageInfo, Images,
-    Inspect, Kind, LogStream, Network, Next, Output, PortMap, Source,
+    Inspect, Kind, LogStream, Network, Next, Output, PortMap, Source, Volume,
 };
 #[cfg(unix)]
 pub use docker::Docker;
@@ -55,3 +56,5 @@ mod tests_marker;
 mod tests_networks;
 #[cfg(all(test, unix, feature = "fake"))]
 mod tests_ready;
+#[cfg(all(test, unix, feature = "fake"))]
+mod tests_volumes;

@@ -5,6 +5,7 @@
 
 mod registry;
 mod run;
+mod volumes;
 
 pub use self::registry::FakeRegistry;
 
@@ -42,6 +43,7 @@ struct State {
     pullable: HashMap<String, FakeImage>,
     containers: HashMap<String, Arc<Boxed>>,
     networks: HashMap<String, Value>,
+    volumes: std::collections::BTreeMap<String, Value>,
     requests: Vec<String>,
     next: u64,
 }
@@ -251,6 +253,9 @@ async fn route(state: &Arc<Mutex<State>>, req: Request<Incoming>) -> Response<Bo
                 |_| reply(StatusCode::NO_CONTENT, Value::Null),
             )
         }
+        (Method::GET, ["volumes"]) => volumes::list(state, &q),
+        (Method::POST, ["volumes", "create"]) => volumes::create(state, &body),
+        (Method::DELETE, ["volumes", name]) => volumes::remove(state, name),
         _ => missing("route"),
     }
 }

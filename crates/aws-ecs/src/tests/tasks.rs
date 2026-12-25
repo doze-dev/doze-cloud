@@ -310,3 +310,41 @@ async fn a_task_reaches_an_advertised_loopback_address_at_its_port_not_the_priva
     let w = World::with_engine().await;
     assert_eq!(endpoint_given(&w).await, "http://host.docker.internal:4566");
 }
+
+#[tokio::test]
+async fn a_tasks_volumes_are_mounted_and_go_with_it_and_a_shared_one_stays() {
+    let w = World::with_engine().await;
+    w.fake().add_image("job:1", sh("sleep 30"));
+    w.ok("CreateCluster", json!({})).await;
+    w.ok(
+        "RegisterTaskDefinition",
+        json!({"family": "job", "volumes": [
+            {"name": "site", "host": {"sourcePath": "/work/site"}},
+            {"name": "scratch"},
+            {"name": "cache", "dockerVolumeConfiguration": {"scope": "shared", "autoprovision": true}},
+        ], "containerDefinitions": [{"name": "main", "image": "job:1", "memory": 64, "mountPoints": [
+            {"sourceVolume": "site", "containerPath": "/app", "readOnly": true},
+            {"sourceVolume": "scratch", "containerPath": "/tmp/work"},
+            {"sourceVolume": "cache", "containerPath": "/cache"},
+        ]}]}),
+    )
+    .await;
+    let arn = run(&w, "job").await;
+    until(&w, &arn, "RUNNING").await;
+    let volumes = w.fake().volumes();
+    let named = |end: &str| volumes.iter().find(|v| v.ends_with(end)).unwrap().clone();
+    let (scratch, cache) = (named("-scratch"), named("-default-cache"));
+    assert_eq!(volumes.len(), 2, "{volumes:?}");
+    let made = w.fake().containers().into_values().next().unwrap();
+    assert_eq!(
+        made["HostConfig"]["Binds"],
+        json!([
+            "/work/site:/app:ro",
+            format!("{cache}:/cache"),
+            format!("{scratch}:/tmp/work")
+        ])
+    );
+    w.ok("StopTask", json!({"task": arn})).await;
+    until(&w, &arn, "STOPPED").await;
+    assert_eq!(w.fake().volumes(), [cache]);
+}

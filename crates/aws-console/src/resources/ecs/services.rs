@@ -45,7 +45,7 @@ pub(super) const SERVICES: Kind = Kind {
         label: None,
         split: None,
     },
-    elsewhere: "A service is made with the AWS CLI, CloudFormation or a deploy tool, from a task definition registered the same way.",
+    elsewhere: "A service is made with the AWS CLI, an SDK or a deploy tool, from a task definition registered the same way.",
     each: &[Step::new("DescribeServices", DESCRIBE)],
     columns: &[
         state("Status", "services.0.status", Plain),

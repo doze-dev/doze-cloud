@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{Map, Value, json};
 
 use super::who::text;
-use crate::api::{Auth, Create, Error, Health, Inspect, Network, PortMap};
+use crate::api::{Auth, Create, Error, Health, Inspect, Network, PortMap, Volume};
 use crate::http::q;
 
 /// A line of a pull's progress: an `error` in it fails the pull.
@@ -61,6 +61,9 @@ pub(super) fn create_body(c: &Create) -> Value {
     }
     if !c.extra_hosts.is_empty() {
         host.insert("ExtraHosts".into(), json!(c.extra_hosts));
+    }
+    if !c.binds.is_empty() {
+        host.insert("Binds".into(), json!(c.binds));
     }
     let mut body = Map::new();
     if !c.ports.is_empty() {
@@ -197,6 +200,20 @@ pub(super) fn inspect_of(v: &Value) -> Inspect {
         ports: bound(v),
         address: address(v),
     }
+}
+
+/// The volumes of a listing (`null` for none, from some engines).
+pub(super) fn volumes_of(v: &Value) -> Vec<Volume> {
+    v.get("Volumes")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|n| Volume {
+            name: text(n, &["Name"]).to_owned(),
+            labels: strings_of(n.get("Labels")),
+        })
+        .filter(|n| !n.name.is_empty())
+        .collect()
 }
 
 /// The networks of a listing.

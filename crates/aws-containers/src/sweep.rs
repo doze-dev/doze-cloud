@@ -1,5 +1,5 @@
 //! The sweep after a start: what a run that did not stop cleanly left on the engines the marker lists (`marker.rs`), its
-//! containers first and then its networks, which are empty once the containers are gone. Only what carries this server's owner
+//! containers first and then their networks and volumes, which nothing holds once the containers are gone. Only what carries this server's owner
 //! label and its scope is ever removed.
 
 use std::collections::BTreeSet;
@@ -9,7 +9,7 @@ use crate::lazy::{Containers, RUN_LABEL, connect_at};
 use crate::networks::Taken;
 
 impl Containers {
-    /// Removes what earlier runs left on each engine the marker lists, once after a start; how many containers and networks. An
+    /// Removes what earlier runs left on each engine the marker lists, once after a start; how many containers, networks and volumes. An
     /// engine that does not answer, or that keeps something of theirs, stays listed for the next start; one swept leaves the list
     /// unless this run started a container on it. No marker: nothing is contacted.
     pub async fn sweep_leftovers(&self) -> usize {
@@ -42,13 +42,14 @@ impl Containers {
         self.marked().sweep_ended(file, &swept);
         if removed > 0 {
             tracing::info!(
-                "containers: removed {removed} containers and networks left by an earlier run"
+                "containers: removed {removed} containers, networks and volumes left by an earlier run"
             );
         }
         removed
     }
 
-    /// Removes every container of this server that an earlier run started, then every network of it that nothing uses.
+    /// Removes every container of this server that an earlier run started, then every network of it that nothing uses and the
+    /// volumes those containers had.
     ///
     /// # Errors
     /// The engine could not list them.
@@ -71,10 +72,13 @@ impl Containers {
                 }
             }
         }
-        let networks = self.sweep_networks(engine).await?;
-        Ok(Taken {
-            removed: taken.removed + networks.removed,
-            left: taken.left + networks.left,
-        })
+        for more in [
+            self.sweep_networks(engine).await?,
+            self.sweep_volumes(engine).await?,
+        ] {
+            taken.removed += more.removed;
+            taken.left += more.left;
+        }
+        Ok(taken)
     }
 }

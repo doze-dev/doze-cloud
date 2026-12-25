@@ -61,6 +61,19 @@ Docker Desktop, OrbStack, Colima, Podman. No engine is looked for until the firs
   and memory (and `memoryReservation`), `healthCheck`, `portMappings` (published on 127.0.0.1: under `bridge` at the `hostPort` given, else one the engine picks; under
   `awsvpc` always one the engine picks, so a service's tasks never meet on a port; `networkBindings` says where), `dependsOn` (`START`, `COMPLETE`, `SUCCESS`, `HEALTHY`, each after what it waits for), `essential`,
   `stopTimeout`.
+- **Volumes.** `volumes`, `mountPoints` and `volumesFrom` (what the other container's `mountPoints` mount). What each volume is:
+
+  | In the task definition | Here |
+  |---|---|
+  | `host.sourcePath` | that path of this machine; a folder that is not there is made |
+  | nothing but a name, or `dockerVolumeConfiguration` with the scope `task` | a volume the task's containers share, removed with the task |
+  | `dockerVolumeConfiguration` with the scope `shared` | a volume kept for the cluster's next tasks (`doze-ecs-<scope>-<cluster>-<name>`) |
+  | `efsVolumeConfiguration`, `fsxWindowsFileServerVolumeConfiguration` | a volume on this machine, empty at first and kept, one for each file system and root directory |
+  | `configuredAtLaunch` (EBS) | a volume of the task, removed with it |
+
+  Every volume uses the engine's own driver: `driver`, `driverOpts` and a file system's access options are kept in the
+  definition and not used. A kept volume stays until you remove it: `docker volume ls --filter label=dev.doze.aws.ecs.cluster`
+  lists them.
 - **Secrets.** `secrets` are read when the task starts: SSM parameters by name or ARN (decrypted), Secrets Manager secrets by
   ARN, with `:json-key:version-stage:version-id`. A secret that cannot be read fails the task to start and names it.
 - **Credentials.** Each container gets `AWS_REGION`, `AWS_DEFAULT_REGION`, `AWS_ENDPOINT_URL` and keys: the task role's
@@ -95,12 +108,12 @@ removed with its last one, unless a container of your own is on it. An idle clus
   doze's front at the advertised port (`http://host.docker.internal:4566`), not doze-cloud's private port, which changes at
   every start: the URLs services hand back keep working after a restart.
 - **When doze-cloud stops**, its tasks' containers are removed, and the clusters' networks with them. The next start marks
-  the tasks that were running `STOPPED` (`TerminationNotice`) and removes any container or network a run that did not stop
+  the tasks that were running `STOPPED` (`TerminationNotice`) and removes any container, network or task volume a run that did not stop
   cleanly left. It knows them by the data directory: if that was deleted after such a run, they stay on the engine until you
   remove them
   (`docker network ls --filter label=dev.doze.aws.scope` lists the networks of every doze-cloud).
 
-Not built: volumes and `mountPoints` (ignored), `environmentFiles` (the task fails to start and says so), FireLens, the task
+Not built: `environmentFiles` (the task fails to start and says so), FireLens, the task
 metadata endpoint, `attachments` (empty: there is no ENI), placement constraints and strategies (accepted, not used).
 
 ## Services
