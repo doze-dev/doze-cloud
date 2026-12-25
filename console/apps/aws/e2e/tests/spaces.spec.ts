@@ -40,6 +40,21 @@ test("Home turns to connected when an app's first call arrives, and names its cl
   }
 });
 
+test("how a setting is changed is said where it is set: the flag alone, the aws block when doze runs it", async ({ page }) => {
+  await open(page, "/access", "Access");
+  await expect(page.getByTestId("iam-change")).toContainText("doze-aws --iam enforce");
+  await page.route("**/api/v1/about", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, json: { ...(await answer.json()), set_in: "/work/market/doze.hcl" } });
+  });
+  await open(page, "/access", "Access");
+  await expect(page.getByTestId("iam-change")).toContainText('iam = "enforce"');
+  await expect(page.getByTestId("iam-change")).toContainText('module aws "local" {');
+  await expect(page.getByTestId("iam-change")).not.toContainText("--iam");
+  await open(page, "/settings", "Settings");
+  await expect(page.getByTestId("settings-flags")).toContainText("aws block in doze.hcl");
+});
+
 test("soft IAM: a refused caller is grouped with IAM's reason, Live names it, and the drafted policy lets it through", async ({ page, browserName }) => {
   const user = unique("reporter", browserName);
   const key = nobody(ENDPOINT, user);
