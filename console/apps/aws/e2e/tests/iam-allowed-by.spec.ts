@@ -51,6 +51,19 @@ test("a call an identity policy allowed says which policy, in Live's Result and 
     await expect(page.getByTestId("call-allowed-by")).toContainText("IAM is enforced, and it allowed the call.");
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("call-sheet")).toHaveCount(0);
+
+    // On a resource's page the Result shares its column with how long the call took: the policy's name gives way, and covers nothing.
+    const long = "market-orders-publishes-and-reads-everything";
+    const made = aws(server.endpoint, ["iam", "create-policy", "--policy-name", long, "--policy-document", JSON.stringify({ Version: "2012-10-17", Statement: [{ Effect: "Allow", Action: "sns:*", Resource: "*" }] })]);
+    const seller = userWith(server.endpoint, "seller", (JSON.parse(made.out) as { Policy: { Arn: string } }).Policy.Arn);
+    const topic = (JSON.parse(aws(server.endpoint, ["sns", "create-topic", "--name", "orders"]).out) as { TopicArn: string }).TopicArn;
+    expect(aws(server.endpoint, ["sns", "publish", "--topic-arn", topic, "--message", "x"], { accessKey: seller }).code).toBe(0);
+    await page.goto(`${server.console}/resources/sns/topics/orders`);
+    const cell = page.getByTestId("recent-calls").locator("tr[data-row]", { has: page.getByTestId("allowed-by") }).first();
+    const box = async (id: string) => (await cell.getByTestId(id).boundingBox())!;
+    const [policy, took] = [await box("allowed-by"), await box("call-took")];
+    expect(policy.x + policy.width).toBeLessThanOrEqual(took.x);
+    await expect(page.getByTestId("wired-strip")).toContainText("seller");
   } finally {
     // Off its page first: a page left open on a stopped doze-aws logs the stream's failed reconnects.
     await page.goto("about:blank");

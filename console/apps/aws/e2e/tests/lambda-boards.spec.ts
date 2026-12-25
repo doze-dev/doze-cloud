@@ -218,6 +218,10 @@ test("lambda__function-monitor: four metrics from AWS/Lambda and where the logs 
   await expect(page.getByTestId("metric-duration-value")).toContainText("ms");
   await expect(page.getByTestId("metric-invocations")).toContainText("5 in the last hour");
   await expect(page.getByTestId("metric-errors")).toContainText("2 errors in 5 invocations");
+  // The line runs the width of its card.
+  const tile = page.getByTestId("metric-invocations");
+  const [card, line] = [(await tile.boundingBox())!, (await tile.locator("svg").boundingBox())!];
+  expect(line.width).toBeGreaterThan(card.width - 60);
   await expect(page.getByTestId("logs-log-group")).toHaveText("/aws/lambda/send-email");
   await expect(page.getByTestId("logs-lines-per-invocation")).toContainText("START, END and REPORT");
   await shot(page, "lambda__function-monitor");

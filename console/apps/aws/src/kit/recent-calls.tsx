@@ -52,7 +52,7 @@ function columns(titles: ReadonlyMap<string, string>, names: ReadonlyMap<string,
     {
       id: "result",
       header: "Result",
-      size: note ? 380 : 260,
+      size: 440,
       min: 140,
       accessorFn: (r) => r.status,
       cell: (c) => {
@@ -60,7 +60,7 @@ function columns(titles: ReadonlyMap<string, string>, names: ReadonlyMap<string,
         return (
           <span className="flex min-w-0 items-center gap-2">
             <Result call={c.row.original} />
-            {took && <span className="truncate text-[12px] text-muted-foreground tabular-nums" data-testid="call-took">{took}</span>}
+            {took && <span className="shrink-0 text-[12px] text-muted-foreground tabular-nums" data-testid="call-took">{took}</span>}
             {note?.(c.row.original) && <span className="truncate text-[13px]" data-testid="call-note">{note(c.row.original)}</span>}
           </span>
         );
