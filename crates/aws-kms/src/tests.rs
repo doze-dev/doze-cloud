@@ -10,6 +10,7 @@ use serde_json::Value;
 use crate::Kms;
 use crate::core::Core;
 
+mod conditions;
 mod crosscheck;
 mod data;
 mod grants;

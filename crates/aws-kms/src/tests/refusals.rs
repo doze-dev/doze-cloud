@@ -150,8 +150,15 @@ fn a_decrypt_is_asked_for_on_the_key_its_ciphertext_names_with_its_context() {
         needs[0].resource,
         format!("arn:aws:kms:us-east-1:000000000000:key/{key}")
     );
+    // What the key itself is comes before (src/tests/conditions.rs).
+    let of_the_request: Vec<_> = needs[0]
+        .context
+        .iter()
+        .filter(|(k, _)| k.starts_with("kms:EncryptionContext"))
+        .cloned()
+        .collect();
     assert_eq!(
-        needs[0].context,
+        of_the_request,
         vec![
             (
                 "kms:EncryptionContextKeys".to_owned(),
