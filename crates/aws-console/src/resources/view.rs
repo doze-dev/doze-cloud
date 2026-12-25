@@ -354,7 +354,7 @@ pub async fn detail(
             facts,
             recorder,
             d.service,
-            (&id, &called_as(kind, name)),
+            (&id, name, &called_as(kind, name)),
             &signing_keys(d.service, kind, &subs_keys),
         ),
         reveal: kind
@@ -402,15 +402,15 @@ fn signing_keys(service: &str, kind: &Kind, keys: &[String]) -> Vec<String> {
     }
 }
 
-/// The newest calls of the Live record to `service` that acted on the resource, newest first: up to [`MOST_CALLS`] of others'
-/// and up to as many of the console's own (a page hides those unless asked). A call signed with one of `keys` (the access keys of
+/// The newest calls of the Live record to `service` that acted on the resource (its id, its name, and what a call names it), newest
+/// first: up to [`MOST_CALLS`] of others' and up to as many of the console's own (a page hides those unless asked). A call signed with one of `keys` (the access keys of
 /// an IAM user) is the resource's own whatever it acted on.
 #[must_use]
 pub fn calls(
     facts: &Facts,
     recorder: &Recorder,
     service: &str,
-    (id, name): (&str, &str),
+    (id, whole, name): (&str, &str, &str),
     keys: &[String],
 ) -> Vec<CallRecord> {
     let page = recorder.newest(usize::MAX);
@@ -425,9 +425,13 @@ pub fn calls(
                     let r: &str = &c.resource;
                     r == id
                     || r == name
+                    // A schedule or a service named with its group or cluster, as its page is.
+                    || r == whole
+                    || (service == "ecs" && r.split_once('/').is_some_and(|(_, n)| n == whole))
                     || super::path::tail(r) == name
-                    // An S3 path names its bucket first.
-                    || (c.member.is_empty() && r.split('/').next() == Some(name))
+                    // An S3 path names its bucket first, a schedule its group.
+                    || ((c.member.is_empty() || service == "scheduler")
+                        && r.split('/').next() == Some(name))
                     || (service == "ses" && super::ses::sent_by(r, name))
                 };
             acted || keys.iter().any(|k| **k == *c.caller)

@@ -1,9 +1,9 @@
 //! Which calls a rule fits: the lists of words and patterns, tidied, and the test a call must pass.
 
 use super::{AddError, Field, LONGEST_PATTERN, LONGEST_WORD};
-use crate::glob;
+use crate::names;
 
-/// A pattern of a rule's resource list ([`glob`]).
+/// A pattern of a rule's resource list ([`crate::glob`]).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Pattern(Box<str>);
 
@@ -23,10 +23,10 @@ impl Pattern {
         &self.0
     }
 
-    /// Whether the resource a call named fits: the whole text, or its last name.
+    /// Whether the resource a call to `service` named fits: the text as written, or a name it goes by ([`names`]).
     #[must_use]
-    pub fn fits(&self, resource: &str) -> bool {
-        glob::fits(&self.0, resource) || glob::fits(&self.0, glob::last_name(resource))
+    pub fn fits(&self, service: &str, resource: &str) -> bool {
+        names::named(service, resource, &self.0)
     }
 }
 
@@ -140,6 +140,9 @@ impl Matcher {
             && named(&self.callers, ask.access_key_id)
             && (self.resources.is_empty()
                 || (!ask.resource.is_empty()
-                    && self.resources.iter().any(|p| p.fits(ask.resource))))
+                    && self
+                        .resources
+                        .iter()
+                        .any(|p| p.fits(ask.signing_name, ask.resource))))
     }
 }

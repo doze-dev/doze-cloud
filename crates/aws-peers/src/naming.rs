@@ -15,7 +15,7 @@ use aws_schema::tables::Tables;
 /// (`CreateTopic`, `CreateSecret`, SSM's `PutParameter`), and in an input that has a more specific member it is something else.
 /// After it comes a rule's bus, which names where a rule lives, not the rule (`PutRule` has `Name` and `EventBusName`,
 /// `PutTargets` `Rule` and `EventBusName`): it names the call only when nothing else does. (`GroupName` stays above: it is an
-/// IAM group's name first, and `AttachGroupPolicy` acts on the group; a schedule in a group of its own is named by its group.)
+/// IAM group's name first, and `AttachGroupPolicy` acts on the group; a schedule given with its group is named by both.)
 pub const MEMBERS: &[&str] = &[
     "QueueUrl",
     "QueueName",
@@ -61,9 +61,22 @@ pub const MEMBERS: &[&str] = &[
     "EmailAddress",
     // ECR: a repository (`DescribeImages`, `PutLifecyclePolicy`), so a repository's page lists the calls that touched it.
     "RepositoryName",
+    // A layer, a KMS alias (its key's id is a member of its own, `TargetKeyId`), an archive, a replay and a usage plan.
+    "LayerName",
+    "AliasName",
+    "ArchiveName",
+    "ReplayName",
+    "UsagePlanId",
     "Bucket",
     "Name",
     "EventBusName",
+    // ECS: a service or a task before the cluster it is in, and what `RunTask` runs before where.
+    "ServiceName",
+    "Service",
+    "Task",
+    "TaskDefinition",
+    "ClusterName",
+    "Cluster",
     // STS's `AssumeRole` acts on the role it names; last, because other inputs carry a role's ARN beside what they act on
     // (`CreateStack`'s `RoleARN`).
     "RoleArn",
@@ -71,7 +84,8 @@ pub const MEMBERS: &[&str] = &[
 
 /// The member of `MEMBERS` that names the resource of a call with input `root` (decoded from `body` into `arena`), and its
 /// value; `None` when the input has none of them, or it is not a string. A call on an S3 bucket that names a `Key` acts on the
-/// object, as the path of a call from the wire does: its member is empty and its value `bucket/key`.
+/// object, as the path of a call from the wire does: its member is empty and its value `bucket/key`. A schedule is `group/name`, and an
+/// ECS service or task `cluster/name`, as their pages name them.
 #[must_use]
 pub fn resource_of<'a>(
     tables: &'static Tables,
@@ -86,12 +100,19 @@ pub fn resource_of<'a>(
         return None;
     };
     let mut best: Option<(usize, &'static str, &'a str)> = None;
-    let mut key = None;
+    // What a name is given beside, where the name alone is not the whole of it.
+    let (mut key, mut name, mut cluster) = (None, None, None);
     let mut at = first;
     while at != NIL {
         let node = arena.node(at)?;
-        if tables.member(node.member).is_some_and(|m| m.name == "Key") {
-            key = arena.str_of(body, node.val).filter(|k| !k.is_empty());
+        let beside = match tables.member(node.member).map(|m| m.name) {
+            Some("Key") => Some(&mut key),
+            Some("Name") => Some(&mut name),
+            Some("cluster") => Some(&mut cluster),
+            _ => None,
+        };
+        if let Some(beside) = beside {
+            *beside = arena.str_of(body, node.val).filter(|k| !k.is_empty());
         }
         if let Some(member) = tables.member(node.member)
             && let Some(rank) = MEMBERS
@@ -104,12 +125,24 @@ pub fn resource_of<'a>(
         }
         at = node.next;
     }
-    match (best, key) {
-        (Some((_, "Bucket", bucket)), Some(key)) => {
+    match best {
+        Some((_, "Bucket", bucket)) if key.is_some() => {
+            let key = key.unwrap_or_default();
             Some(("", Cow::Owned(format!("{bucket}/{key}"))))
         }
-        (Some((_, member, value)), _) => Some((member, Cow::Borrowed(value))),
-        (None, _) => events_bus(tables, arena, body, first)
+        Some((_, "GroupName", group)) if name.is_some() => {
+            let name = name.unwrap_or_default();
+            Some(("Name", Cow::Owned(format!("{group}/{name}"))))
+        }
+        // An ARN, and a name written with its cluster, say the cluster themselves.
+        Some((_, member @ ("service" | "serviceName" | "task"), value))
+            if !value.contains('/') && tables.find_op("RunTask").is_some() =>
+        {
+            let cluster = cluster.map_or("default", |c| c.rsplit('/').next().unwrap_or(c));
+            Some((member, Cow::Owned(format!("{cluster}/{value}"))))
+        }
+        Some((_, member, value)) => Some((member, Cow::Borrowed(value))),
+        None => events_bus(tables, arena, body, first)
             .or_else(|| tables_of(tables, arena, body, first))
             .map(|(m, v)| (m, Cow::Borrowed(v))),
     }
@@ -322,6 +355,38 @@ mod tests {
             named("ListObjectsV2", r#"{"Bucket":"pics"}"#),
             Some(("Bucket", "pics".to_owned()))
         );
+    }
+
+    #[test]
+    fn a_schedule_is_named_with_its_group_and_an_ecs_service_with_its_cluster() {
+        let named = |tables: &'static Tables, op: &str, body: &str| {
+            let shape = tables
+                .op(tables.find_op(op).unwrap())
+                .unwrap()
+                .input
+                .unwrap();
+            let mut arena = Arena::new();
+            let root = decode(tables, &Patterns::new(tables), shape, body, &mut arena).unwrap();
+            resource_of(tables, &arena, body, root)
+                .map(|(m, v)| (m, v.into_owned()))
+                .unwrap()
+        };
+        let scheduler = &aws_model_scheduler::tables::TABLES;
+        let ecs = &aws_model_ecs::tables::TABLES;
+        let arn = "arn:aws:ecs:us-east-1:000000000000:service/market/web";
+        for (tables, op, body, want) in [
+            (scheduler, "GetSchedule", r#"{"Name":"bread","GroupName":"nightly"}"#.to_owned(), ("Name", "nightly/bread")),
+            (scheduler, "GetSchedule", r#"{"Name":"bread"}"#.into(), ("Name", "bread")),
+            (scheduler, "ListSchedules", r#"{"GroupName":"nightly"}"#.into(), ("GroupName", "nightly")),
+            (ecs, "UpdateService", r#"{"cluster":"market","service":"web","taskDefinition":"web:5"}"#.into(), ("service", "market/web")),
+            (ecs, "DeleteService", r#"{"cluster":"arn:aws:ecs:us-east-1:000000000000:cluster/market","service":"web"}"#.into(), ("service", "market/web")),
+            (ecs, "DeleteService", r#"{"service":"web"}"#.into(), ("service", "default/web")),
+            (ecs, "DeleteService", format!(r#"{{"service":"{arn}"}}"#), ("service", arn)),
+            (ecs, "RunTask", r#"{"cluster":"market","taskDefinition":"web:5"}"#.into(), ("taskDefinition", "web:5")),
+            (ecs, "ListTasks", r#"{"cluster":"market"}"#.into(), ("cluster", "market")),
+        ] {
+            assert_eq!(named(tables, op, &body), (want.0, want.1.to_owned()), "{op} {body}");
+        }
     }
 
     fn ddb(op: &str, body: &str) -> Option<(&'static str, String)> {

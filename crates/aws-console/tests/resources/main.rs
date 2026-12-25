@@ -20,6 +20,7 @@ mod answer_reading;
 mod apigateway;
 mod blockers;
 mod blockers_iam;
+mod calls_by_name;
 mod cloudformation;
 mod cloudformation_calm;
 mod cloudwatch;

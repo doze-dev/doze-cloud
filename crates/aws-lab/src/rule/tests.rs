@@ -213,7 +213,7 @@ fn two_services_that_sign_alike_are_told_apart_by_their_sdk_id() {
 }
 
 #[test]
-fn a_resource_pattern_fits_the_whole_text_or_its_last_name() {
+fn a_resource_pattern_fits_the_whole_text_or_a_name_it_goes_by() {
     let m = matcher(&[], &[], &["orders*"]);
     assert!(m.fits(&send()), "the last name of a queue URL");
     let by_url = matcher(&[], &[], &["http://localhost:4566/*/orders"]);
@@ -225,6 +225,8 @@ fn a_resource_pattern_fits_the_whole_text_or_its_last_name() {
     };
     assert!(matcher(&[], &[], &["*.png"]).fits(&s3));
     assert!(matcher(&[], &[], &["images/*"]).fits(&s3));
+    assert!(matcher(&[], &[], &["images"]).fits(&s3), "the bucket");
+    assert!(!matcher(&[], &[], &["image"]).fits(&s3));
     assert!(!matcher(&[], &[], &["*.jpg"]).fits(&s3));
 }
 
