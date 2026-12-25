@@ -248,6 +248,7 @@ name = "aws-cloudformation"
 version = "0.0.0"
 dependencies = [
  "aws-actor",
+ "aws-apigateway",
  "aws-core",
  "aws-dynamodb",
  "aws-eventbridge",

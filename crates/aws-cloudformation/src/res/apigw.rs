@@ -5,7 +5,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::logs::camel;
+use super::logs::{camel_of, lower_first};
 use super::{Done, Made, Rc, document, gone, text};
 use crate::j::J;
 use crate::model::Res;
@@ -21,11 +21,7 @@ pub(super) fn body(p: &Value, keys: &[&str], extra: &[(&str, Value)]) -> Value {
     let mut out = Map::new();
     for k in keys {
         if let Some(v) = p.get(*k).filter(|v| !v.is_null()) {
-            let mut name = (*k).to_owned();
-            if let Some(f) = name.get_mut(..1) {
-                f.make_ascii_lowercase();
-            }
-            out.insert(name, camel(v));
+            out.insert(lower_first(k), camel_of(k, v));
         }
     }
     for (k, v) in extra {
@@ -173,7 +169,6 @@ const METHOD: &[&str] = &[
 
 const INTEGRATION: &[&str] = &[
     "Type",
-    "IntegrationHttpMethod",
     "Uri",
     "Credentials",
     "RequestParameters",
@@ -221,7 +216,17 @@ pub(super) async fn method(rc: &Rc, p: &Value) -> Done {
         .await?;
     }
     if let Some(i) = p.get("Integration") {
-        call(rc, "PutIntegration", body(i, INTEGRATION, &ids)).await?;
+        // On the wire `PutIntegration` calls the method it belongs to `requestHttpMethod`, and the backend's `httpMethod`.
+        let of = [
+            ("restApiId", api.clone()),
+            ("resourceId", resource.clone()),
+            ("requestHttpMethod", verb.clone()),
+        ];
+        let mut b = body(i, INTEGRATION, &of);
+        if let Some(backend) = text(i, "IntegrationHttpMethod") {
+            b.put("httpMethod", backend.into());
+        }
+        call(rc, "PutIntegration", b).await?;
         let keys = [
             "StatusCode",
             "SelectionPattern",

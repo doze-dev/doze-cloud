@@ -246,8 +246,6 @@ async fn resources_of_services_not_running_fail_and_say_so() {
     assert_eq!(w.create("n1", t, &[]).await, "ROLLBACK_COMPLETE");
     let why = w.reason("n1", "M", "CREATE_FAILED").await;
     assert!(why.contains("no service states is running"), "{why}");
-    let t = json!({"Resources": {"A": {"Type": "AWS::ApiGatewayV2::Api", "Properties": {"Name": "a", "ProtocolType": "HTTP"}}}});
-    assert_eq!(w.create("n2", t, &[]).await, "ROLLBACK_COMPLETE");
 }
 
 #[tokio::test]
