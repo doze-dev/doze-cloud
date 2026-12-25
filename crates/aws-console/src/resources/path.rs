@@ -226,7 +226,7 @@ pub fn shown(value: &Value, path: &str, format: Format) -> Option<String> {
     }
 }
 
-/// `[{"Name":"a","Value":"1"}]` (or `Key`/`Value`, or `{"a":"1"}`) as `a=1`, pairs joined by `, `; a list of texts (an image's tags)
+/// `[{"Name":"a","Value":"1"}]` (or `Key`/`Value`, in either case, or `{"a":"1"}`) as `a=1`, pairs joined by `, `; a list of texts (an image's tags)
 /// as the texts joined the same way; `None` when there are none.
 fn pairs(value: &Value) -> Option<String> {
     let one = |k: &Value, v: &Value| {
@@ -243,8 +243,12 @@ fn pairs(value: &Value) -> Option<String> {
                 if let Value::String(s) = i {
                     return Some(s.clone());
                 }
-                let k = i.get("Name").or_else(|| i.get("Key"))?;
-                Some(one(k, i.get("Value").unwrap_or(&Value::Null)))
+                // ECS writes its members in lower case.
+                let k = ["Name", "Key", "name", "key"]
+                    .iter()
+                    .find_map(|m| i.get(m))?;
+                let v = i.get("Value").or_else(|| i.get("value"));
+                Some(one(k, v.unwrap_or(&Value::Null)))
             })
             .collect(),
         Value::Object(m) => m
