@@ -24,12 +24,19 @@ pub struct Cause {
 tokio::task_local! {
     static CAUSE: Cause;
     static ASKED: ();
+    static UNTOLD: ();
 }
 
 /// Runs `work` as asked for by a person (the console reading a queue's attributes for its page): a call it makes is told to the
 /// watcher even when it is one of the background reads [`is_poll`] would leave out, since a person asked for it.
 pub async fn asked<F: Future>(work: F) -> F::Output {
     ASKED.scope((), work).await
+}
+
+/// Runs `work` without telling the watcher of the calls it makes: doze's own look at what is there, which AWS's service would not
+/// make and no app caused.
+pub(crate) async fn untold<F: Future>(work: F) -> F::Output {
+    UNTOLD.scope((), work).await
 }
 
 /// Whether the work running now was asked for by a person ([`asked`]).
@@ -133,12 +140,16 @@ pub(crate) struct Pending {
 }
 
 impl Pending {
-    /// Starts watching the decoded `call` to `service`, unless it is a background poll nobody caused.
+    /// Starts watching the decoded `call` to `service`, unless it is a background poll nobody caused or a look not to be told of
+    /// ([`untold`]).
     pub(crate) fn begin(
         watcher: std::sync::Arc<dyn CallWatcher>,
         service: &dyn aws_wire::service::Service,
         call: &aws_wire::service::Call,
     ) -> Option<Self> {
+        if UNTOLD.try_with(|()| ()).is_ok() {
+            return None;
+        }
         let (meta, tables) = (service.meta(), service.tables());
         let operation = tables.op(call.op).map_or("", |o| o.name);
         let cause = current();

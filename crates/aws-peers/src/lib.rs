@@ -10,6 +10,7 @@ mod address;
 mod authz;
 pub mod envelope;
 pub mod event_bus;
+mod log_streams;
 mod metrics;
 pub mod naming;
 pub mod role_sessions;
@@ -19,6 +20,7 @@ pub mod summary;
 pub use address::DEFAULT as DEFAULT_ENDPOINT;
 pub use authz::{Authorizer, Mode, Need};
 pub use doze_runtime::{Rested, Rests};
+pub use log_streams::LogStream;
 pub use metrics::{Made, Producer};
 pub use seen::{BusCall, CallWatcher, Cause};
 
@@ -54,6 +56,7 @@ pub struct Peers {
     rests: RwLock<Option<Arc<doze_runtime::Rests>>>,
     console: RwLock<Option<String>>,
     address: address::Address,
+    log_streams: log_streams::Known,
 }
 
 impl std::fmt::Debug for Peers {

@@ -157,30 +157,18 @@ async fn write(inner: &Inner, found: &Found, to: &Dest<'_>, at_ms: i64, lines: V
         session_token: None,
     };
     let group = to.group;
-    let names = json!({"logGroupName": group, "logStreamName": to.stream});
-    // WHY: API Gateway makes the execution log group itself (an access log's group is the user's, and its absence is reported
-    // below); the stream may already exist. Either refusal is the expected answer and nothing to act on.
-    if group.starts_with("API-Gateway-Execution-Logs_") {
-        let made = json!({"logGroupName": group});
-        drop(
-            peers
-                .call("apigateway", &caller, "logs", "CreateLogGroup", &made)
-                .await,
-        );
-    }
-    drop(
-        peers
-            .call("apigateway", &caller, "logs", "CreateLogStream", &names)
-            .await,
-    );
     let events: Vec<Value> = lines
         .into_iter()
         .map(|message| json!({"timestamp": at_ms, "message": message}))
         .collect();
-    let mut put = names;
-    crate::doc::put(&mut put, "logEvents", Value::Array(events));
+    // API Gateway makes the execution log group itself; an access log's group is the user's, and its absence is reported below.
+    let dest = aws_peers::LogStream {
+        group,
+        stream: to.stream,
+        makes_group: group.starts_with("API-Gateway-Execution-Logs_"),
+    };
     if let Err(e) = peers
-        .call("apigateway", &caller, "logs", "PutLogEvents", &put)
+        .put_log_events("apigateway", &caller, dest, events)
         .await
     {
         tracing::warn!(

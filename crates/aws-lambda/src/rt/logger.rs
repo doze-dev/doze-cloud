@@ -3,10 +3,10 @@
 //! queued for it, as Lambda's own log arrives a moment after the response. The queue holds at most [`QUEUED_EVENTS`]; past that an
 //! invocation waits for room, so a function that prints faster than the log is written slows down instead of growing the heap.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use aws_peers::Peers;
+use aws_peers::{LogStream, Peers};
 use aws_wire::service::Caller;
 use doze_runtime::Tasks;
 use serde_json::json;
@@ -26,8 +26,6 @@ pub(crate) struct Logger {
 
 #[derive(Debug, Default)]
 struct State {
-    /// Groups and streams already created, so they are made once.
-    made: Mutex<HashSet<String>>,
     queue: Mutex<Queue>,
     /// Told when the writer has taken from the queue.
     room: Notify,
@@ -143,49 +141,16 @@ impl Logger {
             service: Some("lambda".to_owned()),
             ..caller.clone()
         };
-        let key = format!("{}/{group}/{stream}", caller.region);
-        let known = self
-            .state
-            .made
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .contains(&key);
-        if !known {
-            for (op, body) in [
-                ("CreateLogGroup", json!({"logGroupName": group})),
-                (
-                    "CreateLogStream",
-                    json!({"logGroupName": group, "logStreamName": stream}),
-                ),
-            ] {
-                if let Err(e) = peers.call("lambda", &acting, "logs", op, &body).await
-                    && e.code != "ResourceAlreadyExistsException"
-                {
-                    tracing::warn!("lambda could not write its log: {op}: {}", e.message);
-                    return;
-                }
-            }
-            self.state
-                .made
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .insert(key.clone());
-        }
         let rows: Vec<_> = events
             .iter()
             .map(|(t, m)| json!({"timestamp": t, "message": m}))
             .collect();
-        let put = json!({"logGroupName": group, "logStreamName": stream, "logEvents": rows});
-        if let Err(e) = peers
-            .call("lambda", &acting, "logs", "PutLogEvents", &put)
-            .await
-        {
-            // The group or stream was deleted under a warm process: the next write makes them again.
-            self.state
-                .made
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .remove(&key);
+        let to = LogStream {
+            group,
+            stream,
+            makes_group: true,
+        };
+        if let Err(e) = peers.put_log_events("lambda", &acting, to, rows).await {
             tracing::warn!("lambda could not write its log: {}", e.message);
         }
     }

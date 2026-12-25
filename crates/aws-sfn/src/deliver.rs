@@ -1,5 +1,5 @@
-//! Log records and status-change events, sent outside the actor. Records go to CloudWatch Logs (`CreateLogStream`, then
-//! `PutLogEvents`; a group that does not exist is reported once in doze's own log). Status changes go to the account's default event
+//! Log records and status-change events, sent outside the actor. Records go to CloudWatch Logs
+//! ([`Peers::put_log_events`]; a group that does not exist is reported once in doze's own log). Status changes go to the account's default event
 //! bus as `aws.states` / `Step Functions Execution Status Change`. A service that is not running is skipped without complaint.
 
 use std::sync::Arc;
@@ -57,41 +57,21 @@ async fn write(peers: &Peers, caller: &Caller, w: LogWrite) {
         account_id: w.account.clone(),
         ..caller.clone()
     };
-    let made = peers
-        .call(
-            "states",
-            &as_account,
-            "logs",
-            "CreateLogStream",
-            &json!({"logGroupName": group, "logStreamName": w.stream}),
-        )
-        .await;
-    if let Err(e) = &made
-        && !e.code.contains("AlreadyExists")
-    {
-        if aws_peers::not_running(e) != Some("logs") {
-            tracing::warn!("step functions: cannot log to {group}: {}", e.message);
-        }
-        return;
-    }
     let events: Vec<Value> = w
         .records
         .iter()
         .map(|(ms, m)| json!({"timestamp": ms, "message": m}))
         .collect();
+    let to = aws_peers::LogStream {
+        group,
+        stream: &w.stream,
+        makes_group: false,
+    };
     if let Err(e) = peers
-        .call(
-            "states",
-            &as_account,
-            "logs",
-            "PutLogEvents",
-            &json!({"logGroupName": group, "logStreamName": w.stream, "logEvents": events}),
-        )
+        .put_log_events("states", &as_account, to, events)
         .await
+        && aws_peers::not_running(&e) != Some("logs")
     {
-        tracing::warn!(
-            "step functions: the log records for {group} were not written: {}",
-            e.message
-        );
+        tracing::warn!("step functions: cannot log to {group}: {}", e.message);
     }
 }
