@@ -19,8 +19,6 @@ aws lambda invoke --function-name hello --payload '{"name":"doze"}' --cli-binary
   `DOZE_LAMBDA_NODE` or `DOZE_LAMBDA_RUBY` names), under a Runtime API client built into doze-aws. `provided*` runs the
   `bootstrap` in the code, or the code itself when it is one file: a Go or Rust binary built for this machine. `java*` and
   `dotnet*` launch with `java` and `dotnet`, and are not tested yet.
-- **Code in place.** `--code S3Bucket=_local_,S3Key=/absolute/path` runs a directory (or one binary) where it is, with no zip.
-  A change to it starts fresh processes at the next invocation. A published version is a copy, so it does not change.
 - **Processes.** Each function gets warm processes, up to 8 for one version. A process waits 300 seconds for its next
   invocation (`--lambda-idle-secs`); at most 32 are alive at once (`--lambda-max-processes`), and the one idle longest makes room.
   A timeout ends the process and answers as AWS does (`Task timed out after 3.00 seconds`).
@@ -53,8 +51,18 @@ module aws "cloud" {
 }
 ```
 
-The code runs in place, so an edit takes effect at the next invocation. A `function` block declares a zip function only; a
-container-image function is made with the API (below).
+doze packages the folder (links followed, `.git` left out) and deploys it from a bucket of its own, `doze-function-code`. After
+an edit, `doze sync` deploys it, and `doze sync --dry-run` lists the function as changed. Code that did not change is not
+deployed again. A `function` block declares a zip function only; a container-image function is made with the API (below).
+
+The function runs as a role of its own, `doze-<function>` (`doze-ship` here), which may do what the block connects: read its
+trigger queues, send to its dead-letter queue and destinations, and write its logs. What its code calls beyond that is logged under
+`iam = "soft"` and refused under `iam = "enforce"`, until you allow the role to:
+
+```sh
+aws iam put-role-policy --role-name doze-ship --policy-name orders-table --policy-document '{"Version":"2012-10-17",
+  "Statement":[{"Effect":"Allow","Action":"dynamodb:*","Resource":"arn:aws:dynamodb:*:*:table/orders"}]}'
+```
 
 ## Container-image functions
 

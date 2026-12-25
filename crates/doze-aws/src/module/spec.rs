@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use doze_module::Spec;
 
 /// The `aws` block.
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct AwsSpec {
     #[spec(
         default = "us-east-1",
@@ -51,7 +51,7 @@ pub(crate) struct AwsSpec {
     pub(crate) table: Vec<Table>,
     #[spec(
         block,
-        doc = "One Lambda function running as a real local process (code = a local directory)."
+        doc = "One Lambda function running as a real local process (code = a local directory, deployed by doze)."
     )]
     pub(crate) function: Vec<Function>,
     #[spec(
@@ -169,7 +169,7 @@ pub(crate) struct Bucket {
     pub(crate) notify: Vec<Notify>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Notify {
     #[spec(doc = "S3 event names; all object-created events when left out.")]
     pub(crate) events: Vec<String>,
@@ -185,7 +185,7 @@ pub(crate) struct Notify {
     pub(crate) lambda: Option<String>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Queue {
     #[spec(label)]
     pub(crate) name: String,
@@ -211,7 +211,7 @@ pub(crate) struct Queue {
     pub(crate) tags: BTreeMap<String, String>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Topic {
     #[spec(label)]
     pub(crate) name: String,
@@ -221,7 +221,7 @@ pub(crate) struct Topic {
     pub(crate) subscribe: Vec<Subscription>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Subscription {
     #[spec(doc = "A queue of this block.")]
     pub(crate) queue: Option<String>,
@@ -235,7 +235,7 @@ pub(crate) struct Subscription {
     pub(crate) raw: bool,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Table {
     #[spec(label)]
     pub(crate) name: String,
@@ -256,7 +256,7 @@ pub(crate) struct Table {
     pub(crate) lsi: Vec<Index>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Index {
     #[spec(label)]
     pub(crate) name: String,
@@ -268,7 +268,7 @@ pub(crate) struct Index {
     pub(crate) include: Vec<String>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Function {
     #[spec(label)]
     pub(crate) name: String,
@@ -276,7 +276,9 @@ pub(crate) struct Function {
     pub(crate) runtime: Option<String>,
     #[spec(doc = "The handler, for runtimes that take one.")]
     pub(crate) handler: Option<String>,
-    #[spec(doc = "A local directory with the function's code, relative to doze.hcl.")]
+    #[spec(
+        doc = "A local directory with the function's code, relative to doze.hcl. After an edit, `doze sync` deploys it."
+    )]
     pub(crate) code: String,
     #[spec(doc = "Environment variables.")]
     pub(crate) env: BTreeMap<String, String>,
@@ -301,7 +303,7 @@ pub(crate) struct Function {
     pub(crate) trigger: Vec<Trigger>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Destination {
     #[spec(doc = "A queue of this block.")]
     pub(crate) queue: Option<String>,
@@ -311,7 +313,7 @@ pub(crate) struct Destination {
     pub(crate) lambda: Option<String>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Trigger {
     #[spec(doc = "A queue of this block.")]
     pub(crate) queue: String,
@@ -321,7 +323,7 @@ pub(crate) struct Trigger {
     pub(crate) enabled: Option<bool>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Rule {
     #[spec(label)]
     pub(crate) name: String,
@@ -337,7 +339,7 @@ pub(crate) struct Rule {
     pub(crate) targets: Vec<String>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Key {
     #[spec(label)]
     pub(crate) name: String,
@@ -353,7 +355,7 @@ pub(crate) struct Key {
     pub(crate) tags: BTreeMap<String, String>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Secret {
     #[spec(label)]
     pub(crate) name: String,
@@ -376,7 +378,7 @@ pub(crate) struct Secret {
     pub(crate) tags: BTreeMap<String, String>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Parameter {
     #[spec(label)]
     pub(crate) name: String,
@@ -399,13 +401,16 @@ pub(crate) struct Parameter {
     pub(crate) tags: BTreeMap<String, String>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct StateMachine {
     #[spec(label)]
     pub(crate) name: String,
     #[spec(doc = "The States Language document: a heredoc, or file(\"./flow.asl.json\").")]
     pub(crate) definition: String,
-    #[spec(doc = "Role ARN; the API requires one and nothing local evaluates it, so it defaults.")]
+    #[spec(
+        doc = "The role it runs as (an ARN). Left out, it gets one of its own, `doze-<name>`, which is allowed nothing: allow it what the \
+               definition calls before iam = enforce."
+    )]
     pub(crate) role: Option<String>,
     #[spec(rename = "type", doc = "STANDARD (the default) or EXPRESS.")]
     pub(crate) kind: Option<String>,

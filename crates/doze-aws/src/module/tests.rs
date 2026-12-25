@@ -60,7 +60,7 @@ fn a_queue_with_an_auto_dlq_is_two_queues_wired_and_fifo_names_end_in_fifo() {
         ],
         ..AwsSpec::default()
     };
-    let t = template(&s, "");
+    let t = template(&s, &BTreeMap::new());
     let r = &t["Resources"];
     let main = &r[id("Queue", "orders")]["Properties"];
     assert_eq!(main["QueueName"], "orders.fifo");
@@ -87,7 +87,7 @@ fn a_table_key_becomes_its_attributes_and_schema() {
         }],
         ..AwsSpec::default()
     };
-    let p = &template(&s, "")["Resources"][id("Table", "sessions")]["Properties"];
+    let p = &template(&s, &BTreeMap::new())["Resources"][id("Table", "sessions")]["Properties"];
     assert_eq!(
         p["KeySchema"][1],
         json!({ "AttributeName": "sk", "KeyType": "RANGE" })
@@ -107,9 +107,10 @@ fn the_example_passes_its_checks_and_every_resource_is_kept_on_removal() {
     };
     let spec = decode(&inst);
     assert!(check::check(&spec, "").is_empty());
-    let t = template(&spec, "");
+    let t = template(&spec, &BTreeMap::new());
     for (id, r) in t["Resources"].as_object().unwrap() {
-        if id != "DozeKept" {
+        // The policy of a connection goes with the connection.
+        if id != "DozeKept" && !id.ends_with("Policy") {
             assert_eq!(r["DeletionPolicy"], "Retain", "{id}");
         }
     }

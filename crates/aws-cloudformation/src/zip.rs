@@ -1,18 +1,5 @@
-//! A stored (uncompressed) zip archive, for `Code.ZipFile`: CloudFormation turns inline source into a one-file package (plus its
-//! `cfn-response` module) before Lambda sees it.
-
-/// CRC-32 (IEEE), bit by bit: archives here are a few kilobytes.
-fn crc32(data: &[u8]) -> u32 {
-    let mut crc = 0xFFFF_FFFFu32;
-    for &b in data {
-        crc ^= u32::from(b);
-        for _ in 0..8 {
-            let mask = (crc & 1).wrapping_neg();
-            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
-        }
-    }
-    !crc
-}
+//! A stored (uncompressed) zip archive: CloudFormation turns inline source (`Code.ZipFile`) into a one-file package (plus its
+//! `cfn-response` module) before Lambda sees it, and doze's module packages the code of the functions doze.hcl declares.
 
 fn u16le(out: &mut Vec<u8>, v: u16) {
     out.extend_from_slice(&v.to_le_bytes());
@@ -22,13 +9,14 @@ fn u32le(out: &mut Vec<u8>, v: u32) {
     out.extend_from_slice(&v.to_le_bytes());
 }
 
-/// An archive of `files` (name and bytes), each readable by all.
-pub(crate) fn stored(files: &[(&str, &[u8])]) -> Vec<u8> {
+/// An archive of `files`: each one's name, bytes and unix permissions. The same files give the same archive.
+#[must_use]
+pub fn stored(files: &[(&str, &[u8], u32)]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut central = Vec::new();
-    for (name, data) in files {
+    for (name, data, mode) in files {
         let offset = u32::try_from(out.len()).unwrap_or(u32::MAX);
-        let crc = crc32(data);
+        let crc = crc32fast::hash(data);
         let size = u32::try_from(data.len()).unwrap_or(u32::MAX);
         let name_len = u16::try_from(name.len()).unwrap_or(u16::MAX);
         u32le(&mut out, 0x0403_4b50);
@@ -53,8 +41,8 @@ pub(crate) fn stored(files: &[(&str, &[u8])]) -> Vec<u8> {
         for v in [0u16, 0, 0, 0] {
             u16le(&mut central, v);
         }
-        // Unix mode 0644 in the high half of the external attributes.
-        u32le(&mut central, 0o100_644 << 16);
+        // A regular file's unix mode, in the high half of the external attributes.
+        u32le(&mut central, (0o100_000 | mode) << 16);
         u32le(&mut central, offset);
         central.extend_from_slice(name.as_bytes());
     }
@@ -70,14 +58,4 @@ pub(crate) fn stored(files: &[(&str, &[u8])]) -> Vec<u8> {
     u32le(&mut out, start);
     u16le(&mut out, 0);
     out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::crc32;
-
-    #[test]
-    fn crc_of_a_known_text() {
-        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
-    }
 }

@@ -18,7 +18,7 @@ use super::check::{Found, idx, key};
 use super::spec::AwsSpec;
 
 /// The `containers` block.
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Containers {
     #[spec(
         doc = "The engine's socket (unix:///path or /path; ~ is your home). When left out, doze's built-in engine; from an older doze, or with none, DOCKER_HOST, then doze-containers' socket, then Docker Desktop's, OrbStack's, Colima's and Podman's."

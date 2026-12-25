@@ -96,7 +96,7 @@ mod tests {
 
     #[test]
     fn a_stored_archive_reads_back() {
-        let zip = crate::zip::stored(&[("a.txt", b"hello"), ("dir/b.txt", b"world")]);
+        let zip = crate::zip::stored(&[("a.txt", b"hello", 0o644), ("dir/b.txt", b"world", 0o644)]);
         let got = files(&zip).unwrap();
         assert_eq!(
             got,
@@ -106,7 +106,7 @@ mod tests {
             ]
         );
         assert!(files(b"not a zip").is_err());
-        let evil = crate::zip::stored(&[("../x", b"no")]);
+        let evil = crate::zip::stored(&[("../x", b"no", 0o644)]);
         assert!(files(&evil).is_err());
     }
 }
