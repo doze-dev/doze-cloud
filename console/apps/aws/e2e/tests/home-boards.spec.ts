@@ -77,7 +77,7 @@ test("home__connect: one address, the environment, the settings and URLs of an I
   await expect(page.getByTestId("env-block")).toContainText("export AWS_SECRET_ACCESS_KEY=test");
   await expect(page.getByTestId("connect-keys")).toContainText("Credentials are not checked.");
   await expect(page.getByTestId("connect-env-cmd")).toContainText("eval");
-  await expect(page.getByTestId("setting-s3")).toContainText('Config(s3={"addressing_style": "path"})');
+  await expect(page.getByTestId("setting-s3")).toContainText("o.UsePathStyle = true");
   await expect(page.getByTestId("setting-sfn")).toContainText("disableHostPrefix: true");
   const shapes = page.getByTestId("url-shape");
   await expect(shapes).toHaveCount(4);
@@ -161,7 +161,7 @@ test("home__connect-s3: virtual-hosted and path style, and the setting for each 
   await page.getByTestId("more-s3").click();
   const sheet = page.getByTestId("s3-sheet");
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByTestId("s3-virtual")).toContainText("product-images.s3.us-east-1.localhost");
+  await expect(sheet.getByTestId("s3-virtual")).toContainText("http://product-images.localhost");
   await expect(sheet.getByTestId("s3-path")).toContainText(`${world.server.endpoint}/product-images/sku-FV-TOM-V.jpg`);
   await expect(sheet.getByTestId("s3-path")).toContainText(".force_path_style(true)");
   await expect(sheet.getByTestId("s3-path")).toContainText("aws configure set default.s3.addressing_style path");

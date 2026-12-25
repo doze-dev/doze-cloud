@@ -114,7 +114,8 @@ pub(crate) async fn verify_sigv2(
         extra: extra.as_ref().map(|(id, c)| (id.as_str(), c)),
     };
     let now = doze_runtime::Clock::now_ms(&doze_runtime::SystemClock) / 1000;
-    aws_auth::sigv2::verify(parts, &crate::s3host::target(parts).0, now, &with).map(|_| ())
+    let (path, _) = crate::s3host::target(&shared.config.names, parts);
+    aws_auth::sigv2::verify(parts, &path, now, &with).map(|_| ())
 }
 
 /// In trust mode the signature is not checked, but a presigned URL that has expired, or that names a signed header the request does

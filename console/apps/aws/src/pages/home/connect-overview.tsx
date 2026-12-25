@@ -16,26 +16,26 @@ const h3 = "text-[17px] leading-6 font-semibold tracking-[-0.01em] text-bright";
 /** The two client settings an address with no hostnames needs: what AWS puts in a host name, the client puts elsewhere. */
 function Settings() {
   const lines = (rows: [string, string][]) => (
-    <div className="mt-4 grid gap-1.5 rounded-xl border bg-well px-5 py-4">
+    <div className="mt-4 grid gap-1.5 overflow-x-auto rounded-xl border bg-well px-5 py-4">
       {rows.map(([what, code]) => (
         <div key={what} className="flex items-baseline gap-5 font-mono text-[12.5px]">
           <span className="w-12 shrink-0 text-muted-foreground">{what}</span>
-          <code className="text-foreground">{code}</code>
+          <code className="whitespace-nowrap text-foreground">{code}</code>
         </div>
       ))}
     </div>
   );
   return (
-    <Section title="Two settings you will need" testId="connect-settings" lede="Both exist because there is no hostname to carry what AWS puts in one.">
+    <Section title="Two settings you will need" testId="connect-settings" lede="Both are about what AWS puts in a host name and a local address may not have.">
       <div className="grid gap-6 md:grid-cols-2">
         <div className={panel} data-testid="setting-s3">
           <h3 className={h3}>S3: path style</h3>
-          <p className="mt-1.5 text-[13.5px] text-muted-foreground">Buckets cannot be hostnames on an IP, so the client must put them in the path.</p>
-          {lines([["boto3", 'Config(s3={"addressing_style": "path"})'], ["JS v3", "forcePathStyle: true"]])}
+          <p className="mt-1.5 text-[13.5px] text-muted-foreground">At a name such as localhost, these two put the bucket in front of it, and that host must resolve too. In the path, it always works.</p>
+          {lines([["JS v3", "forcePathStyle: true"], ["Go v2", "o.UsePathStyle = true"]])}
         </div>
         <div className={panel} data-testid="setting-sfn">
           <h3 className={h3}>Step Functions: no host prefix</h3>
-          <p className="mt-1.5 text-[13.5px] text-muted-foreground">Sync calls send to a sync- host, which does not exist on an IP.</p>
+          <p className="mt-1.5 text-[13.5px] text-muted-foreground">Sync calls go to a sync- host, which no local address has.</p>
           {lines([["boto3", "Config(inject_host_prefix=False)"], ["JS v3", "disableHostPrefix: true"]])}
         </div>
       </div>
