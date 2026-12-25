@@ -224,6 +224,7 @@ async fn route(state: &Arc<Mutex<State>>, req: Request<Incoming>) -> Response<Bo
         (Method::POST, ["containers", "create"]) => create(state, body, &q),
         (Method::GET, ["containers", "json"]) => list(state, &q),
         (m, ["containers", id, rest @ ..]) => run::container(state, m, id, rest).await,
+        (Method::GET, ["networks"]) => network_list(state, &q),
         (Method::POST, ["networks", "create"]) => network_create(state, body),
         (Method::POST, ["networks", id, "connect"]) => network_connect(state, id, body),
         (Method::DELETE, ["networks", id]) => {
@@ -237,6 +238,12 @@ async fn route(state: &Arc<Mutex<State>>, req: Request<Incoming>) -> Response<Bo
                         || n.pointer("/Create/Name").and_then(Value::as_str) == Some(*id)
                 })
                 .map(|(k, _)| k.clone());
+            if key.as_ref().is_some_and(|k| s.has_active(k)) {
+                return reply(
+                    StatusCode::FORBIDDEN,
+                    json!({"message": format!("error while removing network: network {id} has active endpoints")}),
+                );
+            }
             let gone = key.and_then(|k| s.networks.remove(&k));
             drop(s);
             gone.map_or_else(
@@ -325,32 +332,90 @@ fn create(state: &Arc<Mutex<State>>, body: Value, q: &HashMap<String, String>) -
     reply(StatusCode::CREATED, json!({"Id": id, "Warnings": []}))
 }
 
-fn list(state: &Arc<Mutex<State>>, q: &HashMap<String, String>) -> Response<Body> {
+/// The labels a listing's `filters` ask for.
+fn wanted_labels(q: &HashMap<String, String>) -> Vec<(String, String)> {
     let filters: Value = q
         .get("filters")
         .and_then(|f| serde_json::from_str(f).ok())
         .unwrap_or(Value::Null);
-    let wanted: Vec<(String, String)> = filters
+    filters
         .get("label")
         .and_then(Value::as_array)
-        .map(|a| {
-            a.iter()
-                .filter_map(|l| {
-                    l.as_str()?
-                        .split_once('=')
-                        .map(|(k, v)| (k.to_owned(), v.to_owned()))
-                })
-                .collect()
+        .into_iter()
+        .flatten()
+        .filter_map(|l| {
+            let (k, v) = l.as_str()?.split_once('=')?;
+            Some((k.to_owned(), v.to_owned()))
         })
-        .unwrap_or_default();
+        .collect()
+}
+
+fn list(state: &Arc<Mutex<State>>, q: &HashMap<String, String>) -> Response<Body> {
+    let wanted = wanted_labels(q);
     let s = state.lock().unwrap_or_else(PoisonError::into_inner);
     let ids: Vec<Value> = s
         .containers
         .iter()
         .filter(|(_, c)| wanted.iter().all(|(k, v)| c.label(k) == Some(v.as_str())))
-        .map(|(id, _)| json!({"Id": id}))
+        .map(|(id, c)| {
+            let mode = c.create.pointer("/HostConfig/NetworkMode");
+            let on: serde_json::Map<String, Value> = s
+                .networks
+                .iter()
+                .filter(|(_, n)| connected(n, id))
+                .map(|(k, n)| (name_of(n), json!({"NetworkID": k})))
+                .collect();
+            json!({"Id": id, "HostConfig": {"NetworkMode": mode}, "NetworkSettings": {"Networks": on}})
+        })
         .collect();
     reply(StatusCode::OK, Value::Array(ids))
+}
+
+fn name_of(network: &Value) -> String {
+    network
+        .pointer("/Create/Name")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// Whether `container` was connected to `network`.
+fn connected(network: &Value, container: &str) -> bool {
+    network
+        .get("Connected")
+        .and_then(Value::as_array)
+        .is_some_and(|l| {
+            l.iter()
+                .any(|c| c.get("Container").and_then(Value::as_str) == Some(container))
+        })
+}
+
+impl State {
+    /// Whether a running container is on the network `id` (Docker Engine refuses to remove it then, and only then).
+    fn has_active(&self, id: &str) -> bool {
+        self.networks.get(id).is_some_and(|n| {
+            self.containers
+                .iter()
+                .any(|(c, b)| b.is_running() && connected(n, c))
+        })
+    }
+}
+
+fn network_list(state: &Arc<Mutex<State>>, q: &HashMap<String, String>) -> Response<Body> {
+    let wanted = wanted_labels(q);
+    let s = state.lock().unwrap_or_else(PoisonError::into_inner);
+    let found = s
+        .networks
+        .iter()
+        .map(|(id, n)| json!({"Id": id, "Name": name_of(n), "Labels": n.pointer("/Create/Labels")}))
+        .filter(|n| {
+            wanted.iter().all(|(k, v)| {
+                let label = n.get("Labels").and_then(|l| l.get(k));
+                label.and_then(Value::as_str) == Some(v)
+            })
+        })
+        .collect();
+    reply(StatusCode::OK, Value::Array(found))
 }
 
 fn network_create(state: &Arc<Mutex<State>>, body: Value) -> Response<Body> {
@@ -416,6 +481,14 @@ impl FakeEngine {
                 .find(|n| n.pointer("/Create/Name").and_then(Value::as_str) == Some(name))
                 .cloned()
         })
+    }
+
+    /// The names of the networks there are.
+    #[must_use]
+    pub fn networks(&self) -> Vec<String> {
+        let mut names: Vec<String> = self.with(|s| s.networks.values().map(name_of).collect());
+        names.sort();
+        names
     }
 
     /// What a network was created with and the containers connected to it (with their aliases).

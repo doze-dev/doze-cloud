@@ -9,6 +9,7 @@ use aws_containers::{Engine, Inspect};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
+use super::network::Joined;
 use super::plan::{Given, Planned, plan};
 use super::{peer, tell};
 use crate::Inner;
@@ -41,15 +42,18 @@ pub(crate) struct Failed(pub(crate) String);
 pub(crate) async fn supervise(inner: Weak<Inner>, launch: Launch, stop: CancellationToken) {
     let Launch { region, key, .. } = &launch;
     let (region, key) = (region.clone(), key.clone());
-    let mut started = Vec::new();
+    let (mut started, mut joined) = (Vec::new(), None);
     let outcome = tokio::select! {
-        r = bring_up(&inner, &launch, &mut started) => r.map(Some),
+        r = bring_up(&inner, &launch, &mut started, &mut joined) => r.map(Some),
         () = stop.cancelled() => Ok(None),
     };
+    // No container is made before the network is joined.
+    if let (Ok(None) | Err(_), Some(j)) = (&outcome, &joined) {
+        super::watch::take_down(j.engine.as_ref(), &started).await;
+    }
     match outcome {
         Ok(Some(engine)) => super::watch::watch(&inner, &launch, engine, started, stop).await,
         Ok(None) => {
-            super::watch::take_down(&inner, &launch, &started).await;
             tell(
                 &inner,
                 &region,
@@ -62,7 +66,6 @@ pub(crate) async fn supervise(inner: Weak<Inner>, launch: Launch, stop: Cancella
             .await;
         }
         Err(Failed(why)) => {
-            super::watch::take_down(&inner, &launch, &started).await;
             tell(
                 &inner,
                 &region,
@@ -75,6 +78,10 @@ pub(crate) async fn supervise(inner: Weak<Inner>, launch: Launch, stop: Cancella
             .await;
         }
     }
+    // Before the task is said to be done: a reset waits for that, and leaves no network.
+    if let Some(j) = joined {
+        j.leave().await;
+    }
     if let Some(i) = inner.upgrade() {
         i.runner.done(&key);
     }
@@ -85,6 +92,7 @@ async fn bring_up(
     inner: &Weak<Inner>,
     launch: &Launch,
     started: &mut Vec<Started>,
+    joined: &mut Option<Joined>,
 ) -> Result<Arc<dyn Engine>, Failed> {
     let runner_of = || {
         inner
@@ -103,7 +111,7 @@ async fn bring_up(
     tell(inner, &launch.region, &launch.key, Change::Pulling).await;
     let run_as = images(inner, &engine, launch).await?;
     tell(inner, &launch.region, &launch.key, Change::Pulled).await;
-    let given = given(inner, &engine, launch).await?;
+    let given = given(inner, &engine, launch, joined).await?;
     let mut planned = plan(
         &launch.def,
         &serde_json::from_str(&launch.task.overrides).unwrap_or(Value::Null),
@@ -173,6 +181,7 @@ async fn given(
     inner: &Weak<Inner>,
     engine: &Arc<dyn Engine>,
     launch: &Launch,
+    joined: &mut Option<Joined>,
 ) -> Result<Given, Failed> {
     let i = inner
         .upgrade()
@@ -181,7 +190,10 @@ async fn given(
     let mut labels = r.containers.labels();
     labels.insert(TASK_LABEL.into(), launch.task.id.clone());
     labels.insert(CLUSTER_LABEL.into(), launch.task.cluster.clone());
-    let network = super::watch::network(engine.as_ref(), &r.containers, &launch.task.cluster)
+    let cluster = &launch.task.cluster;
+    let network = joined
+        .insert(Joined::new(engine, &r.containers, cluster).await)
+        .ready(cluster)
         .await
         .map_err(|e| {
             Failed(format!(

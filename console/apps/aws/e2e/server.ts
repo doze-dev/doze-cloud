@@ -1,5 +1,11 @@
 // A real doze-aws for the browser tests: started on ports of its own with an empty data directory, called with the real AWS
 // CLI, and stopped by its pid. Nothing here is a fixture: the pages under test read what this process answers.
+//
+// Nothing outlives a run. A server uses no container engine unless its test names one (NO_ENGINE), so a service a test makes
+// starts nothing on the engine of whoever runs the tests. One that does have an engine removes its containers and networks as it
+// stops; if it was killed or died instead, `stop` starts it once more over its data directory, whose record of the engine is the
+// only way to what it left, before that directory goes. A test that is cut off (a timeout) never reaches its `stop`: its server
+// is told to stop when the process that started it exits.
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +22,66 @@ export function binary(): string {
 }
 
 export type Running = { pid: number; endpoint: string; console: string; dataDir: string; account: string; stop(): Promise<void> };
+
+/** `DOCKER_HOST` for every server: a socket that is not there. It is the only place looked unless `--containers-socket` or
+ * `--containers-engine` names another (aws-containers' find.rs), so no engine of this machine is found by looking around. */
+export const NO_ENGINE = "/nonexistent/doze-e2e/docker.sock";
+
+/** The servers started here and not yet ended, by pid. */
+const alive = new Set<number>();
+process.on("exit", () => {
+  for (const pid of alive) {
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {
+      // It ended by itself.
+    }
+  }
+});
+
+/** A started process: whether it has ended, and whether it ended by itself with 0 (as a server asked to stop does). */
+type Child = { pid: number; exited: () => boolean; clean: () => boolean };
+
+/** Starts the binary; its output goes to `logPath`. */
+function launch(argv: string[], logPath: string): Child {
+  const fd = openSync(logPath, "w");
+  const child: ChildProcess = spawn(binary(), argv, { stdio: ["ignore", fd, fd], env: { ...process.env, DOCKER_HOST: `unix://${NO_ENGINE}` } });
+  closeSync(fd);
+  const pid = child.pid;
+  if (pid === undefined) throw new Error("doze-cloud did not start");
+  let exited = false;
+  let clean = false;
+  alive.add(pid);
+  child.once("exit", (code) => {
+    exited = true;
+    clean = code === 0;
+    alive.delete(pid);
+  });
+  return { pid, exited: () => exited, clean: () => clean };
+}
+
+/** Stops the process: asked first, killed when it has not ended in 10 s. */
+async function end(p: Child): Promise<void> {
+  if (p.exited()) return;
+  process.kill(p.pid, "SIGTERM");
+  if (await until("doze-cloud stopping", async () => p.exited(), 10_000).then(() => true, () => false)) return;
+  process.kill(p.pid, "SIGKILL");
+  await until("doze-cloud killed", async () => p.exited(), 5_000);
+}
+
+/** After a server that did not end cleanly: what it left on its engine goes, by the sweep of one more start over its data
+ * directory (which lists the engine in `containers-used` until nothing is left there). It serves STS alone, so that no service of
+ * ECS starts its tasks again. */
+async function clearEngine(argv: string[], dataDir: string, logPath: string): Promise<void> {
+  const used = join(dataDir, "containers-used");
+  if (!existsSync(used)) return;
+  const again = launch([...argv, "--services", "sts"], logPath);
+  try {
+    await until(`the engine cleared of what a killed server left (its data directory, ${dataDir}, is kept)`, async () => !existsSync(used), 60_000);
+  } finally {
+    await end(again);
+  }
+}
 
 export const ACCOUNT = "111122223333";
 
@@ -78,22 +144,18 @@ export async function start(listenPort: number, consolePort: number, options: { 
       consoleUrl = `http://127.0.0.1:${c}`;
       argv = argvFor(l, c);
     }
-    const logPath = join(mkdtempSync(join(tmpdir(), "doze-aws-e2e-log-")), "out.log");
-    const fd = openSync(logPath, "w");
-    const child: ChildProcess = spawn(binary(), argv, { stdio: ["ignore", fd, fd] });
-    closeSync(fd);
-    const pid = child.pid;
-    if (pid === undefined) throw new Error("doze-cloud did not start");
-    let exited = false;
-    child.once("exit", () => (exited = true));
+    const logDir = mkdtempSync(join(tmpdir(), "doze-aws-e2e-log-"));
+    const logPath = join(logDir, "out.log");
+    const child = launch(argv, logPath);
+    const { pid, exited } = child;
     const began = Date.now();
     try {
-      await ready(consoleUrl, START_MS, () => (exited ? `it exited at start (are ports ${listenPort} and ${consolePort} free?)` : undefined));
+      await ready(consoleUrl, START_MS, () => (exited() ? `it exited at start (are ports ${listenPort} and ${consolePort} free?)` : undefined));
     } catch (e) {
-      notes.push(`try ${attempt} (${Date.now() - began} ms, ${exited ? "exited" : "still running"}): ${(e as Error).message}; it printed: ${tail(logPath)}`);
-      if (!exited) {
+      notes.push(`try ${attempt} (${Date.now() - began} ms, ${exited() ? "exited" : "still running"}): ${(e as Error).message}; it printed: ${tail(logPath)}`);
+      if (!exited()) {
         process.kill(pid, "SIGKILL");
-        await until("doze-cloud killed", async () => exited, 5_000).catch(() => undefined);
+        await until("doze-cloud killed", async () => exited(), 5_000).catch(() => undefined);
       }
       continue;
     }
@@ -105,11 +167,12 @@ export async function start(listenPort: number, consolePort: number, options: { 
       account: ACCOUNT,
       async stop() {
         // By its pid, never by its name: other doze-aws processes on this machine are not this test's.
-        if (!exited) {
-          process.kill(pid, "SIGTERM");
-          await until("doze-cloud stopping", async () => exited, 10_000).catch(() => process.kill(pid, "SIGKILL"));
+        await end(child);
+        if (own) {
+          if (!child.clean()) await clearEngine(argv, dataDir, logPath);
+          rmSync(dataDir, { recursive: true, force: true });
         }
-        if (own) rmSync(dataDir, { recursive: true, force: true });
+        rmSync(logDir, { recursive: true, force: true });
       },
     };
   }

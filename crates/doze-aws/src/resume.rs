@@ -85,7 +85,7 @@ impl Resumable {
                         s.resume().await;
                     }
                 },
-                // Tasks an earlier run left are stopped, and idle clusters' networks removed; their containers go in the sweep below.
+                // Tasks an earlier run left are stopped; their containers and networks go in the sweep below.
                 async {
                     if let Some(s) = ecs {
                         s.resume().await;

@@ -1,24 +1,22 @@
 // Screenshots of ECS's pages for a person to look at: a real doze-aws of its own (ports from the environment, else 42150 and
-// 42151) on a container engine (DOZE_E2E_CONTAINERS_SOCKET, else Colima's), a cluster with a service of two tasks and one of a
-// task that ran and stopped; then each kind's list and page and a task's Logs tab, light and dark, in Chromium. Stopping the
-// server removes the containers it made.
+// 42151) on the container engine DOZE_E2E_CONTAINERS_SOCKET names (a throwaway one, never the one you
+// work with), a cluster with a service of two tasks and one of a task that ran and stopped; then each kind's list and page and a task's Logs tab, light and dark, in Chromium. Stopping the
+// server removes the containers and the network it made.
 //   bun e2e/ecs-shots.ts <out dir>
 import { mkdirSync } from "node:fs";
-import { homedir } from "node:os";
 import { chromium, type Page } from "@playwright/test";
 import { aws, start } from "./server";
-import { type Seeded, seedEcs, unseedEcs } from "./tests/ecs-seed";
+import { seedEcs } from "./tests/ecs-seed";
 
 const [out = "ecs-shots"] = process.argv.slice(2);
-const socket = process.env.DOZE_E2E_CONTAINERS_SOCKET ?? `${homedir()}/.colima/default/docker.sock`;
+const socket = process.env.DOZE_E2E_CONTAINERS_SOCKET;
+if (!socket) throw new Error("name a throwaway container engine's socket in DOZE_E2E_CONTAINERS_SOCKET");
 const listen = Number(process.env.DOZE_AWS_SHOTS_PORT ?? 42150);
 const server = await start(listen, listen + 1, { args: ["--containers-socket", socket, "--containers-instance", "ecs-shots"] });
 const cli = (args: string[]) => JSON.parse(aws(server.endpoint, [...args, "--output", "json"]).out || "{}");
 
-let s: Seeded | undefined;
 try {
-  s = seedEcs(server.endpoint, "market", 2);
-  const { family } = s;
+  const { family } = seedEcs(server.endpoint, "market", 2);
   aws(server.endpoint, ["ecs", "register-task-definition", "--family", "migrate", "--container-definitions", JSON.stringify([{ name: "migrate", image: "alpine:3", memory: 32, command: ["sh", "-c", "echo applied 3 migrations"] }])]);
   aws(server.endpoint, ["ecs", "run-task", "--cluster", "market", "--task-definition", "migrate"]);
   // Two web tasks running, and their containers' first lines written.
@@ -64,6 +62,5 @@ try {
   }
   await b.close();
 } finally {
-  if (s) await unseedEcs(server.endpoint, s);
   await server.stop();
 }

@@ -1,15 +1,15 @@
 //! A task's supervisor once its containers run: each container's end and health reported, the task stopped when an essential
-//! container ends or a stop is asked for, and its containers removed. Also the cluster's network and the gateway's address.
+//! container ends or a stop is asked for, and its containers removed. Also the gateway's address.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use aws_containers::{Containers, Engine, HostRoute};
+use aws_containers::{Engine, HostRoute};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use super::start::{CLUSTER_LABEL, Started};
+use super::start::Started;
 use super::{Runner, tell};
 use crate::Inner;
 use crate::core::Launch;
@@ -20,34 +20,6 @@ use crate::taskmodel::{Change, CtrChange};
 
 /// How often health is read from the engine.
 const HEALTH_EVERY: Duration = Duration::from_secs(2);
-
-/// The cluster's network, made the first time a task of it runs: `doze-ecs-<scope>-<cluster>`, labelled as the containers are.
-pub(crate) async fn network(
-    engine: &dyn Engine,
-    containers: &Containers,
-    cluster: &str,
-) -> Result<String, String> {
-    let name = network_name(containers, cluster);
-    let mut labels = containers.owner_labels();
-    labels.insert(CLUSTER_LABEL.into(), cluster.to_owned());
-    match engine.network_create(&name, &labels).await {
-        Ok(_) => Ok(name),
-        Err(e) if e.status == 409 || e.message.contains("already exists") => Ok(name),
-        Err(e) => Err(e.to_string()),
-    }
-}
-
-/// The name of a cluster's network: `doze-ecs-<scope>-<cluster>`.
-pub(crate) fn network_name(containers: &Containers, cluster: &str) -> String {
-    let labels = containers.owner_labels();
-    let scope: String = labels
-        .get(aws_containers::SCOPE_LABEL)
-        .map_or("", String::as_str)
-        .chars()
-        .take(8)
-        .collect();
-    format!("doze-ecs-{scope}-{cluster}")
-}
 
 /// The `/etc/hosts` line that gives a task on a bridge network the engine's gateway as `host.docker.internal`.
 const HOST_GATEWAY: &str = "host.docker.internal:host-gateway";
@@ -260,13 +232,7 @@ async fn remove_all(engine: &dyn Engine, started: &[Started]) {
 }
 
 /// Removes what a task that did not start had created.
-pub(crate) async fn take_down(inner: &Weak<Inner>, _launch: &Launch, started: &[Started]) {
-    if started.is_empty() {
-        return;
-    }
-    let Some(engine) = inner.upgrade().and_then(|i| i.runner.containers.known()) else {
-        return;
-    };
-    stop_all(engine.as_ref(), started).await;
-    remove_all(engine.as_ref(), started).await;
+pub(crate) async fn take_down(engine: &dyn Engine, started: &[Started]) {
+    stop_all(engine, started).await;
+    remove_all(engine, started).await;
 }

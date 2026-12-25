@@ -129,6 +129,65 @@ async fn a_reset_stops_every_task_and_leaves_nothing_behind() {
 }
 
 #[tokio::test]
+async fn a_clusters_network_goes_with_its_last_task_and_comes_back_with_the_next() {
+    let w = World::with_engine().await;
+    w.fake().add_image("web:1", sh("sleep 30"));
+    w.ok("CreateCluster", json!({"clusterName": "shop"})).await;
+    w.register("web", "web:1").await;
+    for _ in 0..2 {
+        let (one, two) = (
+            run_on(&w, &w.ecs, "web").await,
+            run_on(&w, &w.ecs, "web").await,
+        );
+        until_on(&w, &w.ecs, &one, "RUNNING").await;
+        until_on(&w, &w.ecs, &two, "RUNNING").await;
+        assert_eq!(w.fake().networks(), ["doze-ecs-01234567-shop"]);
+        let stop = |task: String| w.ok("StopTask", json!({"cluster": "shop", "task": task}));
+        stop(one).await;
+        for _ in 0..200 {
+            if w.fake().containers().len() == 1 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert_eq!(w.fake().networks().len(), 1, "the other task is on it");
+        stop(two).await;
+        for _ in 0..200 {
+            if w.fake().networks().is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert!(w.fake().networks().is_empty(), "{:?}", w.fake().networks());
+    }
+}
+
+#[tokio::test]
+async fn a_task_that_cannot_start_leaves_no_network() {
+    let w = World::with_engine().await;
+    // The image is there; what it runs is not, so the engine refuses to start the container.
+    let gone = FakeImage {
+        entrypoint: vec!["/nonexistent/program".into()],
+        ..sh("")
+    };
+    w.fake().add_image("bad:1", gone);
+    w.ok("CreateCluster", json!({"clusterName": "shop"})).await;
+    w.register("bad", "bad:1").await;
+    let arn = run_on(&w, &w.ecs, "bad").await;
+    let t = until_on(&w, &w.ecs, &arn, "STOPPED").await;
+    assert_eq!(t["stopCode"], "TaskFailedToStart");
+    for _ in 0..100 {
+        if w.fake().networks().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(w.fake().containers().is_empty());
+    assert!(w.fake().networks().is_empty(), "{:?}", w.fake().networks());
+}
+
+#[tokio::test]
 async fn a_task_started_before_the_resume_ran_is_left_running() {
     let w = World::with_engine().await;
     let earlier = running(&w).await;

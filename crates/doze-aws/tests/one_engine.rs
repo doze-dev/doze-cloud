@@ -1,5 +1,6 @@
 //! One container engine handle for the server, on the real binary against the fake engine: what ECS's tasks found is the engine
-//! Lambda's console view shows, and a crash after an engine switch leaves nothing on either engine once the server starts again.
+//! Lambda's console view shows, a crash after an engine switch leaves nothing on either engine once the server starts again, and
+//! a server that is stopped leaves nothing at all (its data directory may be gone by the next start), without waking an engine.
 
 #![cfg(unix)]
 #![allow(
@@ -66,6 +67,15 @@ fn start(dir: &Path, socket: &Path) -> Server {
     Server {
         child,
         host: host.expect("an endpoint in the ready block"),
+    }
+}
+
+impl Server {
+    /// Stops it as a supervisor does, and waits until it has ended.
+    fn stop(mut self) {
+        let pid = self.child.id().to_string();
+        assert!(Command::new("kill").arg(&pid).status().unwrap().success());
+        assert!(self.child.wait().unwrap().success());
     }
 }
 
@@ -167,12 +177,51 @@ async fn a_crash_after_an_engine_switch_leaves_nothing_on_either_engine() {
     assert_eq!(a.running().len(), 1);
     // The next run is pointed at engine B: what was left on A goes; a task runs on B, and a crash again.
     let s = start(dir.path(), b.socket());
-    until("A's leftover is removed", || a.containers().is_empty());
+    until("A's leftover is removed", || {
+        a.containers().is_empty() && a.networks().is_empty()
+    });
     run_task(&s);
     drop(s);
     assert_eq!(b.running().len(), 1);
     // Started again on B: what the second run left on B goes too.
     let again = start(dir.path(), b.socket());
-    until("B's leftover is removed", || b.containers().is_empty());
+    until("B's leftover is removed", || {
+        b.containers().is_empty() && b.networks().is_empty()
+    });
     drop(again);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_server_stopped_with_a_task_running_leaves_nothing_on_the_engine() {
+    let dir = tempfile::tempdir().unwrap();
+    let fake = engine(&dir.path().join("engine"));
+    let s = start(dir.path(), fake.socket());
+    run_task(&s);
+    assert_eq!(fake.networks().len(), 1);
+    s.stop();
+    assert!(fake.containers().is_empty());
+    assert!(fake.networks().is_empty(), "{:?}", fake.networks());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_server_whose_tasks_have_ended_stops_without_a_word_to_the_engine() {
+    let dir = tempfile::tempdir().unwrap();
+    let fake = engine(&dir.path().join("engine"));
+    let s = start(dir.path(), fake.socket());
+    run_task(&s);
+    let task = ecs(&s.host, "ListTasks", &json!({}))["taskArns"][0].clone();
+    ecs(&s.host, "StopTask", &json!({"task": task}));
+    // The cluster is still there; its network went with its last task, while the engine was awake.
+    until("the idle cluster's network is removed", || {
+        fake.networks().is_empty()
+    });
+    let asked = fake.requests().len();
+    ecs(&s.host, "DeleteCluster", &json!({"cluster": "default"}));
+    s.stop();
+    assert_eq!(
+        fake.requests().len(),
+        asked,
+        "{:?}",
+        fake.requests().split_off(asked)
+    );
 }

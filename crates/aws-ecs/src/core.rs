@@ -73,14 +73,9 @@ pub(crate) enum Effect {
         key: String,
         at_ms: i64,
     },
-    /// A cluster was deleted: its network goes.
-    ClusterGone(String),
-    /// A reset: the supervisors of these tasks are stopped and waited for (their containers removed), then the networks of these
-    /// clusters go.
-    Forget {
-        tasks: Vec<String>,
-        clusters: Vec<String>,
-    },
+    /// A reset: the supervisors of these tasks are stopped and waited for (their containers removed, and with the last of a
+    /// cluster its network).
+    Forget { tasks: Vec<String> },
     /// Put an `ECS Task State Change` event on the default bus.
     Event {
         region: String,
@@ -201,7 +196,6 @@ impl doze_runtime::Service for Core {
             Request::Resume(region) => {
                 let stopped = self.stop_all_at_start();
                 self.reconcile_all(&region);
-                self.forget_idle_networks();
                 Ok(Value::from(stopped))
             }
             Request::Reconcile(region, key) => {
