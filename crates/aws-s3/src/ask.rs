@@ -29,6 +29,8 @@ pub(crate) enum Ask {
     Configs(String),
     /// The page a website request for a key of a bucket gets.
     Website(String, String),
+    /// Read or change a bucket's tags for S3 Control.
+    Tags(Box<crate::control::TagsOf>),
     /// From `doze-aws data`: what the buckets hold, or remove some of it.
     Data(Box<aws_actor::DataCall>),
 }

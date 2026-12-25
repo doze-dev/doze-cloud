@@ -323,6 +323,7 @@ Not planned: Deprecated by AWS; `Invoke` with `InvocationType=Event` does the sa
 
 Differences from AWS, on purpose:
 
+- Of S3 Control, only a bucket's tags are served (`ListTagsForResource`, `TagResource`, `UntagResource`, which Terraform's AWS provider asks for since 6.30). Its clients put the account in front of the host, so the endpoint must be a name (`http://localhost:4566`), not `127.0.0.1`.
 - Lifecycle transitions are kept and not acted on: there is one storage class on disk.
 - `RestoreObject` of a `GLACIER` or `DEEP_ARCHIVE` object makes it readable for the days asked, with AWS's `x-amz-restore` header on reads. There is no archive, so the copy is ready at once (AWS takes minutes to hours); `DOZE_S3_RESTORE_SECONDS` delays it to show the in-progress state. A SELECT restore is refused by name.
 

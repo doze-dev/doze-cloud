@@ -22,6 +22,7 @@ mod buckets;
 mod checksum;
 mod complete;
 mod config;
+mod control;
 mod copy;
 mod core;
 mod cors;
@@ -370,6 +371,10 @@ impl Web for S3 {
 
     fn owns_preflight(&self, _host: &str, path: &str) -> bool {
         web::owns_preflight(path)
+    }
+
+    fn signing_name(&self, _host: &str, path: &str) -> Option<&'static str> {
+        control::owns(path).then_some("s3")
     }
 
     fn serve(&self, request: WebRequest) -> BoxFuture<'_, WebReply> {

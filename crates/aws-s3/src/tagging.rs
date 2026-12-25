@@ -9,8 +9,9 @@ use crate::core::Core;
 use crate::errors::{malformed_xml, no_config, no_such_key};
 use crate::events::Kind;
 
-/// S3's limits on tags: ten per object, keys to 128 characters, values to 256.
+/// S3's limits on tags: ten on an object, fifty on a bucket, keys to 128 characters, values to 256.
 const MAX_TAGS: usize = 10;
+const MAX_BUCKET_TAGS: usize = 50;
 const MAX_KEY: usize = 128;
 const MAX_VALUE: usize = 256;
 
@@ -24,40 +25,74 @@ fn tag_set(tagging: &Value, limit: usize) -> Result<Vec<(String, String)>, ApiEr
         .get("TagSet")
         .and_then(Value::as_array)
         .ok_or_else(malformed_xml)?;
-    if set.len() > limit {
-        return Err(invalid_tag("Object tags cannot be greater than 10"));
+    let text = |t: &Value, k: &str| t.get(k).and_then(Value::as_str).map(str::to_owned);
+    let pairs: Option<Vec<_>> = set
+        .iter()
+        .map(|t| Some((text(t, "Key")?, text(t, "Value")?)))
+        .collect();
+    let pairs = pairs.ok_or_else(malformed_xml)?;
+    check(&pairs, limit)?;
+    Ok(pairs)
+}
+
+/// Refuses tags S3 would not keep.
+fn check(tags: &[(String, String)], limit: usize) -> Result<(), ApiError> {
+    if tags.len() > limit {
+        // (memory) the words for a bucket.
+        let of = if limit == MAX_TAGS {
+            "Object tags"
+        } else {
+            "Bucket tag count"
+        };
+        return Err(invalid_tag(&format!("{of} cannot be greater than {limit}")));
     }
-    let mut out: Vec<(String, String)> = Vec::new();
-    for t in set {
-        let k = t
-            .get("Key")
-            .and_then(Value::as_str)
-            .ok_or_else(malformed_xml)?;
-        let v = t
-            .get("Value")
-            .and_then(Value::as_str)
-            .ok_or_else(malformed_xml)?;
+    for (at, (k, v)) in tags.iter().enumerate() {
         if k.is_empty() || k.chars().count() > MAX_KEY {
             return Err(invalid_tag("The TagKey you have provided is invalid"));
         }
         if v.chars().count() > MAX_VALUE {
             return Err(invalid_tag("The TagValue you have provided is invalid"));
         }
-        if out.iter().any(|(x, _)| x == k) {
+        if tags.iter().take(at).any(|(x, _)| x == k) {
             return Err(invalid_tag(
                 "Cannot provide multiple Tags with the same key",
             ));
         }
-        out.push((k.to_owned(), v.to_owned()));
     }
-    Ok(out)
+    Ok(())
 }
 
-fn tags_json(tags: &[(String, String)]) -> Vec<Value> {
+pub(crate) fn tags_json(tags: &[(String, String)]) -> Vec<Value> {
     tags.iter().map(aws_wire::tags::entry).collect()
 }
 
 impl Core {
+    /// A bucket's tags, none when it was never tagged.
+    pub(crate) fn bucket_tags(&self, bucket: &str) -> Result<Vec<(String, String)>, ApiError> {
+        match self.require(bucket)?.configs.get("tagging") {
+            None => Ok(Vec::new()),
+            Some(stored) => tag_set(
+                &serde_json::from_str(stored).unwrap_or(Value::Null),
+                usize::MAX,
+            ),
+        }
+    }
+
+    /// Keeps `tags` as the bucket's whole set, once checked; none leaves it untagged.
+    pub(crate) fn set_bucket_tags(&mut self, bucket: &str, tags: &[(String, String)]) -> Answer {
+        check(tags, MAX_BUCKET_TAGS)?;
+        self.require(bucket)?;
+        if let Some(b) = self.buckets.get_mut(bucket) {
+            if tags.is_empty() {
+                b.configs.remove("tagging");
+            } else {
+                let doc = json!({"TagSet": tags_json(tags)}).to_string();
+                b.configs.insert("tagging".into(), doc);
+            }
+        }
+        Out::no_content()
+    }
+
     pub(crate) fn get_tagging(&self, req: &In<'_>, bucket_level: bool) -> Answer {
         if bucket_level {
             let b = self.require(req.s("Bucket"))?;
@@ -80,7 +115,7 @@ impl Core {
     pub(crate) fn put_tagging(&mut self, req: &In<'_>, bucket_level: bool) -> Answer {
         let tagging = req.json("Tagging").ok_or_else(malformed_xml)?;
         if bucket_level {
-            let tags = tag_set(&tagging, MAX_TAGS)?;
+            let tags = tag_set(&tagging, MAX_BUCKET_TAGS)?;
             self.require(req.s("Bucket"))?;
             let doc = json!({"TagSet": tags_json(&tags)}).to_string();
             if let Some(b) = self.buckets.get_mut(req.s("Bucket")) {
