@@ -195,7 +195,9 @@ async fn the_bootstrap_stack_deploys_and_skips_only_the_registry() {
         .reason("CDKToolkit", "ContainerAssetsRepository", "CREATE_COMPLETE")
         .await;
     assert!(
-        why.starts_with("Not created: doze-cloud does not run ECR."),
+        why.starts_with(
+            "Not created: doze-cloud runs ECR but does not make AWS::ECR::Repository yet."
+        ),
         "{why}"
     );
 }
