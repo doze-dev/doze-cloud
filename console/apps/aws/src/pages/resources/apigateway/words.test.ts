@@ -73,6 +73,11 @@ describe("the sentences", () => {
       "market-admin has 3 routes on one stage, $default. Two routes run the Lambda function export-report behind the Lambda authorizer admin-request-auth; ANY /orders/{proxy+} has no integration yet.",
     );
     expect(routesSentence("x", [{ routeKey: "GET /a", target: "i" }], [], { ...info, authorizer: () => null })).toBe("x has 1 route on no stage. One route runs the Lambda function export-report.");
+    // Only the first word of the sentence has a capital, however many functions there are.
+    const each = [["a", 4], ["b", 3], ["c", 1]].flatMap(([fn, n]) => Array.from({ length: Number(n) }, (_, i) => ({ routeKey: `GET /${fn}${i}`, target: String(fn) })));
+    const by = { fn: (t: string | undefined) => t ?? null, authorizer: () => null };
+    expect(routesSentence("x", each.slice(0, 7), [], by)).toBe("x has 7 routes on no stage. Four routes run the Lambda function a and three routes run the Lambda function b.");
+    expect(routesSentence("x", each, [], by)).toBe("x has 8 routes on no stage. Four routes run the Lambda function a, three routes run the Lambda function b and one route runs the Lambda function c.");
   });
   test("an HTTP API's stages say what is automatic", () => {
     const s = httpStagesSentence("market-admin", [{ stageName: "$default", autoDeploy: true, deploymentId: "f6k" }, { stageName: "beta", deploymentId: "b7w" }], [{ deploymentId: "f6k", createdDate: "1970-01-01T00:16:40Z" }]);

@@ -106,7 +106,7 @@ fn clause(row: &ResourceRow) -> Option<String> {
     let cell = |i: usize| row.cells.get(i).cloned().flatten();
     let mut bits = Vec::new();
     if cell(2).as_deref() == Some("Enabled") {
-        bits.push("versioning on".to_owned());
+        bits.push("has versioning on".to_owned());
     }
     let to = [(3, "Lambda function"), (4, "SQS queue"), (5, "SNS topic")]
         .into_iter()
@@ -119,7 +119,7 @@ fn clause(row: &ResourceRow) -> Option<String> {
             format!("notifies {to} when {on}")
         });
     }
-    (!bits.is_empty()).then(|| format!("{} has {}", row.name, bits.join(" and ")))
+    (!bits.is_empty()).then(|| format!("{} {}", row.name, bits.join(" and ")))
 }
 
 /// `4 buckets in this account, all in us-east-1. product-images has versioning on and notifies Lambda function
@@ -151,11 +151,11 @@ fn summary(rows: &[ResourceRow]) -> Option<String> {
     if said.len() > 2 {
         let more = i64::try_from(said.len() - 2).unwrap_or(i64::MAX);
         let (what, verb) = if more == 1 {
-            ("bucket", "keeps")
+            ("bucket", "keeps versions or notifies")
         } else {
-            ("buckets", "keep")
+            ("buckets", "keep versions or notify")
         };
-        out.push_str(&format!(" {more} more {what} {verb} versions or notify."));
+        out.push_str(&format!(" {more} more {what} {verb}."));
     }
     Some(out)
 }
@@ -265,6 +265,11 @@ mod tests {
             "2 buckets in this account, all in us-east-1. product-images has versioning on and notifies Lambda function \
              resize-product-image when an object is created."
         );
+        // One that only notifies has nothing it "has".
+        assert_eq!(
+            summary(&[row("photos", "Disabled", Some("resize"))]).unwrap(),
+            "1 bucket in this account, in us-east-1. photos notifies Lambda function resize when an object is created."
+        );
         // Past two, the rest are counted.
         let many: Vec<ResourceRow> = ["a", "b", "c", "d"]
             .iter()
@@ -274,6 +279,11 @@ mod tests {
             summary(&many)
                 .unwrap()
                 .ends_with(" 2 more buckets keep versions or notify.")
+        );
+        assert!(
+            summary(&many[..3])
+                .unwrap()
+                .ends_with(" 1 more bucket keeps versions or notifies.")
         );
         // A bucket whose settings could not be read says nothing of them.
         let bare = ResourceRow {
