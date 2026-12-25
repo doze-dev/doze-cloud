@@ -7,8 +7,10 @@ const MODES = [
   { mode: "enforce", title: "Enforce", words: "A request the caller's policies do not allow is refused with AccessDenied, in AWS's words, as AWS would." },
 ] as const;
 
-/** The IAM mode: the three, the one this doze-aws runs, and how to change it (a setting read at start: doze-aws restarts). */
-export function Modes({ mode }: { mode: string }) {
+/** The IAM mode: the three, the one this doze-aws runs, and how to change it where it is set (`setIn`: the doze.hcl of a doze-aws
+ * that doze runs). It is read at start. */
+export function Modes({ mode, setIn }: { mode: string; setIn: string | null }) {
+  const other = mode === "enforce" ? "soft" : "enforce";
   return (
     <section className="mb-10 rounded-[var(--radius-card)] border bg-card p-6 lg:p-7" aria-labelledby="iam-mode-title" data-testid="iam-mode" data-mode={mode}>
       <h2 id="iam-mode-title" className="text-[17px] leading-6 font-semibold tracking-[-0.01em] text-bright">
@@ -27,8 +29,17 @@ export function Modes({ mode }: { mode: string }) {
         ))}
       </div>
       <div className="mt-6 grid gap-2">
-        <p className="text-[13.5px] text-foreground">The mode is read at start. To change it, start doze-cloud again with the flag, its variable, or the line in doze-aws.toml:</p>
-        <CodeBlock code={"doze-aws --iam enforce\n# or\nDOZE_AWS_IAM=enforce doze-aws\n# or, in doze-aws.toml\niam = \"enforce\""} what="Command copied" testId="iam-change" />
+        {setIn ? (
+          <>
+            <p className="text-[13.5px] text-foreground">The mode is read at start. To change it, set <span className="font-mono">iam</span> in the aws block of <span className="font-mono" title={setIn}>doze.hcl</span>, then start the stack again:</p>
+            <CodeBlock code={`module aws "local" {\n  iam = "${other}"\n}`} what="Block copied" testId="iam-change" />
+          </>
+        ) : (
+          <>
+            <p className="text-[13.5px] text-foreground">The mode is read at start. To change it, start doze-cloud again with the flag, its variable, or the line in doze-aws.toml:</p>
+            <CodeBlock code={`doze-aws --iam ${other}\n# or\nDOZE_AWS_IAM=${other} doze-aws\n# or, in doze-aws.toml\niam = "${other}"`} what="Command copied" testId="iam-change" />
+          </>
+        )}
       </div>
     </section>
   );

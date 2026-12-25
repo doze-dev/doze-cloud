@@ -36,7 +36,11 @@ auth: string,
 /**
  * What IAM does with a request its policies refuse: `off`, `soft` (logged, let through) or `enforce`.
  */
-iam: string, data_dir: string, pid: number, 
+iam: string, 
+/**
+ * The doze.hcl whose aws block holds the settings, when doze runs doze-aws as its module; null when it runs on its own.
+ */
+set_in: string | null, data_dir: string, pid: number, 
 /**
  * When the process started, in seconds since 1970.
  */

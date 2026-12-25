@@ -3,7 +3,7 @@
 //! that holds it is named (`password_file`, relative to doze.hcl), and doze-aws reads its first line when it starts.
 //!
 //! ```hcl
-//! aws "local" {
+//! module aws "local" {
 //!   ses {
 //!     relay {
 //!       host          = "smtp.gmail.com"

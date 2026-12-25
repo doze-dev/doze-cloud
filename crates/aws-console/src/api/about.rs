@@ -42,6 +42,7 @@ pub async fn about(State(s): State<Shared>) -> Response {
             },
             auth: f.auth.clone(),
             iam: f.iam.clone(),
+            set_in: f.set_in().map(str::to_owned),
             data_dir: f.data_dir.clone(),
             pid: f.pid,
             started: f.started,

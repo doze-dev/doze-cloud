@@ -22,7 +22,13 @@ use module_support::{aws, console_addr, converge, endpoint, get, harness, have_c
 
 #[tokio::test(flavor = "current_thread")]
 async fn the_published_example_boots_and_the_aws_cli_sees_what_it_declares() {
-    let b = harness().boot_example().await.unwrap();
+    let h = harness();
+    // As a person writes it in doze.hcl; the harness takes the block without its `module`.
+    let example = h.module().await.unwrap().manifest.example;
+    let b = h
+        .boot(example.strip_prefix("module ").unwrap())
+        .await
+        .unwrap();
     assert!(b.fresh);
     assert_ne!(
         b.module.manifest.caps & doze_module_proto::msg::hello::caps::CONTAINERS,

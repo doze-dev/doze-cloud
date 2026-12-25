@@ -103,7 +103,7 @@ export function SettingsPage() {
           <Card
             testId="settings-flags"
             title="How it was started"
-            lede="Every setting, its value, and where the value came from: a flag, a DOZE_AWS_* variable, doze-aws.toml, or the default. They are read at start; change one and start doze-cloud again."
+            lede={a?.set_in ? "Every setting, its value, and where the value came from. doze started this doze-cloud with the flags its aws block in doze.hcl asks for: change the block, then start the stack again." : "Every setting, its value, and where the value came from: a flag, a DOZE_AWS_* variable, doze-aws.toml, or the default. They are read at start; change one and start doze-cloud again."}
             actions={
               <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
                 <Switch checked={changedOnly} onCheckedChange={setChangedOnly} data-testid="flags-changed-only" /> Set ones only

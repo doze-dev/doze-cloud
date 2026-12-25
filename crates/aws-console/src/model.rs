@@ -77,6 +77,8 @@ pub struct About {
     pub auth: String,
     /// What IAM does with a request its policies refuse: `off`, `soft` (logged, let through) or `enforce`.
     pub iam: String,
+    /// The doze.hcl whose aws block holds the settings, when doze runs doze-aws as its module; null when it runs on its own.
+    pub set_in: Option<String>,
     pub data_dir: String,
     pub pid: u32,
     /// When the process started, in seconds since 1970.

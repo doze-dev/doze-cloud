@@ -105,6 +105,17 @@ pub trait LocalData: Send + Sync + std::fmt::Debug {
 }
 
 impl Facts {
+    /// The doze.hcl whose aws block holds the settings (`--doze-hcl`), when doze runs doze-aws as its module.
+    #[must_use]
+    pub fn set_in(&self) -> Option<&str> {
+        self.flags
+            .iter()
+            .find(|f| f.name == "doze-hcl")
+            .and_then(|f| f.value.as_deref())
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+    }
+
     /// The catalogue name of the service that signs as `signing_name` (`states` is `stepfunctions`); the signing name itself for
     /// one the catalogue does not hold.
     #[must_use]

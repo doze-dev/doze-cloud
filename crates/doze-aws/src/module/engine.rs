@@ -4,7 +4,7 @@
 //! function is first invoked.
 //!
 //! ```hcl
-//! aws "local" {
+//! module aws "local" {
 //!   containers {
 //!     socket = "~/.colima/default/docker.sock"
 //!   }

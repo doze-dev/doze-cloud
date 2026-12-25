@@ -525,7 +525,7 @@ pub(crate) fn key(r: &mut Resources, k: &Key) {
 pub(crate) fn secret(r: &mut Resources, x: &Secret) {
     let mut p = Map::new();
     p.insert("Name".into(), x.name.clone().into());
-    put(&mut p, "SecretString", x.value.clone().map(Value::from));
+    p.insert("SecretString".into(), x.value.clone().into());
     put(
         &mut p,
         "Description",

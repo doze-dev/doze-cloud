@@ -115,8 +115,9 @@ pub(crate) fn check(s: &AwsSpec, dir: &str) -> Vec<Diagnostic> {
     }
     functions(s, &names, dir, &mut f);
     region(s, &mut f);
+    iam(s, &mut f);
     rules(s, &names, &mut f);
-    secrets_parameters_machines(s, &mut f);
+    parameters_machines(s, &mut f);
     super::ses::check(s, dir, &mut f);
     super::engine::check(s, &mut f);
     f.0
@@ -389,6 +390,21 @@ fn region(s: &AwsSpec, f: &mut Found) {
     }
 }
 
+/// `iam` takes the modes `--iam` does.
+fn iam(s: &AwsSpec, f: &mut Found) {
+    let modes = match crate::keys::find("iam").map(|k| &k.kind) {
+        Some(crate::keys::Kind::Choice(modes)) => *modes,
+        _ => &[],
+    };
+    if !modes.contains(&s.iam()) {
+        f.at(
+            vec![key("iam")],
+            format!("{:?} is not a mode of IAM", s.iam()),
+            Some(&format!("one of: {}", modes.join(", "))),
+        );
+    }
+}
+
 fn rules(s: &AwsSpec, names: &Names, f: &mut Found) {
     for (i, r) in s.rule.iter().enumerate() {
         let here = |k: &str| vec![key("rule"), idx(i), key(k)];
@@ -431,23 +447,8 @@ fn rules(s: &AwsSpec, names: &Names, f: &mut Found) {
     }
 }
 
-/// Secrets need a text value, parameters and state machines a type AWS has, a state machine a definition that is JSON.
-fn secrets_parameters_machines(s: &AwsSpec, f: &mut Found) {
-    for (i, x) in s.secret.iter().enumerate() {
-        if x.binary.is_some() {
-            f.at(
-                vec![key("secret"), idx(i), key("binary")],
-                "binary secrets cannot be declared (CloudFormation takes text only)".into(),
-                Some("value = \"...\""),
-            );
-        } else if x.value.is_none() {
-            f.at(
-                vec![key("secret"), idx(i)],
-                format!("secret {:?} needs a value", x.name),
-                None,
-            );
-        }
-    }
+/// Parameters and state machines need a type AWS has, a state machine a definition that is JSON.
+fn parameters_machines(s: &AwsSpec, f: &mut Found) {
     for (i, p) in s.parameter.iter().enumerate() {
         if let Some(k) = p
             .kind

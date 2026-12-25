@@ -6,11 +6,11 @@
 //!   schedule, or a schedule on another bus; a key attribute with two types; an empty state machine definition;
 //!   a function's missing code directory;
 //! - a FIFO queue's name gets `.fifo` when its label lacks it (SQS requires it);
-//! - `secret` takes `value` only: `binary` is refused (the stack's secret takes text), and so is no value;
-//! - `force` is read and does nothing: a declared value is written whenever its declaration changes, so a value an app
+//! - `secret` takes text only: CloudFormation's secret has no binary form;
+//! - `force` is accepted and does nothing: a declared value is written whenever its declaration changes, so a value an app
 //!   rotated is overwritten by the next change to that block;
-//! - a resource declared here that already exists outside the stack (made by hand, by `doze-aws apply`, or by a block
-//!   removed and added back) fails the converge: CloudFormation import is not built in doze-aws yet.
+//! - a resource declared here that already exists outside the stack (made by hand, or by a block removed and added back)
+//!   joins the stack with its data.
 
 use std::collections::BTreeMap;
 
@@ -26,6 +26,12 @@ pub(crate) struct AwsSpec {
                such as eu-west-2."
     )]
     pub(crate) region: String,
+    #[spec(
+        default = "soft",
+        doc = "What IAM does with a request its caller's policies refuse: soft (the default) logs it and lets it through, enforce refuses \
+               it as AWS does, off checks nothing."
+    )]
+    pub(crate) iam: String,
     #[spec(block, doc = "One S3 bucket (the label is the bucket name).")]
     pub(crate) bucket: Vec<Bucket>,
     #[spec(
@@ -71,7 +77,7 @@ pub(crate) struct AwsSpec {
     pub(crate) ses: Vec<super::ses::Ses>,
     #[spec(
         block,
-        doc = "Which container engine container-image functions run on (its socket); doze-aws finds one itself when left out."
+        doc = "Which container engine ECS tasks and container-image functions run on (its socket); the one doze provides when left out."
     )]
     pub(crate) containers: Vec<super::engine::Containers>,
 }
@@ -83,6 +89,15 @@ impl AwsSpec {
             super::DEFAULT_REGION
         } else {
             &self.region
+        }
+    }
+
+    /// What IAM does with a request its policies refuse: `iam`, or the server's own default when a block was built without one.
+    pub(crate) fn iam(&self) -> &str {
+        if self.iam.is_empty() {
+            super::DEFAULT_IAM
+        } else {
+            &self.iam
         }
     }
 
@@ -342,15 +357,15 @@ pub(crate) struct Key {
 pub(crate) struct Secret {
     #[spec(label)]
     pub(crate) name: String,
-    #[spec(doc = "The secret's value, as text.")]
-    pub(crate) value: Option<String>,
-    #[spec(doc = "The secret's value as base64, for binary secrets.")]
-    pub(crate) binary: Option<String>,
+    #[spec(
+        doc = "The secret's value, as text. A binary secret is made with the AWS CLI or an SDK, not here."
+    )]
+    pub(crate) value: String,
     #[spec(doc = "A description.")]
     pub(crate) description: Option<String>,
     #[spec(
         default = false,
-        doc = "Accepted and has no effect: the declared value is written whenever the declaration changes."
+        doc = "Does nothing, and is accepted so that older files still load: the declared value is always written when its declaration changes."
     )]
     #[expect(
         dead_code,
@@ -373,7 +388,7 @@ pub(crate) struct Parameter {
     pub(crate) description: Option<String>,
     #[spec(
         default = false,
-        doc = "Accepted and has no effect: the declared value is written whenever the declaration changes."
+        doc = "Does nothing, and is accepted so that older files still load: the declared value is always written when its declaration changes."
     )]
     #[expect(
         dead_code,

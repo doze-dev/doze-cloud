@@ -155,7 +155,7 @@ Under doze, doze-aws is the `aws` module: doze starts it with flags made from th
 relay (and the sandbox) are set in that block of `doze.hcl`, and doze passes them on when it starts doze-aws.
 
 ```hcl
-aws "local" {
+module aws "local" {
   ses {
     sandbox = false                         # true: act as an account in the SES sandbox
     relay {
