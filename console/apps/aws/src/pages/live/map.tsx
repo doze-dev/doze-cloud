@@ -114,20 +114,21 @@ function useBeads(calls: readonly CallRecord[], paths: React.RefObject<Map<strin
   }, [calls, paths, layer, stationOf]);
 }
 
-function Label({ station, side, title, active, dim, onPick }: { station: Station; side: "left" | "right"; title: string; active: boolean; dim: boolean; onPick: () => void }) {
+function Label({ station, side, title, hint, active, dim, onPick }: { station: Station; side: "left" | "right"; title: string; /** The access key, on hover, where the title is its holder's name. */ hint?: string; active: boolean; dim: boolean; onPick: () => void }) {
   return (
     <button
       type="button"
       onClick={onPick}
       className={cn("absolute flex max-w-[15rem] -translate-y-1/2 flex-col rounded-md px-1.5 py-0.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring", side === "left" ? "items-end text-right" : "items-start", dim && "opacity-40", active && "bg-accent")}
       style={side === "left" ? { right: "calc(100% - var(--x1) + 16px)", top: station.y } : { left: "calc(var(--x2) + 16px)", top: station.y }}
+      title={hint}
       aria-pressed={active}
       aria-label={`${side === "left" ? "Caller" : "Service"} ${title}: ${number(station.calls)} ${station.calls === 1 ? "call" : "calls"}. Show only its calls`}
       data-testid={side === "left" ? "map-caller" : "map-service"}
       data-station={station.id}
     >
       <span className="flex max-w-full items-center gap-1.5">
-        <span className={cn("truncate text-[13px] font-medium text-bright", side === "left" && "font-mono text-[12.5px]")}>{title}</span>
+        <span className={cn("truncate text-[13px] font-medium text-bright", side === "left" && title === station.id && "font-mono text-[12.5px]")}>{title}</span>
         {station.internal && <span className="shrink-0 rounded-full border px-1.5 text-[10.5px] leading-4 text-muted-foreground">service</span>}
       </span>
       <span className="text-[11.5px] text-muted-foreground tabular-nums">
@@ -139,7 +140,7 @@ function Label({ station, side, title, active, dim, onPick }: { station: Station
 }
 
 /** The map. `calls`: the tape, newest first (each new one sends a bead). `selected`: the flow of the open call, inked. */
-export function LiveMap({ layout, calls, titles, selected, caller, service, onCaller, onService }: { layout: MapLayout; calls: readonly CallRecord[]; titles: ReadonlyMap<string, string>; selected: string | null; caller?: string; service?: string; onCaller: (id: string | undefined) => void; onService: (id: string | undefined) => void }) {
+export function LiveMap({ layout, calls, titles, selected, caller, service, callerName, onCaller, onService }: { layout: MapLayout; calls: readonly CallRecord[]; titles: ReadonlyMap<string, string>; selected: string | null; caller?: string; service?: string; /** A caller's name for its key (an IAM user's), as the rest of Live shows it. */ callerName: (key: string) => string; onCaller: (id: string | undefined) => void; onService: (id: string | undefined) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const width = useWidth(box);
   const paths = useRef(new Map<string, SVGPathElement>());
@@ -205,7 +206,7 @@ export function LiveMap({ layout, calls, titles, selected, caller, service, onCa
         ))}
       </svg>
       {layout.callers.map((s) => (
-        <Label key={s.id} station={s} side="left" title={s.internal ? (serviceTitle(s.id, titles) ?? s.id) : s.id || "No key"} active={caller === s.id} dim={caller !== undefined && caller !== s.id} onPick={() => onCaller(caller === s.id ? undefined : s.id)} />
+        <Label key={s.id} station={s} side="left" title={s.internal ? (serviceTitle(s.id, titles) ?? s.id) : s.id ? callerName(s.id) : "No key"} hint={s.internal ? undefined : s.id || undefined} active={caller === s.id} dim={caller !== undefined && caller !== s.id} onPick={() => onCaller(caller === s.id ? undefined : s.id)} />
       ))}
       {layout.services.map((s) => (
         <Label key={s.id} station={s} side="right" title={serviceTitle(s.id || null, titles) ?? "No service"} active={service === s.id} dim={service !== undefined && service !== s.id} onPick={() => onService(service === s.id ? undefined : s.id)} />
