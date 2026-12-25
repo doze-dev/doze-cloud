@@ -125,9 +125,8 @@ impl Ecs {
         drop(self.inner.runner.images.set(images));
     }
 
-    /// After a start: the tasks an earlier run left running are stopped (their containers went with it), and the networks of
-    /// clusters with nothing running are removed; the containers it left are removed by the server's one sweep, after this
-    /// (`Containers::sweep_leftovers`). Nothing is opened unless the server ever started a container. A region not resumed here is resumed by its
+    /// After a start: the tasks an earlier run left running are stopped (their containers went with it); the containers and
+    /// networks it left are removed by the server's one sweep, after this (`Containers::sweep_leftovers`). Nothing is opened unless the server ever started a container. A region not resumed here is resumed by its
     /// first request; a region resumed once is not again.
     pub async fn resume(&self) {
         if !self.inner.runner.containers.ever_started() {
@@ -295,13 +294,7 @@ impl Inner {
                     }
                 });
             }
-            Effect::ClusterGone(cluster) => run::drop_network(&self.runner, &cluster).await,
-            Effect::Forget { tasks, clusters } => {
-                self.runner.stop_and_wait(&tasks).await;
-                for cluster in clusters {
-                    run::drop_network(&self.runner, &cluster).await;
-                }
-            }
+            Effect::Forget { tasks } => self.runner.stop_and_wait(&tasks).await,
             Effect::Event {
                 region,
                 account,

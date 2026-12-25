@@ -74,7 +74,8 @@ Docker Desktop, OrbStack, Colima, Podman. No engine is looked for until the firs
 
 ### Networks
 
-Each cluster has a network on the engine, `doze-ecs-<scope>-<cluster>`, made by its first task and removed with the cluster.
+A cluster has a network on the engine, `doze-ecs-<scope>-<cluster>`, while it has tasks: its first task makes it, and it is
+removed with its last one, unless a container of your own is on it. An idle cluster has none.
 
 - `awsvpc`: the task's containers share one network namespace, as they share an interface on AWS, so they reach each other on
   `localhost`; other tasks of the cluster reach the task by any of its container names. The namespace is held by the first
@@ -93,8 +94,11 @@ Each cluster has a network on the engine, `doze-ecs-<scope>-<cluster>`, made by 
   and the stack's other services by theirs. With names off (the advertised address on loopback), tasks on any engine reach
   doze's front at the advertised port (`http://host.docker.internal:4566`), not doze-cloud's private port, which changes at
   every start: the URLs services hand back keep working after a restart.
-- **When doze-cloud stops**, its tasks' containers are removed. The next start marks the tasks that were running `STOPPED`
-  (`TerminationNotice`) and removes any container a run that did not stop cleanly left.
+- **When doze-cloud stops**, its tasks' containers are removed, and the clusters' networks with them. The next start marks
+  the tasks that were running `STOPPED` (`TerminationNotice`) and removes any container or network a run that did not stop
+  cleanly left. It knows them by the data directory: if that was deleted after such a run, they stay on the engine until you
+  remove them
+  (`docker network ls --filter label=dev.doze.aws.scope` lists the networks of every doze-cloud).
 
 Not built: volumes and `mountPoints` (ignored), `environmentFiles` (the task fails to start and says so), FireLens, the task
 metadata endpoint, `attachments` (empty: there is no ENI), placement constraints and strategies (accepted, not used).
@@ -123,9 +127,8 @@ aws ecs describe-services --cluster orders --services api
   cluster reaches `http://api:8080`. This stands in for Service Connect and Cloud Map names within a cluster.
 - **After a restart** of doze-cloud the tasks the earlier run left are stopped (`TerminationNotice`) and each service starts
   its tasks again. This happens in a region before any request reaches it, so a task started after the restart is never
-  taken for one of the earlier run's. The containers the earlier run left are removed then, on every engine it used (one list
-  for the server, shared with Lambda's image functions), and the networks of clusters with nothing running; the next task makes
-  its cluster's network again.
+  taken for one of the earlier run's. The containers and networks the earlier run left are removed then, on every engine it
+  used (one list for the server, shared with Lambda's image functions); the next task makes its cluster's network again.
 - Load balancers, service registries, Service Connect settings, the deployment circuit breaker, blue/green deployments,
   placement and capacity provider strategies are kept as given and answered back; nothing acts on them.
 

@@ -6,7 +6,8 @@
 //!   Colima, OrbStack and Podman all serve. It uses hyper's client, already in the binary through the gateway.
 //! - [`Containers`] finds the engine the first time it is needed (`find.rs` says in what order), so a server that runs no
 //!   container never touches a socket. Every container carries [`OWNER_LABEL`] (`aws/<instance>`) and [`SCOPE_LABEL`]; a sweep
-//!   removes only containers carrying both, never anyone else's.
+//!   (`sweep.rs`) removes only containers and networks carrying both, never anyone else's. A network goes with its last user
+//!   (`networks.rs`).
 //! - Inside doze, the engine doze hands the instance is used (after a socket the user named), and its owner is the label's value
 //!   (`handed.rs`).
 //! - Windows (Docker Desktop's named pipe) is not built yet: finding an engine there says so.
@@ -24,15 +25,17 @@ mod handed;
 mod http;
 mod lazy;
 mod marker;
+mod networks;
 mod ready;
 pub mod reference;
+mod sweep;
 
 #[cfg(all(unix, feature = "fake"))]
 pub mod fake;
 
 pub use api::{
     About, Archived, Auth, Create, Engine, Error, Fut, Health, HostRoute, ImageInfo, Images,
-    Inspect, Kind, LogStream, Next, Output, PortMap, Source,
+    Inspect, Kind, LogStream, Network, Next, Output, PortMap, Source,
 };
 #[cfg(unix)]
 pub use docker::Docker;
@@ -41,11 +44,14 @@ pub use handed::Handed;
 pub use lazy::{
     Containers, OWNER_LABEL, RUN_LABEL, SCOPE_LABEL, Settings, connect_at, find_engine,
 };
+pub use networks::NetworkUse;
 pub use ready::{Ready, Unready, engine_platform, ready};
 
 #[cfg(all(test, unix, feature = "fake"))]
 mod tests;
 #[cfg(all(test, unix, feature = "fake"))]
 mod tests_marker;
+#[cfg(all(test, unix, feature = "fake"))]
+mod tests_networks;
 #[cfg(all(test, unix, feature = "fake"))]
 mod tests_ready;

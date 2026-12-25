@@ -12,6 +12,7 @@
 //! | E listed | the sweep removed what earlier runs left on E, and this run started nothing on E | E not listed (no file when none is) |
 //! | E listed | the sweep removed them, and this run started a container on E (before or during the sweep) | E still listed |
 //! | E listed | the sweep could not reach E | E still listed (the next start tries again) |
+//! | E listed | the sweep left something of an earlier run on E (a network with a container on it, a removal refused) | E still listed (the next start tries again) |
 //! | E listed | a second sweep in one run | as the first: what this run started keeps E listed |
 //! | older `lambda/` or `ecs/` marker naming E | adopted at wiring | E listed, the older file gone |
 //!

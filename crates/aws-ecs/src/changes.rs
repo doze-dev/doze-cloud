@@ -5,7 +5,6 @@ use aws_wire::ApiError;
 use aws_wire::input::In;
 use serde_json::Value;
 
-use crate::cluster_status::ClusterStatus;
 use crate::core::{Core, Effect};
 use crate::errors::invalid;
 use crate::stop_code::StopCode;
@@ -72,30 +71,6 @@ impl Core {
         }
         self.forget_stopped();
         keys.len()
-    }
-
-    /// At a start, after [`Self::stop_all_at_start`] and the services' reconcile: the networks of active clusters with no task
-    /// left to run go ([`Effect::Forget`]). An earlier run made them; the next task of the cluster makes its network again. So
-    /// nothing of ECS outlives the server's sweep of the engines it noted (`aws_containers::Containers::sweep_leftovers`).
-    pub(crate) fn forget_idle_networks(&mut self) {
-        let busy: std::collections::BTreeSet<&str> = self
-            .tasks
-            .iter()
-            .filter(|(_, t)| !t.is_stopped())
-            .map(|(_, t)| t.cluster.as_str())
-            .collect();
-        let idle: std::collections::BTreeSet<String> = self
-            .clusters
-            .iter()
-            .filter(|(_, c)| c.status == ClusterStatus::Active && !busy.contains(c.name.as_str()))
-            .map(|(_, c)| c.name.clone())
-            .collect();
-        if !idle.is_empty() {
-            self.effects.push(Effect::Forget {
-                tasks: Vec::new(),
-                clusters: idle.into_iter().collect(),
-            });
-        }
     }
 
     /// `ExecuteCommand`: there is no Session Manager agent in a task here, so it is refused, saying how to get a shell instead.

@@ -4,19 +4,20 @@
 //! supervisor a task, and reports each step back as a [`Change`]. A supervisor:
 //!
 //! 1. finds the engine (the first task of the server looks for one; none: the task fails to start, with what was tried);
-//! 2. makes every image ready (`image.rs`), then the cluster's network;
+//! 2. makes every image ready (`image.rs`), then the cluster's network (`network.rs`);
 //! 3. reads the task's secrets, its role's credentials and its log groups over the peer bus (`peer.rs`);
 //! 4. creates and starts each container after what it depends on (`plan.rs`, `start.rs`), and sends `awslogs` output to
 //!    CloudWatch Logs (`logs.rs`);
 //! 5. watches them: an essential container that ends stops the task; a stop asked for stops every container (each after its
 //!    `stopTimeout`);
-//! 6. removes the containers.
+//! 6. removes the containers, and the cluster's network when no other task is on it.
 //!
-//! When doze-cloud stops, every task's containers are removed (as doze does with the engine it handed). The tasks that were
+//! When doze-cloud stops, every task's containers are removed, and the networks with them (as doze does with the engine it handed). The tasks that were
 //! running are stopped on the next start (`resume`), and services start new ones.
 
 mod image;
 mod logs;
+mod network;
 mod peer;
 mod plan;
 mod start;
@@ -158,22 +159,5 @@ pub(crate) async fn event(
             "ecs: the task's state change was not put on the default bus: {}",
             e.message
         );
-    }
-}
-
-/// Removes a deleted cluster's network, when the server noted it started containers (else there is none to remove: one is made
-/// only by a task about to start, and a start removes those of clusters with nothing running).
-pub(crate) async fn drop_network(r: &Runner, cluster: &str) {
-    let engine = match r.containers.known() {
-        Some(e) => e,
-        None if r.containers.ever_started() => match r.containers.engine().await {
-            Ok(e) => e,
-            Err(_) => return,
-        },
-        None => return,
-    };
-    let name = watch::network_name(&r.containers, cluster);
-    if let Err(e) = engine.network_remove(&name).await {
-        tracing::debug!("ecs: the network {name} was not removed: {e}");
     }
 }

@@ -1,7 +1,7 @@
 //! The engine interface over the Docker Engine API, on a Unix socket. Paths are unversioned, so the engine answers in the newest
 //! version it speaks; every engine listed in `find.rs` serves them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::time::Duration;
 
@@ -10,11 +10,12 @@ use http::Method;
 use serde_json::{Value, json};
 
 use self::body::{
-    create_body, found, inspect_of, json_of, labels_filter, pull_line, registry_auth,
+    create_body, found, inspect_of, joined_of, json_of, labels_filter, networks_of, pull_line,
+    registry_auth,
 };
 use self::who::{about, text};
 use crate::api::{
-    About, Auth, Create, Engine, Error, Fut, ImageInfo, Inspect, LogStream, Output, Source,
+    About, Auth, Create, Engine, Error, Fut, ImageInfo, Inspect, LogStream, Network, Output, Source,
 };
 use crate::frames::Decoder;
 use crate::http::{Client, Payload, Streamed, feed, q};
@@ -255,6 +256,20 @@ impl Engine for Docker {
                 .call(Method::POST, &uri, Some(&body))
                 .await
                 .map(drop)
+        })
+    }
+
+    fn networks(&self, labels: &BTreeMap<String, String>) -> Fut<'_, Vec<Network>> {
+        let uri = format!("/networks?filters={}", labels_filter(labels));
+        Box::pin(async move { Ok(networks_of(&self.json(Method::GET, &uri, None).await?)) })
+    }
+
+    fn networks_joined(&self) -> Fut<'_, BTreeSet<String>> {
+        Box::pin(async move {
+            let v = self
+                .json(Method::GET, "/containers/json?all=true", None)
+                .await?;
+            Ok(joined_of(&v))
         })
     }
 

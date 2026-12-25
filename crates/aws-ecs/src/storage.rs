@@ -95,8 +95,8 @@ impl Core {
         Ok(done)
     }
 
-    /// Everything goes: definitions, families, clusters, tasks and services. The running tasks' supervisors are stopped and the
-    /// clusters' networks removed once that is on disk ([`Effect::Forget`]), so nothing of ECS is left running.
+    /// Everything goes: definitions, families, clusters, tasks and services. The running tasks' supervisors are stopped, and
+    /// the clusters' networks go with them, once that is on disk ([`Effect::Forget`]), so nothing of ECS is left running.
     /// Removes everything and answers once it is on disk (the actor's own flush comes after the answer).
     async fn reset(&mut self, dry_run: bool) -> Result<Emptied, String> {
         let mut done = Emptied {
@@ -113,7 +113,6 @@ impl Core {
             return Ok(done);
         }
         let tasks: Vec<String> = self.tasks.iter().map(|(k, _)| k.to_owned()).collect();
-        let clusters: Vec<String> = self.clusters.iter().map(|(_, c)| c.name.clone()).collect();
         clear(&mut self.defs);
         clear(&mut self.clusters);
         clear(&mut self.families);
@@ -121,7 +120,7 @@ impl Core {
         clear(&mut self.services);
         clear(&mut self.providers);
         clear(&mut self.task_sets);
-        self.effects.push(Effect::Forget { tasks, clusters });
+        self.effects.push(Effect::Forget { tasks });
         done.freed = aws_actor::store::settle(
             None,
             self.flush(),

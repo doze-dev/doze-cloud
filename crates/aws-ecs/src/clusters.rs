@@ -188,8 +188,6 @@ impl Core {
         let c = self.cluster_mut(r, "cluster")?;
         c.status = ClusterStatus::Inactive;
         let c = c.clone();
-        self.effects
-            .push(crate::core::Effect::ClusterGone(c.name.clone()));
         Ok(json!({"cluster": self.cluster_view(r.region(), &c, Shown::made())}))
     }
 

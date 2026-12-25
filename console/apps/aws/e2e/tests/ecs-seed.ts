@@ -34,16 +34,6 @@ export function seedEcs(endpoint: string, cluster: string, count = 1): Seeded {
   return { cluster, family, service: "web", group };
 }
 
-/** Deletes what {@link seedEcs} made, the cluster last: its network on the engine goes with it, once the service's tasks have
- * stopped (a scratch server's data is thrown away, so a cluster left behind would leave its network). */
-export async function unseedEcs(endpoint: string, s: Seeded): Promise<void> {
-  aws(endpoint, ["ecs", "delete-service", "--cluster", s.cluster, "--service", s.service, "--force"]);
-  for (let i = 0; i < 60; i++) {
-    if (aws(endpoint, ["ecs", "delete-cluster", "--cluster", s.cluster]).code === 0) return;
-    await Bun.sleep(1000);
-  }
-}
-
 if (import.meta.main) {
   const [endpoint, cluster] = process.argv.slice(2);
   console.log(seedEcs(endpoint, cluster ?? "market"));

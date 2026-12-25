@@ -2,7 +2,7 @@
 //! API (`docker.rs`) is its one implementation; another control API (containerd's, Apple's) would be a second one, and the
 //! services would not change.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -254,6 +254,17 @@ pub struct Inspect {
     pub address: Option<String>,
 }
 
+/// A network as the engine lists it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Network {
+    /// Its id.
+    pub id: String,
+    /// Its name.
+    pub name: String,
+    /// Its labels.
+    pub labels: BTreeMap<String, String>,
+}
+
 /// Which of a container's outputs a piece of its log came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Output {
@@ -316,6 +327,10 @@ pub trait Engine: Send + Sync + fmt::Debug {
     fn network_create(&self, name: &str, labels: &BTreeMap<String, String>) -> Fut<'_, String>;
     /// Connects a container to a network, under these extra names.
     fn network_connect(&self, network: &str, id: &str, aliases: &[String]) -> Fut<'_, ()>;
+    /// Every network carrying all of these labels.
+    fn networks(&self, labels: &BTreeMap<String, String>) -> Fut<'_, Vec<Network>>;
+    /// The names and ids of the networks some container of the engine is on, running or not, whoever made it.
+    fn networks_joined(&self) -> Fut<'_, BTreeSet<String>>;
     /// Removes a network.
     fn network_remove(&self, network: &str) -> Fut<'_, ()>;
     /// Loads the images of an archive (`docker save`'s format), read from `archive` as it is sent.

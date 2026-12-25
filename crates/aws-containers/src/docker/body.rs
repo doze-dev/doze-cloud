@@ -1,11 +1,11 @@
 //! The bodies the Docker Engine API is sent and answers with.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value, json};
 
 use super::who::text;
-use crate::api::{Auth, Create, Error, Health, Inspect, PortMap};
+use crate::api::{Auth, Create, Error, Health, Inspect, Network, PortMap};
 use crate::http::q;
 
 /// A line of a pull's progress: an `error` in it fails the pull.
@@ -182,16 +182,7 @@ pub(super) fn inspect_of(v: &Value) -> Inspect {
         .get("Running")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    let labels = v
-        .get("Config")
-        .and_then(|c| c.get("Labels"))
-        .and_then(Value::as_object)
-        .map(|o| {
-            o.iter()
-                .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned())))
-                .collect()
-        })
-        .unwrap_or_default();
+    let labels = strings_of(v.pointer("/Config/Labels"));
     Inspect {
         id: text(v, &["Id"]).to_owned(),
         running,
@@ -206,6 +197,47 @@ pub(super) fn inspect_of(v: &Value) -> Inspect {
         ports: bound(v),
         address: address(v),
     }
+}
+
+/// The networks of a listing.
+pub(super) fn networks_of(v: &Value) -> Vec<Network> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .map(|n| Network {
+            id: text(n, &["Id"]).to_owned(),
+            name: text(n, &["Name"]).to_owned(),
+            labels: strings_of(n.get("Labels")),
+        })
+        .filter(|n| !n.id.is_empty())
+        .collect()
+}
+
+/// The networks the containers of a listing are on, by name and by id: the ones each is connected to, and the one it was created
+/// on (a container that has not started, or has stopped, may show only that).
+pub(super) fn joined_of(v: &Value) -> BTreeSet<String> {
+    let mut on = BTreeSet::new();
+    for c in v.as_array().into_iter().flatten() {
+        on.insert(text(c, &["HostConfig", "NetworkMode"]).to_owned());
+        let connected = c
+            .pointer("/NetworkSettings/Networks")
+            .and_then(Value::as_object);
+        for (name, n) in connected.into_iter().flatten() {
+            on.insert(name.clone());
+            on.insert(text(n, &["NetworkID"]).to_owned());
+        }
+    }
+    on.remove("");
+    on
+}
+
+/// An object's string values (labels).
+fn strings_of(v: Option<&Value>) -> BTreeMap<String, String> {
+    v.and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned())))
+        .collect()
 }
 
 /// A 404 as `None`.

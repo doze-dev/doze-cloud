@@ -1,11 +1,11 @@
-// ECS's pages. Against the shared doze-aws (no container engine): a cluster, a task definition and a service made with the AWS
-// CLI are listed and open, linked to each other; a service's list is a cluster at a time, and the `default` cluster that no one
+// ECS's pages. Against the shared doze-aws (no container engine, whatever this machine runs: e2e/server.ts): a cluster, a task
+// definition and a service made with the AWS CLI are listed and open, linked to each other; a service's list is a cluster at a time, and the `default` cluster that no one
 // made lists none rather than failing; a cluster made in the console's dialog is empty. With an engine named by
-// DOZE_E2E_CONTAINERS_SOCKET (Colima's socket on a Mac), a doze-aws of the test's own runs the service's task: its containers
-// are on its page and the Logs tab shows what the web container wrote.
+// DOZE_E2E_CONTAINERS_SOCKET (a throwaway engine's, never the one you work with), a doze-aws of the test's own runs
+// the service's task: its containers are on its page and the Logs tab shows what the web container wrote.
 import { ENDPOINT, expect, open, test, unique } from "./fixtures";
-import { type Seeded, seedEcs, unseedEcs } from "./ecs-seed";
-import { aws, start } from "../server";
+import { seedEcs } from "./ecs-seed";
+import { aws, NO_ENGINE, start } from "../server";
 
 const SOCKET = process.env.DOZE_E2E_CONTAINERS_SOCKET ?? "";
 const BASE = Number(process.env.E2E_BASE_PORT ?? 46600);
@@ -59,6 +59,14 @@ test("services and tasks are listed a cluster at a time, and the default cluster
   await expect(page.getByTestId("list-error")).toHaveCount(0);
 });
 
+test("a task on the shared server finds no engine: nothing a test makes runs on this machine's own", () => {
+  const s = seedEcs(ENDPOINT, unique("none", "engine"));
+  const ran = JSON.parse(aws(ENDPOINT, ["ecs", "run-task", "--cluster", s.cluster, "--task-definition", s.family, "--output", "json"]).out);
+  expect(ran.tasks).toEqual([]);
+  expect(ran.failures[0].reason).toBe("RESOURCE:ENGINE");
+  expect(ran.failures[0].detail).toContain(`${NO_ENGINE} (DOCKER_HOST): not there`);
+});
+
 test("a cluster made in the console is empty and can be deleted", async ({ page, browserName }) => {
   const name = unique("made", browserName);
   await open(page, "/resources/ecs/clusters", "Clusters");
@@ -76,11 +84,9 @@ test("with an engine, a service's two tasks run side by side: containers on a ta
   test.skip(SOCKET === "", "needs a container engine: set DOZE_E2E_CONTAINERS_SOCKET");
   test.setTimeout(180_000);
   const server = await start(at(browserName), at(browserName) + 1, { args: ["--containers-socket", SOCKET, "--containers-instance", `e2e-${browserName}`] });
-  let s: Seeded | undefined;
   try {
     // Two awsvpc tasks publishing the same container port: both must run.
-    s = seedEcs(server.endpoint, `run-${browserName}`, 2);
-    const { cluster } = s;
+    const { cluster } = seedEcs(server.endpoint, `run-${browserName}`, 2);
     // The service starts its tasks; a task's name in the console is `<cluster>/<id>`.
     const cli = (args: string[]) => JSON.parse(aws(server.endpoint, [...args, "--output", "json"]).out);
     let name = "";
@@ -109,8 +115,7 @@ test("with an engine, a service's two tasks run side by side: containers on a ta
     await expect(page.getByTestId("ecs-logs-sidecar")).toContainText("No log configuration");
   } finally {
     // The Logs tab reads again while the task runs: leave it before the server stops.
-    await page.goto("about:blank");
-    if (s) await unseedEcs(server.endpoint, s);
+    await page.goto("about:blank").catch(() => undefined);
     await server.stop();
   }
 });

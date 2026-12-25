@@ -1,7 +1,7 @@
 //! The engine, found the first time a container feature is used and kept while it answers. Nothing here touches a socket, starts
 //! a task or allocates beyond the settings until then.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -42,8 +42,8 @@ pub struct Settings {
 /// tasks), with one run label, one marker and one sweep.
 #[derive(Debug)]
 pub struct Containers {
-    settings: Settings,
-    run: String,
+    pub(crate) settings: Settings,
+    pub(crate) run: String,
     found: Mutex<Option<Arc<dyn Engine>>>,
     /// What the advertised gateway's host resolves to on this machine, once looked up.
     named: tokio::sync::OnceCell<Vec<std::net::IpAddr>>,
@@ -51,6 +51,8 @@ pub struct Containers {
     failed: std::sync::Mutex<Option<String>>,
     /// What the marker lists, and what this run started since the sweep began (`marker.rs`).
     marked: std::sync::Mutex<crate::marker::Marked>,
+    /// The networks this run uses (`networks.rs`).
+    pub(crate) networks: crate::networks::InUse,
 }
 
 impl Containers {
@@ -67,6 +69,7 @@ impl Containers {
             named: tokio::sync::OnceCell::new(),
             failed: std::sync::Mutex::new(None),
             marked: std::sync::Mutex::new(crate::marker::Marked::default()),
+            networks: crate::networks::InUse::default(),
         }
     }
 
@@ -85,6 +88,19 @@ impl Containers {
             (OWNER_LABEL.to_owned(), self.owner()),
             (SCOPE_LABEL.to_owned(), self.settings.scope.clone()),
         ])
+    }
+
+    /// The owner label alone, to list by on an engine: what it finds is this server's only when [`Self::in_scope`] says so too.
+    pub(crate) fn owner_label(&self) -> BTreeMap<String, String> {
+        BTreeMap::from([(OWNER_LABEL.to_owned(), self.owner())])
+    }
+
+    /// Whether what carries `labels` was made from this data directory: its scope label is this server's, or the one an earlier
+    /// version gave ECS's tasks (`<scope>-ecs`).
+    pub(crate) fn in_scope(&self, labels: &BTreeMap<String, String>) -> bool {
+        labels
+            .get(SCOPE_LABEL)
+            .is_some_and(|s| s.strip_suffix("-ecs").unwrap_or(s) == self.settings.scope)
     }
 
     /// The owner label's value: the one doze handed (`aws/aws.shop`, unique on the machine, and what doze stops and removes by),
@@ -211,45 +227,10 @@ impl Containers {
             .is_some_and(|f| !crate::marker::read(f).is_empty())
     }
 
-    fn marked(&self) -> std::sync::MutexGuard<'_, crate::marker::Marked> {
+    pub(crate) fn marked(&self) -> std::sync::MutexGuard<'_, crate::marker::Marked> {
         self.marked
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
-
-    /// Removes what earlier runs left on each engine the marker lists, once after a start; how many. An engine that does not
-    /// answer stays listed for the next start; one swept leaves the list unless this run started a container on it. No
-    /// marker: nothing is contacted.
-    pub async fn sweep_leftovers(&self) -> usize {
-        let Some(file) = &self.settings.marker else {
-            return 0;
-        };
-        let engines = self.marked().sweep_begins(file);
-        let mut swept = BTreeSet::new();
-        let mut removed = 0;
-        for socket in engines {
-            match connect_at(&socket).await {
-                Ok(engine) => match self.sweep(engine.as_ref()).await {
-                    Ok(n) => {
-                        removed += n;
-                        swept.insert(socket);
-                    }
-                    Err(e) => tracing::warn!(
-                        "containers: leftovers on {} could not be listed: {e}",
-                        socket.display()
-                    ),
-                },
-                Err(e) => tracing::debug!(
-                    "containers: leftovers not looked for, {} did not answer: {e}",
-                    socket.display()
-                ),
-            }
-        }
-        self.marked().sweep_ended(file, &swept);
-        if removed > 0 {
-            tracing::info!("containers: removed {removed} left by an earlier run");
-        }
-        removed
     }
 
     /// The socket that will be tried before one is found: the user's, else the one doze handed (empty when neither).
@@ -305,37 +286,6 @@ impl Containers {
             HostRoute::Name(_) if about.kind == Kind::DozeContainers => Names::Found,
             _ => Names::Not,
         }
-    }
-
-    /// Removes every container of this server (its owner label, and its scope, or the scope an earlier version gave ECS's tasks:
-    /// `<scope>-ecs`) that an earlier run started (what a server that did not stop cleanly left); how many.
-    ///
-    /// # Errors
-    /// The engine could not list them.
-    pub async fn sweep(&self, engine: &dyn Engine) -> Result<usize, Error> {
-        let mut removed = 0;
-        let owner = BTreeMap::from([(OWNER_LABEL.to_owned(), self.owner())]);
-        let scope = &self.settings.scope;
-        let older = format!("{scope}-ecs");
-        for id in engine.list(&owner).await? {
-            let Some(c) = engine.inspect(&id).await? else {
-                continue;
-            };
-            let ours = c
-                .labels
-                .get(SCOPE_LABEL)
-                .is_some_and(|s| s == scope || *s == older);
-            if !ours || c.labels.get(RUN_LABEL) == Some(&self.run) {
-                continue;
-            }
-            match engine.remove(&id).await {
-                Ok(()) => removed += 1,
-                Err(e) => tracing::warn!(
-                    "containers: a leftover container {id} could not be removed: {e}"
-                ),
-            }
-        }
-        Ok(removed)
     }
 }
 

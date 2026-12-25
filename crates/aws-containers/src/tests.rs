@@ -169,7 +169,7 @@ async fn a_sweep_removes_only_this_servers_containers() {
     ]));
     let someone_elses = fake.add_stopped(&BTreeMap::new());
     let e = c.engine().await.unwrap();
-    assert_eq!(c.sweep(e.as_ref()).await.unwrap(), 1);
+    assert_eq!(c.sweep(e.as_ref()).await.unwrap().removed, 1);
     let left = fake.containers();
     assert!(!left.contains_key(&ours));
     assert!(
@@ -246,7 +246,7 @@ async fn inside_doze_the_handed_engine_is_used_and_its_owner_labels_the_containe
         (OWNER_LABEL.to_owned(), "aws/aws".to_owned()),
         (SCOPE_LABEL.to_owned(), "abc123".to_owned()),
     ]));
-    assert_eq!(c.sweep(e.as_ref()).await.unwrap(), 1);
+    assert_eq!(c.sweep(e.as_ref()).await.unwrap().removed, 1);
     assert!(!fake.containers().contains_key(&left_by_crash));
     assert!(fake.containers().contains_key(&old_style));
     // The name does not resolve here, so containers reach the gateway by the engine's name for this machine.
