@@ -19,7 +19,7 @@ pub(crate) fn data_dir_held(dir: &Path) -> String {
              Or run a second:   {}",
             other.pid,
             other.endpoint,
-            Shell::pick(None).hint(Where::Here),
+            Shell::pick(None).hint(Where::Here, &other.endpoint),
             other.pid,
             command("--data-dir <another directory> --listen 127.0.0.1:0")
         ),
@@ -45,10 +45,10 @@ pub(crate) fn port_taken(addr: SocketAddr) -> String {
         ),
     };
     let mut said = format!("doze-cloud cannot listen on {addr}: it is taken by {who}.\n");
-    if other.is_some() {
+    if let Some(other) = &other {
         said.push_str(&format!(
             "\n  Use that one:      {}",
-            Shell::pick(None).hint(Where::Here)
+            Shell::pick(None).hint(Where::Here, &other.endpoint)
         ));
     }
     said.push_str(&format!(

@@ -36,9 +36,9 @@ impl Shell {
         }
     }
 
-    /// How to load `doze-aws env` into a shell of this kind.
-    pub(crate) fn hint(self, place: crate::called::Where) -> String {
-        let command = crate::called::command_in(place, "env");
+    /// How to load `doze-aws env`, for the server at `endpoint`, into a shell of this kind.
+    pub(crate) fn hint(self, place: crate::called::Where, endpoint: &str) -> String {
+        let command = crate::called::command_in(place, &crate::called::about("env", endpoint));
         match self {
             Self::Sh => format!("eval \"$({command})\""),
             Self::Fish => format!("{command} | source"),

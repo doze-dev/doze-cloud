@@ -27,6 +27,19 @@ pub(crate) fn command_in(place: Where, args: &str) -> String {
     format!("{path} {args}").trim_end().to_owned()
 }
 
+/// `verb` with the address it must be given to find the server at `endpoint`: none for the address every command tries by itself.
+/// Another terminal is in another folder, where neither the data directory nor a doze-aws.toml says it.
+pub(crate) fn about(verb: &str, endpoint: &str) -> String {
+    let usual = crate::keys::find("listen").map_or("", |k| k.default);
+    match endpoint
+        .strip_prefix("http://")
+        .filter(|at| *at != usual && at.parse::<std::net::SocketAddr>().is_ok())
+    {
+        Some(at) => format!("{verb} --listen {at}"),
+        None => verb.to_owned(),
+    }
+}
+
 /// The program's path, when its name alone would not find it.
 fn away(place: Where) -> Option<String> {
     let typed = PathBuf::from(std::env::args_os().next()?);
@@ -95,6 +108,16 @@ mod tests {
             said("/usr/local/bin/doze-aws", "/usr/bin:/usr/local/bin"),
             None
         );
+    }
+
+    #[test]
+    fn a_server_on_another_port_is_named_by_its_address() {
+        assert_eq!(about("env", "http://127.0.0.1:4566"), "env");
+        assert_eq!(
+            about("env", "http://127.0.0.1:4666"),
+            "env --listen 127.0.0.1:4666"
+        );
+        assert_eq!(about("env", "http://aws.shop.doze:4566"), "env");
     }
 
     #[test]

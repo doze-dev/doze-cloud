@@ -251,7 +251,10 @@ fn kept_check(dir: &Path, warn_gb: u64) -> Option<Check> {
 /// What this shell's AWS variables would do to a call: go to real AWS, to another address, or skip the endpoint altogether.
 pub(crate) fn shell_checks(env: &[(String, String)], running: Option<&Instance>) -> Vec<Check> {
     let get = |k: &str| env.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
-    let fix = Some(crate::env::Shell::pick(None).hint(Where::Here));
+    let fix = Some(
+        crate::env::Shell::pick(None)
+            .hint(Where::Here, running.map_or("", |i| i.public_endpoint())),
+    );
     let mut out = Vec::new();
     match (get("AWS_ENDPOINT_URL"), running) {
         (None, _) => out.push(check(

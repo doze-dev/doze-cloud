@@ -20,7 +20,7 @@ fail() { echo "smoke: $1" >&2; cat "$home"/*.log >&2 2>/dev/null || true; exit 1
 for v in $(env | cut -d= -f1 | grep -E '^(DOZE_)?AWS_' || true); do unset "$v"; done
 : > "$home/none"
 export AWS_CONFIG_FILE="$home/none" AWS_SHARED_CREDENTIALS_FILE="$home/none" AWS_EC2_METADATA_DISABLED=true AWS_PAGER=
-export NO_COLOR=1
+export NO_COLOR=1 SHELL=/bin/sh
 
 # A name of its own, as in the archive.
 mkdir "$home/doze-cloud"
@@ -51,10 +51,13 @@ stop() {
   wait "$pid" || fail "it did not stop cleanly"
   pid=
 }
-# Before any call: the variables `env` prints name this server, and nothing else.
+# The line it prints for another terminal, typed in another folder. Before any call: it names this server, and nothing else.
 use() {
-  eval "$(./doze-aws env --shell sh)"
-  [ "$AWS_ENDPOINT_URL" = "$endpoint" ] || fail "\`env\` says $AWS_ENDPOINT_URL, not $endpoint"
+  line=$(sed -n 's/^ *use it  *//; s/  in another terminal$//p' "$home/out.log")
+  cd /
+  eval "$line"
+  cd "$home/doze-cloud"
+  [ "${AWS_ENDPOINT_URL:-}" = "$endpoint" ] || fail "\`$line\` points at '${AWS_ENDPOINT_URL:-}', not $endpoint"
 }
 
 start

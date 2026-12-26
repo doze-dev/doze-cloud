@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use crate::called::{Where, command_in};
+use crate::called::{Where, about, command_in};
 use crate::config::{Config, display_path};
 use crate::env::Shell;
 use crate::services::{ALL, Svc};
@@ -60,8 +60,8 @@ impl Ready<'_> {
             out.push_str(&format!("    {}  {value}\n", s.dim(&format!("{label:<9}"))));
         }
         // The server keeps this terminal, so what to type next is typed in another.
-        let hint = self.shell.hint(Where::Elsewhere);
-        let doctor = command_in(Where::Elsewhere, "doctor");
+        let hint = self.shell.hint(Where::Elsewhere, self.endpoint);
+        let doctor = command_in(Where::Elsewhere, &about("doctor", self.endpoint));
         out.push('\n');
         for (label, keys, what) in [
             ("use it", hint.as_str(), "in another terminal"),
