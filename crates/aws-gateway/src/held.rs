@@ -115,7 +115,7 @@ impl Held {
         }
     }
 
-    fn warn_once(&self, api: &'static str, op: &'static str) {
+    fn warn_once(&self, api: &'static str, op: &'static str, why: &str) {
         let mut warned = self
             .warned
             .lock()
@@ -124,17 +124,28 @@ impl Held {
             return;
         }
         warned.push((api, op));
-        tracing::warn!(
-            api,
-            op,
-            "{api} {op} is not built in doze-cloud: accepted and stored, not active (nothing acts on it)"
-        );
+        tracing::warn!(api, op, "{api} {op} {why}");
+    }
+
+    /// What a service only keeps of a call it answers itself (`Service::only_kept`): logged once, and the answer is to be marked.
+    pub(crate) fn only_kept(&self, entry: &Entry, call: &Call) -> bool {
+        let Some(what) = entry.service.only_kept(call) else {
+            return false;
+        };
+        let name = entry.service.tables().op(call.op).map_or("", |o| o.name);
+        let why = format!("is accepted and stored, not active: {what}");
+        self.warn_once(entry.service.meta().sdk_id, name, &why);
+        true
     }
 
     /// The answer to a held call, as JSON with the wire's keys (`Value::Null` when the operation has no output).
     pub(crate) async fn answer(&self, entry: &Entry, call: &Call) -> Result<Value, ApiError> {
         let name = entry.service.tables().op(call.op).map_or("", |o| o.name);
-        self.warn_once(entry.service.meta().sdk_id, name);
+        self.warn_once(
+            entry.service.meta().sdk_id,
+            name,
+            "is not built in doze-cloud: accepted and stored, not active (nothing acts on it)",
+        );
         let input = input_of(call)?;
         let ask = ask(entry, call, &input);
         let mut guard = self.book.lock().await;

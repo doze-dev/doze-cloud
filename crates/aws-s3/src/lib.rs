@@ -295,6 +295,14 @@ impl Service for S3 {
         })
     }
 
+    fn only_kept(&self, call: &Call) -> Option<String> {
+        matches!(
+            Operation::from_index(call.op),
+            Some(Operation::PutBucketReplication | Operation::GetBucketReplication)
+        )
+        .then(|| "no object is copied to another bucket".to_owned())
+    }
+
     fn rest(&self) -> Option<&dyn RestService> {
         Some(self)
     }
