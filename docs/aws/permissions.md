@@ -49,14 +49,14 @@ doze-cloud aws --auth verify --access-key shop --secret-key s3cret
 Now a request needs a right signature from that key, or from one that IAM or STS here gave out. `doze-cloud aws env`
 prints the key you chose. An unsigned request is refused, except for S3 objects a bucket policy makes public.
 
-doze-cloud's own addresses under `/_doze/` cannot be signed. With `--auth verify` most of them want the secret key in a
-header:
+doze-cloud's own addresses under `/_doze/` cannot be signed. With `--auth verify` they want the secret key in a header:
 
 ```sh
 curl -H 'X-Doze-Key: s3cret' http://localhost:4566/_doze/data
 ```
 
-The health address does not ask for it, and neither do the SMS sandbox's codes and the address that fires a schedule.
+Two do not ask for it, because they show nothing of yours: the health address, and the public keys of the web identity
+issuer (`/_doze/sts/issuer/…`).
 
 ## Before you open it to a network
 

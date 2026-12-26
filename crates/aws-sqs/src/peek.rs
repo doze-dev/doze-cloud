@@ -151,11 +151,6 @@ impl Web for Sqs {
         path.starts_with(PATH)
     }
 
-    /// A look reads message bodies: guarded as `/_doze/data` is.
-    fn local(&self) -> bool {
-        true
-    }
-
     fn serve(&self, request: WebRequest) -> BoxFuture<'_, WebReply> {
         Box::pin(async move { self.serve_peek(&request).await })
     }

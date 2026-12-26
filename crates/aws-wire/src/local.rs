@@ -8,6 +8,9 @@
 
 use crate::service::{WebReply, WebRequest};
 
+/// What every address of doze's own starts with. `_` cannot begin a bucket name, so no S3 path-style address is taken.
+pub const PREFIX: &str = "/_doze/";
+
 /// The header that carries the secret key under `--auth verify`.
 pub const KEY_HEADER: &str = "x-doze-key";
 

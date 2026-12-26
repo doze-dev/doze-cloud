@@ -99,8 +99,8 @@ impl Service for Sns {
 }
 
 /// The `SubscribeURL` an `http` endpoint is sent: an unsigned `ConfirmSubscription`, as AWS's is. And doze's own
-/// `GET /_doze/sns/DozeSmsSandbox?Region=<region>`: the SMS sandbox's numbers with their one-time passwords (`sandbox`), refused to a
-/// page from another origin as the gateway refuses one at every `/_doze/` address.
+/// `GET /_doze/sns/DozeSmsSandbox?Region=<region>`: the SMS sandbox's numbers with their one-time passwords (`sandbox`), guarded by the
+/// gateway as every `/_doze/` address is.
 impl Web for Sns {
     fn owns(&self, _host: &str, path: &str) -> bool {
         path == webhook::CONFIRM_PATH || path == SANDBOX_PATH
@@ -124,9 +124,6 @@ impl Sns {
             headers: vec![("content-type".to_owned(), "application/json".to_owned())],
             body: body.to_string().into(),
         };
-        if let Some(refused) = aws_wire::local::guard(&request, None) {
-            return refused;
-        }
         let form = aws_wire::query::parse_form(&request.query);
         let region = form
             .get("Region")

@@ -168,6 +168,7 @@ Everything under `/_doze/` is doze-cloud's own and not part of any AWS API:
 | `/_doze/health` | says it is up, its version and its services. Open to anybody who can reach the port |
 | `/_doze/data` | what `doze-cloud aws data` shows and removes |
 | `/_doze/ses/messages` | the mail your app sent; see [Email](ses.md) |
+| `/_doze/scheduler/<region>/<group>/<name>/fire` | a `POST` runs a schedule now, so a test need not wait |
 | `/_doze/sns/DozeSmsSandbox?Region=us-east-1` | the one-time codes of the SMS sandbox, which no phone receives |
 
 ## Coming from `doze-aws`

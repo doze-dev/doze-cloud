@@ -112,9 +112,10 @@ async fn streamed(
         .unwrap_or_else(|_| Response::new(RespBody::whole(Vec::new())))
 }
 
-/// The refusal of a request to one of doze's local addresses that does not pass the guard.
+/// The refusal of a request to one of doze's own addresses that does not pass the guard. Every one is guarded, whichever service has
+/// it, but those the service says are open: a new address needs no line anywhere to be refused to a stranger.
 fn guarded(shared: &Shared, web: &dyn Web, request: &WebRequest) -> Option<WebReply> {
-    web.local()
+    (request.path.starts_with(aws_wire::local::PREFIX) && !web.open(&request.path))
         .then(|| aws_wire::local::guard(request, shared.local_key()))
         .flatten()
 }

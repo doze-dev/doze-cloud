@@ -38,6 +38,11 @@ impl Web for Sts {
         path.starts_with(ISSUER_PATH)
     }
 
+    /// Public keys, which a verifier fetches as it would AWS's.
+    fn open(&self, _path: &str) -> bool {
+        true
+    }
+
     fn serve(&self, request: WebRequest) -> BoxFuture<'_, WebReply> {
         Box::pin(async move {
             if request.method != "GET" && request.method != "HEAD" {

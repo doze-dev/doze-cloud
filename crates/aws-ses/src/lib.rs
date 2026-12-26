@@ -209,11 +209,6 @@ impl Web for SesV1 {
         path.starts_with(web::PATH)
     }
 
-    /// Sent mail is read here: guarded as every `/_doze/` address is.
-    fn local(&self) -> bool {
-        true
-    }
-
     fn serve(&self, request: WebRequest) -> BoxFuture<'_, WebReply> {
         Box::pin(async move { web::serve(&self.shared, &request).await })
     }
