@@ -171,6 +171,7 @@ impl Cfn {
     /// Makes a change set for the stack doze keeps and answers its id: one that creates the stack (`create`) or updates it, and
     /// that takes over a declared resource already there under its name (`ImportExistingResources`), so a block put back into
     /// doze.hcl, or a resource a killed converge made, joins the stack with its data instead of failing "already exists".
+    #[cfg(feature = "module")]
     pub(crate) fn create_adopting_change_set(
         &self,
         name: &str,
@@ -193,6 +194,7 @@ impl Cfn {
 
     /// Executes a change set so that a failure deletes what this run made, `Retain` or not (`RetainExceptOnCreate`): a
     /// converge that fails must not leave retained resources the stack does not hold.
+    #[cfg(feature = "module")]
     pub(crate) fn execute_change_set_clean(&self, id: &str) -> R<()> {
         let form = vec![
             field("ChangeSetName", id),
@@ -202,6 +204,7 @@ impl Cfn {
     }
 
     /// One of the calls that move a stuck stack on (`RollbackStack`, `ContinueUpdateRollback`).
+    #[cfg(feature = "module")]
     pub(crate) fn stack_call(&self, action: &str, name: &str) -> R<()> {
         self.call(action, vec![field("StackName", name)])
             .map(|_| ())

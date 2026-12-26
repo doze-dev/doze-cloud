@@ -1127,3 +1127,22 @@ into its own crate `aws-lab`, and two statuses named.
 
 No line moves. The driver is generic, so each service still gets its own copy of the loop at compile time; the copies it replaced
 were the same size, so the file holds. Nothing more is built or started at start.
+
+## The standalone download (2026-12-26, branch `standalone`), release-aws, darwin/arm64
+
+The program people download to run doze-cloud without doze is `doze-aws` built with `--no-default-features`: every service
+and the console, without the doze module face. `cargo xtask weight` measures both builds of the same tree.
+
+| | `doze-aws` (what doze runs) | `doze-aws-alone` (the download) |
+|---|---|---|
+| file | 13,594,928 B | 13,311,568 B (-283,360 B, -2.1%) |
+| packages | 244 | 237 (-7: doze-module, doze-module-derive, doze-module-proto, doze-os, hex, minicbor, minicbor-derive) |
+| idle resident, median of 3 | 8,864 KB (samples 8,848, 8,976, 8,864) | 8,720 KB (samples 8,736, 8,608, 8,720) |
+
+doze-broker's download also leaves out its console, its schema registry and TLS, which is most of the broker's weight and which a
+Kafka client has no need of. Here the console is how a person sees what their program did, and it costs about 100 KB of idle
+memory (above, 2026-11-21); TLS is what an SNS https subscription goes out over. So only the module face goes: nobody without
+doze can use it, and a program that cannot be a module is a shorter thing to explain.
+
+The new line, `doze-aws-alone`, is doze-aws's own less those seven packages: 30,000,000 B, 303 packages, 16,384 KB idle. No
+line of doze-aws moves. The Linux figures are CI's to give.

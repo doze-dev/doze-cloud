@@ -1,9 +1,10 @@
-//! doze-aws: local AWS for development.
+//! doze-aws: the AWS APIs on this computer, for development.
 //!
 //! `doze-aws [flags]` serves; `doze-aws <command>` runs one of the commands (`env`, `apply`, `export`, `doctor`, `config print`,
 //! `version`, `help`). A word that is not a command is an error with usage, never a server started by accident.
 
 mod apply;
+mod called;
 mod cfn;
 mod cli;
 mod client;

@@ -56,9 +56,9 @@ ci-check:
 ci-modules target=`rustc -vV | sed -n 's/^host: //p'`:
     .github/ci/modules.sh {{ target }}
 
-# doze-aws's release size, package count and idle memory against xtask/weight-limits.txt.
+# The release size, package count and idle memory of doze-aws and the standalone download, against xtask/weight-limits.txt.
 weight:
-    cargo xtask weight doze-aws
+    cargo xtask weight doze-aws doze-aws-alone
 
 # Regenerate the aws-model crates from the models.
 generate:
@@ -93,6 +93,10 @@ fuzz-check:
 # doze-aws as the registry ships it (its own size profile; the version it prints comes from DOZE_AWS_VERSION).
 build-aws version="":
     DOZE_AWS_VERSION="{{ version }}" cargo build --locked --profile release-aws -p doze-aws
+
+# The standalone download's program: the same without the doze module face.
+build-alone version="":
+    DOZE_AWS_VERSION="{{ version }}" cargo build --locked --profile release-aws -p doze-aws --no-default-features
 
 # ── The console (bun) ───────────────────────────────────────────────────────────────────────────────────────────────
 

@@ -9,7 +9,7 @@ const root = resolve(import.meta.dir, "../..");
 test("the tags it releases, and the files each has", () => {
   expect(recipe.version("module/aws/v0.3.16")).toBe("0.3.16");
   for (const t of ["module/kafka/v0.3.16", "v0.3.16", "module/aws/v0.3", "module/aws/v0.3.16-rc1", "x/module/aws/v0.3.16"]) expect(recipe.version(t)).toBeUndefined();
-  expect(recipe.files("0.3.16")).toEqual(["doze-module-aws-aarch64-apple-darwin"]);
+  expect(recipe.files("0.3.16")).toEqual(["doze-module-aws-aarch64-apple-darwin", "doze-aws-aarch64-apple-darwin"]);
   expect(recipe.version(recipe.tag("0.3.16"))).toBe("0.3.16");
 });
 
@@ -28,16 +28,16 @@ describe("modules-release.yml", () => {
   test("checks the Mac's files in a real run, and everything public comes after", () => {
     expect(runs("mac-files")).toContain("tools/release-mac/check.ts");
     expect(jobs["mac-files"].if).toBe("needs.plan.outputs.dry_run != 'true'");
-    for (const j of ["publish"]) expect([...before(j)]).toContain("mac-files");
+    for (const j of ["publish", "standalone"]) expect([...before(j)]).toContain("mac-files");
     expect(jobs.publish.if).toBe("needs.plan.outputs.dry_run != 'true'");
   });
   test("goes on without them only in a dry run", () => {
-    for (const j of ["package"])
+    for (const j of ["package", "standalone"])
       expect(jobs[j].if).toContain("needs.mac-files.result == 'success' || (needs.plan.outputs.dry_run == 'true' && needs.mac-files.result == 'skipped')");
   });
   test("only the check and the publishing may write, and only publish.ts publishes", () => {
-    expect(Object.keys(jobs).filter((j) => jobs[j].permissions?.contents === "write").sort()).toEqual(["mac-files", ...["publish"]]);
-    for (const j of ["publish"]) expect(runs(j)).toContain("tools/release-mac/publish.ts");
+    expect(Object.keys(jobs).filter((j) => jobs[j].permissions?.contents === "write").sort()).toEqual(["mac-files", ...["publish", "standalone"]]);
+    for (const j of ["publish", "standalone"]) expect(runs(j)).toContain("tools/release-mac/publish.ts");
     for (const j of Object.keys(jobs)) expect(runs(j)).not.toMatch(/gh release (create|upload|edit)/);
   });
   test("publishes where the Mac built it, with the owner's signature, beside the archive", () => {

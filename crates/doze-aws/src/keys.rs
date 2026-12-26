@@ -107,7 +107,8 @@ pub(crate) const KEYS: &[Key] = &[
         "FILE",
         "Set by doze when it runs doze-aws as its aws module: the doze.hcl whose aws block holds these settings (the console says to change them there)",
         SERVER,
-    ),
+    )
+    .by_doze(),
     key(
         "lab",
         Kind::Text,
@@ -203,7 +204,8 @@ pub(crate) const KEYS: &[Key] = &[
         "NAME",
         "Set by doze: the instance its containers are labelled with (dev.doze.owner=aws/<NAME>); standalone when empty",
         SERVICES,
-    ),
+    )
+    .by_doze(),
     key(
         "containers-engine",
         Kind::Text,
@@ -211,7 +213,8 @@ pub(crate) const KEYS: &[Key] = &[
         "PATH",
         "Set by doze: the socket of the engine doze handed this instance (its built-in engine), used when --containers-socket is empty",
         SERVICES,
-    ),
+    )
+    .by_doze(),
     key(
         "containers-owner",
         Kind::Text,
@@ -219,7 +222,8 @@ pub(crate) const KEYS: &[Key] = &[
         "VALUE",
         "Set by doze: the dev.doze.owner label on each container (aws/<instance>.<stack>), which doze stops and removes by",
         SERVICES,
-    ),
+    )
+    .by_doze(),
     key(
         "containers-host-name",
         Kind::Text,
@@ -227,7 +231,8 @@ pub(crate) const KEYS: &[Key] = &[
         "NAME",
         "Set by doze: the name a container reaches this instance by (its .doze name, else host.docker.internal)",
         SERVICES,
-    ),
+    )
+    .by_doze(),
     key(
         "logs-retention-days",
         Kind::Count(0),

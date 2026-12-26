@@ -36,12 +36,17 @@ impl Shell {
         }
     }
 
-    /// How to load `doze-aws env` into this shell.
-    pub(crate) const fn hint(self) -> &'static str {
+    /// How to load `doze-aws env`, for the server at `endpoint`, into a shell of this kind.
+    pub(crate) fn hint(self, place: crate::called::Where, endpoint: &str) -> String {
+        let command = crate::called::command_in(place, &crate::called::about("env", endpoint));
         match self {
-            Self::Sh => "eval \"$(doze-aws env)\"",
-            Self::Fish => "doze-aws env | source",
-            Self::Pwsh => "doze-aws env | Invoke-Expression",
+            Self::Sh => format!("eval \"$({command})\""),
+            Self::Fish => format!("{command} | source"),
+            // A quoted path is text to PowerShell until `&` runs it.
+            Self::Pwsh if command.starts_with('\'') => {
+                format!("& {command} | Invoke-Expression")
+            }
+            Self::Pwsh => format!("{command} | Invoke-Expression"),
         }
     }
 

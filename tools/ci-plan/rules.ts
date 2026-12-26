@@ -28,6 +28,7 @@ export const INERT: RegExp[] = [
   /^\.prototools$/, // pins `just` only
   /^models\/[^/]+\.md$/, // where the models came from; the generator and the tests read the .json files only
   /^conformance\//, // the boto3 suite and its recordings: `cargo xtask conformance`, run by hand against a server
+  /^packaging\//, // what a release packs: modules-release.yml, a dry run included, is their check
   /^tools\/release-mac\//, // the macOS release's scripts: check.sh runs their tests on every change
   // Recorders, the parity and compatibility reports, and generators, all run by hand (bun).
   /^tools\/(aws-parity|aws-rec|compat|conformance|models)\//,

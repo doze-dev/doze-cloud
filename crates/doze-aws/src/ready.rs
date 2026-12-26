@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use crate::called::{Where, about, command_in};
 use crate::config::{Config, display_path};
 use crate::env::Shell;
 use crate::services::{ALL, Svc};
@@ -58,19 +59,23 @@ impl Ready<'_> {
         for (label, value) in rows {
             out.push_str(&format!("    {}  {value}\n", s.dim(&format!("{label:<9}"))));
         }
-        let hint = self.shell.hint();
-        let width = hint.len().max(15);
+        // The server keeps this terminal, so what to type next is typed in another.
+        let hint = self.shell.hint(Where::Elsewhere, self.endpoint);
+        let doctor = command_in(Where::Elsewhere, &about("doctor", self.endpoint));
         out.push('\n');
-        out.push_str(&format!(
-            "    {}  {}\n",
-            s.cyan(&format!("{hint:<width$}")),
-            s.dim("point this shell at it")
-        ));
-        out.push_str(&format!(
-            "    {}  {}\n\n",
-            s.cyan(&format!("{:<width$}", "doze-aws doctor")),
-            s.dim("when something looks wrong")
-        ));
+        for (label, keys, what) in [
+            ("use it", hint.as_str(), "in another terminal"),
+            ("stop it", "Ctrl-C", "the data stays for the next start"),
+            ("check it", doctor.as_str(), "when something looks wrong"),
+        ] {
+            out.push_str(&format!(
+                "    {}  {}  {}\n",
+                s.dim(&format!("{label:<9}")),
+                s.cyan(keys),
+                s.dim(what)
+            ));
+        }
+        out.push('\n');
         out
     }
 
@@ -132,11 +137,11 @@ mod tests {
             "{text}"
         );
         assert!(
-            text.contains("eval \"$(doze-aws env)\"  point this shell at it"),
+            text.contains("use it     eval \"$(doze-aws env)\"  in another terminal"),
             "{text}"
         );
         assert!(
-            text.contains("doze-aws doctor         when something looks wrong"),
+            text.contains("check it   doze-aws doctor  when something looks wrong"),
             "{text}"
         );
         assert!(!text.contains('\x1b'));

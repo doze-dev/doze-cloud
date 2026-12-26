@@ -114,7 +114,9 @@ fn from_nothing_to_a_stack() {
         text.contains("21 services in us-east-1, account 000000000000"),
         "{text}"
     );
-    assert!(text.contains("doze-aws doctor"), "{text}");
+    // Not on the PATH, the program names itself by the path another terminal finds it at.
+    assert!(text.contains(&format!("{BIN} doctor")), "{text}");
+    assert!(text.contains("Ctrl-C"), "{text}");
 
     let (code, env, _) = doze(dir.path(), &["env", "--shell", "sh"]);
     assert_eq!(code, 0);

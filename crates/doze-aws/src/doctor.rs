@@ -5,6 +5,7 @@
 use std::net::{SocketAddr, TcpListener};
 use std::path::Path;
 
+use crate::called::{Where, command};
 use crate::config::{Config, display_path};
 use crate::instance::{Instance, endpoint_of};
 use crate::style::{Stream, Style, Verdict, pad};
@@ -76,7 +77,7 @@ fn running_check(running: Option<&Instance>) -> Check {
             Verdict::Warn,
             "running",
             "no doze-cloud is running for this directory".into(),
-            Some("doze-aws".into()),
+            Some(command("")),
         );
     };
     if crate::locate::health(&i.endpoint).is_none() {
@@ -88,7 +89,11 @@ fn running_check(running: Option<&Instance>) -> Check {
             Verdict::Fail,
             "running",
             detail,
-            Some(format!("kill {}   # then start it again: doze-aws", i.pid)),
+            Some(format!(
+                "kill {}   # then start it again: {}",
+                i.pid,
+                command("")
+            )),
         );
     }
     let detail = format!(
@@ -149,14 +154,14 @@ fn port_check(cfg: &Config, running: Option<&Instance>) -> Check {
             Verdict::Warn,
             "port",
             detail,
-            Some("doze-aws --listen 127.0.0.1:0   # or use that one".into()),
+            Some(command("--listen 127.0.0.1:0   # or use that one")),
         );
     }
     let who = crate::probe::port_owner(addr.port()).map_or_else(
         || "another program".to_owned(),
         |(pid, cmd)| format!("{cmd} (pid {pid})"),
     );
-    let fix = format!("doze-aws --listen 127.0.0.1:0   # or stop {who}");
+    let fix = command(&format!("--listen 127.0.0.1:0   # or stop {who}"));
     check(
         Verdict::Fail,
         "port",
@@ -182,7 +187,7 @@ fn data_check(cfg: &Config, running: Option<&Instance>) -> Check {
             Verdict::Fail,
             "data",
             detail,
-            Some("doze-aws --data-dir <another directory>".into()),
+            Some(command("--data-dir <another directory>")),
         );
     }
     let probe_dir = dir.ancestors().find(|p| p.exists()).unwrap_or(&dir);
@@ -201,7 +206,7 @@ fn data_check(cfg: &Config, running: Option<&Instance>) -> Check {
             Verdict::Fail,
             "data",
             format!("{shown} cannot be written: {e}"),
-            Some("doze-aws --data-dir <a directory you own>".into()),
+            Some(command("--data-dir <a directory you own>")),
         ),
     }
 }
@@ -214,7 +219,9 @@ fn disk_check(dir: &Path) -> Option<Check> {
             Verdict::Fail,
             "disk",
             detail,
-            Some("doze-aws data   (what doze-cloud keeps, and how to remove it)".into()),
+            Some(command(
+                "data   (what doze-cloud keeps, and how to remove it)",
+            )),
         ),
         f if f < 2 << 30 => check(Verdict::Warn, "disk", detail, None),
         _ => check(Verdict::Ok, "disk", detail, None),
@@ -232,7 +239,7 @@ fn kept_check(dir: &Path, warn_gb: u64) -> Option<Check> {
         "{} kept in the data directory",
         crate::data_show::size(kept)
     );
-    let fix = Some("doze-aws data   (where it goes, and how to remove it)".to_owned());
+    let fix = Some(command("data   (where it goes, and how to remove it)"));
     let over = warn_gb > 0 && kept >= warn_gb << 30;
     Some(if over || kept > free / 2 {
         check(Verdict::Warn, "kept", detail, fix)
@@ -244,7 +251,10 @@ fn kept_check(dir: &Path, warn_gb: u64) -> Option<Check> {
 /// What this shell's AWS variables would do to a call: go to real AWS, to another address, or skip the endpoint altogether.
 pub(crate) fn shell_checks(env: &[(String, String)], running: Option<&Instance>) -> Vec<Check> {
     let get = |k: &str| env.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
-    let fix = Some("eval \"$(doze-aws env)\"".to_owned());
+    let fix = Some(
+        crate::env::Shell::pick(None)
+            .hint(Where::Here, running.map_or("", |i| i.public_endpoint())),
+    );
     let mut out = Vec::new();
     match (get("AWS_ENDPOINT_URL"), running) {
         (None, _) => out.push(check(
