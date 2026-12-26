@@ -1,6 +1,6 @@
 //! STS: who a request is, and the sessions roles give out.
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{TRUST, World};
 use crate::session::Session;
@@ -348,4 +348,107 @@ fn a_users_own_session_cannot_make_a_session_token_or_a_federation_token() {
         message,
         "Cannot call GetFederationToken with session credentials"
     );
+}
+
+/// The trust policy of a role for `action` by `provider`, under `condition`.
+fn federated_trust(action: &str, provider: &str, condition: &Value) -> String {
+    json!({"Version": "2012-10-17", "Statement": [{
+        "Effect": "Allow", "Principal": {"Federated": provider}, "Action": action, "Condition": condition,
+    }]})
+    .to_string()
+}
+
+fn set_trust(w: &mut World, trust: &str) {
+    w.ok(
+        "UpdateAssumeRolePolicy",
+        &json!({"RoleName": "ci", "PolicyDocument": trust}),
+    );
+}
+
+#[test]
+fn a_web_identity_assumes_only_a_role_whose_trust_policy_names_its_provider_and_what_it_says() {
+    let mut w = World::new();
+    w.ok(
+        "CreateOpenIDConnectProvider",
+        &json!({"Url": "https://idp.example/realm", "ClientIDList": ["app"]}),
+    );
+    w.ok(
+        "CreateRole",
+        &json!({"RoleName": "ci", "AssumeRolePolicyDocument": TRUST}),
+    );
+    let claims = br#"{"sub":"repo:shop:main","iss":"https://idp.example/realm","aud":"app"}"#;
+    let claims = aws_core::base64::encode(claims);
+    let token = format!("e30.{}.sig", claims.trim_end_matches('='));
+    let role = "arn:aws:iam::000000000000:role/ci";
+    let call = json!({"RoleArn": role, "RoleSessionName": "run", "WebIdentityToken": token});
+    let op = "AssumeRoleWithWebIdentity";
+    let refused = |w: &mut World| {
+        let (code, message) = w.sts_err(op, &call);
+        assert_eq!(code, "AccessDenied");
+        assert_eq!(
+            message,
+            "Not authorized to perform sts:AssumeRoleWithWebIdentity"
+        );
+    };
+    let named = "arn:aws:iam::000000000000:oidc-provider/idp.example/realm";
+    let action = "sts:AssumeRoleWithWebIdentity";
+    let sub = |s: &str| json!({"StringLike": {"idp.example/realm:sub": s}, "StringEquals": {"idp.example/realm:aud": "app"}});
+
+    // Soft mode: a trust policy that names somebody else is said in the log, and the call goes through.
+    w.sts_ok(op, &call);
+    w.core.mode = aws_peers::Mode::Enforce;
+    refused(&mut w);
+    // Another provider, another subject, another action.
+    let other = named.replace("realm", "other");
+    for trust in [
+        federated_trust(action, &other, &json!({})),
+        federated_trust(action, named, &sub("repo:other:*")),
+        federated_trust("sts:AssumeRole", named, &json!({})),
+    ] {
+        set_trust(&mut w, &trust);
+        refused(&mut w);
+    }
+    set_trust(&mut w, &federated_trust(action, named, &sub("repo:shop:*")));
+    w.sts_ok(op, &call);
+    // A role that is not there trusts nobody.
+    let gone =
+        json!({"RoleArn": format!("{role}2"), "RoleSessionName": "run", "WebIdentityToken": token});
+    assert_eq!(w.sts_err(op, &gone).0, "AccessDenied");
+}
+
+#[test]
+fn a_saml_assertion_assumes_only_a_role_whose_trust_policy_names_its_provider_and_what_it_says() {
+    let mut w = World::new();
+    w.ok(
+        "CreateSAMLProvider",
+        &json!({"Name": "idp", "SAMLMetadataDocument": include_str!("../xmldsig/testdata/metadata.xml")}),
+    );
+    w.ok(
+        "CreateRole",
+        &json!({"RoleName": "ci", "AssumeRolePolicyDocument": TRUST}),
+    );
+    w.core.mode = aws_peers::Mode::Enforce;
+    let provider = "arn:aws:iam::000000000000:saml-provider/idp";
+    let signed = include_str!("../xmldsig/testdata/response-signed.xml");
+    let call = json!({
+        "RoleArn": "arn:aws:iam::000000000000:role/ci",
+        "PrincipalArn": provider,
+        "SAMLAssertion": aws_core::base64::encode(signed.as_bytes()),
+    });
+    let op = "AssumeRoleWithSAML";
+    let action = "sts:AssumeRoleWithSAML";
+    let aud = |a: &str| json!({"StringEquals": {"SAML:aud": a, "SAML:iss": "https://idp.example.com/saml"}});
+    let (code, message) = w.sts_err(op, &call);
+    assert_eq!(code, "AccessDenied");
+    assert_eq!(message, "Not authorized to perform sts:AssumeRoleWithSAML");
+    set_trust(
+        &mut w,
+        &federated_trust(action, provider, &aud("https://elsewhere.example")),
+    );
+    assert_eq!(w.sts_err(op, &call).0, "AccessDenied");
+    set_trust(
+        &mut w,
+        &federated_trust(action, provider, &aud("https://signin.aws.amazon.com/saml")),
+    );
+    w.sts_ok(op, &call);
 }

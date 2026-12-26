@@ -51,7 +51,7 @@ fn invalid_token(message: impl Into<String>) -> ApiError {
 
 /// The provider URL an issuer is registered under: without `https://` (as `CreateOpenIDConnectProvider` keeps it) and without a
 /// trailing `/`.
-fn provider_url(iss: &str) -> &str {
+pub(crate) fn provider_url(iss: &str) -> &str {
     iss.strip_prefix("https://")
         .unwrap_or(iss)
         .trim_end_matches('/')
@@ -141,6 +141,14 @@ impl Core {
     /// Whether an OpenID Connect provider is registered for the issuer at `url` (see [`provider_url`]).
     pub(crate) fn has_issuer(&self, url: &str) -> bool {
         self.oidc_provider(url).is_some()
+    }
+
+    /// The ARN of the provider registered for the issuer at `url`.
+    pub(crate) fn issuer_arn(&self, url: &str) -> Option<String> {
+        self.providers
+            .iter()
+            .find(|(_, p)| !p.saml && p.url.trim_end_matches('/') == url)
+            .map(|(arn, _)| arn.to_owned())
     }
 
     fn oidc_provider(&self, url: &str) -> Option<&crate::model::Provider> {

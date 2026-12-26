@@ -21,6 +21,7 @@ mod der;
 mod details;
 mod entity;
 mod errors;
+mod federated;
 mod gather;
 mod grants;
 mod groups;

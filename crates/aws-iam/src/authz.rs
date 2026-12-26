@@ -217,7 +217,8 @@ impl Core {
         Ok(Resolved::Root)
     }
 
-    fn base_context(&self, caller: &Caller, mut c: Context) -> Context {
+    /// What is so of every request, added to `c`.
+    pub(crate) fn base_context(&self, caller: &Caller, mut c: Context) -> Context {
         let now = self.now_ms() / 1000;
         c.set("aws:CurrentTime", aws_core::time::format_iso8601(now))
             .set("aws:EpochTime", now.to_string())
