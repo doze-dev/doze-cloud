@@ -70,9 +70,9 @@ export function roundedPath(pts: readonly P[], r = 8): string {
 /** The route of a line from the right edge of `a` (x1, y1) to the left edge of `b` (x2, y2) over the columns between: out into the gutter
  * after `a`, up to its channel at `cy`, along it, down the gutter before `b`, and in. `after` and `before` are the x of the middle of each
  * gutter; `lane` (the line's number among those that share a gutter) keeps their verticals a few px apart. */
-export function overRoute(x1: number, y1: number, x2: number, y2: number, cy: number, after: number, before: number, lane: number): { d: string; mx: number; my: number } {
+export function overRoute(x1: number, y1: number, x2: number, y2: number, cy: number, after: number, before: number, lane: number): string {
   const off = ((lane % 6) - 2.5) * 4;
   const gx1 = after + off;
   const gx2 = before + off;
-  return { d: roundedPath([[x1, y1], [gx1, y1], [gx1, cy], [gx2, cy], [gx2, y2], [x2, y2]]), mx: (gx1 + gx2) / 2, my: cy };
+  return roundedPath([[x1, y1], [gx1, y1], [gx1, cy], [gx2, cy], [gx2, y2], [x2, y2]]);
 }

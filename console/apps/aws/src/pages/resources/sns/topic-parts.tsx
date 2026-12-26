@@ -5,7 +5,8 @@ import { Fragment } from "react";
 import { CopyButton } from "@doze/ui/components/app/copy-button";
 import type { CallRecord } from "../../../api/types/CallRecord";
 import { cn } from "@doze/ui/lib/utils";
-import { resourceHref } from "../../../kit";
+import { resourceHref, useFeeders } from "../../../kit";
+import { isConsole } from "../../live/search";
 import { endpointName, type SubRow } from "./sub-model";
 import type { Topic } from "./topic-model";
 import { archiveOf, daysWords } from "./topic-model";
@@ -20,16 +21,18 @@ function ChipView({ c }: { c: Chip }) {
   return <span className={cn(CHIP, c.self && "border-primary/30 bg-pick")} data-testid={c.self ? "wired-topic" : "wired-chip"}>{c.self && <WaypointsIcon aria-hidden className="size-3.5 text-muted-foreground" />}{body}</span>;
 }
 
-/** The distinct callers that published to this topic, newest first (the console's own among them, when it is the only one). */
-export function publishers(calls: readonly CallRecord[]): string[] {
-  const seen: string[] = [];
-  for (const c of calls) if (c.action === "Publish" && c.caller && !seen.includes(c.caller)) seen.push(c.caller);
-  return seen.slice(0, 4);
+const PUBLISHES = ["Publish", "PublishBatch"];
+/** Who published to this topic, newest first, as every page names a caller (an IAM user by name, a client, the service that made the call);
+ * this console when it is the only one. */
+export function usePublishers(calls: readonly CallRecord[]): string[] {
+  const from = useFeeders(calls, PUBLISHES);
+  if (from.length > 0) return from;
+  return calls.some((c) => isConsole(c) && c.action !== null && PUBLISHES.includes(c.action)) ? ["This console"] : [];
 }
 
 /** Publisher → topic → where it delivers: what feeds the topic (from the record of calls) and what it feeds (from its subscriptions). */
 export function Pipeline({ name, calls, subs }: { name: string; calls: readonly CallRecord[]; subs: readonly SubRow[] }) {
-  const from = publishers(calls);
+  const from = usePublishers(calls);
   const confirmed = subs.filter((s) => !s.pending);
   const groups: { label: string; chips: Chip[] }[] = [];
   const of = (protocol: string, label: string, to: (s: SubRow) => Chip["to"]) => {

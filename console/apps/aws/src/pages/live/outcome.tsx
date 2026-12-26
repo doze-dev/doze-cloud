@@ -83,7 +83,7 @@ export function Result({ call, className }: { call: ResultCall; className?: stri
         </span>
       )}
       {call.allowed_by && !soft && (
-        <span className="max-w-full shrink-0 truncate text-[12px] text-muted-foreground" data-testid="allowed-by" title={allowedBySentence(call.allowed_by)}>
+        <span className="min-w-0 shrink-[99] truncate text-[12px] text-muted-foreground" data-testid="allowed-by" title={allowedBySentence(call.allowed_by)}>
           · allowed by <span className="font-medium text-foreground">{call.allowed_by.policy}</span>
         </span>
       )}

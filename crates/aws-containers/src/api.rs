@@ -195,6 +195,8 @@ pub struct Create {
     pub ports: Vec<PortMap>,
     /// Its health check.
     pub health: Option<Health>,
+    /// What it mounts: `<path of this machine or volume>:<path inside>[:ro]`.
+    pub binds: Vec<String>,
     /// `name:address` lines added to its `/etc/hosts`.
     pub extra_hosts: Vec<String>,
     /// The user it runs as.
@@ -259,6 +261,15 @@ pub struct Inspect {
 pub struct Network {
     /// Its id.
     pub id: String,
+    /// Its name.
+    pub name: String,
+    /// Its labels.
+    pub labels: BTreeMap<String, String>,
+}
+
+/// A volume of the engine.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Volume {
     /// Its name.
     pub name: String,
     /// Its labels.
@@ -333,6 +344,12 @@ pub trait Engine: Send + Sync + fmt::Debug {
     fn networks_joined(&self) -> Fut<'_, BTreeSet<String>>;
     /// Removes a network.
     fn network_remove(&self, network: &str) -> Fut<'_, ()>;
+    /// Makes a volume (one of that name already there is left as it is).
+    fn volume_create(&self, name: &str, labels: &BTreeMap<String, String>) -> Fut<'_, ()>;
+    /// Every volume carrying all of these labels.
+    fn volumes(&self, labels: &BTreeMap<String, String>) -> Fut<'_, Vec<Volume>>;
+    /// Removes a volume and what it holds (one already gone is not an error).
+    fn volume_remove(&self, name: &str) -> Fut<'_, ()>;
     /// Loads the images of an archive (`docker save`'s format), read from `archive` as it is sent.
     fn load(&self, archive: &Path) -> Fut<'_, ()>;
 }

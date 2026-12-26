@@ -116,10 +116,10 @@ export function routesSentence(name: string, routes: readonly { routeKey: string
     const key = `the Lambda function ${fn}${by ? ` behind ${by}` : ""}`;
     groups.set(key, (groups.get(key) ?? 0) + 1);
   }
-  const parts = [...groups].map(([what, n]) => `${n === 1 ? "One route runs" : `${capital(numberWord(n))} routes run`} ${what}`);
+  const parts = [...groups].map(([what, n]) => `${n === 1 ? "one route runs" : `${numberWord(n)} routes run`} ${what}`);
   const bare = routes.filter((r) => !r.target);
   const open = bare.length > 0 ? `${list(bare.map((r) => r.routeKey))} ${bare.length === 1 ? "has" : "have"} no integration yet` : "";
-  const tail = [parts.join(" and "), open].filter(Boolean).join("; ");
+  const tail = [capital(list(parts)), open].filter(Boolean).join("; ");
   return tail ? `${head} ${tail}.` : head;
 }
 

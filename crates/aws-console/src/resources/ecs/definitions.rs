@@ -40,7 +40,7 @@ pub(super) const DEFINITIONS: Kind = Kind {
         label: None,
         split: None,
     },
-    elsewhere: "A task definition is registered with the AWS CLI, CloudFormation or a deploy tool; each register makes a new revision.",
+    elsewhere: "A task definition is registered with the AWS CLI, an SDK or a deploy tool; each register makes a new revision.",
     each: &[Step::new("DescribeTaskDefinition", DESCRIBE)],
     columns: &[
         state("Status", "taskDefinition.status", Plain),
@@ -79,6 +79,7 @@ pub(super) const DEFINITIONS: Kind = Kind {
             "taskDefinition.containerDefinitions",
             Json,
         ),
+        field("Volumes, as registered", "taskDefinition.volumes", Json),
     ],
     subs: &[Sub {
         title: "Containers",

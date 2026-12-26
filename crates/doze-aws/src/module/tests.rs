@@ -60,7 +60,7 @@ fn a_queue_with_an_auto_dlq_is_two_queues_wired_and_fifo_names_end_in_fifo() {
         ],
         ..AwsSpec::default()
     };
-    let t = template(&s, "");
+    let t = template(&s, &BTreeMap::new());
     let r = &t["Resources"];
     let main = &r[id("Queue", "orders")]["Properties"];
     assert_eq!(main["QueueName"], "orders.fifo");
@@ -87,7 +87,7 @@ fn a_table_key_becomes_its_attributes_and_schema() {
         }],
         ..AwsSpec::default()
     };
-    let p = &template(&s, "")["Resources"][id("Table", "sessions")]["Properties"];
+    let p = &template(&s, &BTreeMap::new())["Resources"][id("Table", "sessions")]["Properties"];
     assert_eq!(
         p["KeySchema"][1],
         json!({ "AttributeName": "sk", "KeyType": "RANGE" })
@@ -98,16 +98,19 @@ fn a_table_key_becomes_its_attributes_and_schema() {
 
 #[test]
 fn the_example_passes_its_checks_and_every_resource_is_kept_on_removal() {
-    let h = doze_module_test::hcl::parse_block(super::EXAMPLE, &schema()).unwrap();
+    // A person writes `module aws`; the test parser takes the block as the module sees it.
+    let block = super::EXAMPLE.strip_prefix("module ").unwrap();
+    let h = doze_module_test::hcl::parse_block(block, &schema()).unwrap();
     let inst = doze_module::proto::msg::instance::Instance {
         spec: h.spec,
         ..instance()
     };
     let spec = decode(&inst);
     assert!(check::check(&spec, "").is_empty());
-    let t = template(&spec, "");
+    let t = template(&spec, &BTreeMap::new());
     for (id, r) in t["Resources"].as_object().unwrap() {
-        if id != "DozeKept" {
+        // The policy of a connection goes with the connection.
+        if id != "DozeKept" && !id.ends_with("Policy") {
             assert_eq!(r["DeletionPolicy"], "Retain", "{id}");
         }
     }
@@ -435,4 +438,42 @@ fn the_region_is_in_the_schema_with_its_default_and_the_client_takes_it_as_a_pla
     assert_eq!(format!("{:?}", attr.default), "Some(String(\"us-east-1\"))");
     let c = super::Aws.about().client.unwrap();
     assert_eq!(c.env["AWS_DEFAULT_REGION"], "{region}");
+}
+
+#[test]
+fn iam_is_soft_unless_the_block_says_and_a_mode_it_does_not_have_is_refused_at_its_line() {
+    assert_eq!(decoded("aws \"local\" {}").iam(), "soft");
+    assert_eq!(AwsSpec::default().iam(), super::DEFAULT_IAM);
+    let flag = crate::keys::find("iam").unwrap();
+    assert_eq!(flag.default, super::DEFAULT_IAM, "the flag's own default");
+    for mode in ["off", "soft", "enforce"] {
+        let s = decoded(&format!("aws \"local\" {{\n  iam = \"{mode}\"\n}}"));
+        assert_eq!(s.iam(), mode);
+        assert!(check::check(&s, "").is_empty(), "{mode}");
+    }
+    let d = check::check(&decoded("aws \"local\" {\n  iam = \"strict\"\n}"), "");
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert_eq!(d[0].path, vec![check::key("iam")]);
+    assert_eq!(d[0].message, "\"strict\" is not a mode of IAM");
+    assert_eq!(d[0].hint.as_deref(), Some("one of: off, soft, enforce"));
+}
+
+#[test]
+fn a_secret_is_text_and_a_binary_one_is_not_offered() {
+    let said = |body: &str| {
+        let hcl = format!("aws \"local\" {{\n  secret \"token\" {{\n    {body}\n  }}\n}}");
+        let h = doze_module_test::hcl::parse_block(&hcl, &schema()).unwrap();
+        let mut cx = doze_module::spec::Decoding::new("1");
+        let _ = <AwsSpec as doze_module::spec::Spec>::decode(&h.spec, &mut cx);
+        cx.diagnostics
+            .into_iter()
+            .map(|d| d.message)
+            .collect::<Vec<_>>()
+    };
+    assert!(said("value = \"one\"\n    force = true").is_empty());
+    assert_eq!(
+        said("value = \"one\"\n    binary = \"b25l\""),
+        ["unknown argument `binary`"]
+    );
+    assert_eq!(said("force = true"), ["the argument `value` is required"]);
 }

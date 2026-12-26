@@ -20,7 +20,8 @@ Examples:
 
 Settings: flag > DOZE_AWS_<NAME> > doze-aws.toml > default. `doze-aws config print` shows them all.";
 
-/// Local AWS for development: one binary, every service, no Docker.
+/// AWS APIs on this machine for development, in one binary. ECS tasks and functions from container images need a container engine;
+/// nothing else does.
 #[derive(Debug, Parser)]
 #[command(name = "doze-aws", disable_version_flag = true, after_help = EXAMPLES)]
 pub(crate) struct Cli {

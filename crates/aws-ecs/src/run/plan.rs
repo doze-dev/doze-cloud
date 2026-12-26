@@ -1,5 +1,5 @@
 //! What each container of a task is created with, from its definition, the task's overrides and what the runner found: the
-//! image, command, environment (secrets resolved), ports, health check, limits and network.
+//! image, command, environment (secrets resolved), ports, health check, limits, volumes and network.
 //!
 //! **Networks.** Every task of a cluster joins the cluster's network. Under `awsvpc` the containers of one task share one
 //! network namespace, as they share an interface on AWS: the first container to start that is not run to completion (no
@@ -13,6 +13,8 @@ use std::collections::BTreeMap;
 
 use aws_containers::{Create, Health, PortMap};
 use serde_json::{Map, Value};
+
+use super::volumes::{self, Volume};
 
 /// One container, planned.
 #[derive(Clone, Debug, Default)]
@@ -46,6 +48,8 @@ pub(crate) struct Given {
     pub(crate) extra_hosts: Vec<String>,
     /// The container name prefix (`doze-ecs-<task id short>`).
     pub(crate) prefix: String,
+    /// The definition's volumes, by name.
+    pub(crate) volumes: BTreeMap<String, Volume>,
     /// The engine's platform for a definition's `runtimePlatform`.
     pub(crate) platform: Option<String>,
 }
@@ -230,6 +234,7 @@ fn container(c: &Value, def: &Map<String, Value>, o: Option<&Value>, g: &Given) 
         hostname: text(c, "hostname").map(str::to_owned),
         ports: ports(c),
         health: health(c),
+        binds: volumes::binds(c, def, &g.volumes),
         extra_hosts: extra_hosts(c, &g.extra_hosts),
         stop_timeout: int(c, "stopTimeout").and_then(|s| u32::try_from(s).ok()),
         ..Create::default()

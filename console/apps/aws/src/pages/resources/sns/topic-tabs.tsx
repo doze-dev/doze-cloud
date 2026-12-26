@@ -10,7 +10,7 @@ import { useResourceDetail } from "../../../api/resources";
 import { LocalStatus } from "../../../kit";
 import type { CallRecord } from "../../../api/types/CallRecord";
 import { Block } from "./parts";
-import { publishers } from "./topic-parts";
+import { usePublishers } from "./topic-parts";
 import { ResourceTo } from "../value";
 import { deliveryRows, hasOwnDelivery, type Logged, archiveOf, daysWords, roleName, type PolicyRow, type Topic } from "./topic-model";
 
@@ -105,7 +105,7 @@ export function LoggingTab({ t, edit }: TabProps) {
 }
 
 export function EncryptionTab({ t, edit, calls = [] }: TabProps & { calls?: readonly CallRecord[] }) {
-  const from = publishers(calls);
+  const from = usePublishers(calls);
   const key = useResourceDetail("kms", "keys", t.kms ?? "", t.kms !== null);
   const f = (label: string) => key.data?.fields.find((x) => x.label === label)?.value;
   const alias = t.kms?.startsWith("alias/");

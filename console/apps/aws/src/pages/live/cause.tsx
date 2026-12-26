@@ -62,7 +62,7 @@ const Arrow = ({ words }: { words: string }) => (
 );
 
 /** The chain, or nothing for a request from the wire that made no call between services. */
-export function CauseChain({ call, held, titles, onOpen }: { call: CallRecord; held: readonly CallRecord[]; titles: ReadonlyMap<string, string>; onOpen: (seq: number) => void }) {
+export function CauseChain({ call, held, titles, callerName, onOpen }: { call: CallRecord; held: readonly CallRecord[]; titles: ReadonlyMap<string, string>; callerName: (key: string) => string; onOpen: (seq: number) => void }) {
   const parent = parentOf(call, held);
   const children = childrenOf(call, held);
   if (call.via === null && children.length === 0) return null;
@@ -72,7 +72,7 @@ export function CauseChain({ call, held, titles, onOpen }: { call: CallRecord; h
       {call.via !== null && (
         <>
           {parent ? (
-            <Step call={parent} titles={titles} onOpen={onOpen} note={`call ${number(parent.seq)}, from ${parent.caller ?? "no key"}`} />
+            <Step call={parent} titles={titles} onOpen={onOpen} note={`call ${number(parent.seq)}, from ${callerName(parent.caller ?? "")}`} />
           ) : (
             <p className={cn("rounded-lg border border-dashed px-3 py-2 text-[12.5px] text-muted-foreground")} data-testid="cause-root">
               {call.via.request_id && /^console-\d+$/.test(call.via.request_id) ? (

@@ -200,7 +200,8 @@ precedence, seeded shares), `record.rs`, `words.rs` (the sentences), `teach.rs` 
   first commit of the models. `lab=<rule>|any` is a query of `GET /api/v1/calls`.
 - *Services in a rule.* A word is a catalogue name (`stepfunctions`), a signing name (`states`) or an SDK id (`SFN`, `DynamoDB Streams`), any
   case; the first is read into the signing names of its APIs when the rule is made, so a typo is a problem in words and not a rule that never
-  fires. Operations are checked against the models of the services named; resource patterns fit the whole text or the last name.
+  fires. Operations are checked against the models of the services named; a resource pattern fits the text a call wrote, or a
+  name the resource goes by (`aws_lab::names`: an object's bucket, a function without its alias, a secret without its ARN's suffix).
 - *Replacement* is by matcher and kind of effect (a throttle replaces an unavailable), as the Kafka Lab does; the replaced rule is history.
 - *Errors.* One table per API (`lab/codes.rs`), a modelled shape where the vendored model carries one, the Common Errors elsewhere. Messages say
   `(made by doze-cloud Lab rule N)` so a log shows the fault was made.

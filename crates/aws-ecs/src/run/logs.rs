@@ -47,6 +47,15 @@ impl Target {
             caller: acting(caller, options.get("awslogs-region").map(String::as_str)),
         }
     }
+
+    /// The stream, as the bus is told it; its group is the user's.
+    fn to(&self) -> aws_peers::LogStream<'_> {
+        aws_peers::LogStream {
+            group: &self.group,
+            stream: &self.stream,
+            makes_group: false,
+        }
+    }
 }
 
 /// Follows `logs` until it ends, sending its lines to `target`.
@@ -56,17 +65,9 @@ pub(crate) async fn follow(
     target: Target,
     clock: Arc<dyn Clock>,
 ) {
-    let made = peers
-        .call(
-            "ecs",
-            &target.caller,
-            "logs",
-            "CreateLogStream",
-            &json!({"logGroupName": target.group, "logStreamName": target.stream}),
-        )
-        .await;
-    if let Err(e) = made
-        && !e.code.contains("AlreadyExists")
+    if let Err(e) = peers
+        .make_log_stream("ecs", &target.caller, target.to())
+        .await
     {
         tracing::warn!(
             "ecs: cannot write to {} / {}: {}",
@@ -162,10 +163,8 @@ async fn put(peers: &Peers, target: &Target, lines: Vec<(i64, String)>) {
         .into_iter()
         .map(|(t, m)| json!({"timestamp": t, "message": m}))
         .collect();
-    let body =
-        json!({"logGroupName": target.group, "logStreamName": target.stream, "logEvents": events});
     if let Err(e) = peers
-        .call("ecs", &target.caller, "logs", "PutLogEvents", &body)
+        .put_log_events("ecs", &target.caller, target.to(), events)
         .await
     {
         tracing::warn!(

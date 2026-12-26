@@ -22,7 +22,13 @@ use module_support::{aws, console_addr, converge, endpoint, get, harness, have_c
 
 #[tokio::test(flavor = "current_thread")]
 async fn the_published_example_boots_and_the_aws_cli_sees_what_it_declares() {
-    let b = harness().boot_example().await.unwrap();
+    let h = harness();
+    // As a person writes it in doze.hcl; the harness takes the block without its `module`.
+    let example = h.module().await.unwrap().manifest.example;
+    let b = h
+        .boot(example.strip_prefix("module ").unwrap())
+        .await
+        .unwrap();
     assert!(b.fresh);
     assert_ne!(
         b.module.manifest.caps & doze_module_proto::msg::hello::caps::CONTAINERS,
@@ -196,6 +202,30 @@ async fn a_block_taken_out_and_put_back_is_taken_over_not_refused() {
         );
         assert_eq!(stack["Stacks"][0]["StackStatus"], "CREATE_COMPLETE");
     }
+    b.stop(Duration::from_secs(20)).await;
+}
+
+/// `module.<name>.env` and `env_of`: an app given only the address could find a person's real keys in `~/.aws`.
+#[tokio::test(flavor = "current_thread")]
+async fn other_blocks_read_everything_a_client_needs() {
+    use doze_module_proto::msg::value::Value;
+    let block = "aws \"local\" {\n  region = \"eu-west-2\"\n}\n";
+    let b = harness().boot(block).await.unwrap();
+    let got = b.module.attributes(&b.instance).await.unwrap();
+    let Some(Value::Map(env)) = got.get("env") else {
+        panic!("no env in {got:?}");
+    };
+    let text = |k: &str| match env.get(k).map(|n| &n.value) {
+        Some(Value::String(s)) => s.clone(),
+        other => panic!("{k} is {other:?}"),
+    };
+    let conn = b.module.connection(&b.instance).await.unwrap();
+    assert_eq!(text("AWS_ENDPOINT_URL"), conn.url);
+    assert_eq!(text("AWS_REGION"), "eu-west-2");
+    assert_eq!(text("AWS_DEFAULT_REGION"), "eu-west-2");
+    assert_eq!(text("AWS_ACCESS_KEY_ID"), "test");
+    assert_eq!(text("AWS_SECRET_ACCESS_KEY"), "test");
+    assert_eq!(env.len(), 5);
     b.stop(Duration::from_secs(20)).await;
 }
 

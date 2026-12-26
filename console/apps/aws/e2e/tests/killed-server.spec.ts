@@ -26,6 +26,7 @@ test("a server that was killed is cleared from its engine when the test stops it
     "/info": () => ({ OperatingSystem: "stand-in", SecurityOptions: [] }),
     "/containers/json": () => [],
     "/networks": () => networks,
+    "/volumes": () => ({ Volumes: [] }),
   };
   const engine = createServer((req, res) => {
     const path = (req.url ?? "").split("?")[0] ?? "";

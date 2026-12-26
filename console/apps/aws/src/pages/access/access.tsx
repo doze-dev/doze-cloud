@@ -9,6 +9,7 @@ import { RefreshControl } from "@doze/ui/components/app/refresh-control";
 import { StatusDot } from "@doze/ui/components/app/status-dot";
 import { Button } from "@doze/ui/components/ui/button";
 import { number, plural } from "@doze/ui/lib/format";
+import { useAbout } from "../../api/queries";
 import { useAccess, usePrincipals } from "../../api/spaces";
 import type { DenialGroup } from "../../api/types/DenialGroup";
 import type { KeyPrincipal } from "../../api/types/KeyPrincipal";
@@ -114,6 +115,7 @@ const PRINCIPAL_COLUMNS: DataColumn<KeyPrincipal>[] = [
 export function AccessPage() {
   const access = useAccess();
   const v = access.data;
+  const about = useAbout();
   const now = useNow();
   const principals = usePrincipals("all");
   const { refetch } = access;
@@ -138,7 +140,7 @@ export function AccessPage() {
         <CardSkeleton rows={6} />
       ) : (
         <>
-          <Modes mode={v.iam} />
+          <Modes mode={v.iam} setIn={about.data?.set_in ?? null} />
           <Section
             title={soft ? "Would be denied" : "Denied"}
             testId="denials"

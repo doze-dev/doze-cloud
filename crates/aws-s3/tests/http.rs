@@ -438,3 +438,76 @@ async fn write_conditions_hold_for_a_copy_a_completed_upload_and_a_delete() {
     assert_eq!(call(&srv, "GET", "/cond/there", &[], b"").await.status, 404);
     srv.stop().await;
 }
+
+#[tokio::test]
+async fn a_bucket_in_front_of_the_servers_own_name_is_that_bucket() {
+    let dir = std::env::temp_dir().join(format!("aws-s3-own-name-{}", std::process::id()));
+    std::fs::remove_dir_all(&dir).ok();
+    let s = start(&dir).await;
+    let ask = |method: &'static str, host: &'static str, path: &'static str, body: &'static str| {
+        request(s.addr, method, host, path, &[], body.as_bytes())
+    };
+    assert_eq!(
+        ask("PUT", "photos.localhost:4566", "/", "").await.status,
+        200
+    );
+    let put = ask(
+        "PUT",
+        "photos.localhost:4566",
+        "/cat.jpg?x-id=PutObject",
+        "meow",
+    )
+    .await;
+    assert_eq!(put.status, 200, "{}", put.text());
+    let list = ask("GET", "photos.localhost:4566", "/?list-type=2", "").await;
+    assert!(
+        list.text().contains("<Key>cat.jpg</Key>"),
+        "{}",
+        list.text()
+    );
+    assert_eq!(
+        ask("GET", "localhost:4566", "/photos/cat.jpg", "")
+            .await
+            .text(),
+        "meow"
+    );
+    // Without an origin a preflight is refused, for this bucket and not for one named after the key.
+    let preflight = ask("OPTIONS", "photos.localhost:4566", "/cat.jpg", "").await;
+    assert!(
+        !preflight.text().contains("NoSuchBucket"),
+        "{}",
+        preflight.text()
+    );
+    s.stop().await;
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[tokio::test]
+async fn a_request_whose_bucket_is_in_an_unknown_host_is_refused_and_told_to_use_path_style() {
+    let dir = std::env::temp_dir().join(format!("aws-s3-lost-name-{}", std::process::id()));
+    std::fs::remove_dir_all(&dir).ok();
+    let s = start(&dir).await;
+    for (method, path) in [
+        ("GET", "/?list-type=2&prefix=a"),
+        ("GET", "/?max-keys=10"),
+        ("PUT", "/cat.jpg?x-id=PutObject"),
+        ("GET", "/cat.jpg?x-id=GetObject"),
+    ] {
+        let got = request(s.addr, method, "photos.elsewhere.lan:4566", path, &[], b"").await;
+        assert_eq!(got.status, 400, "{method} {path}: {}", got.text());
+        assert!(got.text().contains("forcePathStyle"), "{}", got.text());
+    }
+    let buckets = request(
+        s.addr,
+        "GET",
+        "elsewhere.lan:4566",
+        "/?x-id=ListBuckets&prefix=c",
+        &[],
+        b"",
+    )
+    .await;
+    assert_eq!(buckets.status, 200, "{}", buckets.text());
+    assert!(!buckets.text().contains("cat.jpg"), "{}", buckets.text());
+    s.stop().await;
+    std::fs::remove_dir_all(&dir).ok();
+}

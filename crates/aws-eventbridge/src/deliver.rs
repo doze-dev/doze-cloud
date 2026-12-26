@@ -252,24 +252,15 @@ impl Core {
         let Some(peers) = self.peers.clone() else {
             return Outcome::NotLocal("no logs service is running".to_owned());
         };
-        // The stream is named for the rule (memory); creating it again is not an error that matters.
-        let stream = json!({"logGroupName": group, "logStreamName": d.rule_name});
-        if let Err(e) = peers
-            .call("events", caller, "logs", "CreateLogStream", &stream)
-            .await
-            && e.code != "ResourceAlreadyExistsException"
-        {
-            return Failure::of(&e);
-        }
-        let body = json!({
-            "logGroupName": group, "logStreamName": d.rule_name,
-            "logEvents": [{"timestamp": self.now_ms(), "message": d.payload}],
-        });
-        match peers
-            .call("events", caller, "logs", "PutLogEvents", &body)
-            .await
-        {
-            Ok(_) => Outcome::Sent,
+        // The stream is named for the rule (memory).
+        let to = aws_peers::LogStream {
+            group,
+            stream: &d.rule_name,
+            makes_group: false,
+        };
+        let events = vec![json!({"timestamp": self.now_ms(), "message": d.payload})];
+        match peers.put_log_events("events", caller, to, events).await {
+            Ok(()) => Outcome::Sent,
             Err(e) => Failure::of(&e),
         }
     }

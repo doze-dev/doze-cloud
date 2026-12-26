@@ -20,14 +20,18 @@ aws-seal = { path = "../aws-seal" }
 bytes = "1"
 # The lazy services of a host (`Rests`): the console's Lab tells one to rest through the bus it already holds.
 doze-runtime = { workspace = true }
-# A task-local (`seen`): what caused a bus call travels with the task that makes it, so no service passes it by hand.
-tokio = { version = "1", default-features = false, features = ["rt"] }
+# A task-local (`seen`): what caused a bus call travels with the task that makes it, so no service passes it by hand. A lock held
+# while a log stream is made (`log_streams`).
+tokio = { version = "1", default-features = false, features = ["rt", "sync"] }
 
 [dev-dependencies]
 aws-kms = { path = "../aws-kms" }
+aws-logs = { path = "../aws-logs" }
 aws-model-dynamodb = { path = "../aws-model-dynamodb" }
+aws-model-ecs = { path = "../aws-model-ecs" }
 aws-model-eventbridge = { path = "../aws-model-eventbridge" }
 aws-model-s3 = { path = "../aws-model-s3" }
+aws-model-scheduler = { path = "../aws-model-scheduler" }
 aws-model-sesv2 = { path = "../aws-model-sesv2" }
 aws-model-sfn = { path = "../aws-model-sfn" }
 aws-model-sqs = { path = "../aws-model-sqs" }

@@ -60,7 +60,7 @@ pub(crate) fn console_addr(b: &Booted) -> String {
     }
 }
 
-/// One `GET` on a connection of its own, as a browser at `host` would send it: the status line, then the whole answer.
+/// One `GET` on a connection of its own, as the console's own page at `host` sends it: the status line, then the whole answer.
 pub(crate) fn get(addr: &str, host: &str, path: &str) -> (u16, String) {
     use std::io::{Read, Write};
     let mut s = std::net::TcpStream::connect(addr).unwrap();
@@ -68,7 +68,7 @@ pub(crate) fn get(addr: &str, host: &str, path: &str) -> (u16, String) {
         .unwrap();
     write!(
         s,
-        "GET {path} HTTP/1.1\r\nHost: {host}\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n"
+        "GET {path} HTTP/1.1\r\nHost: {host}\r\nAccept-Encoding: identity\r\nX-Console: 1\r\nConnection: close\r\n\r\n"
     )
     .unwrap();
     let mut out = String::new();

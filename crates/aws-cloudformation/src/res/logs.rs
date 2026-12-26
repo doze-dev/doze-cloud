@@ -9,18 +9,46 @@ use crate::model::Res;
 
 const SVC: &str = "logs";
 
+/// Properties whose keys are the person's own (a variable's or a header's name) and not members to respell.
+const OWN_KEYS: &[&str] = &[
+    "Tags",
+    "Variables",
+    "StageVariables",
+    "StageVariableOverrides",
+    "RouteSettings",
+    "RequestParameters",
+    "ResponseParameters",
+    "RequestTemplates",
+    "ResponseTemplates",
+    "RequestModels",
+    "ResponseModels",
+];
+
+/// `MetricName` as `metricName`.
+pub(super) fn lower_first(name: &str) -> String {
+    let mut c = name.to_owned();
+    if let Some(f) = c.get_mut(..1) {
+        f.make_ascii_lowercase();
+    }
+    c
+}
+
+/// The value of property `name`, its members respelt as [`camel`] does; the keys of a map stay as the template has them.
+pub(super) fn camel_of(name: &str, v: &Value) -> Value {
+    match v {
+        Value::Object(o) if OWN_KEYS.contains(&name) => {
+            Value::Object(o.iter().map(|(k, x)| (k.clone(), camel(x))).collect())
+        }
+        _ => camel(v),
+    }
+}
+
 /// `MetricName` to `metricName`, all the way down.
 pub(super) fn camel(v: &Value) -> Value {
     match v {
         Value::Object(o) => Value::Object(
             o.iter()
-                .map(|(k, x)| {
-                    let mut c = k.clone();
-                    if let Some(f) = c.get_mut(..1) {
-                        f.make_ascii_lowercase();
-                    }
-                    (c, camel(x))
-                })
+                .map(|(k, x)| (lower_first(k), camel_of(k, x)))
                 .collect::<Map<String, Value>>(),
         ),
         Value::Array(a) => Value::Array(a.iter().map(camel).collect()),

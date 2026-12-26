@@ -7,6 +7,7 @@
 )]
 
 mod adopt;
+mod api_gateway;
 mod cdk;
 mod changes;
 mod data;
@@ -101,6 +102,9 @@ impl World {
         for s in services {
             peers.register(s);
         }
+        let (rest_apis, http_apis) = aws_apigateway::services(ctx("apigateway"));
+        peers.register_as("apigateway", Arc::new(rest_apis));
+        peers.register_as("apigatewayv2", Arc::new(http_apis));
         Self {
             peers,
             caller: Caller {

@@ -16,8 +16,10 @@
 //! - the shell client (`aws`, pointed at the instance) and `doze init`'s detection are declared.
 
 mod check;
+mod code;
 mod converge;
 mod engine;
+mod policies;
 mod ses;
 #[cfg(test)]
 mod ses_tests;
@@ -36,7 +38,7 @@ use doze_module::proto::msg::instance::{
     Address, Connection, Instance, Listener, Toolchain, Transport,
 };
 use doze_module::proto::msg::run::{Pin, Plan, Process, Provisioned, Ready, Resolved, StopHow};
-use doze_module::proto::msg::value::Value;
+use doze_module::proto::msg::value::{Node, Value};
 use doze_module::{About, Cx, Module, Result, help, serve};
 
 pub(crate) use spec::AwsSpec;
@@ -45,9 +47,11 @@ pub(crate) use spec::AwsSpec;
 const PLUGIN_SUFFIX: &str = "-plugin";
 /// The Region of a block that sets none: where the module's own clients sign and the server answers.
 pub(crate) const DEFAULT_REGION: &str = "us-east-1";
+/// What IAM does under a block that does not say (`--iam`'s default).
+pub(crate) const DEFAULT_IAM: &str = "soft";
 
 /// The published example: a stack of the common blocks, without a function or state machine (they need code beside doze.hcl).
-const EXAMPLE: &str = r#"aws "local" {
+const EXAMPLE: &str = r#"module aws "local" {
   port = 4566
 
   bucket "uploads" { versioning = true }
@@ -252,11 +256,11 @@ impl Module for Aws {
             example: EXAMPLE.into(),
             targets: targets.map(String::from).to_vec(),
             description: Some(
-                "Every doze-cloud service (S3, SQS, SNS, DynamoDB, Lambda, EventBridge, Step Functions, Kinesis, API Gateway, \
-                 CloudFormation, IAM, KMS, SSM, Secrets Manager, STS) behind one endpoint, as one doze instance. Declare \
-                 buckets, queues, topics, tables, functions, rules, keys, secrets, parameters and state machines as nested \
-                 blocks; doze keeps them as a CloudFormation stack on the instance. A stock SDK or the aws CLI points \
-                 AWS_ENDPOINT_URL at the one endpoint. One process, no Docker, no JVM."
+                "AWS APIs on this machine, behind one endpoint, as one doze instance: S3, SQS, SNS, SES, DynamoDB, Lambda, ECR, ECS, \
+                 API Gateway, Step Functions, EventBridge and its Scheduler, Kinesis, CloudWatch and its Logs, Secrets Manager, \
+                 SSM Parameter Store, KMS, IAM, STS and CloudFormation. Declare the resources in the block and they exist on first \
+                 connect; removing a block leaves its data. Lambda functions run as processes; functions from container images and \
+                 ECS tasks run on a container engine."
                     .into(),
             ),
             homepage: Some("https://github.com/doze-dev/doze-cloud".into()),
@@ -317,6 +321,7 @@ impl Module for Aws {
 
     async fn plan(&self, cx: &Cx<AwsSpec>, _tc: &Toolchain) -> Result<Plan> {
         let mut args = server_args(&cx.instance, cx.spec.region())?;
+        args.extend(["--iam".into(), cx.spec.iam().to_owned()]);
         args.extend(ses::args(&cx.spec, &cx.instance.dir));
         args.extend(engine::args(&cx.spec, &cx.instance));
         let addr = backend(&cx.instance)?;
@@ -343,12 +348,23 @@ impl Module for Aws {
 }
 
 impl doze_module::caps::Attributes for Aws {
-    /// What other blocks read: `module.<name>.region`.
+    /// What other blocks read: `module.<name>.region`, and `module.<name>.env` (what `env_of` answers) with everything a client
+    /// needs. doze's own `env` holds the address alone.
     fn attributes(&self, cx: &Cx<AwsSpec>) -> Result<BTreeMap<String, Value>> {
-        Ok(BTreeMap::from([(
-            "region".to_owned(),
-            Value::String(cx.spec.region().to_owned()),
-        )]))
+        let conn = self.connection(cx)?;
+        let mut env = conn.env;
+        env.insert(conn.env_var, conn.url);
+        let env = env
+            .into_iter()
+            .map(|(k, v)| (k, Node::bare(Value::String(v))))
+            .collect();
+        Ok(BTreeMap::from([
+            (
+                "region".to_owned(),
+                Value::String(cx.spec.region().to_owned()),
+            ),
+            ("env".to_owned(), Value::Map(env)),
+        ]))
     }
 }
 

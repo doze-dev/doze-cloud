@@ -5,11 +5,12 @@ use http::request::Parts;
 use http::{HeaderValue, Response, header};
 
 use crate::body::RespBody;
-use crate::pipeline::Entry;
+use crate::pipeline::{Entry, Shared};
 use crate::s3host::target;
 
 /// Adds the service's CORS headers for the request's bucket to `response`.
 pub(crate) async fn decorate(
+    shared: &Shared,
     entry: &Entry,
     parts: &Parts,
     region: &str,
@@ -24,7 +25,7 @@ pub(crate) async fn decorate(
     ) else {
         return;
     };
-    let (path, _) = target(parts);
+    let (path, _) = target(&shared.config.names, parts);
     let bucket = path
         .trim_start_matches('/')
         .split('/')

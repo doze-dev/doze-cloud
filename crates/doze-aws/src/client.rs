@@ -111,6 +111,63 @@ impl Client {
         self.exchange(&request, Duration::from_secs(60))
     }
 
+    /// A signed S3 request: `path` is the bucket, or the bucket and key.
+    pub(crate) fn s3(
+        &self,
+        method: &str,
+        path: &str,
+        query: &str,
+        body: &[u8],
+    ) -> Result<Reply, String> {
+        let mut target = String::from("/");
+        aws_core::uri::encode_into(&mut target, path.as_bytes(), true);
+        if !query.is_empty() {
+            target.push('?');
+            target.push_str(query);
+        }
+        let amz_date = aws_core::time::format_amz_date(aws_core::time::now_secs());
+        let hash = sha256_hex(body);
+        let request = http::Request::builder()
+            .method(method)
+            .uri(&target)
+            .header("host", &self.host)
+            .header("x-amz-content-sha256", &hash)
+            .header("x-amz-date", &amz_date)
+            .body(())
+            .map_err(|e| e.to_string())?;
+        let (parts, ()) = request.into_parts();
+        let signed: Vec<String> = ["host", "x-amz-content-sha256", "x-amz-date"]
+            .map(str::to_owned)
+            .into();
+        let flavor = Flavor {
+            s3: true,
+            presigned: false,
+        };
+        let canonical =
+            canonical_request(&parts, &signed, &hash, flavor).map_err(|e| e.to_string())?;
+        let auth = self.authorization("s3", &amz_date, &canonical, &signed)?;
+        let head = format!(
+            "{method} {target} HTTP/1.1\r\nHost: {}\r\nX-Amz-Content-Sha256: {hash}\r\nX-Amz-Date: {amz_date}\r\n\
+             Authorization: {auth}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            self.host,
+            body.len()
+        );
+        let mut request = head.into_bytes();
+        request.extend_from_slice(body);
+        self.exchange(&request, Duration::from_secs(60))
+    }
+
+    /// What `CreateBucket` is sent to make a bucket in this client's Region: nothing in us-east-1, as AWS asks.
+    pub(crate) fn location(&self) -> String {
+        if self.region == aws_core::regions::HOME {
+            return String::new();
+        }
+        format!(
+            "<CreateBucketConfiguration><LocationConstraint>{}</LocationConstraint></CreateBucketConfiguration>",
+            self.region
+        )
+    }
+
     fn sign(
         &self,
         service: &str,

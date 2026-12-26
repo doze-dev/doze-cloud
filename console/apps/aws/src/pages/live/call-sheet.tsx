@@ -36,7 +36,7 @@ function Field({ label, value, none, note, mono = true, copy, testId }: { label:
 /** The drawer of one call: everything the contract has for it (crates/aws-console/src/model.rs, `CallRecord`), and nothing
  * else. An overlay on Live, with its own address (`?call=<number>`); `call` undefined with `seq` set is a call the record no
  * longer holds. */
-export function CallSheet({ seq, call, serviceTitle, titles, held, onOpen, onClose }: { seq: number | undefined; call: CallRecord | undefined; /** The service's title, when the build has it. */ serviceTitle: string | null; titles: ReadonlyMap<string, string>; /** Every call on the tape, for the cause chain. */ held: readonly CallRecord[]; onOpen: (seq: number) => void; onClose: () => void }) {
+export function CallSheet({ seq, call, serviceTitle, titles, callerName, held, onOpen, onClose }: { seq: number | undefined; call: CallRecord | undefined; /** The service's title, when the build has it. */ serviceTitle: string | null; titles: ReadonlyMap<string, string>; callerName: (key: string) => string; /** Every call on the tape, for the cause chain. */ held: readonly CallRecord[]; onOpen: (seq: number) => void; onClose: () => void }) {
   const href = call ? resourceHref(call) : null;
   // The run's IAM mode (`--iam`), so Allowed by says what that mode did with the call.
   const iam = useAbout().data?.iam;
@@ -117,7 +117,7 @@ export function CallSheet({ seq, call, serviceTitle, titles, held, onOpen, onClo
             {(call.would_be_denied || call.outcome === "denied") && <Explain call={call} />}
             {call.outcome === "not-built" && <NotBuilt call={call} />}
             <Refused call={call} />
-            <CauseChain call={call} held={held} titles={titles} onOpen={onOpen} />
+            <CauseChain call={call} held={held} titles={titles} callerName={callerName} onOpen={onOpen} />
             <dl className="mt-5 grid grid-cols-[8.5rem_minmax(0,1fr)] [&>dd:last-of-type]:border-b-0 [&>dt:last-of-type]:border-b-0">
               <Field testId="at" label="Answered" value={dateTimeUtc(call.at_ms).replace(" UTC", `.${clockMsUtc(call.at_ms).slice(-3)} UTC`)} />
               <Field testId="duration" label="Took" value={micros(call.duration_us)} note={`${number(call.duration_us)} µs, from the request's head being read to its answer being made.${call.lab?.effect.kind === "delayed" ? ` It includes +${number(call.lab.effect.ms)} ms that Lab rule ${call.lab.id} made it wait.` : ""}`} />

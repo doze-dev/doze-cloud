@@ -52,11 +52,14 @@ impl Drop for Server {
     }
 }
 
-/// Starts doze-aws in `dir` on a port of its choosing and reads the endpoint from its ready block.
-pub(crate) fn start(dir: &Path) -> (Server, String) {
+/// Starts doze-aws in `dir` on a free port, told that `name` is where it is reached; the endpoint it listens on.
+pub(crate) fn start(dir: &Path, name: &str) -> (Server, String) {
+    let endpoint = format!("127.0.0.1:{}", free_port());
     std::fs::write(
         dir.join("doze-aws.toml"),
-        "listen = \"127.0.0.1:0\"\ndata-dir = \"data\"\nconsole = \"off\"\n",
+        format!(
+            "listen = \"{endpoint}\"\nadvertise = \"http://{name}\"\ndata-dir = \"data\"\nconsole = \"off\"\n"
+        ),
     )
     .unwrap();
     let mut child = Command::new(BIN)
@@ -68,19 +71,15 @@ pub(crate) fn start(dir: &Path) -> (Server, String) {
         .spawn()
         .unwrap();
     let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
-    let mut endpoint = None;
     for line in lines.by_ref() {
         let line = line.unwrap();
-        if let Some(e) = line.trim().strip_prefix("endpoint") {
-            endpoint = Some(e.trim().trim_start_matches("http://").to_owned());
-        }
         if line.contains("when something looks wrong") {
             break;
         }
     }
     std::thread::spawn(move || lines.for_each(drop));
     let server = Server(child);
-    (server, endpoint.expect("an endpoint in the ready block"))
+    (server, endpoint)
 }
 
 /// A loopback port nobody holds, below every system's ephemeral range (as doze-names' front-door tests pick theirs).

@@ -2,8 +2,8 @@
 //! `CREATE_COMPLETE` with a status reason that says so, `Ref` and `Fn::GetAtt` give stable placeholders, and the deploy logs one
 //! warning per type), or **refused** before anything is made.
 //!
-//! A deploy never fails for a type of a service doze-aws does not run: an EC2 instance, an RDS database, a Cognito pool, an ECS
-//! service are skipped, whatever they are, because some of those services will never run here and a template that has them must
+//! A deploy never fails for a type of a service doze-aws does not run: an EC2 instance, an RDS database, a Cognito pool
+//! are skipped, whatever they are, because some of those services will never run here and a template that has them must
 //! still deploy what doze-aws does run. Strict mode (`--cfn-unsupported fail`) refuses every type that would be skipped, for
 //! people who want to know a template is not wholly local.
 //!
@@ -12,7 +12,7 @@
 //! (`AWS::Lambda::Funtion`, `AWS::Lamda::Function`); and a `AWS::Serverless::*` type without the transform. A near miss is refused
 //! rather than skipped because skipping it would deploy a stack without the function or queue the developer meant, and the failure
 //! would show later, far from its cause; the refusal names the type it is probably meant to be. A type of a family doze-aws runs that
-//! is not near one it makes is a real type not built yet (`AWS::SSM::MaintenanceWindow`): it is skipped like any other.
+//! is not near one it makes is a real type not built yet (`AWS::ECS::Service`, `AWS::SES::EmailIdentity`): it is skipped like any other.
 
 use serde_json::Value;
 
@@ -54,6 +54,9 @@ const SERVED: &[&str] = &[
     "ApiGatewayV2",
     "CloudFormation",
     "Scheduler",
+    "ECR",
+    "ECS",
+    "SES",
 ];
 
 /// Types of a served family that are skipped (stored nowhere, reported on the resource), with what doze-aws does not run of it.

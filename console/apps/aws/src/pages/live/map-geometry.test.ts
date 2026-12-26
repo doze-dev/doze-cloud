@@ -42,9 +42,9 @@ test("corners are rounded and a short run is not rounded past its middle", () =>
 
 test("a line over a column goes out, up to its channel, along it, down, and in", () => {
   const r = overRoute(200, 300, 900, 250, 12, 300, 800, 0);
-  expect(r.d.startsWith("M200 300")).toBe(true);
-  expect(r.d.endsWith("L900 250")).toBe(true);
-  expect(r.my).toBe(12);
+  expect(r.startsWith("M200 300")).toBe(true);
+  expect(r.endsWith("L900 250")).toBe(true);
+  expect(r).toContain(" 12");
   // Two lines in one gutter do not share their vertical.
-  expect(overRoute(200, 300, 900, 250, 12, 300, 800, 1).d).not.toBe(r.d);
+  expect(overRoute(200, 300, 900, 250, 12, 300, 800, 1)).not.toBe(r);
 });

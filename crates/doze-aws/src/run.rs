@@ -108,6 +108,8 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     let mut gw = aws_gateway::Config::new(listen);
     gw.account_id = cfg.text("account");
     gw.default_region = cfg.text("region");
+    let told = advertised(cfg, "advertise")?;
+    gw.names.extend(name_in(&told));
     let held = crate::data::held_book(&data);
     gw.held = std::sync::Arc::clone(&held);
     gw.auth = crate::wire::auth_of(cfg);
@@ -134,7 +136,7 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
         Err(e) => return Err(format!("doze-cloud cannot listen on {listen}: {e}")),
     };
     me.endpoint = endpoint_of(running.local_addr());
-    me.advertised = advertised(cfg, "advertise")?;
+    me.advertised = told;
     // Where the server is reached has one owner, the bus: every service asks it, none learns it from a call.
     peers.set_address(&me.endpoint, &me.advertised);
     // Before the ready line, so a client that waited for it finds everything an older build kept.
@@ -197,6 +199,13 @@ fn tell_console(bus: &aws_peers::Peers, url: Option<&str>, told: &str) {
     if let Some(url) = url {
         bus.set_console(if told.is_empty() { url } else { told });
     }
+}
+
+/// The name in the address the server is told to give (`aws.shop.doze`), unless that is an IP address.
+fn name_in(url: &str) -> Option<String> {
+    let host = url.parse::<http::Uri>().ok()?.host()?.to_ascii_lowercase();
+    let numeric = host.starts_with('[') || host.parse::<std::net::IpAddr>().is_ok();
+    (!numeric).then_some(host)
 }
 
 /// The URL `--advertise` (or `--advertise-console`) names (without a trailing slash), empty when none is given.

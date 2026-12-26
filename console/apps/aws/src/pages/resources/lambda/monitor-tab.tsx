@@ -13,6 +13,7 @@ import { Card } from "../deep/parts";
 import { HOUR, lastHour, linePath, mean, milliseconds, pointsAt, total } from "./monitor-model";
 
 const SPAN = 3 * HOUR;
+/** The lines are drawn in a box of these proportions and stretched over the card's width; what they are drawn with is not. */
 const W = 280;
 const H = 56;
 
@@ -22,10 +23,10 @@ function Tile({ label, value, note, path, dots, testId }: { label: string; value
       <p className="text-[12px] font-medium text-muted-foreground">{label}</p>
       <p className="mt-2 text-[22px] leading-8 font-semibold text-bright tabular-nums" data-testid={`${testId}-value`}>{value}</p>
       <p className="mt-1 text-[13.5px] text-muted-foreground">{note}</p>
-      <svg role="img" aria-label={`${label} over the last 3 hours`} viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="mt-4 block max-w-full text-primary">
-        <path d={`M0 ${H - 3} L${W} ${H - 3}`} fill="none" stroke="currentColor" strokeWidth="1" opacity="0.25" />
-        <path d={path} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
-        {dots.map((d, i) => <circle key={i} cx={d.x} cy={d.y} r="2.5" fill="currentColor" />)}
+      <svg role="img" aria-label={`${label} over the last 3 hours`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" height={H} className="mt-4 block w-full overflow-visible text-primary">
+        <path d={`M0 ${H - 3} L${W} ${H - 3}`} fill="none" stroke="currentColor" strokeWidth="1" opacity="0.25" vectorEffect="non-scaling-stroke" />
+        <path d={path} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        {dots.map((d, i) => <path key={i} d={`M${d.x} ${d.y}h0`} stroke="currentColor" strokeWidth="5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />)}
       </svg>
     </div>
   );

@@ -6,18 +6,18 @@
 //!   schedule, or a schedule on another bus; a key attribute with two types; an empty state machine definition;
 //!   a function's missing code directory;
 //! - a FIFO queue's name gets `.fifo` when its label lacks it (SQS requires it);
-//! - `secret` takes `value` only: `binary` is refused (the stack's secret takes text), and so is no value;
-//! - `force` is read and does nothing: a declared value is written whenever its declaration changes, so a value an app
+//! - `secret` takes text only: CloudFormation's secret has no binary form;
+//! - `force` is accepted and does nothing: a declared value is written whenever its declaration changes, so a value an app
 //!   rotated is overwritten by the next change to that block;
-//! - a resource declared here that already exists outside the stack (made by hand, by `doze-aws apply`, or by a block
-//!   removed and added back) fails the converge: CloudFormation import is not built in doze-aws yet.
+//! - a resource declared here that already exists outside the stack (made by hand, or by a block removed and added back)
+//!   joins the stack with its data.
 
 use std::collections::BTreeMap;
 
 use doze_module::Spec;
 
 /// The `aws` block.
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct AwsSpec {
     #[spec(
         default = "us-east-1",
@@ -26,6 +26,12 @@ pub(crate) struct AwsSpec {
                such as eu-west-2."
     )]
     pub(crate) region: String,
+    #[spec(
+        default = "soft",
+        doc = "What IAM does with a request its caller's policies refuse: soft (the default) logs it and lets it through, enforce refuses \
+               it as AWS does, off checks nothing."
+    )]
+    pub(crate) iam: String,
     #[spec(block, doc = "One S3 bucket (the label is the bucket name).")]
     pub(crate) bucket: Vec<Bucket>,
     #[spec(
@@ -45,7 +51,7 @@ pub(crate) struct AwsSpec {
     pub(crate) table: Vec<Table>,
     #[spec(
         block,
-        doc = "One Lambda function running as a real local process (code = a local directory)."
+        doc = "One Lambda function running as a real local process (code = a local directory, deployed by doze)."
     )]
     pub(crate) function: Vec<Function>,
     #[spec(
@@ -71,7 +77,7 @@ pub(crate) struct AwsSpec {
     pub(crate) ses: Vec<super::ses::Ses>,
     #[spec(
         block,
-        doc = "Which container engine container-image functions run on (its socket); doze-aws finds one itself when left out."
+        doc = "Which container engine ECS tasks and container-image functions run on (its socket); the one doze provides when left out."
     )]
     pub(crate) containers: Vec<super::engine::Containers>,
 }
@@ -86,20 +92,27 @@ impl AwsSpec {
         }
     }
 
-    /// What a client of the instance needs beside `AWS_ENDPOINT_URL` (`module.<name>.env`): keys, since doze-cloud takes
-    /// any (an SDK given none stops before it asks: "Unable to locate credentials"), and a Region other than the default.
-    /// An app that sets its own keeps them.
-    pub(crate) fn client_env(&self) -> BTreeMap<String, String> {
-        let mut env = BTreeMap::from([
-            ("AWS_ACCESS_KEY_ID".to_owned(), "test".to_owned()),
-            ("AWS_SECRET_ACCESS_KEY".to_owned(), "test".to_owned()),
-        ]);
-        if self.region() != super::DEFAULT_REGION {
-            for k in ["AWS_REGION", "AWS_DEFAULT_REGION"] {
-                env.insert(k.to_owned(), self.region().to_owned());
-            }
+    /// What IAM does with a request its policies refuse: `iam`, or the server's own default when a block was built without one.
+    pub(crate) fn iam(&self) -> &str {
+        if self.iam.is_empty() {
+            super::DEFAULT_IAM
+        } else {
+            &self.iam
         }
-        env
+    }
+
+    /// What a client of the instance needs beside `AWS_ENDPOINT_URL` (`module.<name>.env`): keys, since doze-cloud takes
+    /// any, and the Region the block's resources are in. An SDK given none stops before it asks ("Unable to locate credentials"),
+    /// or finds a person's real keys and another Region in `~/.aws`. An app that sets its own keeps them.
+    pub(crate) fn client_env(&self) -> BTreeMap<String, String> {
+        [
+            ("AWS_ACCESS_KEY_ID", "test"),
+            ("AWS_SECRET_ACCESS_KEY", "test"),
+            ("AWS_REGION", self.region()),
+            ("AWS_DEFAULT_REGION", self.region()),
+        ]
+        .map(|(k, v)| (k.to_owned(), v.to_owned()))
+        .into()
     }
 }
 
@@ -108,39 +121,22 @@ mod client_env_tests {
     use super::AwsSpec;
 
     #[test]
-    fn a_client_gets_keys_doze_cloud_takes_and_a_region_only_when_it_is_not_the_default() {
-        let keys = [
-            ("AWS_ACCESS_KEY_ID", "test"),
-            ("AWS_SECRET_ACCESS_KEY", "test"),
-        ];
-        let got = AwsSpec::default().client_env();
-        assert_eq!(
-            got.iter()
-                .map(|(k, v)| (k.as_str(), v.as_str()))
-                .collect::<Vec<_>>(),
-            keys
-        );
-        let eu = AwsSpec {
-            region: "eu-west-1".into(),
-            ..AwsSpec::default()
-        }
-        .client_env();
-        assert_eq!(eu["AWS_REGION"], "eu-west-1");
-        assert_eq!(eu["AWS_DEFAULT_REGION"], "eu-west-1");
-        assert_eq!(eu["AWS_ACCESS_KEY_ID"], "test");
-        assert_eq!(
-            AwsSpec {
-                region: "us-east-1".into(),
+    fn a_client_gets_keys_doze_cloud_takes_and_the_blocks_region() {
+        for (set, region) in [("", "us-east-1"), ("eu-west-1", "eu-west-1")] {
+            let got = AwsSpec {
+                region: set.into(),
                 ..AwsSpec::default()
             }
-            .client_env()
-            .len(),
-            2
-        );
+            .client_env();
+            assert_eq!(got["AWS_ACCESS_KEY_ID"], "test");
+            assert_eq!(got["AWS_SECRET_ACCESS_KEY"], "test");
+            assert_eq!(got["AWS_REGION"], region);
+            assert_eq!(got["AWS_DEFAULT_REGION"], region);
+        }
     }
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Bucket {
     #[spec(label)]
     pub(crate) name: String,
@@ -154,7 +150,7 @@ pub(crate) struct Bucket {
     pub(crate) notify: Vec<Notify>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Notify {
     #[spec(doc = "S3 event names; all object-created events when left out.")]
     pub(crate) events: Vec<String>,
@@ -170,7 +166,7 @@ pub(crate) struct Notify {
     pub(crate) lambda: Option<String>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Queue {
     #[spec(label)]
     pub(crate) name: String,
@@ -196,7 +192,7 @@ pub(crate) struct Queue {
     pub(crate) tags: BTreeMap<String, String>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Topic {
     #[spec(label)]
     pub(crate) name: String,
@@ -206,7 +202,7 @@ pub(crate) struct Topic {
     pub(crate) subscribe: Vec<Subscription>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Subscription {
     #[spec(doc = "A queue of this block.")]
     pub(crate) queue: Option<String>,
@@ -220,7 +216,7 @@ pub(crate) struct Subscription {
     pub(crate) raw: bool,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Table {
     #[spec(label)]
     pub(crate) name: String,
@@ -241,7 +237,7 @@ pub(crate) struct Table {
     pub(crate) lsi: Vec<Index>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Index {
     #[spec(label)]
     pub(crate) name: String,
@@ -253,7 +249,7 @@ pub(crate) struct Index {
     pub(crate) include: Vec<String>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Function {
     #[spec(label)]
     pub(crate) name: String,
@@ -261,7 +257,9 @@ pub(crate) struct Function {
     pub(crate) runtime: Option<String>,
     #[spec(doc = "The handler, for runtimes that take one.")]
     pub(crate) handler: Option<String>,
-    #[spec(doc = "A local directory with the function's code, relative to doze.hcl.")]
+    #[spec(
+        doc = "A local directory with the function's code, relative to doze.hcl. After an edit, `doze sync` deploys it."
+    )]
     pub(crate) code: String,
     #[spec(doc = "Environment variables.")]
     pub(crate) env: BTreeMap<String, String>,
@@ -286,7 +284,7 @@ pub(crate) struct Function {
     pub(crate) trigger: Vec<Trigger>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Destination {
     #[spec(doc = "A queue of this block.")]
     pub(crate) queue: Option<String>,
@@ -296,7 +294,7 @@ pub(crate) struct Destination {
     pub(crate) lambda: Option<String>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Trigger {
     #[spec(doc = "A queue of this block.")]
     pub(crate) queue: String,
@@ -306,7 +304,7 @@ pub(crate) struct Trigger {
     pub(crate) enabled: Option<bool>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Rule {
     #[spec(label)]
     pub(crate) name: String,
@@ -322,7 +320,7 @@ pub(crate) struct Rule {
     pub(crate) targets: Vec<String>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Key {
     #[spec(label)]
     pub(crate) name: String,
@@ -338,19 +336,19 @@ pub(crate) struct Key {
     pub(crate) tags: BTreeMap<String, String>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Secret {
     #[spec(label)]
     pub(crate) name: String,
-    #[spec(doc = "The secret's value, as text.")]
-    pub(crate) value: Option<String>,
-    #[spec(doc = "The secret's value as base64, for binary secrets.")]
-    pub(crate) binary: Option<String>,
+    #[spec(
+        doc = "The secret's value, as text. A binary secret is made with the AWS CLI or an SDK, not here."
+    )]
+    pub(crate) value: String,
     #[spec(doc = "A description.")]
     pub(crate) description: Option<String>,
     #[spec(
         default = false,
-        doc = "Accepted and has no effect: the declared value is written whenever the declaration changes."
+        doc = "Does nothing, and is accepted so that older files still load: the declared value is always written when its declaration changes."
     )]
     #[expect(
         dead_code,
@@ -361,7 +359,7 @@ pub(crate) struct Secret {
     pub(crate) tags: BTreeMap<String, String>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Parameter {
     #[spec(label)]
     pub(crate) name: String,
@@ -373,7 +371,7 @@ pub(crate) struct Parameter {
     pub(crate) description: Option<String>,
     #[spec(
         default = false,
-        doc = "Accepted and has no effect: the declared value is written whenever the declaration changes."
+        doc = "Does nothing, and is accepted so that older files still load: the declared value is always written when its declaration changes."
     )]
     #[expect(
         dead_code,
@@ -384,13 +382,16 @@ pub(crate) struct Parameter {
     pub(crate) tags: BTreeMap<String, String>,
 }
 
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct StateMachine {
     #[spec(label)]
     pub(crate) name: String,
     #[spec(doc = "The States Language document: a heredoc, or file(\"./flow.asl.json\").")]
     pub(crate) definition: String,
-    #[spec(doc = "Role ARN; the API requires one and nothing local evaluates it, so it defaults.")]
+    #[spec(
+        doc = "The role it runs as (an ARN). Left out, it gets one of its own, `doze-<name>`, which is allowed nothing: allow it what the \
+               definition calls before iam = enforce."
+    )]
     pub(crate) role: Option<String>,
     #[spec(rename = "type", doc = "STANDARD (the default) or EXPRESS.")]
     pub(crate) kind: Option<String>,

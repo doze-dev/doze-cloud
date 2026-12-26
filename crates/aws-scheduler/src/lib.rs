@@ -131,7 +131,9 @@ impl Scheduler {
         }
         for region in regions {
             // WHY: a region that cannot be opened says so to its first caller.
-            drop(self.ask(&region, Request::Resume).await);
+            if let Ok((_, fired)) = self.ask(&region, Request::Resume).await {
+                spawn_all(&self.shared, fired);
+            }
         }
     }
 

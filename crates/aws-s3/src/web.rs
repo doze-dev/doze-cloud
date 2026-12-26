@@ -87,7 +87,10 @@ fn rest_target(host: &str, path: &str) -> (String, String, Option<String>) {
 }
 
 pub(crate) fn owns(host: &str, path: &str) -> bool {
-    path.starts_with(WEBSITE_PATH) || path.starts_with(SWEEP_PATH) || website_host(host).is_some()
+    crate::control::owns(path)
+        || path.starts_with(WEBSITE_PATH)
+        || path.starts_with(SWEEP_PATH)
+        || website_host(host).is_some()
 }
 
 pub(crate) fn owns_preflight(path: &str) -> bool {
@@ -95,14 +98,14 @@ pub(crate) fn owns_preflight(path: &str) -> bool {
     !path.starts_with("/_aws/")
 }
 
-fn header<'a>(req: &'a WebRequest, name: &str) -> Option<&'a str> {
+pub(crate) fn header<'a>(req: &'a WebRequest, name: &str) -> Option<&'a str> {
     req.headers
         .iter()
         .find(|(k, _)| k == name)
         .map(|(_, v)| v.as_str())
 }
 
-fn decode(s: &str) -> String {
+pub(crate) fn decode(s: &str) -> String {
     aws_core::uri::decode_str(s).map_or_else(|| s.to_owned(), std::borrow::Cow::into_owned)
 }
 
@@ -117,7 +120,10 @@ fn xml_error(e: &ApiError) -> WebReply {
     }
 }
 
-fn with_ids(mut headers: Vec<(String, String)>, id: &RequestId) -> Vec<(String, String)> {
+pub(crate) fn with_ids(
+    mut headers: Vec<(String, String)>,
+    id: &RequestId,
+) -> Vec<(String, String)> {
     headers.push(("x-amz-request-id".to_owned(), id.as_str().to_owned()));
     headers.push((
         "x-amz-id-2".to_owned(),
@@ -163,7 +169,7 @@ fn html_error(e: &ApiError) -> WebReply {
     }
 }
 
-fn escape(s: &str) -> String {
+pub(crate) fn escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -196,7 +202,7 @@ impl Inner {
     }
 
     /// The region that has `bucket`, and its CORS and website configurations.
-    async fn locate(&self, hint: Option<&str>, bucket: &str) -> Option<(String, Value)> {
+    pub(crate) async fn locate(&self, hint: Option<&str>, bucket: &str) -> Option<(String, Value)> {
         for region in self.regions(hint) {
             if let Ok(out) = self.ask(&region, Ask::Configs(bucket.to_owned())).await {
                 return Some((region, out.json));
@@ -220,6 +226,9 @@ impl Inner {
     }
 
     pub(crate) async fn serve_web(self: &Arc<Self>, req: WebRequest) -> WebReply {
+        if crate::control::owns(&req.path) {
+            return self.control(&req).await;
+        }
         if let Some(region) = req.path.strip_prefix(SWEEP_PATH) {
             return self.sweep_hook(&req, region).await;
         }

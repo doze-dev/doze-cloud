@@ -8,8 +8,8 @@
 //! - a Lambda function URL answers at `<url id>.lambda-url.<region>.cloud.shop.doze/` (needs `sh` and `curl`: the
 //!   `provided` runtime is a shell loop over the Runtime API; skipped, and said, without them);
 //! - an S3 website answers at `<bucket>.s3-website.<region>.cloud.shop.doze`, and an object virtual-hosted at
-//!   `<bucket>.s3.<region>.cloud.shop.doze`; a bucket named straight under the instance (`<bucket>.cloud.shop.doze`) is
-//!   not virtual-hosted today: the gateway reads it path-style, so the key is taken for the bucket;
+//!   `<bucket>.s3.<region>.cloud.shop.doze` or straight under the instance (`<bucket>.cloud.shop.doze`), where an SDK
+//!   that is not told to use path style puts it;
 //! - a name nobody registered gets no handshake over https and the front door's 404 over http.
 #![allow(
     clippy::unwrap_used,
@@ -169,7 +169,7 @@ async fn lambda_url(door: &Door, scheme: Scheme, id: &str) {
     assert_eq!(v["event"]["rawPath"], "/orders", "{scheme:?}");
 }
 
-/// S3: the website, an object virtual-hosted under an `s3` label, and what a bucket straight under the instance does.
+/// S3: the website, and an object virtual-hosted under an `s3` label and straight under the instance.
 async fn s3_in_host(door: &Door, scheme: Scheme) {
     let host = format!("site.s3-website.{REGION}.{INSTANCE}");
     let a = door.get(scheme, &host, "/").await;
@@ -182,15 +182,13 @@ async fn s3_in_host(door: &Door, scheme: Scheme) {
         .unwrap();
     assert_eq!(a.status, 200, "{scheme:?} {host}: {} {}", a.head, a.body);
     assert_eq!(a.body, "<h1>site</h1>", "{scheme:?}");
-    // Today's truth: a bucket straight under the instance is not virtual-hosted (no `s3` label), so the path is read
-    // path-style and its first segment is taken for the bucket.
     let host = format!("site.{INSTANCE}");
     let a = door
         .ask(scheme, "GET", &host, "/index.html", &signed("s3"))
         .await
         .unwrap();
-    assert_eq!(a.status, 404, "{scheme:?} {host}: {} {}", a.head, a.body);
-    assert!(a.body.contains("NoSuchBucket"), "{scheme:?} {}", a.body);
+    assert_eq!(a.status, 200, "{scheme:?} {host}: {} {}", a.head, a.body);
+    assert_eq!(a.body, "<h1>site</h1>", "{scheme:?}");
 }
 
 /// A name nobody registered: the front door's 404 over http, no handshake over https.
@@ -232,7 +230,7 @@ fn other_verifiers(door: &Door, ca_dir: &std::path::Path, api: &str, lambda: Opt
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn doze_aws_answers_names_under_its_instance_over_http_and_https() {
     let dir = tempfile::tempdir().unwrap();
-    let (_server, endpoint) = start(dir.path());
+    let (_server, endpoint) = start(dir.path(), INSTANCE);
 
     // The zone: a home of its own, the instance's name routed to doze-aws as the core routes it.
     let home = dir.path().join("zone");

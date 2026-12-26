@@ -13,7 +13,7 @@ use doze_module::proto::msg::instance::{Object, Toolchain};
 use doze_module::{Cx, Result, help};
 
 use super::spec::AwsSpec;
-use super::{Aws, backend};
+use super::{Aws, backend, code};
 use crate::cfn::{Cfn, CfnError};
 use crate::client::Client;
 
@@ -31,21 +31,26 @@ fn failed(e: &CfnError) -> Error {
     Error::new(kind, format!("keeping the aws stack: {e}"))
 }
 
-fn cfn_of(addr: &str, region: &str) -> Result<Cfn> {
-    let client = Client::new(&format!("http://{addr}"), region, "test", "test")
-        .map_err(|e| Error::new(ErrorKind::Internal, e))?;
-    Ok(Cfn::new(client))
+fn client_of(addr: &str, region: &str) -> Result<Client> {
+    Client::new(&format!("http://{addr}"), region, "test", "test")
+        .map_err(|e| Error::new(ErrorKind::Internal, e))
 }
 
 impl Converge for Aws {
     async fn converge(&self, cx: &Cx<AwsSpec>, _tc: &Toolchain) -> Result<()> {
         let addr = backend(&cx.instance)?;
-        let body = super::template::template(&cx.spec, &cx.instance.dir).to_string();
         let empty = super::declared_nothing(&cx.spec);
+        let (spec, dir) = (cx.spec.clone(), cx.instance.dir.clone());
         let region = cx.spec.region().to_owned();
         let run = move || -> Result<()> {
-            let cfn = cfn_of(&addr, &region)?;
-            apply(&cfn, &body, empty)
+            let client = client_of(&addr, &region)?;
+            let packages =
+                code::packages(&spec, &dir).map_err(|e| Error::new(ErrorKind::Invalid, e))?;
+            code::upload(&client, &packages).map_err(|e| Error::new(ErrorKind::Unavailable, e))?;
+            let body = super::template::template(&spec, &code::keys(&packages)).to_string();
+            apply(&Cfn::new(client.clone()), &body, empty)?;
+            code::sweep(&client, &packages);
+            Ok(())
         };
         tokio::task::spawn_blocking(run)
             .await
@@ -214,7 +219,9 @@ impl Objects for Aws {
     /// Each declared resource, as the stack names it (its logical id) with its declaration hashed, so `doze plan` shows
     /// what a converge would create or change.
     fn objects(&self, cx: &Cx<AwsSpec>) -> Result<Vec<Object>> {
-        let t = super::template::template(&cx.spec, &cx.instance.dir);
+        let packages = code::packages(&cx.spec, &cx.instance.dir)
+            .map_err(|e| Error::new(ErrorKind::Invalid, e))?;
+        let t = super::template::template(&cx.spec, &code::keys(&packages));
         let resources = t
             .get("Resources")
             .and_then(serde_json::Value::as_object)

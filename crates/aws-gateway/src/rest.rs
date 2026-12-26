@@ -35,7 +35,7 @@ pub(crate) async fn respond(
     let region = claim.region.clone();
     let mut response = respond_inner(shared, entry, id, parts, body, claim).await;
     if !is_json(entry) && !crate::fault::is_dropped(&response) {
-        crate::cors::decorate(entry, parts, &region, &mut response).await;
+        crate::cors::decorate(shared, entry, parts, &region, &mut response).await;
     }
     response
 }
@@ -122,7 +122,7 @@ async fn handle(
     if pending.is_none() {
         check_presigned(&claim, parts)?;
     }
-    let (path, host) = address(entry, parts, json);
+    let (path, host) = address(shared, entry, parts, json);
     let query = pairs(parts.uri.query().unwrap_or_default());
     let matched = entry
         .router(tables)
@@ -131,6 +131,7 @@ async fn handle(
         })
         .ok_or_else(|| unrouted(json))?;
     let op = matched.op;
+    meant(shared, tables, op, &query, json)?;
     crate::observe::operation(parts, entry, op);
     if !json {
         crate::observe::resource(parts, path.trim_start_matches('/'));
@@ -194,9 +195,9 @@ async fn held_answer(
 
 /// The path a request is routed by and the host it was sent to. A service called below a base path (the API Gateway management API
 /// at its stage) routes what follows it; the base goes on with the host, into the caller's endpoint.
-fn address(entry: &Entry, parts: &Parts, json: bool) -> (String, String) {
+fn address(shared: &Shared, entry: &Entry, parts: &Parts, json: bool) -> (String, String) {
     if !json {
-        return target(parts);
+        return target(&shared.config.names, parts);
     }
     let (host, full) = (host_of(parts), parts.uri.path());
     let cut = entry
@@ -206,6 +207,23 @@ fn address(entry: &Entry, parts: &Parts, json: bool) -> (String, String) {
         .min(full.len());
     let (base, rest) = full.split_at(cut);
     (rest.to_owned(), format!("{host}{base}"))
+}
+
+/// Refuses an S3 request whose bucket was in a host the server does not know (`s3host::misread`).
+fn meant(
+    shared: &Shared,
+    tables: &Tables,
+    op: u32,
+    query: &[(String, String)],
+    json: bool,
+) -> Result<(), ApiError> {
+    if json {
+        return Ok(());
+    }
+    let misread = tables
+        .op(op)
+        .and_then(|o| crate::s3host::misread(&shared.config.names, o.name, query));
+    misread.map_or(Ok(()), Err)
 }
 
 fn unrouted(json: bool) -> ApiError {

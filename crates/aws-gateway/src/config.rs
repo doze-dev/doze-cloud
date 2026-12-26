@@ -33,6 +33,9 @@ pub struct Config {
     /// The region a request that names none is for: an unsigned S3 request (`curl`, a browser) and a SigV2 presigned URL. AWS
     /// sends both to `us-east-1` (the global S3 endpoint), the default.
     pub default_region: String,
+    /// The names (not addresses) the server is reached by, lower-case and without a port: an S3 client puts the bucket in front of
+    /// one of them when it is not told to use path style.
+    pub names: Vec<String>,
     /// The facts `GET /_doze/health` answers with (the gateway adds `uptime_secs`). `None` leaves the path to the services.
     pub health: Option<serde_json::Map<String, serde_json::Value>>,
     /// The most request body read into memory, in bytes.
@@ -74,6 +77,7 @@ impl Config {
             known_keys: Arc::default(),
             account_id: aws_core::account::DEFAULT.to_owned(),
             default_region: "us-east-1".to_owned(),
+            names: vec!["localhost".to_owned(), "host.docker.internal".to_owned()],
             health: None,
             max_body_bytes: 16 << 20,
             max_skew_secs: 300,

@@ -15,6 +15,8 @@ export function nameIn(value: string): string {
   }
   if (value.startsWith("arn:")) {
     const parts = value.split(":");
+    // ECS: `service/market/web` is `market/web`, `task-definition/web:5` is `web:5`, as their pages name them.
+    if (parts[2] === "ecs" && value.includes("/")) return value.slice(value.indexOf("/") + 1);
     if (parts.length < 6) return value;
     const rest = parts.slice(5);
     // `type:name[:qualifier]` (Lambda, Step Functions, Logs) or `type/…/name` (IAM, KMS, EventBridge) or the name alone (SNS, SQS).

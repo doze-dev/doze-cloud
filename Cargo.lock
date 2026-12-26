@@ -248,6 +248,7 @@ name = "aws-cloudformation"
 version = "0.0.0"
 dependencies = [
  "aws-actor",
+ "aws-apigateway",
  "aws-core",
  "aws-dynamodb",
  "aws-eventbridge",
@@ -266,6 +267,7 @@ dependencies = [
  "aws-wire",
  "aws-yaml",
  "bytes",
+ "crc32fast",
  "doze-runtime",
  "doze-store",
  "flate2",
@@ -623,6 +625,7 @@ dependencies = [
  "aes-kw",
  "aws-actor",
  "aws-core",
+ "aws-iam-policy",
  "aws-model-kms",
  "aws-peers",
  "aws-schema",
@@ -957,9 +960,12 @@ version = "0.0.0"
 dependencies = [
  "aws-core",
  "aws-kms",
+ "aws-logs",
  "aws-model-dynamodb",
+ "aws-model-ecs",
  "aws-model-eventbridge",
  "aws-model-s3",
+ "aws-model-scheduler",
  "aws-model-sesv2",
  "aws-model-sfn",
  "aws-model-sqs",

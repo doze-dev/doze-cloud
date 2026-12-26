@@ -60,6 +60,10 @@ pub(crate) async fn serve(
     };
     let mut request = request_of(parts, host, bytes);
     request.signature = signature;
+    if !web.owns(host, path) {
+        // A preflight: the bucket may be in the host, and only the gateway knows its own names.
+        (request.path, request.host) = crate::s3host::target(&shared.config.names, parts);
+    }
     if let Some(refused) = guarded(shared, web, &request) {
         return Ok(reply(id, refused));
     }

@@ -345,7 +345,9 @@ test("sns__topic-detail: the strip from publisher to queues, the Details card, t
   await expect(page.getByTestId("detail-sentence")).toHaveText("orders-created sends every publish to its 3 confirmed subscriptions: analytics-queue, inventory-queue and invoice-queue. Raw message delivery is off on all three, so each queue receives the full JSON envelope.");
   const strip = page.getByTestId("wired-strip");
   await expect(strip).toContainText("Publisher");
-  await expect(strip).toContainText("AKIADOZEE2E00000001");
+  // The client that signed, as every page names a caller; its access key is no name.
+  await expect(strip).toContainText("AWS CLI");
+  await expect(strip).not.toContainText("AKIA");
   await expect(strip).toContainText("SQS queues");
   await expect(strip.getByTestId("wired-link")).toHaveCount(3);
   await expect(page.getByTestId("field-Name")).toHaveText("orders-created");

@@ -2,7 +2,7 @@
 // holds now, a line for each call route and each configured wire, and a bead along a route for each call as it arrives. SVG for
 // the lines and one <circle> added by hand per bead (a frame loop runs only while a bead is in flight); with reduced motion the
 // node it reached pulses once instead.
-import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BotIcon } from "lucide-react";
 import { cn } from "@doze/ui/lib/utils";
 import { number } from "@doze/ui/lib/format";
@@ -10,6 +10,7 @@ import type { CallRecord } from "../../api/types/CallRecord";
 import { iconOf } from "../resources/model";
 import { type MapEdge, type MapModel, type MapNode, targetOf } from "./graph";
 import { beadColour } from "./map";
+import { wireLabels } from "./map-labels";
 import { channelY, metrics, overRoute, skips } from "./map-geometry";
 import { callerOf } from "./search";
 
@@ -94,6 +95,7 @@ export function ResourceMap({ heads, model, calls, selected, route, onPick }: Pr
   const frame = useRef(0);
   const x = (col: number) => pad + (model.columns <= 1 ? 0 : (col * (width - 2 * pad - card)) / (model.columns - 1));
   const byId = useMemo(() => new Map(model.nodes.map((n) => [n.id, n])), [model.nodes]);
+  const labels = useMemo(() => wireLabels(model.nodes, model.edges, model.height), [model]);
   // By domain, a line that skips a column runs over the columns on a channel of its own, so it never passes behind a card; its lane is its place among those that leave or enter by the same gutter.
   const over = useMemo(() => {
     const out = new Map<string, number>();
@@ -112,11 +114,10 @@ export function ResourceMap({ heads, model, calls, selected, route, onPick }: Pr
     const x2 = x(b.col);
     const k = over.get(e.id);
     if (k !== undefined) {
-      const r = overRoute(x1, a.y, x2, b.y, channelY(k), (x1 + x(a.col + 1)) / 2, (x(b.col) + x(b.col - 1) + card) / 2, k);
-      return { d: r.d, mx: r.mx, my: r.my };
+      return overRoute(x1, a.y, x2, b.y, channelY(k), (x1 + x(a.col + 1)) / 2, (x(b.col) + x(b.col - 1) + card) / 2, k);
     }
     const mx = (x1 + x2) / 2;
-    return { d: `M${x1} ${a.y}C${mx} ${a.y} ${mx} ${b.y} ${x2} ${b.y}`, mx, my: (a.y + b.y) / 2 };
+    return `M${x1} ${a.y}C${mx} ${a.y} ${mx} ${b.y} ${x2} ${b.y}`;
   };
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
@@ -207,7 +208,7 @@ export function ResourceMap({ heads, model, calls, selected, route, onPick }: Pr
                   if (el) paths.current.set(e.id, el);
                   else paths.current.delete(e.id);
                 }}
-                d={geo(e).d}
+                d={geo(e)}
                 fill="none"
                 stroke={on ? "var(--primary)" : "var(--muted-foreground)"}
                 strokeOpacity={on ? 0.95 : dim ? 0.12 : 0.38}
@@ -222,18 +223,21 @@ export function ResourceMap({ heads, model, calls, selected, route, onPick }: Pr
         </g>
         <g ref={layer} />
       </svg>
-      {model.edges
-        // A line within one column (by domain) has no room for its label: the panel of either end names it.
-        .filter((e) => e.kind === "wire" && e.label && byId.get(e.from)?.col !== byId.get(e.to)?.col)
-        .map((e) => {
-          const g = geo(e);
-          return (
-            <span key={e.id} className="pointer-events-none absolute z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center" style={{ left: g.mx, top: g.my }} data-testid="wire-label">
-              <span className="rounded-full border bg-card px-2 py-px font-mono text-[11px] text-muted-foreground">{e.label}</span>
-              {e.note && <span className="mt-0.5 rounded bg-card/80 px-1 font-mono text-[10.5px] text-muted-foreground">{e.note}</span>}
-            </span>
-          );
-        })}
+      {labels.map((l) => {
+        // The room between the columns, less a little either side (by domain a column's panel is wider than its cards).
+        const left = x(l.gap - 1) + card + (heads ? 13 : 4);
+        return (
+          <span key={l.id} title={l.title} className="absolute z-10 flex -translate-y-1/2 flex-col items-center" style={{ left, width: x(l.gap) - left - (heads ? 13 : 4), top: l.y, height: l.height }} data-testid="wire-label">
+            {l.lines.map((line) => (
+              <Fragment key={`${line.label}|${line.note ?? ""}`}>
+                <span className="block max-w-full truncate rounded-full border bg-card px-2 font-mono text-[11px] leading-[17px] text-muted-foreground">{line.label}</span>
+                {line.note && <span className="block max-w-full truncate rounded bg-card/80 px-1 font-mono text-[10.5px] leading-4 text-muted-foreground">{line.note}</span>}
+              </Fragment>
+            ))}
+            {l.more > 0 && <span className="rounded bg-card/80 px-1 text-[10.5px] leading-4 text-muted-foreground">{number(l.more)} more</span>}
+          </span>
+        );
+      })}
       {model.nodes.map((n) => (
         <Card key={n.id} n={n} x={x(n.col)} w={card} selected={selected === n.id || (route?.nodes.has(n.id) ?? false)} dim={route !== null ? !route.nodes.has(n.id) : !near(n.id)} onPick={() => onPick(selected === n.id ? null : n.id)} />
       ))}

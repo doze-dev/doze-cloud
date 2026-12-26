@@ -157,6 +157,22 @@ impl doze_runtime::Service for Core {
             // Reads that change nothing and are asked without a request of their own.
             Ask::Configs(bucket) => return self.configs(&bucket),
             Ask::Data(asked) => return self.data_asked(*asked).await,
+            Ask::Tags(asked) => {
+                if let Some(peers) = self.peers.as_ref().filter(|p| p.mode() != Mode::Off) {
+                    let anonymous = asked.caller.is_anonymous();
+                    let need = asked.need().with_policy(self.resource_policy(
+                        anonymous,
+                        &asked.bucket,
+                        None,
+                    ));
+                    peers
+                        .authorize(&asked.caller, vec![need])
+                        .await
+                        .map_err(s3_refusal)?;
+                }
+                let result = self.tags_of(*asked);
+                return self.commit(result).await;
+            }
             Ask::Website(bucket, key) => {
                 self.authorize_page(&bucket, &key).await?;
                 return self.website(&bucket, &key);

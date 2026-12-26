@@ -54,7 +54,7 @@ export function accessSentence(name: string, policy: string | null, account: str
   if (statements.length === 0) return [b(name), " has no access policy statement, so only its owner can use it."];
   const owner = statements.length === 1 && statements[0]!.Effect === "Allow" && JSON.stringify(statements[0]!.Condition ?? {}).includes(account);
   if (owner) return [b(name), ` is open to its owner only: one statement allows any principal in account ${account} to publish, subscribe and manage the topic.`];
-  return [b(name), ` has ${count(statements.length, "statement")} in its access policy: ${list(statements.map((s, i) => `${String(s.Sid ?? `statement ${i + 1}`)} ${String(s.Effect ?? "Allow").toLowerCase()}s ${typeof s.Principal === "string" ? "everyone" : "its principals"}`))}.`];
+  return [b(name), ` has ${count(statements.length, "statement")} in its access policy: ${list(statements.map((s, i) => `${String(s.Sid ?? `statement ${i + 1}`)} ${s.Effect === "Deny" ? "denies" : "allows"} ${typeof s.Principal === "string" ? "everyone" : "its principals"}`))}.`];
 }
 
 /** The delivery retry tab's sentence: whether the topic sets a policy of its own, and what that applies to. */

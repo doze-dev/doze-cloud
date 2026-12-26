@@ -1,5 +1,5 @@
-// What Connect shows: the same call (list the queues) from each client, pointed at this doze-aws, and the one setting S3 needs
-// on an address that is an IP and port. Every value comes from `/api/v1/about`; nothing is assumed about the person's app.
+// What Connect shows: the same call (list the queues) from each client, pointed at this doze-aws, and the setting that
+// makes S3 put the bucket in the path, which works at every address. Every value comes from `/api/v1/about`; nothing is assumed about the person's app.
 
 export type Creds = { key: string; secret: string } | null;
 

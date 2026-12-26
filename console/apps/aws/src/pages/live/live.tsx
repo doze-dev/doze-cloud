@@ -335,7 +335,7 @@ export function LivePage() {
                 </EmptyState>
               ) : (
                 <>
-                  <LiveMap layout={map} calls={visible} titles={titles} selected={openCall ? flowKeyOf(openCall) : null} caller={search.caller} service={search.service} onCaller={(caller) => set({ caller })} onService={(service) => set({ service })} />
+                  <LiveMap layout={map} calls={visible} titles={titles} selected={openCall ? flowKeyOf(openCall) : null} caller={search.caller} service={search.service} callerName={callerName} onCaller={(caller) => set({ caller })} onService={(service) => set({ service })} />
                   <MapLegend />
                 </>
               )}
@@ -350,7 +350,7 @@ export function LivePage() {
                 <span><b className="font-semibold text-cool">Accepted, not active</b> not built here: stored, and nothing runs it</span>
                 <span><b className="font-semibold">Service not run</b> AWS has it, doze-cloud does not: 501, never a bad-key error</span>
               </p>
-              <Filters search={search} set={set} services={services} callers={callers} titles={titles} shown={kept.length} held={visible.length} labCalls={labCalls} />
+              <Filters search={search} set={set} services={services} callers={callers} callerName={callerName} titles={titles} shown={kept.length} held={visible.length} labCalls={labCalls} />
               <DataTable
                 aria-label="Calls, newest first"
                 data={shown}
@@ -387,7 +387,7 @@ export function LivePage() {
         </>
       )}
 
-      <CallSheet seq={tape.loaded ? search.call : undefined} call={openCall} serviceTitle={serviceTitle(openCall?.service ?? null, titles)} titles={titles} held={tape.calls} onOpen={open} onClose={() => open(undefined)} />
+      <CallSheet seq={tape.loaded ? search.call : undefined} call={openCall} serviceTitle={serviceTitle(openCall?.service ?? null, titles)} titles={titles} callerName={callerName} held={tape.calls} onOpen={open} onClose={() => open(undefined)} />
     </>
   );
 }

@@ -78,22 +78,24 @@ export function InvokeSheet(p: Props) {
 /** S3 addressing: virtual-hosted or path style, and the setting that picks it in each client. */
 export function S3Sheet(p: Props) {
   const host = hostOf(p.a.endpoint);
-  const port = host.split(":")[1];
+  const [name, port] = host.split(":");
+  // An address has no names under it; this machine's own name has.
+  const under = /^[\d.]+$/.test(name ?? "") ? `localhost${port ? `:${port}` : ""}` : host;
   return (
-    <Frame {...p} testId="s3-sheet" title="S3 addressing" lede="S3 can address a bucket two ways. One of them needs a hostname for every bucket.">
+    <Frame {...p} testId="s3-sheet" title="S3 addressing" lede="S3 can address a bucket two ways. One of them needs a host name for every bucket.">
       <section data-testid="s3-virtual">
         <h3 className={h3}>Virtual-hosted</h3>
         <div className="mt-2">
-          <Pair label="A bucket is a host name"><code className={url}>{`http://product-images.s3.${p.a.region}.localhost${port ? `:${port}` : ""}/sku-FV-TOM-V.jpg`}</code></Pair>
+          <Pair label="A bucket is a host name"><code className={url}>{`http://product-images.${under}/sku-FV-TOM-V.jpg`}</code></Pair>
         </div>
-        <p className="mt-2 text-[13px] text-muted-foreground">The SDK default. An IP has no hostname space to put a bucket under, so a client left on this style fails to find its bucket unless *.localhost resolves to this machine.</p>
+        <p className="mt-2 text-[13px] text-muted-foreground">What the JavaScript, Go and Java SDKs do when the endpoint is a name. It works here as long as that host resolves on your machine. When the endpoint is an IP address they use path style by themselves.</p>
       </section>
       <section data-testid="s3-path">
         <h3 className={h3}>Path style</h3>
         <div className="mt-2">
           <Pair label="Works on every address"><code className={url}>{`http://${host}/product-images/sku-FV-TOM-V.jpg`}</code></Pair>
         </div>
-        <p className="mt-2 mb-3 text-[13px] text-muted-foreground">Set it on the client when you use an IP and port:</p>
+        <p className="mt-2 mb-3 text-[13px] text-muted-foreground">boto3 and the AWS CLI use it whenever an endpoint is set. To make sure of it, set it on the client:</p>
         <div className="grid gap-3">
           {[
             ["Python · boto3", 'Config(s3={"addressing_style": "path"})'],

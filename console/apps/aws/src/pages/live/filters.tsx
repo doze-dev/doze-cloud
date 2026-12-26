@@ -20,7 +20,7 @@ const OUTCOME_WORDS: Record<OutcomeFilter, string> = {
 
 /** The wire's filters: service, outcome, caller, and text in the operation or the resource. Each is in the address. `services`
  * and `callers`: what the calls held and the map's flows name. */
-export function Filters({ search, set, services, callers, titles, shown, held, labCalls }: { search: LiveSearch; set: (patch: Partial<LiveSearch>) => void; /** Calls held that a Lab rule touched: the chip is there when there are some, or when it is on. */ labCalls: number; services: string[]; callers: { id: string; internal: boolean }[]; titles: ReadonlyMap<string, string>; /** Calls the filters keep, of `held`. */ shown: number; held: number }) {
+export function Filters({ search, set, services, callers, callerName, titles, shown, held, labCalls }: { search: LiveSearch; set: (patch: Partial<LiveSearch>) => void; /** Calls held that a Lab rule touched: the chip is there when there are some, or when it is on. */ labCalls: number; services: string[]; callers: { id: string; internal: boolean }[]; /** A caller's name for its key (an IAM user's), else the key. */ callerName: (key: string) => string; titles: ReadonlyMap<string, string>; /** Calls the filters keep, of `held`. */ shown: number; held: number }) {
   const [q, setQ] = useState(search.q ?? "");
   // The address is the truth: a link, Back or Clear changes the box too (during render, as React asks for state that follows a
   // prop). What the person is typing is kept while it says the same thing.
@@ -79,7 +79,7 @@ export function Filters({ search, set, services, callers, titles, shown, held, l
           <SelectItem value={ALL}>Every caller</SelectItem>
           {callers.map((c) => (
             <SelectItem key={`${c.internal}:${c.id}`} value={c.id}>
-              {c.internal ? `${serviceTitle(c.id, titles)} (a service)` : <span className="font-mono text-[12.5px]">{c.id || "No key"}</span>}
+              {c.internal ? `${serviceTitle(c.id, titles)} (a service)` : c.id === "" || callerName(c.id) === c.id ? <span className="font-mono text-[12.5px]">{c.id || "No key"}</span> : <span title={c.id}>{callerName(c.id)}</span>}
             </SelectItem>
           ))}
         </SelectContent>

@@ -66,15 +66,16 @@ fn code(p: &Value) -> Value {
     let runtime = text(p, "Runtime").unwrap_or_default();
     let zip = if runtime.starts_with("python") {
         crate::zip::stored(&[
-            ("index.py", source.as_bytes()),
-            ("cfnresponse.py", CFN_RESPONSE_PY.as_bytes()),
+            ("index.py", source.as_bytes(), 0o644),
+            ("cfnresponse.py", CFN_RESPONSE_PY.as_bytes(), 0o644),
         ])
     } else {
         crate::zip::stored(&[
-            ("index.js", source.as_bytes()),
+            ("index.js", source.as_bytes(), 0o644),
             (
                 "node_modules/cfn-response/index.js",
                 CFN_RESPONSE_JS.as_bytes(),
+                0o644,
             ),
         ])
     };

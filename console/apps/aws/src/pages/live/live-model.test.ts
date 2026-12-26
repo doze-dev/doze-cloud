@@ -73,6 +73,8 @@ describe("resource names", () => {
     expect(nameIn("arn:aws:sns:us-east-1:000000000000:placed")).toBe("placed");
     expect(nameIn("arn:aws:lambda:us-east-1:000000000000:function:resize:live")).toBe("resize");
     expect(nameIn("arn:aws:states:us-east-1:000000000000:stateMachine:fulfil")).toBe("fulfil");
+    expect(nameIn("arn:aws:ecs:us-east-1:000000000000:service/market/web")).toBe("market/web");
+    expect(nameIn("arn:aws:ecs:us-east-1:000000000000:task-definition/web:5")).toBe("web:5");
     expect(nameIn("arn:aws:iam::000000000000:role/service/ci")).toBe("ci");
     expect(nameIn("arn:aws:kms:us-east-1:000000000000:key/1234-abcd")).toBe("1234-abcd");
     expect(nameIn("alias/orders")).toBe("alias/orders");

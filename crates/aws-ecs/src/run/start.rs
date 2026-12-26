@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::network::Joined;
 use super::plan::{Given, Planned, plan};
-use super::{peer, tell};
+use super::{peer, tell, volumes};
 use crate::Inner;
 use crate::core::Launch;
 use crate::stop_code::StopCode;
@@ -191,15 +191,22 @@ async fn given(
     labels.insert(TASK_LABEL.into(), launch.task.id.clone());
     labels.insert(CLUSTER_LABEL.into(), launch.task.cluster.clone());
     let cluster = &launch.task.cluster;
-    let network = joined
-        .insert(Joined::new(engine, &r.containers, cluster).await)
-        .ready(cluster)
+    let joined = joined.insert(Joined::new(engine, &r.containers, cluster).await);
+    let network = joined.ready(cluster).await.map_err(|e| {
+        Failed(format!(
+            "ResourceInitializationError: the cluster's network: {e}"
+        ))
+    })?;
+    let prefix = format!(
+        "doze-ecs-{}",
+        launch.task.id.get(..12).unwrap_or(&launch.task.id)
+    );
+    let server = super::network::server_name(&r.containers);
+    let volumes = volumes::of(&launch.def, &prefix, &network, &server);
+    joined
+        .volumes(cluster, volumes.values())
         .await
-        .map_err(|e| {
-            Failed(format!(
-                "ResourceInitializationError: the cluster's network: {e}"
-            ))
-        })?;
+        .map_err(|e| Failed(format!("ResourceInitializationError: the volume {e}")))?;
     let peers = r.peers.as_deref();
     let secrets = prepare(peers, launch).await?;
     let role = launch.def.get("taskRoleArn").and_then(Value::as_str);
@@ -226,10 +233,8 @@ async fn given(
         base_env,
         secrets,
         extra_hosts: host.into_iter().collect(),
-        prefix: format!(
-            "doze-ecs-{}",
-            launch.task.id.get(..12).unwrap_or(&launch.task.id)
-        ),
+        prefix,
+        volumes,
         platform: None,
     })
 }

@@ -21,6 +21,7 @@ mod network;
 mod peer;
 mod plan;
 mod start;
+mod volumes;
 mod watch;
 
 use std::collections::HashMap;

@@ -230,6 +230,10 @@ test("the map of services is still there: Services draws who called which servic
   await go(page, "/live?by=service", "Live");
   await expect(page.getByTestId("live-map")).toBeVisible();
   await expect(page.getByTestId("map-line").first()).toBeVisible();
+  // An IAM user by its name, as everywhere in Live; its key is on hover.
+  const user = page.getByTestId("map-caller").filter({ hasText: "fulfilment" });
+  await expect(user).toHaveCount(1);
+  await expect(user).toHaveAttribute("title", /^AKIA/);
   await page.getByTestId("by-resource").click();
   await expect(page.getByTestId("resource-map")).toBeVisible();
 });
@@ -253,6 +257,8 @@ test("a busy world: the busiest flows are drawn, the rest are counted as quieter
   expect(await map.locator('[data-testid="map-resource"]').count()).toBeGreaterThan(drawn);
   // No label sits over a card: a label's box does not meet any card's.
   const labels = await page.getByTestId("wire-label").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+  // Nor over another label.
+  for (const [i, l] of labels.entries()) for (const o of labels.slice(i + 1)) expect(l.left < o.right && l.right > o.left && l.top < o.bottom && l.bottom > o.top, "a label over a label").toBe(false);
   const cards = await page.locator('[data-testid="map-resource"], [data-testid="map-app"]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
   for (const l of labels) for (const c of cards) expect(l.left < c.right && l.right > c.left && l.top < c.bottom && l.bottom > c.top, "a label over a card").toBe(false);
 });

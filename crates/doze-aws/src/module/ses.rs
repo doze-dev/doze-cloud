@@ -3,7 +3,7 @@
 //! that holds it is named (`password_file`, relative to doze.hcl), and doze-aws reads its first line when it starts.
 //!
 //! ```hcl
-//! aws "local" {
+//! module aws "local" {
 //!   ses {
 //!     relay {
 //!       host          = "smtp.gmail.com"
@@ -23,7 +23,7 @@ use super::check::{Found, idx, key};
 use super::spec::AwsSpec;
 
 /// The `ses` block.
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Ses {
     #[spec(
         default = false,
@@ -38,7 +38,7 @@ pub(crate) struct Ses {
 }
 
 /// The `relay` block of `ses`.
-#[derive(Debug, Default, Spec)]
+#[derive(Clone, Debug, Default, Spec)]
 pub(crate) struct Relay {
     #[spec(doc = "The SMTP server's host name.")]
     pub(crate) host: String,

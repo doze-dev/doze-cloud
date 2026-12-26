@@ -131,8 +131,13 @@ fn a_value_is_shown_as_its_format_asks() {
 
 #[test]
 fn pairs_and_a_list_of_texts_are_written_joined() {
-    let v = json!({"Tags": [{"Key": "env", "Value": "dev"}], "imageTags": ["v1", "latest"], "none": []});
+    let v = json!({"settings": [{"name": "containerInsights", "value": "enabled"}], "Tags": [{"Key": "env", "Value": "dev"}], "imageTags": ["v1", "latest"], "none": []});
     assert_eq!(shown(&v, "Tags", Format::Pairs).as_deref(), Some("env=dev"));
+    // ECS's members are in lower case.
+    assert_eq!(
+        shown(&v, "settings", Format::Pairs).as_deref(),
+        Some("containerInsights=enabled")
+    );
     assert_eq!(
         shown(&v, "imageTags", Format::Pairs).as_deref(),
         Some("v1, latest")

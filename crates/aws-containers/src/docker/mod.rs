@@ -11,11 +11,12 @@ use serde_json::{Value, json};
 
 use self::body::{
     create_body, found, inspect_of, joined_of, json_of, labels_filter, networks_of, pull_line,
-    registry_auth,
+    registry_auth, volumes_of,
 };
 use self::who::{about, text};
 use crate::api::{
-    About, Auth, Create, Engine, Error, Fut, ImageInfo, Inspect, LogStream, Network, Output, Source,
+    About, Auth, Create, Engine, Error, Fut, ImageInfo, Inspect, LogStream, Network, Output,
+    Source, Volume,
 };
 use crate::frames::Decoder;
 use crate::http::{Client, Payload, Streamed, feed, q};
@@ -275,6 +276,26 @@ impl Engine for Docker {
 
     fn network_remove(&self, network: &str) -> Fut<'_, ()> {
         let uri = format!("/networks/{network}");
+        Box::pin(async move { found(self.client.call(Method::DELETE, &uri, None).await).map(drop) })
+    }
+
+    fn volume_create(&self, name: &str, labels: &BTreeMap<String, String>) -> Fut<'_, ()> {
+        let body = json!({"Name": name, "Labels": labels});
+        Box::pin(async move {
+            self.client
+                .call(Method::POST, "/volumes/create", Some(&body))
+                .await
+                .map(drop)
+        })
+    }
+
+    fn volumes(&self, labels: &BTreeMap<String, String>) -> Fut<'_, Vec<Volume>> {
+        let uri = format!("/volumes?filters={}", labels_filter(labels));
+        Box::pin(async move { Ok(volumes_of(&self.json(Method::GET, &uri, None).await?)) })
+    }
+
+    fn volume_remove(&self, name: &str) -> Fut<'_, ()> {
+        let uri = format!("/volumes/{name}");
         Box::pin(async move { found(self.client.call(Method::DELETE, &uri, None).await).map(drop) })
     }
 

@@ -49,7 +49,7 @@ mod tmpl;
 mod transform;
 mod web;
 use aws_yaml as yaml;
-mod zip;
+pub mod zip;
 
 #[cfg(test)]
 mod tests;

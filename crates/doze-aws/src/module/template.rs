@@ -4,8 +4,10 @@
 //! leaves the stack but is kept, data and all ([`resource`]).
 //!
 //! Each block becomes one resource (a queue with `dlq = "auto"` two, a function with triggers or destinations a few),
-//! named by its kind and label. References between blocks (`queue = "emails"`) are references in the template, so
-//! CloudFormation orders the work; `check.rs` has already refused a reference to something not declared.
+//! named by its kind and label; what lets its connections work under `iam = "enforce"` comes with them (`policies.rs`).
+//! References between blocks (`queue = "emails"`) are references in the template, so CloudFormation orders the work; `check.rs` has already refused a reference to something not declared.
+
+use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 
@@ -55,8 +57,8 @@ pub(crate) fn resource(kind: &str, props: Map<String, Value>) -> Value {
     })
 }
 
-/// The whole template.
-pub(crate) fn template(s: &AwsSpec, dir: &str) -> Value {
+/// The whole template; `code` is where each function's package is (`code.rs`), by function name.
+pub(crate) fn template(s: &AwsSpec, code: &BTreeMap<String, String>) -> Value {
     let mut r = Resources::new();
     for b in &s.bucket {
         bucket(&mut r, b);
@@ -71,7 +73,7 @@ pub(crate) fn template(s: &AwsSpec, dir: &str) -> Value {
         table(&mut r, t);
     }
     for f in &s.function {
-        function(&mut r, f, dir);
+        function(&mut r, f, s, code.get(&f.name).map_or("", String::as_str));
     }
     for x in &s.rule {
         rule(&mut r, x);
@@ -88,6 +90,7 @@ pub(crate) fn template(s: &AwsSpec, dir: &str) -> Value {
     for m in &s.state_machine {
         state_machine(&mut r, m);
     }
+    super::policies::connections(&mut r, s);
     // A stack holds at least one resource: this no-op one, so a block with nothing declared any more is still a stack.
     r.insert(
         "DozeKept".into(),
@@ -338,7 +341,7 @@ fn destination(d: &Destination) -> Option<Value> {
     }
 }
 
-/// The function's code: a local directory, read where it is (`S3Bucket: _local_`), relative to doze.hcl.
+/// The folder with a function's code, relative to doze.hcl.
 pub(crate) fn code_dir(code: &str, dir: &str) -> String {
     let p = std::path::Path::new(code);
     if p.is_absolute() || dir.is_empty() {
@@ -351,7 +354,8 @@ pub(crate) fn code_dir(code: &str, dir: &str) -> String {
     }
 }
 
-pub(crate) fn function(r: &mut Resources, f: &Function, dir: &str) {
+/// A function, its triggers and its destinations; `key` is where its package is.
+pub(crate) fn function(r: &mut Resources, f: &Function, s: &AwsSpec, key: &str) {
     let fid = id("Function", &f.name);
     let runtime = f
         .runtime
@@ -368,12 +372,10 @@ pub(crate) fn function(r: &mut Resources, f: &Function, dir: &str) {
     put(&mut p, "Handler", handler.map(Value::from));
     p.insert(
         "Code".into(),
-        json!({ "S3Bucket": "_local_", "S3Key": code_dir(&f.code, dir) }),
+        json!({ "S3Bucket": super::code::BUCKET, "S3Key": key }),
     );
-    p.insert(
-        "Role".into(),
-        json!({ "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/stackfile" }),
-    );
+    let role = super::policies::function_role(r, f, s);
+    p.insert("Role".into(), role);
     put(&mut p, "Timeout", f.timeout.map(Value::from));
     put(&mut p, "MemorySize", f.memory.map(Value::from));
     if !f.env.is_empty() {
@@ -525,7 +527,7 @@ pub(crate) fn key(r: &mut Resources, k: &Key) {
 pub(crate) fn secret(r: &mut Resources, x: &Secret) {
     let mut p = Map::new();
     p.insert("Name".into(), x.name.clone().into());
-    put(&mut p, "SecretString", x.value.clone().map(Value::from));
+    p.insert("SecretString".into(), x.value.clone().into());
     put(
         &mut p,
         "Description",
@@ -561,13 +563,11 @@ pub(crate) fn state_machine(r: &mut Resources, m: &StateMachine) {
     let mut p = Map::new();
     p.insert("StateMachineName".into(), m.name.clone().into());
     p.insert("DefinitionString".into(), m.definition.clone().into());
-    p.insert(
-        "RoleArn".into(),
-        m.role.clone().map_or_else(
-            || json!({ "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:role/stepfunctions" }),
-            Value::from,
-        ),
-    );
+    let role = match &m.role {
+        Some(role) => role.clone().into(),
+        None => super::policies::machine_role(r, &m.name),
+    };
+    p.insert("RoleArn".into(), role);
     p.insert(
         "StateMachineType".into(),
         m.kind

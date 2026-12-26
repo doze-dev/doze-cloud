@@ -64,11 +64,11 @@ async fn filters_choose_the_files_and_pruning_spares_what_they_leave_out() {
             .unwrap();
     }
     let zip = crate::zip::stored(&[
-        ("index.html", b"<p>hi</p>"),
-        ("app.js", b"1"),
-        ("app.js.map", b"{}"),
-        ("docs/guide.html", b"g"),
-        ("notes.md", b"n"),
+        ("index.html", b"<p>hi</p>", 0o644),
+        ("app.js", b"1", 0o644),
+        ("app.js.map", b"{}", 0o644),
+        ("docs/guide.html", b"g", 0o644),
+        ("notes.md", b"n", 0o644),
     ]);
     put(&w, "assets", "site.zip", zip).await;
     // Kept by the filters (left out of the sync, so never pruned) and stale (in the sync, not in the sources).

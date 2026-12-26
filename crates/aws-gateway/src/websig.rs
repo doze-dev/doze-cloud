@@ -48,7 +48,8 @@ pub(crate) async fn signature_of(
     };
     let endpoint = Endpoint {
         signing_name,
-        s3: false,
+        // S3's names sign the path as it was sent.
+        s3: signing_name == "s3",
         max_skew_secs: shared.config.max_skew_secs,
     };
     let now = SystemClock.now_ms() / 1000;
