@@ -76,7 +76,8 @@ By hand, for a program or a settings file, that is:
 next start. `doze-aws data` shows what is kept and removes it.
 
 **When port 4566 is taken**, it says by which program, and what to type instead: `doze-aws --listen 127.0.0.1:4666`. The
-console is always on the port after it, and the `use it` line it prints then names the port. If only that one is taken, doze-cloud says so and runs without the console.
+console is on the port after that, and the `use it` line then names the port too. If only the console's port is taken,
+doze-cloud says so and runs without the console.
 
 `doze-aws --help` has the settings most people want, and `doze-aws config print --help` every one.
 
