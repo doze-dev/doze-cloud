@@ -7,7 +7,7 @@
 //!    policy that allows only the account root delegates to the identity policies and adds nothing of its own.
 //! 4. Anything else is an **implicit deny**.
 //!
-//! Cross-account access, service control policies and resource-control policies are not modelled: the emulator has one account.
+//! Cross-account access, service control policies and resource-control policies are not modelled: doze-cloud has one account.
 
 mod cond;
 mod context;
@@ -54,7 +54,7 @@ pub struct Decision {
     pub verdict: Verdict,
     /// Every statement whose action, resource, principal and conditions all matched.
     pub matched: Vec<Matched>,
-    /// Condition keys that AWS supplies and this emulator does not, which a statement hung on (so the answer is a guess).
+    /// Condition keys that AWS supplies and doze-cloud does not, which a statement hung on (so the answer is a guess).
     pub unsupplied: Vec<String>,
 }
 
@@ -77,7 +77,7 @@ impl Decision {
 /// Who is asking, for a resource policy's `Principal`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Subject {
-    /// Every ARN that names the caller: a user's; a role session's and the role's.
+    /// Every ARN that names the caller: a user's; a role session's and the role's; the identity provider's, for somebody with its token.
     pub arns: Vec<String>,
     pub account: String,
     /// The AWS service acting for the caller, when one is.
@@ -252,6 +252,7 @@ fn names_caller(p: &Principals, who: &Subject) -> bool {
         && p.entries.iter().any(|e| match e.kind {
             PrincipalKind::Anyone => true,
             PrincipalKind::Aws => e.id == "*" || who.arns.contains(&e.id),
+            PrincipalKind::Federated => who.arns.contains(&e.id),
             PrincipalKind::Service => who.service.as_deref() == Some(e.id.as_str()),
             _ => false,
         })
@@ -267,7 +268,8 @@ fn entry_covers(kind: PrincipalKind, id: &str, who: &Subject) -> bool {
                 || who.arns.iter().any(|a| a == id)
         }
         PrincipalKind::Service => who.service.as_deref() == Some(id),
-        PrincipalKind::Federated | PrincipalKind::CanonicalUser => false,
+        PrincipalKind::Federated => who.arns.iter().any(|a| a == id),
+        PrincipalKind::CanonicalUser => false,
     }
 }
 

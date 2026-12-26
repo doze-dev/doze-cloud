@@ -97,15 +97,15 @@ describe("everything", () => {
     expect(p.crates).toEqual(EVERY);
   });
   test("one everything-file among selective ones still runs everything", () => {
-    expect(ran(plan(["docs/port/weight.md", "crates/aws-testkit/src/lib.rs", "deny.toml"]))).toEqual(ALL);
+    expect(ran(plan(["docs/aws/lambda.md", "crates/aws-testkit/src/lib.rs", "deny.toml"]))).toEqual(ALL);
   });
 });
 
 describe("docs and notes", () => {
   test.each([
-    "README.md", "AGENTS.md", "CLAUDE.md", "SECURITY.md", "docs/aws/COMPATIBILITY.md", "docs/port/weight.md",
+    "README.md", "AGENTS.md", "CLAUDE.md", "SECURITY.md", "docs/aws/COMPATIBILITY.md", "docs/aws/lambda.md",
     "LICENSE", "NOTICE", "justfile", ".gitignore", ".prototools", "models/PROVENANCE.md", "packaging/aws/smoke.sh", "packaging/homebrew/doze-cloud.rb.tmpl", "conformance/tests/test_sqs.py", "conformance/results.tsv",
-    "conformance/uv.lock", "tools/aws-rec/record.ts", "tools/compat/generate.ts", "tools/conformance/snap.ts", "tools/aws-parity/parity.ts",
+    "conformance/uv.lock", "tools/aws-rec/record.ts", "tools/compat/generate.ts", "tools/conformance/snap.ts",
     "tools/gen-tz-rules.ts", "tools/loop-probe.ts",
   ])("%s runs no job", (f) => {
     const p = plan([f]);
@@ -292,7 +292,7 @@ describe("macOS: checked on a Mac, never in CI", () => {
   });
   test("a file that runs everything asks for all of it; docs for nothing", () => {
     for (const f of ["Cargo.lock", ".github/ci/modules.sh", "newfolder/thing.txt"]) expect(mac(plan([f]))).toEqual([...MAC_CHECKS]);
-    for (const f of ["README.md", "docs/port/weight.md"]) expect(mac(plan([f]))).toEqual([]);
+    for (const f of ["README.md", "docs/aws/lambda.md"]) expect(mac(plan([f]))).toEqual([]);
   });
 });
 

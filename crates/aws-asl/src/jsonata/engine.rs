@@ -81,7 +81,7 @@ fn failed(code: &str, why: &str) -> jlens_core::Error {
     jlens_core::Error::new(code).with("message", why)
 }
 
-/// The functions AWS adds to JSONata, built on the intrinsic functions where they are the same.
+/// The functions AWS adds to JSONata, and the one it takes away, built on the intrinsic functions where they are the same.
 fn functions(seed: Arc<AtomicU64>) -> Vec<(&'static str, HostFunction)> {
     let intrinsic = |name: &'static str| {
         move |args: &[Option<Value>], _: &jlens_core::HostCall<'_>| {
@@ -102,6 +102,13 @@ fn functions(seed: Arc<AtomicU64>) -> Vec<(&'static str, HostFunction)> {
     };
     let next_uuid = next.clone();
     vec![
+        // Step Functions has JSONata without `$eval`: a call to it is a call to a name that is nothing (recorded).
+        (
+            "eval",
+            HostFunction::new(1, |_, _| {
+                Err(failed("T1006", "Attempted to invoke a non-function"))
+            }),
+        ),
         (
             "partition",
             HostFunction::new(2, intrinsic("States.ArrayPartition")),
@@ -185,6 +192,8 @@ mod tests {
             36
         );
         assert!(eval(&json!("{% $states.input.a + 'x' %}"), scope, &env).is_err());
+        let refused = eval(&json!("{% $eval('1+1') %}"), scope, &env).unwrap_err();
+        assert_eq!(refused.why, "T1006: Attempted to invoke a non-function");
         let mut found = Vec::new();
         problems(&json!({"a": "{% ( %}"}), "/x", &mut found);
         assert_eq!(found.len(), 1);

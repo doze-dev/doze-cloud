@@ -1,95 +1,47 @@
-# doze-cloud conformance suite
+# Comparing with real AWS
 
-boto3 scenarios, run against doze-cloud and held against what real AWS answered.
+The scenarios in `tests/` are written once, for boto3. Run against a real AWS account, they record what it answered, and
+the recordings are committed in `snapshots/`. Run against doze-cloud, they compare. So "it behaves like AWS" can be
+checked by anybody, without an account.
 
-Everything else in this repository tests doze-cloud with the Go SDKs, against an
-expectation written by whoever wrote the code under test. This suite exists for
-the two things that cannot find:
+Python is here because boto3 is what is being tested. The scenarios bring out what an SDK does by itself, too: checksums
+on every upload, retries, its own ideas about addresses.
 
-- **what a different SDK does.** boto3 has its own defaults — a CRC32 on every
-  S3 upload, checksum validation on every download, its own retry and endpoint
-  rules — and it is the SDK most people will point at doze-cloud.
-- **what AWS actually does.** Each scenario is written once. Pointed at a real
-  account it *records*; pointed at doze-cloud it *compares*. The recording is the
-  oracle, and nobody here wrote it.
+## Compare
 
-This is the only Python in doze-cloud, and it is here as the thing under test,
-not as tooling.
-
-## Running
+You need [uv](https://docs.astral.sh/uv/), which fetches the rest.
 
 ```sh
-go tool task test:conformance          # from the repo root
-cd conformance && uv run pytest        # the same thing
-uv run pytest tests/test_sqs.py -k fifo
+cargo build -p doze-cloud
+cargo xtask conformance --cmd "$PWD/target/debug/doze-cloud aws --listen {addr} --data-dir {data}" sqs dynamodb
 ```
 
-It builds the binary, boots it on a free port over an empty data dir, and runs
-every scenario through boto3. `CONFORMANCE_ENDPOINT=http://127.0.0.1:4566`
-uses one that is already running instead (the build step in this file is the Go one: start the Rust `doze-aws` yourself, as
-`cargo xtask conformance --cmd` does, and point the suite at it).
+Each module gets a fresh server. Without names, every module that has a recording runs. The table counts, per module,
+the answers that are exactly AWS's, those that differ in wording only, those that differ in behaviour, and those nobody
+has recorded. Unverified is not passed: nothing was compared.
 
-## Reading the result
+`--save` writes the scores to `results.tsv`, from which `docs/aws/COMPATIBILITY.md` is made.
 
-The run ends with three numbers, and they are different claims:
-
-```
-  107  matched what real AWS answered
-    0  answered differently
-   21  UNVERIFIED — boto3 drove the call, nothing to compare it with
-```
-
-**Unverified is not passed.** A scenario with no recording still proves boto3
-can drive doze-cloud through it, and still fails on what the scenario itself
-asserts — a call that must be refused, an order that must hold. But nothing
-was compared with AWS, and the count says so. `CONFORMANCE_REQUIRE_SNAPSHOTS=1`
-turns any unverified response into a failed run; that is the setting to move to
-once the recordings exist.
-
-## Differences that are on purpose
-
-A difference the suite finds is a bug until somebody decides otherwise, and
-`deviations.py` is where that decision is written down, with its reason. A
-listed difference does not fail the run. It is counted and printed in the
-summary every time:
-
-```
-    1  differ ON PURPOSE (deviations.py):
-         test_x::test_y::some-label
-```
-
-It ratchets both ways: a difference that is not listed fails, and so does a
-listing that no longer differs.
-
-The list is empty and is meant to stay empty. doze-cloud is not more forgiving
-than AWS: anything it accepts that AWS refuses is a failure somebody meets on
-deploy. The only entries that belong are things that cannot exist locally.
-
-## Recording against real AWS
+To work on one scenario, call pytest. It builds doze-cloud and starts it on a free port with an empty folder:
 
 ```sh
-CONFORMANCE_TARGET=aws \
-CONFORMANCE_AWS_ACCOUNT=123456789012 \
-CONFORMANCE_RECORD=1 \
-uv run pytest tests
+cd conformance
+uv run --frozen pytest tests/test_sqs.py -k fifo
 ```
 
-- `CONFORMANCE_AWS_ACCOUNT` is required and must be the account the ambient
-  credentials resolve to. If it is not, nothing is created.
-- `CONFORMANCE_AWS_REGION` defaults to `us-east-1`, doze-cloud's own region.
-- Every resource is named `dzc-<run>-<n>-<label>` and deleted when its test
-  ends. After a run that died halfway, that prefix is what to look for.
-- The scenarios stay inside what costs fractions of a cent: on-demand tables,
-  empty queues and topics, a few kilobytes of S3 and one 5 MiB multipart part.
-  A scenario that needs something billed by the hour or the month (a KMS key, a
-  Kinesis shard) should say so at the top of its file.
+`CONFORMANCE_ENDPOINT=http://127.0.0.1:4666` uses one you started yourself. `bun tools/conformance/snap.ts sqs test_batch_refusals` prints what AWS answered in a
+scenario, and `CONFORMANCE_CLOUDWATCH_PROTOCOL=cbor` makes boto3 speak CloudWatch's other protocol.
 
-Recordings land in `snapshots/`, one JSON file per test module, and are
-committed. Each file says what it was recorded against; only a recording made
-against real AWS is ever compared, and recording doze-cloud into `snapshots/` is
-refused, so the suite cannot end up comparing doze-cloud with itself.
+## Differences on purpose
 
-## Writing a scenario
+A difference is a bug until somebody decides otherwise. `deviations.py` holds those decisions, each with its reason. A
+listed difference does not fail the run and is still counted. One that no longer differs fails it, so the list cannot go
+stale. What belongs there is what cannot exist on a laptop, such as the address of AWS's image registry, or a default
+chosen for local work.
+
+Some errors carry a hint of doze-cloud's own after AWS's words. The harness cuts it off before comparing.
+
+## Write a scenario
 
 ```python
 def test_standard_queue_lifecycle(client, names, cleanup, snapshot, eventually):
@@ -101,45 +53,26 @@ def test_standard_queue_lifecycle(client, names, cleanup, snapshot, eventually):
 
 | | |
 |---|---|
-| `client("sqs")` | a boto3 client for whichever target is in play |
-| `names("queue")` | a name unique to this run; appears in a snapshot as `<name:queue>` |
-| `cleanup(fn, **kw)` | undo it when the test ends, last in first out |
-| `snapshot.match(label, response)` | hold a response against the recording |
-| `snapshot.error(label, fn)` | `fn` must be refused; hold the code, message and status |
-| `snapshot.outcome(label, fn)` | hold whichever happened, where that is the question |
-| `eventually(fn)` | retry until `fn` stops raising `AssertionError` |
+| `client("sqs")` | a boto3 client for whichever side is being asked |
+| `names("queue")` | a name unique to this run; a snapshot shows it as `<name:queue>` |
+| `cleanup(fn, **kw)` | undoes something when the test ends, last in first out |
+| `snapshot.match(label, response)` | compares a response with the recording |
+| `snapshot.error(label, fn)` | `fn` must be refused; compares code, message and status |
+| `snapshot.outcome(label, fn)` | compares whichever happened |
+| `eventually(fn)` | tries until `fn` stops raising `AssertionError` |
 
-`match` takes three ways to say a difference is not a finding. Each is a claim
-about AWS, so each deserves the comment explaining it:
+The account, the address, names, ids and times are evened out without being asked. For the rest, `match` takes three
+exceptions, and each wants a comment saying why it is true of AWS: `opaque=("ReceiptHandle",)` must be there but its
+value is the service's own; `drop=("ItemCount",)` changes when it likes; `unordered=("Items",)` has no promised order.
 
-- `opaque=("ReceiptHandle",)` — the value is the service's own business, but it
-  must be present, and the same one each time it appears.
-- `drop=("ItemCount",)` — the key is weather: it changes on its own schedule.
-- `unordered=("Items",)` — the list has no promised order.
+Three rules keep a scenario true on both sides:
 
-What is normalized without being asked: the account, the endpoint, the run's
-names, UUIDs (numbered, so identity survives), datetimes, and
-`ResponseMetadata` down to its status code.
+1. It must be right for AWS. Poll with `eventually` where AWS takes a moment, although doze-cloud does not.
+2. To test a refusal, send something only the service can refuse. boto3 checks required members and lengths itself and
+   never sends those.
+3. One question per scenario. The first difference ends it and hides the rest.
 
-Three rules that keep a scenario true on both sides:
+`selftest/` tests the harness and needs no server. Recording is in [RECORDING.md](RECORDING.md).
 
-1. **It must be correct against AWS first.** Poll with `eventually` wherever
-   AWS is eventually consistent, even though doze-cloud is not.
-2. **Refuse with something only the service can refuse.** botocore checks
-   required members, types and lengths itself and never sends the call.
-3. **One finding, one scenario.** A scenario that stops at its first
-   difference hides the rest; put the suspicious call on its own.
-
-## Layout
-
-```
-conftest.py              the fixtures above, and the summary
-deviations.py            where doze-cloud differs from AWS on purpose, and why
-harness/target.py        doze (build + boot) | aws (guarded by the account allowlist)
-harness/normalize.py     what makes two clouds comparable, and the differ
-harness/snapshot.py      record / compare / report
-selftest/                the harness, tested with no server at all
-tests/test_<service>.py  the scenarios (ECS, ECR, SES and SES v2 are test_ecs, test_ecr, test_ses, test_sesv2: the
-                         control plane only, no task run and no mail sent, which is what the recorder's policy allows)
-snapshots/               what real AWS answered
-```
+`jsonata-corpus.json` is a recording of another kind: 185 JSONata expressions and what Step Functions made of each,
+written by `tools/aws-rec/asl-corpus.ts`.

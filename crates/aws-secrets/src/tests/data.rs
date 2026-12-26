@@ -42,7 +42,7 @@ fn old_versions(name: &str, dry_run: bool) -> DataAsk {
 }
 
 #[test]
-fn a_secret_with_versions_is_listed_and_its_unlabelled_versions_removed() {
+fn secrets_are_listed_and_the_unlabelled_versions_of_one_removed() {
     let dir = temp();
     let mut w = on_disk(dir.path());
     let big = "s".repeat(4000);
@@ -62,7 +62,8 @@ fn a_secret_with_versions_is_listed_and_its_unlabelled_versions_removed() {
     else {
         panic!()
     };
-    assert_eq!(resources.len(), 1, "only a secret with versions");
+    assert_eq!(resources.len(), 2, "both secrets: {resources:?}");
+    assert_eq!((resources[1].items, resources[1].notes.len()), (1, 0));
     assert_eq!(resources[0].items, 40);
     assert_eq!(
         resources[0].notes[0].text,

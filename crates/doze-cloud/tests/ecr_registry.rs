@@ -72,7 +72,12 @@ impl Got {
 
 /// One request on its own connection; a chunked answer is put together.
 fn send(host: &str, head: &str, body: &[u8]) -> Got {
-    let mut s = TcpStream::connect(host).unwrap();
+    send_to(host, host, head, body)
+}
+
+/// [`send`] to the server at `at`, asking for `host`: what a client does when a resolver points the name there.
+fn send_to(at: &str, host: &str, head: &str, body: &[u8]) -> Got {
+    let mut s = TcpStream::connect(at).unwrap();
     write!(
         s,
         "{head}Host: {host}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -110,12 +115,16 @@ fn send(host: &str, head: &str, body: &[u8]) -> Got {
 
 /// A signed ECR call under `--auth trust`.
 fn ecr(host: &str, op: &str, body: &serde_json::Value) -> Got {
+    ecr_to(host, host, op, body)
+}
+
+fn ecr_to(at: &str, host: &str, op: &str, body: &serde_json::Value) -> Got {
     let head = format!(
         "POST / HTTP/1.1\r\nX-Amz-Target: {TARGET}.{op}\r\nContent-Type: application/x-amz-json-1.1\r\n\
          X-Amz-Date: 20261212T000000Z\r\nAuthorization: AWS4-HMAC-SHA256 Credential=test/20261212/us-east-1/ecr/aws4_request, \
          SignedHeaders=host;x-amz-date, Signature=00\r\n"
     );
-    send(host, &head, body.to_string().as_bytes())
+    send_to(at, host, &head, body.to_string().as_bytes())
 }
 
 fn digest(bytes: &[u8]) -> String {
@@ -232,4 +241,73 @@ fn a_large_image_is_pushed_and_pulled_through_the_gateway() {
     let image = &images.json()["imageDetails"][0];
     assert_eq!(image["imageTags"], serde_json::json!(["v1"]));
     assert_eq!(image["imageSizeInBytes"], layer.len() + config.len());
+}
+
+/// A client that believes `proxyEndpoint` and the challenge's realm, as a registry client is told to: with a name for an address
+/// (what doze gives an instance) both say `http://`, which is what the port speaks, and the login, a push and a pull go through.
+#[test]
+fn the_address_a_login_is_given_works_as_it_is_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let (child, at) = start(dir.path());
+    let _server = Server(child);
+    let port = at.rsplit_once(':').unwrap().1;
+    let named = format!("aws.shop.doze:{port}");
+
+    let token = ecr_to(&at, &named, "GetAuthorizationToken", &serde_json::json!({})).json();
+    let data = &token["authorizationData"][0];
+    let proxy = data["proxyEndpoint"].as_str().unwrap();
+    let registry = format!("000000000000.dkr.ecr.us-east-1.{named}");
+    assert_eq!(proxy, format!("http://{registry}"));
+
+    let challenge = send_to(&at, &registry, "GET /v2/ HTTP/1.1\r\n", b"");
+    assert_eq!(challenge.status, 401);
+    assert_eq!(
+        challenge.header("www-authenticate").unwrap(),
+        format!("Basic realm=\"{proxy}/\",service=\"ecr.amazonaws.com\"")
+    );
+    let auth = format!(
+        "Authorization: Basic {}\r\n",
+        data["authorizationToken"].as_str().unwrap()
+    );
+    let base = send_to(&at, &registry, &format!("GET /v2/ HTTP/1.1\r\n{auth}"), b"");
+    assert_eq!(base.status, 200);
+
+    let made = ecr_to(
+        &at,
+        &named,
+        "CreateRepository",
+        &serde_json::json!({"repositoryName": "app"}),
+    );
+    assert_eq!(
+        made.json()["repository"]["repositoryUri"],
+        format!("{registry}/app")
+    );
+    let (blob, d) = (b"a layer", digest(b"a layer"));
+    let pushed = send_to(
+        &at,
+        &registry,
+        &format!("POST /v2/app/blobs/uploads/?digest={d} HTTP/1.1\r\n{auth}"),
+        blob,
+    );
+    assert_eq!(pushed.status, 201);
+    let pulled = send_to(
+        &at,
+        &registry,
+        &format!("GET /v2/app/blobs/{d} HTTP/1.1\r\n{auth}"),
+        b"",
+    );
+    assert_eq!(pulled.body, blob);
+
+    // An engine that was not told the registry is plain HTTP tries TLS first: it is answered in HTTP, which is what lets it say
+    // so ("server gave HTTP response to HTTPS client") and not hang.
+    let mut s = TcpStream::connect(&at).unwrap();
+    s.write_all(&[0x16, 0x03, 0x01, 0x00, 0x05, 0x01, 0x00, 0x00, 0x01, 0x03])
+        .unwrap();
+    let mut said = Vec::new();
+    s.read_to_end(&mut said).unwrap();
+    assert!(
+        said.starts_with(b"HTTP/1."),
+        "{}",
+        String::from_utf8_lossy(&said)
+    );
 }

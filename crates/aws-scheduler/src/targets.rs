@@ -89,8 +89,25 @@ pub(crate) fn bus_name(sdk: &str) -> Option<&'static str> {
     })
 }
 
+/// Why a schedule on the target `arn` invokes nothing here, when it does not.
+pub(crate) fn not_invoked(arn: &str) -> Option<String> {
+    let service = match kind(arn)? {
+        Kind::Universal { sdk, .. } if bus_name(sdk).is_none() => sdk,
+        Kind::Templated { service }
+            if !matches!(
+                service,
+                "sqs" | "sns" | "lambda" | "states" | "events" | "kinesis"
+            ) =>
+        {
+            service
+        }
+        _ => return None,
+    };
+    Some(format!("a schedule on {service} invokes nothing"))
+}
+
 /// Refuses a target AWS would refuse when the schedule is made: an ARN of neither form, or a universal target naming a read-only
-/// action. A target on a service doze-cloud does not run is kept (AWS accepts it) and said so in the log.
+/// action. A target on a service doze-cloud does not run is kept (AWS accepts it), and [`not_invoked`] says so.
 pub(crate) fn check(target: &Value) -> Result<(), ApiError> {
     let arn = target
         .get("Arn")
@@ -103,7 +120,7 @@ pub(crate) fn check(target: &Value) -> Result<(), ApiError> {
         Some(Kind::Universal { .. }) if target.get("Input").is_none() => Err(invalid(
             "Invalid RequestJson provided. Reason You must provide an input to set this target for your schedule.",
         )),
-        Some(Kind::Universal { sdk, action }) => {
+        Some(Kind::Universal { action, .. }) => {
             let lower = action.to_ascii_lowercase();
             if READ_ONLY
                 .iter()
@@ -114,23 +131,8 @@ pub(crate) fn check(target: &Value) -> Result<(), ApiError> {
                     "Invalid RequestJson provided. Reason {action} API is not supported."
                 )));
             }
-            if bus_name(sdk).is_none() {
-                tracing::warn!(
-                    "scheduler: the universal target {arn} names {sdk}, which doze-cloud does not run; the schedule is kept and its invocations will fail"
-                );
-            }
             Ok(())
         }
-        Some(Kind::Templated { service }) => {
-            if !matches!(
-                service,
-                "sqs" | "sns" | "lambda" | "states" | "events" | "kinesis"
-            ) {
-                tracing::warn!(
-                    "scheduler: the target {arn} is on {service}, which doze-cloud does not deliver to; the schedule is kept and its invocations will fail"
-                );
-            }
-            Ok(())
-        }
+        Some(Kind::Templated { .. }) => Ok(()),
     }
 }

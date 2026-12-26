@@ -16,7 +16,7 @@ name: ci
 # root manifest or lock, the toolchain, or a file no rule places runs everything. `bun tools/ci-plan/plan.ts` shows the
 # plan for a branch before CI runs it.
 #
-# No job here runs on macOS, for any event (owner 2026-12-24: GitHub rarely has a Mac runner free). What the macOS jobs
+# No job here runs on macOS, for any event: GitHub rarely has a Mac runner free. What the macOS jobs
 # checked is `cargo xtask mac-check`, run on a Mac before a push: .githooks/pre-push asks for its stamp when the
 # planner says the change could reach macOS. A module release's macOS files are built and
 # tested on the owner's Mac too (tools/release-mac).
@@ -132,8 +132,8 @@ jobs:
           CI_SCOPE: ${{ needs.plan.outputs.check_scope }}
           CI_CRATES: ${{ needs.plan.outputs.crates }}
 
-  # Windows: every crate must at least compile there (a Windows-only lint in aws-lambda was once caught here alone). Runs
-  # when any crate is affected.
+  # Windows: clippy, which compiles every crate and also reads the code only Windows builds (nothing else lints it). Runs when
+  # any crate is affected.
   windows:
     needs: plan
     if: needs.plan.outputs.run_windows == 'true'
@@ -148,7 +148,7 @@ jobs:
           shared-key: windows-check
           save-if: ${{ github.event_name == 'schedule' }}
       - shell: bash
-        run: cargo check --workspace --all-targets
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
   # The aws module's face against the real aws CLI (.github/ci/modules.sh), on the Linux targets it ships for (on
   # macOS, `cargo xtask mac-check`). Runs when doze-cloud is affected.
@@ -177,7 +177,7 @@ jobs:
           save-if: ${{ github.event_name == 'schedule' }}
       - run: .github/ci/modules.sh ${{ matrix.target }}
 
-  # Weight is a feature (docs/port/weight.md): the size, packages and idle memory of doze-cloud and of the standalone
+  # What the program weighs: the size, packages and idle memory of doze-cloud and of the standalone
   # download against their lines in xtask/weight-limits.txt, built with its own profile, release-aws. Runs when a crate doze-cloud is built from
   # changed.
   weight-aws:

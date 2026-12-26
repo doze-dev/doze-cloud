@@ -1,4 +1,4 @@
-//! SMS: the region's settings, and the opt-out operations. **Nothing is sent** (decision D1): a text message published to a phone number
+//! SMS: the region's settings, and the opt-out operations. **Nothing is sent**: a text message published to a phone number
 //! is accepted and gets a message id, and that is all; no number is ever opted out, because only a recipient can opt out. The wording of
 //! the refusals is from memory.
 

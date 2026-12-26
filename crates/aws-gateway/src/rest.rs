@@ -163,12 +163,29 @@ async fn handle(
     if held || tagged.is_some() {
         return held_answer(shared, entry, (id, parts), call, tagged).await;
     }
+    served(shared, entry, (id, parts), call, up).await
+}
+
+/// The service's own answer, marked when it only keeps what it was given.
+async fn served(
+    shared: &Shared,
+    entry: &Entry,
+    (id, parts): (&RequestId, &Parts),
+    call: aws_wire::service::Call,
+    up: Option<Box<dyn aws_wire::rest::Upload>>,
+) -> Result<Response<RespBody>, Halt> {
+    let op = call.op;
     let rest = entry
         .service
         .rest()
         .ok_or_else(|| ApiError::internal("the service has no REST side"))?;
+    let kept = shared.held.only_kept(entry, &call);
     let reply = rest.call_rest(call, up).await?;
-    Ok(answer(parts, entry, id, op, reply))
+    let mut response = answer(parts, entry, id, op, reply);
+    if kept {
+        crate::pipeline::mark_held(response.headers_mut());
+    }
+    Ok(response)
 }
 
 /// The answer to a held call (`crate::held`), or to a tag call on a held resource (`tagged`, answered already).

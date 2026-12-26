@@ -19,7 +19,7 @@ use crate::gather::Docs;
 use crate::model::{Entity, Kind};
 use crate::session::{Session, SessionKind, TokenFault};
 
-/// Context keys AWS supplies on a real request and this emulator cannot: a condition that hangs on one is a guess, and the log says so.
+/// Context keys AWS supplies on a real request and doze-cloud cannot: a condition that hangs on one is a guess, and the log says so.
 const UNSUPPLIED: &[&str] = &[
     "aws:SourceIp",
     "aws:SourceVpc",
@@ -217,7 +217,8 @@ impl Core {
         Ok(Resolved::Root)
     }
 
-    fn base_context(&self, caller: &Caller, mut c: Context) -> Context {
+    /// What is so of every request, added to `c`.
+    pub(crate) fn base_context(&self, caller: &Caller, mut c: Context) -> Context {
         let now = self.now_ms() / 1000;
         c.set("aws:CurrentTime", aws_core::time::format_iso8601(now))
             .set("aws:EpochTime", now.to_string())

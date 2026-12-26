@@ -142,16 +142,23 @@ pub(super) async fn create(rc: &Rc, p: &Value) -> Done {
     retag(rc, &name, &[], &merged_tags(rc, p)).await?;
     // After the ownership controls and the public access block, as AWS applies them: a bucket whose ACLs are disabled (the default
     // since April 2023) refuses any but `Private`, so a template has to enable them (`OwnershipControls`) first.
-    if let Some(acl) = text(p, "AccessControl").filter(|a| a != "Private") {
-        rc.rest(
-            SVC,
-            "PutBucketAcl",
-            json!({"Bucket": name, "ACL": canned_acl(&acl)}),
-        )
-        .await
-        .map_err(|e| rc.fail(SVC, &e))?;
+    if access_control(p) != "Private" {
+        put_acl(rc, &name, p).await?;
     }
     Ok(described(rc, &name))
+}
+
+/// The template's `AccessControl`; `Private` is what a bucket has without one.
+fn access_control(p: &Value) -> String {
+    text(p, "AccessControl").unwrap_or_else(|| "Private".to_owned())
+}
+
+async fn put_acl(rc: &Rc, bucket: &str, p: &Value) -> Result<(), String> {
+    let acl = canned_acl(&access_control(p));
+    rc.rest(SVC, "PutBucketAcl", json!({"Bucket": bucket, "ACL": acl}))
+        .await
+        .map(|_| ())
+        .map_err(|e| rc.fail(SVC, &e))
 }
 
 /// CloudFormation's `AccessControl` value as S3's canned ACL (`PublicRead` is `public-read`).
@@ -247,6 +254,9 @@ pub(super) async fn update(rc: &Rc, old: &Res, p: &Value) -> Done {
         }
     }
     retag(rc, &name, &merged_tags(rc, &before), &merged_tags(rc, p)).await?;
+    if access_control(&before) != access_control(p) {
+        put_acl(rc, &name, p).await?;
+    }
     Ok(described(rc, &name))
 }
 

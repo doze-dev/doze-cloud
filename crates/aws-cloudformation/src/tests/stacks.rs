@@ -563,3 +563,44 @@ async fn a_rule_that_was_there_is_not_written_over_or_deleted_by_a_stack_that_na
     assert_eq!(rule["Description"], "by hand");
     assert_eq!(rule["ScheduleExpression"], "rate(1 day)");
 }
+
+#[tokio::test]
+async fn an_update_changes_a_buckets_canned_acl() {
+    let w = World::new();
+    let with = |acl: Option<&str>| {
+        let mut p = json!({"BucketName": "acl-bucket",
+            "OwnershipControls": {"Rules": [{"ObjectOwnership": "BucketOwnerPreferred"}]},
+            "PublicAccessBlockConfiguration": {"BlockPublicAcls": false, "IgnorePublicAcls": false}});
+        if let Some(acl) = acl {
+            p["AccessControl"] = json!(acl);
+        }
+        json!({"Resources": {"B": {"Type": "AWS::S3::Bucket", "Properties": p}}}).to_string()
+    };
+    let grants = async || {
+        let r = w
+            .peers
+            .call_rest(
+                "test",
+                &w.caller,
+                "s3",
+                "GetBucketAcl",
+                &json!({"Bucket": "acl-bucket"}),
+            )
+            .await
+            .unwrap();
+        r.json.to_string().matches("AllUsers").count()
+    };
+    let first: serde_json::Value = serde_json::from_str(&with(None)).unwrap();
+    assert_eq!(w.create("acl", first, &[]).await, "CREATE_COMPLETE");
+    assert_eq!(grants().await, 0);
+    for (acl, public) in [(Some("PublicRead"), 1), (None, 0)] {
+        w.cfn(
+            "UpdateStack",
+            json!({"StackName": "acl", "TemplateBody": with(acl)}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(w.settle("acl").await, "UPDATE_COMPLETE");
+        assert_eq!(grants().await, public, "{acl:?}");
+    }
+}

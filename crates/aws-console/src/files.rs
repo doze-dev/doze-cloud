@@ -1,6 +1,6 @@
 //! One embedded file as an HTTP answer (the console's bundle, `crate::web`): an ETag and its 304, a cache rule.
 //! Text is embedded packed, zstd against the bundle's trained dictionary (written by the bundle's build script: a file and the
-//! dictionary are 19% smaller than the same file as gzip, docs/port/weight.md, "Trim pass 2"), and unpacked for each answer
+//! dictionary are 18% smaller than the same file as gzip), and unpacked for each answer
 //! (ruzstd, already in the binary for DynamoDB's imports). No browser can read a frame packed against a dictionary of ours,
 //! and the console is served on loopback, where the bytes cost nothing, so every client gets the file itself: there is no
 //! `Content-Encoding` to negotiate. A `Range` is ignored: the whole file is the answer and `Accept-Ranges: none` says so.

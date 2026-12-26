@@ -121,13 +121,18 @@ pub fn which(signing: &str, parts: &Parts) -> Option<Known> {
         .host()
         .or_else(|| header_str(parts, header::HOST.as_str()))
         .unwrap_or_default();
-    alike()
-        .find(|k| {
-            host.strip_prefix(k.prefix)
-                .is_some_and(|rest| rest.starts_with('.'))
-        })
-        .or_else(|| alike().find(|k| k.prefix == signing))
-        .or(Some(first))
+    // Services at one address (RDS, Neptune and DocumentDB) cannot be told apart: it is the one the address is named for.
+    let best = |fits: &dyn Fn(&Known) -> bool| {
+        alike()
+            .find(|k| fits(k) && k.id.eq_ignore_ascii_case(signing))
+            .or_else(|| alike().find(|k| fits(k)))
+    };
+    best(&|k| {
+        host.strip_prefix(k.prefix)
+            .is_some_and(|rest| rest.starts_with('.'))
+    })
+    .or_else(|| best(&|k| k.prefix == signing))
+    .or(Some(first))
 }
 
 /// The answer to a request signed for `signing`, which no service of this build is: a service AWS has is answered 501 in its own

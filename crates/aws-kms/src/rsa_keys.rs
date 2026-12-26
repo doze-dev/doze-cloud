@@ -1,6 +1,6 @@
 //! RSA keys: made, kept as a PKCS #8 document, and used for OAEP encryption, PSS signatures and PKCS #1 v1.5 signatures.
 //! The `rsa` crate is a release candidate (pinned exactly) and has a timing advisory (RUSTSEC-2023-0071) that is acceptable for a
-//! local development tool and is noted in `docs/port/aws/PLAN.md`.
+//! local development tool (`deny.toml` says why).
 
 use aws_seal::random::SysRng;
 use rsa::PrivateKey;

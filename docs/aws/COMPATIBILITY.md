@@ -3,7 +3,7 @@
 What doze-cloud does of each AWS API it answers, measured, not claimed:
 
 - **Built** counts the operations in AWS's own model of the API that this build serves.
-- **Accepted, not active** counts the operations it does not build but accepts: the request is checked against AWS's model, answered 200 with an answer the model allows, and what it was given is kept under `--data-dir`, so a later Get, Describe or List finds it and a Delete removes it (a Terraform apply and refresh see no drift). The service's own tag operations keep the tags of a held resource, named by its ARN or id. Nothing acts on it: a held maintenance window never runs. The answer carries the header `X-Doze-Held: stored, not active`, and doze-cloud logs a warning once per operation. IAM does not judge a held call (under `--iam enforce` too), and `doze-cloud data` does not list what is held.
+- **Accepted, not active** counts the operations it does not build but accepts: the request is checked against AWS's model, answered 200 with an answer the model allows, and what it was given is kept under `--data-dir`, so a later Get, Describe or List finds it and a Delete removes it (a Terraform apply and refresh see no drift). The service's own tag operations keep the tags of a held resource, named by its ARN or id. Nothing acts on it: a held maintenance window never runs. The answer carries the header `X-Doze-Held: stored, not active`, and doze-cloud logs a warning once per operation. IAM does not judge a held call (under `--iam enforce` too), and `doze-cloud aws data` does not list what is held.
 - **Refused** counts the operations refused by name (HTTP 501, header `X-Doze-Not-Built`): those whose answer is data an app acts on, where an empty answer would mislead (`refuse` in `docs/aws/compatibility-notes.toml`), and those whose input or output is a stream.
 - **Matches AWS** is how many recorded checks give exactly the answer real AWS gave when the same calls were made against an AWS account (status, error code, message and response shape, after removing ids and times). *Not yet recorded* checks exist in the test suite but have not been run against AWS yet.
 - Every operation not built is listed below as accepted or refused, and as *planned* or *not planned*, with the reason.
@@ -124,6 +124,8 @@ Differences from AWS, on purpose:
 - Log alarms (`PutLogAlarm`) run their Logs Insights query on its `rate()` schedule against the local CloudWatch Logs and are judged M out of N on the results. No scheduled query appears in CloudWatch Logs for them, and the query role is not assumed. A run with several contributors (`... by host`) counts as breaching when any contributor does: contributors are not judged one by one, and `PARTIAL_DATA` is never reported.
 - Contributor Insights rules are stored, listed, enabled and disabled, and not evaluated: nothing is counted, so `GetInsightRuleReport` is refused with a sentence (501) rather than answer an empty report.
 - Composite alarms are judged on their rule as soon as they are made and whenever an alarm they name changes. `ActionsSuppressor` is kept and shown but never suppresses an action. Deleting an alarm that a composite names is accepted; the composite then finds it in no state.
+- Metric streams and alarm mute rules are kept and returned, and do nothing: no metric is sent to a Firehose, and no alarm action is held back.
+- `GetMetricData` reads at most 100,800 datapoints of a metric, whatever `MaxDatapoints` says, and answers in one page.
 
 Accepted, not active; planned: `GetInsightRuleReport`.
 
@@ -193,7 +195,7 @@ Not planned: Global tables version 2017.11.29, superseded by replicas on the tab
 
 Differences from AWS, on purpose:
 
-- The registry is doze-cloud itself, on its own port: by path at `localhost:<port>/<account>/<region>/<repository>` over plain HTTP, and by host at `<account>.dkr.ecr.<region>.<the instance's name>/<repository>` over https inside doze. `repositoryUri` gives the one that works where doze-cloud runs. A container engine that runs in a virtual machine needs a trust step before it pushes to it (docs/aws/ecr.md).
+- The registry is doze-cloud itself, on its own port: by path at `localhost:<port>/<account>/<region>/<repository>` over plain HTTP, and by host at `<account>.dkr.ecr.<region>.<the instance's name>:<port>/<repository>`, over plain HTTP too, inside doze. `repositoryUri` gives the one that works where doze-cloud runs. A container engine that runs in a virtual machine needs a trust step before it pushes to it (docs/aws/containers.md).
 - `docker login` takes `AWS` and the password `GetAuthorizationToken` gives (12 hours), as on AWS; the token is doze-cloud's own, opens the registry of the account that asked for it in every region, and is checked by the registry only. A repository policy is kept and not evaluated.
 - Lifecycle policies are applied when they are put, after each push, and every ten minutes while ECR answers calls (AWS: within 24 hours). `StartLifecyclePolicyPreview` finishes before it answers, so the preview is `COMPLETE` when first read.
 - Images are kept by digest in one content store per region and account; a layer two repositories share is stored once. The bytes of a deleted image are freed by a later collection once they are an hour old (the registry's grace for a push in progress): collections run after deletes, at most every five minutes, and on `doze-cloud aws data compact`.
@@ -250,6 +252,7 @@ Not planned: Registering container instances, the container agent and its state-
 Differences from AWS, on purpose:
 
 - A replay starts one second after `StartReplay` and then puts back 100 events every 250 ms. AWS gives no pace (it typically takes minutes to start); this one is long enough to cancel with `CancelReplay` and short enough to wait for.
+- Events reach targets on SQS, SNS, Lambda, Step Functions, Kinesis, CloudWatch Logs, event buses and API destinations. A target on any other service is kept and gets nothing: in particular no ECS task is started, though ECS runs here. `PutTargets` then answers with `X-Doze-Held: stored, not active`, and the log says so, there and for each event that is not delivered.
 
 Not planned: SaaS partner event sources: events from third-party partners' accounts. (`ActivateEventSource`, `CreatePartnerEventSource`, `DeactivateEventSource`, `DeletePartnerEventSource`, `DescribeEventSource`, `DescribePartnerEventSource`, `ListEventSources`, `ListPartnerEventSourceAccounts`, `ListPartnerEventSources`, `PutPartnerEvents`)
 
@@ -258,6 +261,10 @@ Not planned: Global endpoints fail over between two regions' event buses with Ro
 ## EventBridge Scheduler
 
 **12 of 12 operations built**; 0 accepted, not active; 0 refused. 30 of 30 recorded checks match AWS exactly; 1 not yet recorded. Scored 2026-12-17.
+
+Differences from AWS, on purpose:
+
+- A schedule invokes SQS, SNS, Lambda, Step Functions, EventBridge and Kinesis by their own targets, and any service doze-cloud runs but ECS and SES by a universal target. One on another service, an ECS task among them, is kept and invokes nothing: `CreateSchedule` answers with `X-Doze-Held: stored, not active`, and the log says so.
 
 ## IAM
 
@@ -274,6 +281,7 @@ Differences from AWS, on purpose:
 - Outbound web identity federation: the issuer is on doze-cloud's own endpoint (`<endpoint>/_doze/sts/issuer/<id>`), where its OpenID configuration and JWKS are served unsigned to anyone, so a token verifies against doze-cloud itself (register the issuer URL with `CreateOpenIDConnectProvider` and STS accepts its tokens). Disabling and enabling the feature again keeps the issuer and its keys (AWS makes new keys).
 - Delegation requests run their whole life locally (states and expiry times as AWS documents them), with no partner onboarding: any policy template ARN is accepted and kept, no `PermissionPolicy` is resolved from it, a permission check answers `UNSURE`, and the credentials `GetDelegatedAccessToken` gives have the permissions of whoever accepted. The notifications are published to the request's topic on the local SNS, and the exchange token is also logged. `ConsoleDeepLink` opens the request as JSON on doze-cloud's endpoint; `GetHumanReadableSummary` is a fixed plain-English summary, not written by a language model.
 - The account is not in an organization: the centralized-root-access operations answer `OrganizationNotFoundException`, and an Organizations access report job fails. There are no role templates, so `AcquireRole` and `GetRoleTemplateVersion` answer `NoSuchEntity`. Account properties are kept after their keys are checked; their values are kept as text, since AWS does not publish each property's type.
+- AWS managed policies are made from their names, so their documents are approximate: a full-access or read-only policy covers the services doze-cloud runs, and a name outside AWS's naming pattern is `NoSuchEntity`.
 
 ## Kinesis
 
@@ -294,6 +302,7 @@ Not planned: Kinesis channels and record distribution strategies are new feature
 Differences from AWS, on purpose:
 
 - `DeriveSharedSecret` with a peer public key on another curve: AWS answers `ValidationException` with an empty message; doze-cloud answers the same code and says the key is not a DER-encoded SubjectPublicKeyInfo of the key's curve.
+- `UpdatePrimaryRegion` takes effect at once, with no `Updating` state. A multi-Region primary that has replicas cannot be scheduled for deletion until they are deleted; AWS keeps it in `PendingReplicaDeletion`.
 
 Not planned: Custom key stores are backed by CloudHSM or an external key manager; doze-cloud keys are software keys. (`ConnectCustomKeyStore`, `CreateCustomKeyStore`, `DeleteCustomKeyStore`, `DescribeCustomKeyStores`, `DisconnectCustomKeyStore`, `UpdateCustomKeyStore`)
 
@@ -325,7 +334,9 @@ Differences from AWS, on purpose:
 
 - Of S3 Control, only a bucket's tags are served (`ListTagsForResource`, `TagResource`, `UntagResource`, which Terraform's AWS provider asks for since 6.30). Its clients put the account in front of the host, so the endpoint must be a name (`http://localhost:4566`), not `127.0.0.1`.
 - Lifecycle transitions are kept and not acted on: there is one storage class on disk.
+- A bucket's replication rules are kept and returned as sent; no object is copied. The answer carries `X-Doze-Held: stored, not active`, and doze-cloud's log says it once.
 - `RestoreObject` of a `GLACIER` or `DEEP_ARCHIVE` object makes it readable for the days asked, with AWS's `x-amz-restore` header on reads. There is no archive, so the copy is ready at once (AWS takes minutes to hours); `DOZE_S3_RESTORE_SECONDS` delays it to show the in-progress state. A SELECT restore is refused by name.
+- Object Lock retention and legal holds are enforced. Event holds are not built: a call that asks for one is refused by name (501), not taken without it.
 
 Refused by name (501): `CreateSession`, `GetObjectAnnotation`, `GetObjectTorrent`, `PutObjectAnnotation`, `SelectObjectContent`, `WriteGetObjectResponse`.
 
@@ -403,6 +414,7 @@ Differences from AWS, on purpose:
 - Change-template reviews (`UpdateDocumentMetadata`, `ListDocumentMetadataHistory`) record the account id as author and reviewer: doze-cloud does not resolve the IAM user here. Change Manager approval workflows do not run.
 - AWS has closed Change Manager to new customers: in an account that never used it, `CreateDocument` of an `Automation.ChangeTemplate` is `NoLongerSupportedException` (recorded 2026-11-19). doze-cloud keeps change templates, as accounts already using Change Manager still have them, and holds their content to AWS's schema (`emergencyChange`, approval steps with `timeoutSeconds`).
 - A resource policy that shares with an account that does not exist is refused on AWS (`Policy contains invalid principal`); doze-cloud cannot know which real accounts exist and keeps it.
+- The public parameters under `/aws/service/` are a small set of the common ones, and the image ids in them are placeholders: a template that looks one up deploys, and no image has that id.
 
 Refused by name (501): `DescribeInstanceInformation`, `GetAccessToken`, `GetAutomationExecution`, `GetCalendarState`, `GetCommandInvocation`, `GetDeployablePatchSnapshotForInstance`, `GetInventory`, `GetOpsSummary`, `ListCommandInvocations`, `ResumeSession`, `StartSession`.
 
@@ -412,6 +424,10 @@ Not planned: Fleet management needs managed EC2 instances or on-premises nodes: 
 
 **37 of 37 operations built**; 0 accepted, not active; 0 refused. 75 of 75 recorded checks match AWS exactly; 0 not yet recorded. Scored 2026-12-17.
 
+Differences from AWS, on purpose:
+
+- A task that starts an ECS task (`ecs:runTask`), or calls a service doze-cloud does not run, fails with `States.TaskFailed` and a cause that says so, which a `Catch` can take.
+
 ## STS
 
 **11 of 11 operations built**; 0 accepted, not active; 0 refused. 2 of 2 recorded checks match AWS exactly; 0 not yet recorded. Scored 2026-12-17.
@@ -420,3 +436,4 @@ Differences from AWS, on purpose:
 
 - `GetWebIdentityToken` signs with keys doze-cloud makes (ES384 and RS256) and publishes at its issuer on the local endpoint; the token carries the standard claims and the AWS ones doze-cloud knows (`aws_account`, `source_region`, `principal_id`, `request_tags`, `original_session_exp`), not organization, EC2 or Lambda context. `SubjectMode` and `Scope` are not in this model and are not served.
 - `GetDelegatedAccessToken` exchanges a token for a delegation request finalized on this doze-cloud; the credentials end when the delegated access does (release time plus the approved duration).
+- `AssumeRoleWithWebIdentity` and `AssumeRoleWithSAML` ask the role's trust policy as `AssumeRole` does: under `--iam soft` a refusal is logged, under `--iam enforce` it is AWS's `AccessDenied`. Its conditions can read the token's `aud`, `sub` and `amr`, and the assertion's `saml:aud`, `iss`, `sub`, `sub_type`, `namequalifier` and `doc`; other attributes and session tags in a token are not read.

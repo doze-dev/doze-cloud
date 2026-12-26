@@ -328,9 +328,14 @@ async fn handle(
         mark_held(out.headers_mut());
         return Ok(out);
     }
-    answer(parts, entry, (op, version), call)
+    let kept = shared.held.only_kept(entry, &call);
+    let mut out = answer(parts, entry, (op, version), call)
         .await
-        .map_err(|e| fail(&e))
+        .map_err(|e| fail(&e))?;
+    if kept {
+        mark_held(out.headers_mut());
+    }
+    Ok(out)
 }
 
 /// Marks an answer as held: accepted and stored, not acted on.

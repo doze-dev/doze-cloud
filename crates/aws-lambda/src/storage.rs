@@ -91,6 +91,7 @@ impl Storage for Lambda {
             one: "function",
             many: "functions",
             units: "code packages",
+            empties: false,
             prunes: &["unused"],
         }
     }

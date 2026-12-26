@@ -1,6 +1,6 @@
 //! API destinations: an HTTP endpoint, a method and a connection. They are stored and described. A rule target that is an API
 //! destination makes an HTTP request (`deliver_http.rs`) over a Basic or API key connection to an `http://` or `https://` endpoint; OAuth
-//! client credentials are not called (SCOPE.md defers the token request). A destination is `ACTIVE`
+//! client credentials are not called (nothing asks for the token). A destination is `ACTIVE`
 //! while its connection exists and is authorized.
 //!
 //! **`InvocationRateLimitPerSecond` is kept** ([`Pace`]): a destination's calls start at most that many a second, with a burst of

@@ -2,7 +2,7 @@
 //!
 //! A rule makes the calls clients send to the doze-cloud port slow, fail the way AWS fails, or drop. The console (`aws-console`) is
 //! the only way to make one, and teaches the Lab in its own words (`lab_teach`). Rules live in memory, and a restart clears
-//! them. Design: `docs/port/aws/lab.md`; behaviours: `docs/port/behaviours/aws-lab.md`.
+//! them.
 //!
 //! - [`rule`]: what a rule is and every bound of the Lab, with the typed refusal for going past it.
 //! - [`glob`]: the pattern language of a rule's resource list.

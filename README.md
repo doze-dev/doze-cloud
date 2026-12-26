@@ -1,87 +1,139 @@
 # doze-cloud
 
-Local cloud APIs for [doze](https://github.com/doze-dev/doze): cloud services that run on your machine, start when a
-client connects and sleep when nothing uses them. Today it answers the AWS APIs, as doze's `aws`
-module and by itself; more providers will join it here.
+[![ci](https://github.com/doze-dev/doze-cloud/actions/workflows/ci.yml/badge.svg?event=merge_group)](https://github.com/doze-dev/doze-cloud/actions/workflows/ci.yml)
 
-```hcl
-module aws "cloud" {}
+The cloud APIs your app calls, answered by a program on your own computer. Today that means the AWS APIs: S3, SQS, SNS,
+DynamoDB, Lambda, IAM and fifteen more. Point the AWS SDKs, the `aws` command, Terraform or the CDK at it, and they work
+as they do against AWS. You need no AWS account, and what you store stays on your disk.
+
+It is for development and tests. It runs on one machine, for one developer, so do not run production on it.
+
+![The web console's live map: apps on the left, and the queues, tables and buckets they are calling](docs/aws/console.webp)
+
+*The console's Live page, while an example shop is using it.*
+
+## Install
+
+There are three ways:
+
+- **In a project.** [doze](https://github.com/doze-dev/doze) runs it for you when your project's `doze.hcl` has an `aws`
+  module. See [AWS in a project](https://doze-dev.com/docs/aws/in-a-project/).
+- **By itself, from source.** You need Rust from [rustup](https://rustup.rs) and a C compiler.
+
+  ```sh
+  git clone https://github.com/doze-dev/doze-cloud && cd doze-cloud
+  cargo build --profile release-aws -p doze-cloud --no-default-features
+  ./target/release-aws/doze-cloud --version
+  ```
+
+  `--no-default-features` leaves out the part that only doze uses.
+- **By itself, ready-made.** Releases after 0.3.16 have a program for macOS (Apple silicon) and Linux on the [releases
+  page](https://github.com/doze-dev/doze-cloud/releases). If you see none there yet, build it. [Running
+  it](docs/aws/running.md#the-download) says which file to take.
+
+The rest of this page writes `doze-cloud` without a path. Move the program to a folder on your `PATH`, or write its full
+path each time.
+
+## Make a bucket
+
+Start it. The word after the program is the cloud you want.
+
+```console
+$ doze-cloud aws
+
+  doze-cloud is up in 7 ms
+
+    endpoint   http://localhost:4566
+    console    http://127.0.0.1:4567
+    serving    21 services in us-east-1, account 000000000000
+    data       ./doze-cloud-aws-data
+
+    use it     eval "$(doze-cloud aws env)"  in another terminal
+    stop it    Ctrl-C  the data stays for the next start
+    check it   doze-cloud aws doctor  when something looks wrong
 ```
 
-in a stack's `doze.hcl` gives the stack an endpoint the AWS SDKs and CLI talk to (`cloud.<stack>.doze:4566`).
-Which operations of which services it answers, and how closely, is in
-[docs/aws/COMPATIBILITY.md](docs/aws/COMPATIBILITY.md); the module's settings are on its
-[registry page](https://registry.doze-dev.com/doze/aws/).
-doze-cloud is one Rust binary: the stack doze runs, and, started as `aws-plugin`, the module doze talks to.
+A few log lines may come first. If the port is taken, choose another with `--listen 127.0.0.1:4666`, and give `env` and
+the other commands the same `--listen`.
 
-## Without doze
+It keeps running in that terminal. Open a second one. The first line below points that terminal's AWS tools at your
+computer, and nothing else on the machine changes. (`eval "$(doze-cloud aws env --unset)"` undoes it.) You need the [AWS
+CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) for the others.
 
-doze-cloud also runs by itself. Each `module/aws/v<version>` release has a download for macOS (Apple silicon) and Linux
-(x86_64 and arm64), one program with every service and the console:
+```console
+$ eval "$(doze-cloud aws env)"
+$ aws s3 mb s3://photos
+make_bucket: photos
+$ echo hello > hello.txt
+$ aws s3 cp hello.txt s3://photos/
+upload: ./hello.txt to s3://photos/hello.txt
+$ aws s3 ls s3://photos
+2026-12-26 21:07:09          6 hello.txt
+```
+
+Now open the console, `http://127.0.0.1:4567`, in a browser. It has no login and opens only on this computer. The bucket
+is under **Resources**, and **Live** shows each call you just made.
+
+Stop doze-cloud with Ctrl-C in the first terminal. The bucket is in the folder `doze-cloud-aws-data`, and it is there
+again the next time you start from the same place. To throw everything away, run `doze-cloud aws data reset`, with the
+server running or not. It names the folder, shows what it will remove, and asks first.
+
+## Point your app at it
+
+Your app needs these settings in its environment, and no change to its code:
 
 ```sh
-./doze-cloud aws                          # the APIs on http://localhost:4566, the console on http://127.0.0.1:4567
-eval "$(/path/to/doze-cloud aws env)"     # in another terminal: its AWS tools now come here
-aws s3 mb s3://photos
+AWS_ENDPOINT_URL=http://localhost:4566
+AWS_REGION=us-east-1
+AWS_ACCESS_KEY_ID=test
+AWS_SECRET_ACCESS_KEY=test
 ```
 
-[docs/aws/install.md](docs/aws/install.md) has the files, the first start and the build from source.
+Any keys do. An SDK too old to know `AWS_ENDPOINT_URL` takes the address in its client's settings.
 
-## What is here
+## What it does not do
 
-| Part | Where |
-|---|---|
-| The aws module: the server, its services and their stores | `crates/doze-cloud`, `crates/aws-*` |
-| The service models the protocol crates are generated from | `models/`, `codegen/` (`cargo xtask codegen`) |
-| The web console doze-cloud serves (React), and the UI kit it is built from | `console/`, bundled into `crates/aws-console/web-dist` |
-| How close each operation is to real AWS, scored against recordings | `docs/aws/COMPATIBILITY.md`, `conformance/` |
-| What the standalone download holds, and its Homebrew formula | `packaging/` |
-| Design notes and plans | `docs/port/aws/` |
+It runs 21 services, and AWS has over two hundred. A call to one it does not run, such as Cognito or EC2, is answered
+with an error that says so. `doze-cloud aws --version` lists the 21.
 
-doze-cloud builds on doze's module SDK (doze-module, doze-runtime, doze-store and their kin), taken from doze-dev/doze
-by git at the commit `Cargo.toml` pins. It was cut from doze's history in the repository split (December 2026), so
-`git log` reaches back to the module's first commit.
+Within a service, a few operations are refused, and the error says so. Others are accepted and what you sent is kept,
+but nothing acts on it. S3 replication is one: the bucket remembers the rule, and no object is copied. Don't count on
+the `aws` command to show you the difference. [COMPATIBILITY.md](docs/aws/COMPATIBILITY.md) has the known limits of each
+service. It also says how closely each one matches answers we recorded from real AWS.
 
-## Health
+Missing permissions are logged and let through. Start with `--iam enforce` to have them refused
+([Permissions](docs/aws/permissions.md)).
 
-Run by doze, doze-cloud tells doze when something is wrong that stays wrong until it is mended, and doze shows it on
-the instance with its fix. There is one such condition today:
+Lambda runs Python, Node.js and Ruby functions with the ones you have installed. Only ECS tasks and functions made from
+container images need a container engine such as Docker.
 
-- **Calls out over https fail** (bad; fix: Restart). The first call out over `https://` (an SNS https subscription, an
-  API destination, an API Gateway HTTP integration, a JWT key fetch, the SES relay over TLS) found no certificate to
-  trust: the machine's trust store could not be read. Every later such call fails the same way until doze-cloud
-  restarts and reads the store again. Mend the store first (on Linux, install the `ca-certificates` package), then
-  restart. Run without doze, `--ca-file <PEM>` names the authorities to trust instead.
+<a id="health"></a>
 
-It clears when the instance restarts. Nothing restarts it by itself. A failed write to a service's data is not
-reported: the service reopens its files from disk at its next call. A container engine that cannot be reached is not
-reported either: the call that needed it says so, and the next call looks for it again. A doze older than this module
-hands it no channel, and nothing is said.
+## When something is wrong
 
-## Build and check
+`doze-cloud aws doctor` checks the port, the data folder, the disk and your terminal's settings, and says how to fix
+what it finds.
 
-```sh
-cargo build -p doze-cloud
-just gates          # fmt, clippy, codegen, lint-size, fuzz-check, tests: what CI runs; push only when it exits 0
-just weight         # doze-cloud's size, packages and idle memory against its line
-just aws-web        # the console: build its bundle, lint, test (bun)
-```
+**Calls out over https fail.** A few things call the outside world, such as an SNS subscription to an `https://` address
+or an API Gateway integration. They need this computer's list of trusted certificates. doze-cloud reads the list once,
+at the first such call; if it finds none, every https call fails until you restart it. On Linux, install the
+`ca-certificates` package, then restart. You can also name a file of certificates yourself, with `--ca-file`. If doze
+runs doze-cloud for you, doze shows this problem beside the `aws` module.
 
-`just` lists the rest. `just hooks` opts in to the committed git hooks (`git config core.hooksPath .githooks`):
-`pre-commit` checks the format, and `pre-push` refuses a tree the gates have not passed (`DOZE_SKIP_GATES=1 git push`
-bypasses it), or one that could reach macOS and `just mac-check` has not passed on a Mac (`DOZE_SKIP_MAC=1`): CI has
-no macOS job. Pull requests run CI (`.github/workflows/ci.yml`) when they get the `ci` label, only the jobs their
-changes can reach ([tools/ci-plan](tools/ci-plan/README.md)), and merge through the merge queue, which runs every job;
-main is changed only through the queue. [AGENTS.md](AGENTS.md) has the rules a change is held to. A module release is
-a `module/aws/vX.Y.Z` tag ([docs/release.md](docs/release.md)), which doze's registry signs from this repository's
-`aws` release.
+## Read on
 
-## Trademarks
+- [Running it](docs/aws/running.md): SDKs, tests and CI, containers, the settings people change
+- [Lambda](docs/aws/lambda.md), [ECS and ECR](docs/aws/containers.md), [email](docs/aws/ses.md), [CloudFormation, CDK
+  and Terraform](docs/aws/cloudformation.md)
+- [How it works](docs/architecture.md)
+- [Every page](docs/README.md)
+
+To change the code, start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence and trademarks
+
+Apache License 2.0: see `LICENSE` and `NOTICE`.
 
 Amazon Web Services, AWS and the names of AWS services are trademarks of Amazon.com, Inc. or its affiliates. doze-cloud
-implements those services' public APIs for local development; it is not affiliated with, endorsed by or sponsored by
-Amazon.com, Inc. or its affiliates.
-
-## License
-
-Apache-2.0: see `LICENSE` and `NOTICE`.
+is not affiliated with, endorsed by or sponsored by Amazon.com, Inc. or its affiliates; "compatible" means it answers
+those services' public APIs.

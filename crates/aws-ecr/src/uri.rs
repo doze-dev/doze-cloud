@@ -198,14 +198,22 @@ pub fn repository(endpoint: &str, account: &str, region: &str, name: &str) -> St
     format!("{}/{name}", registry(endpoint, account, region))
 }
 
-/// What `docker login` is pointed at: the registry's host, with `http://` for loopback and `https://` for a name, as AWS answers it
-/// (`docker login` drops the scheme; a name with a port, as inside doze, is served over plain HTTP all the same).
+/// What `docker login` is pointed at: the registry's host with the scheme the caller reached doze-cloud by. AWS always answers
+/// `https://`; here a name's port (`:4566`) speaks plain HTTP, and an address that said otherwise would fail for every client
+/// that believes it.
 #[must_use]
 pub fn proxy_endpoint(endpoint: &str, account: &str, region: &str) -> String {
     let registry = registry(endpoint, account, region);
-    match registry.split_once('/') {
-        Some((host, _)) => format!("http://{host}"),
-        None => format!("https://{registry}"),
+    let host = registry.split_once('/').map_or(&*registry, |(h, _)| h);
+    format!("{}://{host}", scheme(endpoint))
+}
+
+/// The scheme of `endpoint`: `https` when it says so, otherwise `http`, which is all doze-cloud itself speaks.
+pub(crate) fn scheme(endpoint: &str) -> &'static str {
+    if endpoint.starts_with("https://") {
+        "https"
+    } else {
+        "http"
     }
 }
 
@@ -281,7 +289,11 @@ mod tests {
             "123456789012.dkr.ecr.eu-west-1.aws.shop.doze:4566/team/app"
         );
         assert_eq!(
-            proxy_endpoint("http://aws.shop.doze", ACCT, "eu-west-1"),
+            proxy_endpoint("http://aws.shop.doze:4566", ACCT, "eu-west-1"),
+            "http://123456789012.dkr.ecr.eu-west-1.aws.shop.doze:4566"
+        );
+        assert_eq!(
+            proxy_endpoint("https://aws.shop.doze", ACCT, "eu-west-1"),
             "https://123456789012.dkr.ecr.eu-west-1.aws.shop.doze"
         );
         assert_eq!(

@@ -9,7 +9,7 @@
 //! verifier may fetch revocation data inside the handshake, which would stall doze-cloud's one thread.
 //!
 //! API Gateway's `tlsConfig.insecureSkipVerification` is the lenient mode: a certificate no trusted authority signed is accepted,
-//! and its name is still checked (AWS also checks the expiry date; that is not checked here, see the stage note).
+//! and its name is still checked (AWS also checks the expiry date; that is not checked here).
 
 use std::path::Path;
 use std::sync::Arc;

@@ -5,7 +5,7 @@
 use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
 use aws_wire::storage::{
-    Emptied, File, Names, Note, Prune, Resource, Storage, StorageError, Usage,
+    Emptied, File, Kind, Names, Note, Prune, Resource, Storage, StorageError, Usage,
 };
 use doze_store::record;
 
@@ -57,6 +57,7 @@ impl Core {
                 }
                 Resource {
                     region: region.to_owned(),
+                    kind: Kind::Own,
                     name: q.name.clone(),
                     bytes,
                     items,
@@ -138,6 +139,7 @@ impl Storage for Sqs {
             one: "queue",
             many: "queues",
             units: "messages",
+            empties: true,
             prunes: &["before"],
         }
     }

@@ -2,7 +2,7 @@
 //! the same evaluator that enforcement uses, so a simulation and a refusal cannot disagree.
 //!
 //! Not yet checked against AWS: no scenario has recorded these (the recorder's policy omits `iam:Simulate*`), so their answers are
-//! built from the model and the documentation alone, and the scoreboard says so.
+//! built from the model and the documentation alone.
 
 use aws_iam_policy::{Context, Decision, Kind as Doc, Layer, Policies, Request, Subject, Verdict};
 use aws_wire::ApiError;

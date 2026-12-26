@@ -12,7 +12,7 @@ use crate::tables::{
     K_UNION, MemberRef, Tables,
 };
 
-/// Deeper than any real request; a hostile body cannot recurse further (PLAN.md rule 15).
+/// Deeper than any real request; a hostile body cannot recurse further.
 const MAX_DEPTH: u32 = 100;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

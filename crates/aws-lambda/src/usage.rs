@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use aws_wire::storage::{File, Note, Prune, Resource};
+use aws_wire::storage::{File, Kind, Note, Prune, Resource};
 use serde_json::Value;
 
 use crate::core::Core;
@@ -38,13 +38,15 @@ impl Core {
                     encoded("event source mapping", uuid, m);
             }
         }
-        let resource = |name: String, bytes: u64, items: u64, notes: Vec<Note>| Resource {
-            region: region.to_owned(),
-            name,
-            bytes,
-            items,
-            notes,
-        };
+        let resource =
+            |name: String, bytes: u64, kind: Kind, items: u64, notes: Vec<Note>| Resource {
+                region: region.to_owned(),
+                kind,
+                name,
+                bytes,
+                items,
+                notes,
+            };
         let mut out = Vec::new();
         for (name, f) in self.functions.iter() {
             let latest = &f.latest.code.id;
@@ -69,7 +71,13 @@ impl Core {
                 });
             }
             let bytes = rows + self.code_bytes(ids.iter().copied());
-            out.push(resource(name.to_owned(), bytes, ids.len() as u64, notes));
+            out.push(resource(
+                name.to_owned(),
+                bytes,
+                Kind::Own,
+                ids.len() as u64,
+                notes,
+            ));
         }
         for (name, l) in self.layers.iter() {
             let bytes =
@@ -77,6 +85,10 @@ impl Core {
             out.push(resource(
                 format!("layer:{name}"),
                 bytes,
+                Kind::Also {
+                    one: "layer",
+                    many: "layers",
+                },
                 l.versions.len() as u64,
                 Vec::new(),
             ));
@@ -97,6 +109,7 @@ impl Core {
         if !code.is_empty() {
             out.push(Resource {
                 region: region.to_owned(),
+                kind: Kind::Leftover,
                 name: UNUSED.to_owned(),
                 bytes,
                 items: code.len() as u64,
@@ -114,6 +127,7 @@ impl Core {
             let bytes = size_of(&dir);
             out.push(Resource {
                 region: region.to_owned(),
+                kind: Kind::Leftover,
                 name: CLIENTS.to_owned(),
                 bytes,
                 items: std::fs::read_dir(&dir).map_or(0, |r| r.count() as u64),

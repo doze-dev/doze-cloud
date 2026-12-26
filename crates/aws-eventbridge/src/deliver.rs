@@ -77,6 +77,22 @@ impl Failure {
     }
 }
 
+/// The services an event is delivered to, as a target's ARN names them.
+const DELIVERED: &[&str] = &[
+    "sqs", "sns", "kinesis", "logs", "states", "lambda", "events",
+];
+
+/// The services of these target ARNs that nothing here delivers to (an ECS task is not started).
+pub(crate) fn not_delivered<'a>(arns: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
+    let mut none: Vec<&str> = arns
+        .map(service_of)
+        .filter(|s| !DELIVERED.contains(s))
+        .collect();
+    none.sort_unstable();
+    none.dedup();
+    none
+}
+
 impl Core {
     /// Sends the delivery to its target. While the bus is watched (the console's Live record), the calls it makes are marked as
     /// the rule's.
@@ -120,6 +136,7 @@ impl Core {
                 Some(p) if p.kind == "api-destination" => self.to_api_destination(d, caller),
                 _ => Outcome::NotLocal("this events target is not an event bus".to_owned()),
             },
+            // Every service not in `DELIVERED`.
             other => Outcome::NotLocal(format!(
                 "targets on {} are stored and not delivered locally",
                 if other.is_empty() {

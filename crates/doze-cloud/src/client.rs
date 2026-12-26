@@ -53,6 +53,15 @@ impl Client {
         })
     }
 
+    /// The same client, naming `endpoint` as the host it calls.
+    pub(crate) fn calling(self, endpoint: &str) -> Self {
+        let host = endpoint.split_once("://").map_or(endpoint, |(_, h)| h);
+        Self {
+            host: host.trim_end_matches('/').to_owned(),
+            ..self
+        }
+    }
+
     /// An unsigned `GET`.
     pub(crate) fn get(&self, path: &str, timeout: Duration) -> Result<Reply, String> {
         let head = format!(

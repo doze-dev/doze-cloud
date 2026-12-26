@@ -38,7 +38,7 @@ bun test tools/ci-plan                        # the rules' tests
    | Job | Runs when |
    |---|---|
    | check; macos-check | any crate is affected; they lint, test and document those crates. check runs `codegen --check` when a generated crate or the generator is among them |
-   | windows | any crate is affected (`cargo check` of the workspace) |
+   | windows | any crate is affected (`cargo clippy` of the workspace) |
    | modules; macos-modules | doze-cloud is affected (nearly every crate reaches it) |
    | weight-aws | a crate doze-cloud is *built* from changed: its normal and build dependencies, and only their own files (the console's sources reach the binary through `web-dist`, which is aws-console's) |
    | console-check | `console/**` changed, or aws-console did (it holds the bundle, and writes the API types `console/` compiles against) |
@@ -46,7 +46,7 @@ bun test tools/ci-plan                        # the rules' tests
    | supply-chain | a `Cargo.toml` changed (the root manifest, `Cargo.lock` and `deny.toml` run everything) |
    | fuzz | a fuzzed crate or a crate it is built from changed, or its fuzz folder did, or a crate its fuzz manifest names; only those crates' targets, each in its usual shard |
 
-   **The `macos-*` names are not CI jobs.** CI has no macOS job for any event (owner 2026-12-24). They are the parts of
+   **The `macos-*` names are not CI jobs.** CI has no macOS job for any event. They are the parts of
    `cargo xtask mac-check` (`MAC_CHECKS` in `decide.ts`), planned by the same rules into the plan's `mac`, apart from
    its `jobs`, so `all-green` never looks for them. `plan.ts --mac-checks` prints them as words, a line each:
    `macos-modules` is a part whole, `macos-check:<crate>` a part for one crate. mac-check runs those words and stamps the

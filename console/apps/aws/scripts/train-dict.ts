@@ -2,7 +2,7 @@
 // (crates/aws-console/web-dist/zstd.dict, committed) from the text files now in web-dist, with the zstd command (`brew install
 // zstd`, `apt install zstd`). The build only reads the committed dictionary, so it needs no zstd command and writes the same
 // bytes on every machine. A dictionary trained on an older bundle still works, a little less well; retrain when the console
-// has changed much, then `bun run build` again and commit both. docs/port/weight.md, "Trim pass 2", has the numbers.
+// has changed much, then `bun run build` again and commit both. The text was 1.25 MB as gzip and 1.03 MB with the dictionary.
 import { mkdtempSync, readdirSync, rmSync, statSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";

@@ -244,3 +244,169 @@ fn a_reset_removes_what_held_operations_kept() {
         "{left}"
     );
 }
+
+/// `dir`'s file: a free port, and the data in `data`.
+fn configured(dir: &Path) {
+    std::fs::write(
+        dir.join("doze-cloud-aws.toml"),
+        "listen = \"127.0.0.1:0\"\ndata-dir = \"data\"\n",
+    )
+    .unwrap();
+}
+
+/// A server with one queue of one message in one folder, and a person in another.
+struct Two {
+    theirs: tempfile::TempDir,
+    mine: tempfile::TempDir,
+    child: Child,
+    endpoint: String,
+    /// The server's data folder, as it says it.
+    folder: String,
+}
+
+impl Two {
+    fn new() -> Self {
+        let (theirs, mine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        configured(theirs.path());
+        let (child, endpoint) = start(theirs.path());
+        let url = sqs(&endpoint, "CreateQueue", r#"{"QueueName":"jobs"}"#);
+        let url: Value = serde_json::from_str(&url).unwrap();
+        let send = serde_json::json!({"QueueUrl": url["QueueUrl"], "MessageBody": "m"});
+        sqs(&endpoint, "SendMessage", &send.to_string());
+        let folder = report(theirs.path())["data_dir"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        Self {
+            theirs,
+            mine,
+            child,
+            endpoint,
+            folder,
+        }
+    }
+
+    fn queues(&self) -> usize {
+        let all = sqs(&self.endpoint, "ListQueues", "{}");
+        let all: Value = serde_json::from_str(&all).unwrap();
+        all["QueueUrls"].as_array().map_or(0, Vec::len)
+    }
+
+    /// `doze-cloud aws data ...` typed in the person's folder, for the server's address, with `DOZE_CLOUD_AWS_DATA_DIR` as given.
+    fn data(&self, args: &[&str], dir_variable: Option<&str>) -> (i32, String, String) {
+        let port = self.endpoint.rsplit_once(':').unwrap().1;
+        let mut c = Command::new(BIN);
+        c.args(["aws", "data"])
+            .args(args)
+            .args(["--listen", &format!("127.0.0.1:{port}")])
+            .current_dir(self.mine.path())
+            .env("NO_COLOR", "1")
+            .stdin(Stdio::null());
+        if let Some(dir) = dir_variable {
+            c.env("DOZE_CLOUD_AWS_DATA_DIR", dir);
+        }
+        let out = c.output().unwrap();
+        (
+            out.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&out.stdout).into_owned(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
+    }
+
+    /// What is said of the server's data.
+    fn said(&self) -> String {
+        format!(
+            "{}, the folder of the running doze-cloud at {}",
+            self.folder, self.endpoint
+        )
+    }
+
+    /// A command that was refused: it says both folders, and nothing went.
+    fn refused(&self, (code, out, err): (i32, String, String)) {
+        assert_eq!(code, 1, "{out}{err}");
+        assert!(out.is_empty(), "{out}");
+        for part in [&self.folder, "./own", "Nothing was read or removed"] {
+            assert!(err.contains(part), "{part}: {err}");
+        }
+        assert_eq!(self.queues(), 1);
+    }
+}
+
+impl Drop for Two {
+    fn drop(&mut self) {
+        self.child.kill().ok();
+        self.child.wait().ok();
+    }
+}
+
+#[test]
+fn every_form_names_the_running_servers_folder() {
+    let two = Two::new();
+    for form in [
+        &["reset", "--dry-run"][..],
+        &["reset", "sqs", "--dry-run"],
+        &["empty", "sqs", "jobs", "--dry-run"],
+        &["compact"],
+        &["sqs"],
+        &["sqs", "jobs"],
+        &[],
+    ] {
+        let (code, out, err) = two.data(form, None);
+        assert_eq!(code, 0, "{form:?}: {err}");
+        assert!(out.contains(&two.said()), "{form:?}: {out}");
+        assert!(!out.contains("./doze-cloud-aws-data"), "{form:?}: {out}");
+    }
+    let (_, out, _) = two.data(&["reset", "--dry-run"], None);
+    assert!(out.contains("SQS  1 queue (1 message)"), "{out}");
+    let (_, out, _) = two.data(&["--json"], None);
+    let whole: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(whole["data_dir"], two.folder.as_str());
+    assert_eq!(whole["server"], two.endpoint.as_str());
+}
+
+/// By a flag, a variable and the file, with and without a question.
+#[test]
+fn a_folder_the_server_does_not_use_is_refused_and_nothing_goes() {
+    let two = Two::new();
+    for form in [
+        &["reset", "--yes"][..],
+        &["reset", "sqs", "--yes"],
+        &["empty", "sqs", "jobs", "--yes"],
+        &["compact"],
+        &["--json"],
+        &["sqs"],
+    ] {
+        two.refused(two.data(&[form, &["--data-dir", "own"]].concat(), None));
+        two.refused(two.data(form, Some("own")));
+    }
+    let file = two.mine.path().join("doze-cloud-aws.toml");
+    std::fs::write(&file, "data-dir = \"own\"\n").unwrap();
+    two.refused(two.data(&["reset", "--yes"], None));
+    // The server itself refuses a removal meant for another folder.
+    let (status, body) = http(
+        &two.endpoint,
+        "POST /_doze/data/reset HTTP/1.1\r\nContent-Type: application/json",
+        r#"{"data_dir":"/elsewhere"}"#,
+    );
+    assert!(status.contains("409"), "{status} {body}");
+    assert_eq!(two.queues(), 1);
+}
+
+#[test]
+fn a_reset_is_of_the_folder_it_names() {
+    let mut two = Two::new();
+    // The server's own folder, named: that one, and it says so.
+    let (code, out, err) = two.data(&["reset", "--yes", "--data-dir", &two.folder], None);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains(&two.said()), "{out}");
+    assert_eq!(two.queues(), 0);
+    stop(&mut two.child);
+    // No server: the folder named, and no address.
+    let (code, out, err) = two.data(&["reset", "--dry-run", "--data-dir", "own"], None);
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        out.contains("in ./own (") && !out.contains("running"),
+        "{out}"
+    );
+    assert!(two.theirs.path().join("data").exists());
+}

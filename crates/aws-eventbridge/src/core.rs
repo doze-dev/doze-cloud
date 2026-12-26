@@ -102,8 +102,8 @@ pub(crate) struct Core {
     pub(crate) calls: Arc<crate::deliver_http::Calls>,
 }
 
-/// The operations this service runs. The others are refused by name before their request is read: partner event sources and global
-/// endpoints (STAY CUT in SCOPE.md).
+/// The operations this service runs. The others are the gateway's to keep and flag (`aws_gateway::held`): partner event sources and
+/// global endpoints, which need another company's account or a second region's failover.
 pub(crate) fn built(op: Operation) -> bool {
     use Operation as O;
     !matches!(

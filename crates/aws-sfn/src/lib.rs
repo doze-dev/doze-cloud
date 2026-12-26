@@ -7,7 +7,7 @@
 //!
 //! **Task calls happen outside the actor**, in tasks of their own (they take time, and the service called may call back): Lambda,
 //! SQS, SNS, DynamoDB, EventBridge, S3 and the `aws-sdk:` integrations of the services that run here, made as the machine's role.
-//! An integration whose service does not run here fails the state with an error a `Catch` can take (decision D3); nothing is
+//! An integration whose service does not run here fails the state with an error a `Catch` can take; nothing is
 //! faked. Activities and child executions need no I/O and are done in the actor.
 //!
 //! Every one of the model's 37 operations is built.

@@ -3,8 +3,8 @@
 //!
 //! `{"shapes": {...}, "retarget": {"ns#Struct$member": "ns#NewTarget"}, "members": {"ns#Struct$member": {...}}}`:
 //! extra shapes, members re-pointed at them, and members a structure gains (a doze extension the decoder must keep,
-//! since it skips members the model does not know). Every overlay entry is evidence-tagged in its documentation trait
-//! (PLAN.md rule 10).
+//! since it skips members the model does not know). Every overlay entry says in its documentation trait
+//! where it comes from.
 
 use std::collections::BTreeMap;
 

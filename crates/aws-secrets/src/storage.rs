@@ -1,6 +1,6 @@
 //! Secrets Manager's data for a person to see and remove (`doze-cloud aws data`). A secret is a definition; what grows is its versions:
 //! every `PutSecretValue` and rotation keeps the version before, and one that loses its last staging label is kept as AWS keeps a
-//! deprecated version (up to 100 versions a secret). A secret with more than one version is listed with its bytes; its versions
+//! deprecated version (up to 100 versions a secret). Every secret is listed with its bytes; its versions
 //! with no staging label are noted, and emptying it with `--old-versions` removes them. The versions that carry a label
 //! (`AWSCURRENT`, `AWSPREVIOUS`, `AWSPENDING` or one of the person's) always stay. A secret scheduled for deletion is noted: it is
 //! kept until its recovery window ends. A reset removes every secret and its rotation settings and replication (a replica is a secret of its own region: it is listed and emptied as one).
@@ -8,7 +8,7 @@
 use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
 use aws_wire::storage::{
-    Emptied, File, Names, Note, Prune, Resource, Storage, StorageError, Usage,
+    Emptied, File, Kind, Names, Note, Prune, Resource, Storage, StorageError, Usage,
 };
 use doze_store::record;
 
@@ -70,9 +70,9 @@ impl Core {
     fn usage(&self, region: &str) -> Vec<Resource> {
         self.secrets
             .iter()
-            .filter(|(_, s)| s.versions.len() > 1 || s.deleted_ms.is_some())
             .map(|(key, s)| Resource {
                 region: region.to_owned(),
+                kind: Kind::Own,
                 name: s.name.clone(),
                 bytes: row_bytes(key, s),
                 items: s.versions.len() as u64,
@@ -168,6 +168,7 @@ impl Storage for Secrets {
             one: "secret",
             many: "secrets",
             units: "versions",
+            empties: false,
             prunes: &["old-versions"],
         }
     }

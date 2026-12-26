@@ -1,7 +1,7 @@
 //! What each bucket of a region holds on disk, counted from its rows and blobs: current objects, old versions, delete markers and
 //! unfinished multipart uploads apart, with a note for each part a person would not know is there.
 
-use aws_wire::storage::{File, Note, Prune, Resource};
+use aws_wire::storage::{File, Kind, Note, Prune, Resource};
 
 use crate::core::Core;
 use crate::data::encoded;
@@ -124,6 +124,7 @@ impl Core {
             let c = self.counts(name)?;
             out.push(Resource {
                 region: region.to_owned(),
+                kind: Kind::Own,
                 name: name.to_owned(),
                 bytes: c.current.bytes + c.old.bytes + c.markers.bytes + c.uploads.bytes,
                 items: c.current.n,

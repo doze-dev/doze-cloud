@@ -1,4 +1,4 @@
-"""Where the scenarios run: a doze-aws this file boots, or a real AWS account.
+"""Where the scenarios run: a doze-cloud this file boots, or a real AWS account.
 
     CONFORMANCE_TARGET=doze   (the default) build the binary, boot it on a free
                               port over an empty data dir, compare.
@@ -6,7 +6,7 @@
                               CONFORMANCE_AWS_ACCOUNT names the account the
                               credentials resolve to.
 
-    CONFORMANCE_ENDPOINT      skip the boot and use a doze-aws already running.
+    CONFORMANCE_ENDPOINT      skip the boot and use a doze-cloud already running.
 
 The account check is the one guard that matters. Scenarios create and delete
 real resources, and "whatever credentials happened to be in the environment" is
@@ -69,19 +69,17 @@ class Doze(Target):
     def _boot(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="doze-conformance-")
         root = pathlib.Path(self.tmp.name)
-        binary = root / ("doze-aws.exe" if os.name == "nt" else "doze-aws")
-        subprocess.run(
-            ["go", "build", "-o", str(binary), "./cmd/doze-aws"],
-            cwd=REPO, check=True, env={**os.environ, "GOWORK": "off"},
-        )
+        subprocess.run(["cargo", "build", "-p", "doze-cloud"], cwd=REPO, check=True)
+        built = pathlib.Path(os.environ.get("CARGO_TARGET_DIR") or "target")
+        binary = REPO / built / "debug" / ("doze-cloud.exe" if os.name == "nt" else "doze-cloud")
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
-        # cwd is the temp dir: doze-aws auto-loads ./doze-aws.toml and
-        # ./template.yaml, and a run must not depend on where it was started.
-        self.log = open(root / "doze-aws.log", "w")
+        # cwd is the temp dir: doze-cloud reads ./doze-cloud-aws.toml, and a run
+        # must not depend on where it was started.
+        self.log = open(root / "doze-cloud.log", "w")
         self.proc = subprocess.Popen(
-            [str(binary), "--listen", f"127.0.0.1:{port}", "--data-dir", str(root / "data")],
+            [str(binary), "aws", "--listen", f"127.0.0.1:{port}", "--data-dir", str(root / "data"), "--account", self.account, "--no-console"],
             cwd=root, stdout=self.log, stderr=subprocess.STDOUT,
         )
         deadline = time.time() + 30
@@ -94,7 +92,7 @@ class Doze(Target):
             except OSError:
                 time.sleep(0.05)
         self.log.flush()
-        raise RuntimeError("doze-cloud did not start:\n" + (root / "doze-aws.log").read_text())
+        raise RuntimeError("doze-cloud did not start:\n" + (root / "doze-cloud.log").read_text())
 
     def client(self, service, **kw):
         if service == "cloudwatch" and os.environ.get("CONFORMANCE_CLOUDWATCH_PROTOCOL") == "cbor":
@@ -119,7 +117,7 @@ class Doze(Target):
         )
 
     def normalizer(self):
-        # Whoever the test keys are to doze-aws: a refusal names its caller, as AWS's names the recorder's session.
+        # Whoever the test keys are to doze-cloud: a refusal names its caller, as AWS's names the recorder's session.
         caller = self.client("sts").get_caller_identity()["Arn"]
         return Normalizer(self.account, endpoints=[self.endpoint], region=self.region, caller=caller)
 

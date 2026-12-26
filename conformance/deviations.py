@@ -12,12 +12,12 @@ to go with it.
 Key: "<module>::<test>::<label>".
 """
 
-# Meant to stay nearly empty: doze-aws is not more forgiving than AWS.
+# Meant to stay short: doze-cloud is not more forgiving than AWS.
 # What belongs here is only what cannot exist on a laptop at all, or what an
 # owner-chosen default trades for local ease while a flag gives AWS's answer.
 DEVIATIONS = {
     # An ECR repository's address is one that docker can push to on this machine: AWS's registry host does not exist on a laptop, so
-    # repositoryUri is `localhost:<port>/<account>/<region>/<name>` at a loopback endpoint (docs/aws/ecr.md). Every other member of
+    # repositoryUri is `localhost:<port>/<account>/<region>/<name>` at a loopback endpoint. Every other member of
     # these answers is AWS's. Listed in docs/aws/compatibility-notes.toml.
     "test_ecr::test_repository_lifecycle::create":
         "repositoryUri names doze-cloud's own registry: AWS's registry host does not exist on a laptop",
@@ -56,9 +56,9 @@ DEVIATIONS = {
         "the restorable window in the message is each run's own clock",
     "test_dynamodb::test_export_and_import::layout":
         "an export writes one data file; AWS writes one per partition",
-    # The owner chose (2026-11-18) to keep words where AWS answers an empty message: listed in docs/aws/compatibility-notes.toml.
+    # Words are kept where AWS answers an empty message: listed in docs/aws/compatibility-notes.toml.
     "test_ssm::test_service_settings::unknown-setting":
-        "AWS's message is empty; doze-cloud names the setting (owner's choice, 2026-11-18)",
+        "AWS's message is empty; doze-cloud names the setting",
     # AWS reads the last invocation's EndTimestamp apart from the execution's (two clock readings in its own pipeline); doze-aws
     # ends both at one instant, and faking an offset would be inventing data. Listed in docs/aws/compatibility-notes.toml.
     "test_lambda_durable::test_durable_execution_with_a_wait_and_a_callback::history-newest-first":

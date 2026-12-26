@@ -9,8 +9,8 @@
 //!
 //! ACLs follow Object Ownership as AWS has since April 2023 (`acl.rs`): disabled on a new bucket, kept and weighed once enabled.
 //!
-//! Operations that have no meaning on one machine (archive storage classes and restores, S3 Select, directory buckets, metadata
-//! tables, access points) are refused by name.
+//! Operations that have no meaning on one machine (S3 Select, directory buckets, metadata tables) are kept and flagged, or refused,
+//! by the gateway.
 
 mod acl;
 mod answer;
@@ -293,6 +293,14 @@ impl Service for S3 {
                 format!("{} is served over HTTP only.", call.id),
             ))
         })
+    }
+
+    fn only_kept(&self, call: &Call) -> Option<String> {
+        matches!(
+            Operation::from_index(call.op),
+            Some(Operation::PutBucketReplication | Operation::GetBucketReplication)
+        )
+        .then(|| "no object is copied to another bucket".to_owned())
     }
 
     fn rest(&self) -> Option<&dyn RestService> {

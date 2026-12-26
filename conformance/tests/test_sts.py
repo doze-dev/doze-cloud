@@ -1,5 +1,5 @@
-"""STS through boto3. Small on purpose: who you are is the one thing a local
-emulator and a real account are supposed to disagree about."""
+"""STS through boto3. Small on purpose: who you are is the one thing doze-cloud
+and a real account are supposed to disagree about."""
 
 import base64
 import hashlib

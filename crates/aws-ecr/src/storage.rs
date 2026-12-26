@@ -5,7 +5,9 @@
 
 use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
-use aws_wire::storage::{Emptied, File, Names, Prune, Resource, Storage, StorageError, Usage};
+use aws_wire::storage::{
+    Emptied, File, Kind, Names, Prune, Resource, Storage, StorageError, Usage,
+};
 
 use crate::Ecr;
 use crate::core::{Core, Effect, Request};
@@ -47,6 +49,7 @@ impl Core {
                 let images = self.images_in(&repo.account, &repo.name);
                 Resource {
                     region: region.to_owned(),
+                    kind: Kind::Own,
                     name: repo.name.clone(),
                     bytes: images.iter().map(|(_, i)| i.size).sum(),
                     items: images.len() as u64,
@@ -133,6 +136,7 @@ impl Storage for Ecr {
             one: "repository",
             many: "repositories",
             units: "images",
+            empties: true,
             prunes: &[],
         }
     }

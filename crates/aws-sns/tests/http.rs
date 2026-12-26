@@ -205,7 +205,7 @@ async fn an_http_endpoint_confirms_through_its_subscribe_url_and_is_sent_notific
         path.starts_with("/_aws/sns/confirm?Action=ConfirmSubscription&TopicArn="),
         "{url}"
     );
-    // Signed as AWS signs a confirmation: a digest (SCOPE cuts real signing) of Message, MessageId, SubscribeURL, Timestamp, Token,
+    // Signed as AWS signs a confirmation: a digest (nothing here can sign as AWS) of Message, MessageId, SubscribeURL, Timestamp, Token,
     // TopicArn and Type, never an empty `Signature`.
     let field = |k: &str| doc[k].as_str().unwrap().to_owned();
     let to_sign = format!(

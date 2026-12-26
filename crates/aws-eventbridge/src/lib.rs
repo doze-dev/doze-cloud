@@ -13,7 +13,7 @@
 //! **Schedules are deadline-driven, not ticked.** After every call the service works out the earliest time a scheduled rule or a retry is
 //! due; one timer sleeps to it and ends when nothing is pending. A replay runs on the same timer, a batch per step, and can be cancelled.
 //!
-//! Refused by name: partner event sources and global endpoints (STAY CUT in SCOPE.md). EventBridge Scheduler is a different service (restJson) and is not in this crate.
+//! Not built, so kept and flagged by the gateway: partner event sources and global endpoints. EventBridge Scheduler is a different service (restJson) and is not in this crate.
 
 mod archives;
 mod authz;
@@ -56,6 +56,7 @@ use aws_model_eventbridge::meta::META;
 use aws_model_eventbridge::tables::TABLES;
 use aws_schema::meta::ServiceMeta;
 use aws_schema::tables::Tables;
+use aws_wire::input::In;
 use aws_wire::service::{BoxFuture, Call, Caller, Reply, Service};
 use doze_runtime::Ctx;
 
@@ -174,6 +175,17 @@ impl Service for Eventbridge {
 
     fn serves(&self, op: u32) -> bool {
         Operation::from_index(op).is_some_and(core::built)
+    }
+
+    fn only_kept(&self, call: &Call) -> Option<String> {
+        if Operation::from_index(call.op) != Some(Operation::PutTargets) {
+            return None;
+        }
+        let input = In::of(self.tables(), call);
+        let targets = input.list("Targets");
+        let none = deliver::not_delivered(targets.iter().map(|t| t.s("Arn")));
+        (!none.is_empty())
+            .then(|| format!("no event is delivered to a target on {}", none.join(", ")))
     }
 
     fn call(&self, call: Call) -> BoxFuture<'_, Reply> {

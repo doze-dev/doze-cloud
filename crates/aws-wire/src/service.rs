@@ -250,9 +250,10 @@ pub trait Web: Send + Sync {
         false
     }
 
-    /// Whether the addresses are doze's own local helpers (`/_doze/...`), not AWS's: the gateway then answers a request only if it
-    /// passes [`crate::local::guard`] (no page from another origin, a `POST` only as JSON, and under `--auth verify` the secret key).
-    fn local(&self) -> bool {
+    /// Whether `path`, one of doze's own under `/_doze/`, is answered to anybody. The default is no: the gateway answers such a
+    /// request only if it passes [`crate::local::guard`] (no page from another origin, what a `POST` sends only as JSON, and under
+    /// `--auth verify` the secret key). Yes is for what is public on AWS too and shows and changes nothing of the person's.
+    fn open(&self, _path: &str) -> bool {
         false
     }
 
@@ -307,6 +308,14 @@ pub trait Service: Send + Sync + 'static {
     /// before its body is read.
     fn serves(&self, _op: u32) -> bool {
         true
+    }
+
+    /// What of `call`, an operation the service builds, it only keeps: a bucket's replication rules, a target on a service nothing
+    /// delivers to. The answer is then marked as a held operation's is (`X-Doze-Held: stored, not active`) and the sentence is
+    /// logged once for the operation. `None`, the default, is a call that does all it says. Asked by the gateway for the JSON and REST
+    /// protocols; a service that speaks another says so in its own log.
+    fn only_kept(&self, _call: &Call) -> Option<String> {
+        None
     }
 
     /// Whether operation `op` is called without a signature: its model gives it no auth scheme (`smithy.api#auth: []`, STS's

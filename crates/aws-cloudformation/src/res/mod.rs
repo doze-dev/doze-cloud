@@ -1,5 +1,5 @@
 //! Resource types: how each mapped type is made, updated and deleted through its service's own operations, which properties force
-//! a replacement, and the class of every other type (decision D5).
+//! a replacement, and the class of every other type.
 
 mod apigw;
 mod apigwv2;

@@ -31,7 +31,7 @@ export const INERT: RegExp[] = [
   /^packaging\//, // what a release packs: modules-release.yml, a dry run included, is their check
   /^tools\/release-mac\//, // the macOS release's scripts: check.sh runs their tests on every change
   // Recorders, the parity and compatibility reports, and generators, all run by hand (bun).
-  /^tools\/(aws-parity|aws-rec|compat|conformance|models)\//,
+  /^tools\/(aws-rec|compat|conformance|models)\//,
   /^tools\/(gen-tz-rules|loop-probe)\.ts$/,
 ];
 

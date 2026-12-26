@@ -33,7 +33,7 @@ async fn deleted_stacks_are_noted_and_emptied_and_the_live_one_stays() {
     assert!(app.items > 4 * 40, "{app:?}");
     assert_eq!(
         app.notes[0].text,
-        "in 3 deleted stacks, kept with their templates and events"
+        "in 3 deleted stacks, kept with templates and events"
     );
 
     let dry = Prune {

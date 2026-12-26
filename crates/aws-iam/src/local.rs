@@ -163,11 +163,6 @@ impl Web for Iam {
         path.starts_with(DOZE_PATH)
     }
 
-    /// The access log names every principal and action seen: guarded as `/_doze/data` is.
-    fn local(&self) -> bool {
-        true
-    }
-
     fn serve(&self, request: WebRequest) -> BoxFuture<'_, WebReply> {
         Box::pin(async move {
             if request.path.trim_start_matches(DOZE_PATH) == "DozePrincipals" {

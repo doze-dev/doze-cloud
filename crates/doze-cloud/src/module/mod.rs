@@ -1,4 +1,4 @@
-//! The doze module face of doze-cloud (docs/port/modules/PLAN.md step 15, core plan M3): the same binary, started by doze
+//! The doze module face of doze-cloud: the same binary, started by doze
 //! as its aws module, speaks module protocol 2 and plans itself as the engine.
 //!
 //! It is the module when it runs under the name a module release packages it as (`aws-plugin`, how doze starts it,

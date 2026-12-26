@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 #[derive(Clone, Debug, Default)]
 pub struct Context {
     map: BTreeMap<String, Vec<String>>,
-    /// Keys AWS has and this emulator does not supply (a VPC endpoint, an organization id): a condition on one can only be guessed.
+    /// Keys AWS has and doze-cloud does not supply (a VPC endpoint, an organization id): a condition on one can only be guessed.
     unsupplied: Vec<String>,
 }
 
@@ -40,7 +40,7 @@ impl Context {
         self.map.get(&key.to_ascii_lowercase()).map(Vec::as_slice)
     }
 
-    /// Whether `key` is one AWS would have supplied and this emulator did not.
+    /// Whether `key` is one AWS would have supplied and doze-cloud did not.
     #[must_use]
     pub fn is_unsupplied(&self, key: &str) -> bool {
         let key = key.to_ascii_lowercase();

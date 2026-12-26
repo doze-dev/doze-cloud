@@ -12,7 +12,7 @@ publish.workspace = true
 workspace = true
 
 [features]
-# The doze module face (docs/port/modules/PLAN.md step 15): run as `aws-plugin` (the name a module release packages it under) or
+# The doze module face: run as `aws-plugin` (the name a module release packages it under) or
 # as `doze-cloud aws module`, the binary speaks doze's module protocol 2 and plans itself as the engine. On in the default build, as
 # kafka's is; `--no-default-features` leaves it out.
 module = ["dep:doze-module"]
@@ -53,9 +53,10 @@ aws-webhook = { path = "../aws-webhook" }
 aws-schema = { path = "../aws-schema" }
 aws-core = { path = "../aws-core" }
 doze-runtime = { workspace = true }
-# `full_flush(false)` at start: a flush on macOS is fsync(2), as doze-kafka's (docs/port/weight.md, "Workstream 2").
+# `full_flush(false)` at start: a flush on macOS is fsync(2), as doze-broker's. It keeps a write through a crash but not a
+# power cut; DynamoDB's PutItem ran 5 to 8 times faster than with F_FULLFSYNC.
 doze-fs = { workspace = true }
-# The limit on open files, raised at start (doze-kafka's crate; it links only libc, already here: weight.md, "Workstream 2").
+# The limit on open files, raised at start: macOS starts a terminal's programs at 256. It links only libc, already here.
 rlimit = "0.11"
 # The module face (feature `module`).
 doze-module = { workspace = true, optional = true }

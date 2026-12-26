@@ -93,6 +93,41 @@ fn env_elsewhere_says_the_same(endpoint: &str) {
     );
 }
 
+/// `apply` in another folder of a shell that `env` has pointed at the server, which is not at the address it looks at unasked.
+/// What it makes is named by the address the shell's other tools use.
+fn apply_follows_the_shell(endpoint: &str) {
+    let elsewhere = tempfile::tempdir().unwrap();
+    std::fs::write(
+        elsewhere.path().join("template.yaml"),
+        "Resources:\n  Q:\n    Type: AWS::SQS::Queue\n    Properties:\n      QueueName: told\nOutputs:\n  Url:\n    Value: !Ref Q\n",
+    )
+    .unwrap();
+    let run = |args: &[&str]| {
+        let out = Command::new(BIN)
+            .arg("aws")
+            .args(args)
+            .current_dir(elsewhere.path())
+            .env("AWS_ENDPOINT_URL", endpoint)
+            .env("NO_COLOR", "1")
+            .output()
+            .unwrap();
+        (
+            out.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&out.stdout).into_owned(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
+    };
+    let (code, out, err) = run(&["apply", "--stack", "told"]);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(
+        out.contains(&format!("{endpoint}/000000000000/told")),
+        "{out}"
+    );
+    let (code, out, err) = run(&["export", "--stack", "told"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("QueueName: told"), "{out}");
+}
+
 /// A JSON-protocol SQS call, as an SDK under `--auth trust` sends it (routed by its credential scope).
 fn list_queues(endpoint: &str) -> String {
     let host = endpoint.trim_start_matches("http://");
@@ -151,6 +186,7 @@ fn from_nothing_to_a_stack() {
 
     both_addresses_of_localhost_answer(&endpoint);
     env_elsewhere_says_the_same(&endpoint);
+    apply_follows_the_shell(&endpoint);
 
     let (code, env, _) = doze(dir.path(), &["env", "--shell", "sh"]);
     assert_eq!(code, 0);

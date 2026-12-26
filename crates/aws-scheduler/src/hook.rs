@@ -1,8 +1,8 @@
 //! The local hook (doze only, not AWS): `POST /_doze/scheduler/<region>/<group>/<name>/fire[?account=<id>]` invokes a schedule now,
 //! so a test need not wait for its time. The answer says what the first attempt came to; a failure then goes on through the target's
 //! retry policy and dead-letter queue as a scheduled invocation would. A one-time schedule's fire through the hook is its one fire
-//! (it completes, and is deleted if `ActionAfterCompletion` is `DELETE`); a recurring schedule keeps its plan. Unsigned, like every
-//! `/_doze/` address: it is for the developer's own machine.
+//! (it completes, and is deleted if `ActionAfterCompletion` is `DELETE`); a recurring schedule keeps its plan. Unsigned, and guarded
+//! by the gateway as every `/_doze/` address is.
 
 use std::sync::Arc;
 

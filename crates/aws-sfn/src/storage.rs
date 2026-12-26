@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use aws_wire::service::BoxFuture;
 use aws_wire::storage::{
-    Emptied, File, Names, Note, Prune, Resource, Storage, StorageError, Usage,
+    Emptied, File, Kind, Names, Note, Prune, Resource, Storage, StorageError, Usage,
 };
 use doze_store::record;
 
@@ -115,6 +115,14 @@ impl Core {
         by.into_iter()
             .map(|(name, t)| Resource {
                 region: region.to_owned(),
+                kind: if t.deleted {
+                    Kind::Also {
+                        one: "deleted state machine",
+                        many: "deleted state machines",
+                    }
+                } else {
+                    Kind::Own
+                },
                 name,
                 bytes: t.running.1 + t.ended.1,
                 items: t.running.0 + t.ended.0,
@@ -268,6 +276,7 @@ impl Storage for Sfn {
             one: "state machine",
             many: "state machines",
             units: "executions",
+            empties: true,
             prunes: &["before"],
         }
     }

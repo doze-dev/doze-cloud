@@ -206,7 +206,7 @@ async fn the_host_form_reaches_the_same_repository() {
         challenge
             .header("www-authenticate")
             .unwrap()
-            .contains("https://000000000000.dkr.ecr.")
+            .contains("http://000000000000.dkr.ecr.")
     );
 }
 

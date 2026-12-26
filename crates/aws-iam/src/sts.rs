@@ -13,7 +13,9 @@ use sha1::{Digest, Sha1};
 use crate::answer::secs;
 use crate::core::Core;
 use crate::entity::new_id;
+use crate::federated::{self, Federated};
 use crate::model::Kind;
+use crate::oidc;
 use crate::session::{Session, SessionKind};
 
 const MIN_SECS: i64 = 900;
@@ -123,7 +125,6 @@ impl Core {
         })
     }
 
-    /// The IAM user behind the call, by name: whose MFA device a `SerialNumber` must be.
     /// Refuses `action` to a caller that holds a session, of whatever kind. The model: a role's temporary credentials "cannot
     /// call the STS GetFederationToken or GetSessionToken API operations", those of `GetSessionToken` "cannot call any STS API
     /// except AssumeRole or GetCallerIdentity", and those of `GetFederationToken` none "except GetCallerIdentity". A user's own
@@ -146,6 +147,7 @@ impl Core {
         Ok(())
     }
 
+    /// The IAM user behind the call, by name: whose MFA device a `SerialNumber` must be.
     fn calling_user(&self, r: &In<'_>) -> Option<String> {
         let arn = self.identify(r).arn;
         arn.split_once(":user/")
@@ -213,7 +215,7 @@ impl Core {
 
     /// `AssumeRoleWithSAML`: the response's signature is verified against the provider's metadata (`samltrust`), and the signed
     /// assertion is read for its subject, issuer, recipient and AWS attributes, and echoed as AWS echoes them.
-    fn assume_with_saml(&self, r: &In<'_>) -> Result<Value, ApiError> {
+    fn assume_with_saml(&mut self, r: &In<'_>) -> Result<Value, ApiError> {
         let arn = r.s("RoleArn");
         let name = role_name_of(arn)?;
         let duration = r.int("DurationSeconds").unwrap_or(DEFAULT_ROLE_SECS);
@@ -229,6 +231,25 @@ impl Core {
             .clone()
             .unwrap_or_else(|| "saml-session".to_owned());
         let role_id = known.map_or_else(|| new_id("AROA"), |e| Ok(e.id.clone()))?;
+        // The provider's name, from `arn:aws:iam::<account>:saml-provider/<name>`.
+        let provider = r
+            .s("PrincipalArn")
+            .split_once(":saml-provider/")
+            .map_or("", |(_, n)| n);
+        // (memory) AWS documents NameQualifier as BASE64(SHA1(issuer + account id + "/" + provider name)).
+        let qualifier = aws_core::base64::encode(&Sha1::digest(
+            format!("{}{}/{provider}", assertion.issuer, r.account()).as_bytes(),
+        ));
+        self.trusts(
+            r,
+            Federated {
+                action: "sts:AssumeRoleWithSAML",
+                role_arn: arn,
+                role: name,
+                provider: r.s("PrincipalArn"),
+                says: federated::saml_keys(&assertion, r.account(), provider, &qualifier),
+            },
+        )?;
         let mut s = self.session(
             Who {
                 kind: SessionKind::Role,
@@ -240,15 +261,6 @@ impl Core {
             r,
         )?;
         s.source_identity.clone_from(&assertion.source_identity);
-        // The provider's name, from `arn:aws:iam::<account>:saml-provider/<name>`.
-        let provider = r
-            .s("PrincipalArn")
-            .split_once(":saml-provider/")
-            .map_or("", |(_, n)| n);
-        // (memory) AWS documents NameQualifier as BASE64(SHA1(issuer + account id + "/" + provider name)).
-        let qualifier = aws_core::base64::encode(&Sha1::digest(
-            format!("{}{}/{provider}", assertion.issuer, r.account()).as_bytes(),
-        ));
         let audience = if assertion.recipient.is_empty() {
             &assertion.audience
         } else {
@@ -263,8 +275,8 @@ impl Core {
     }
 
     /// `AssumeRoleWithWebIdentity`: the token's signature was verified on the way in (`oidc::verify`); its provider, audience and
-    /// expiry are checked here (`Core::claims`), and its subject, issuer and audience echoed.
-    fn assume_with_token(&self, r: &In<'_>, member: &str) -> Result<Value, ApiError> {
+    /// expiry are checked here (`Core::claims`), then whether the role trusts them (`federated`), and its subject, issuer and audience echoed.
+    fn assume_with_token(&mut self, r: &In<'_>, member: &str) -> Result<Value, ApiError> {
         let arn = r.s("RoleArn");
         let name = role_name_of(arn)?;
         let duration = r.int("DurationSeconds").unwrap_or(DEFAULT_ROLE_SECS);
@@ -272,9 +284,26 @@ impl Core {
         if duration < MIN_SECS || duration > known.map_or(MAX_ROLE_SECS, |e| e.max_session_secs) {
             return Err(validation("DurationSeconds is out of range for this role."));
         }
+        let role_id = known.map_or_else(|| new_id("AROA"), |e| Ok(e.id.clone()))?;
         let claims = self.claims(r.s(member))?;
         let session_name = r.s("RoleSessionName");
-        let role_id = known.map_or_else(|| new_id("AROA"), |e| Ok(e.id.clone()))?;
+        let issuer = oidc::provider_url(
+            claims
+                .get("iss")
+                .and_then(Value::as_str)
+                .unwrap_or_default(),
+        );
+        let provider = self.issuer_arn(issuer).unwrap_or_default();
+        self.trusts(
+            r,
+            Federated {
+                action: "sts:AssumeRoleWithWebIdentity",
+                role_arn: arn,
+                role: name,
+                provider: &provider,
+                says: federated::web_keys(issuer, &claims),
+            },
+        )?;
         let s = self.session(
             Who {
                 kind: SessionKind::Role,

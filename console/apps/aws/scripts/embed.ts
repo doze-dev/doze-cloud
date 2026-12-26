@@ -3,8 +3,7 @@
 //   1. a .zst beside every text file (`pack` below): zstd at level 22 against the trained dictionary web-dist/zstd.dict
 //      (scripts/train-dict.ts; kept across Vite's emptying of the directory, and outside console/ so Tailwind does not read
 //      class names out of it); the server unpacks one file a request (`files::packed`). Each file
-//      alone with a shared dictionary is 19% smaller than gzip was, which is what the binary carries (docs/port/weight.md, "Trim
-//      pass 2"). The plain file stays: a Rust test unpacks each .zst against it,
+//      alone with a shared dictionary is 18% smaller than gzip was, which is what the binary carries. The plain file stays: a Rust test unpacks each .zst against it,
 //   2. web-dist/manifest.rs: one include_bytes! entry per file (the .zst where there is one) and the dictionary, included by
 //      src/web.rs,
 //   3. web-dist/source-hash.txt: the hash of the console/ sources (scripts/source-hash.ts), which a Rust test recomputes.

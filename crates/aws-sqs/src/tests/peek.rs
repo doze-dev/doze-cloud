@@ -139,7 +139,10 @@ async fn the_hook_answers_at_its_own_address_only() {
     let web = sqs.web().unwrap();
     assert!(web.owns("localhost", "/_doze/sqs/us-east-1/q/peek"));
     assert!(!web.owns("localhost", "/"));
-    assert!(web.local(), "the gateway guards it");
+    assert!(
+        !web.open("/_doze/sqs/us-east-1/q/peek"),
+        "the gateway guards it"
+    );
     // No region has anything yet: nothing is woken, and the queue does not exist.
     let none = web.serve(get("/_doze/sqs/eu-west-1/q/peek", "")).await;
     assert_eq!(

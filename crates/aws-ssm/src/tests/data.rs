@@ -1,4 +1,4 @@
-//! `doze-cloud aws data` on Parameter Store: a parameter with history is listed with a note, `--old-versions` removes the old versions no
+//! `doze-cloud aws data` on Parameter Store: each parameter is listed, one with history with a note, `--old-versions` removes the old versions no
 //! label points at and keeps the value, other prunes are refused, and a reset removes every parameter.
 
 use aws_wire::storage::{Emptied, Prune, StorageError};
@@ -37,7 +37,7 @@ fn old_versions(dry_run: bool) -> Prune {
 }
 
 #[test]
-fn a_parameter_with_history_is_listed_and_its_old_versions_removed() {
+fn parameters_are_listed_and_the_old_versions_of_one_with_history_removed() {
     let dir = temp();
     let mut w = on_disk(dir.path());
     let big = "v".repeat(4000);
@@ -60,7 +60,8 @@ fn a_parameter_with_history_is_listed_and_its_old_versions_removed() {
     else {
         panic!()
     };
-    assert_eq!(resources.len(), 1, "only a parameter with history");
+    assert_eq!(resources.len(), 2, "both parameters: {resources:?}");
+    assert_eq!((resources[1].items, resources[1].notes.len()), (1, 0));
     assert_eq!(resources[0].items, 60);
     assert!(resources[0].bytes > 60 * 4000);
     assert_eq!(

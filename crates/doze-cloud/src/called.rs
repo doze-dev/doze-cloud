@@ -71,7 +71,7 @@ fn path_to_type(typed: &Path, cwd: &Path, path: Option<&OsStr>) -> Option<String
 }
 
 /// A path as one word of a command (single quotes, where it has something a shell would read).
-fn quote(path: &str) -> String {
+pub(crate) fn quote(path: &str) -> String {
     let plain = |b: u8| b.is_ascii_alphanumeric() || b"-_./:@+,~\\".contains(&b);
     if path.bytes().all(plain) {
         path.to_owned()

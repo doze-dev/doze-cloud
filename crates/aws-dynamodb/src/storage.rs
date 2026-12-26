@@ -10,7 +10,7 @@
 use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
 use aws_wire::storage::{
-    Emptied, File, Names, Note, Prune, Resource, Storage, StorageError, Usage,
+    Emptied, File, Kind, Names, Note, Prune, Resource, Storage, StorageError, Usage,
 };
 
 use crate::Dynamodb;
@@ -92,6 +92,10 @@ impl Core {
                     .measure(Space::Backup, &b.id, &keys::prefix_end(&b.id))?;
             out.push(Resource {
                 region: region.to_owned(),
+                kind: Kind::Also {
+                    one: "backup",
+                    many: "backups",
+                },
                 name: backup_name(b).to_owned(),
                 bytes,
                 items: rows,
@@ -101,7 +105,7 @@ impl Core {
                         "an on-demand backup ({}) of table {}, kept until deleted",
                         b.name, b.table.name
                     ),
-                    prune: None,
+                    prune: Some(Prune::default()),
                 }],
             });
         }
@@ -170,6 +174,7 @@ impl Core {
             }
             out.push(Resource {
                 region: region.to_owned(),
+                kind: Kind::Own,
                 name: name.to_owned(),
                 bytes: held.bytes(),
                 items: held.items.0,
@@ -321,6 +326,7 @@ impl Storage for Dynamodb {
             one: "table",
             many: "tables",
             units: "items",
+            empties: true,
             prunes: &[],
         }
     }

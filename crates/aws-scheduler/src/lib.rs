@@ -45,6 +45,7 @@ use aws_schema::patterns::Patterns;
 use aws_schema::tables::Tables;
 use aws_wire::ApiError;
 use aws_wire::handler::reply_json;
+use aws_wire::input::In;
 use aws_wire::rest::{RestReply, RestService, Upload};
 use aws_wire::service::{BoxFuture, Call, Reply, Service, Web, WebReply, WebRequest};
 use doze_runtime::{Clock, Ctx, Deadlines, Tasks};
@@ -237,6 +238,17 @@ impl Service for Scheduler {
             let value = self.call_inner(call).await?;
             reply_json(&TABLES, &self.patterns, op, &value)
         })
+    }
+
+    fn only_kept(&self, call: &Call) -> Option<String> {
+        if !matches!(
+            Operation::from_index(call.op),
+            Some(Operation::CreateSchedule | Operation::UpdateSchedule)
+        ) {
+            return None;
+        }
+        let arn = In::of(self.tables(), call).pointer("/Target/Arn")?;
+        targets::not_invoked(arn.as_str()?)
     }
 
     fn rest(&self) -> Option<&dyn RestService> {

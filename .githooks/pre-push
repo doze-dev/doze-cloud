@@ -6,7 +6,7 @@
 #    <git-dir>/doze-gates-ok (xtask/src/stamp.rs: the tree a commit of those files has; the last 20 are kept, so two
 #    branches can be pushed; the file is replaced by a rename, so it is never read half written). Comparing the pushed
 #    tree with that file takes no time. `DOZE_SKIP_GATES=1 git push` bypasses it (a docs-only push; CI still runs).
-# 2. A Mac has checked it, when the change could reach macOS. CI has no macOS job for any event (owner 2026-12-24), so
+# 2. A Mac has checked it, when the change could reach macOS. CI has no macOS job for any event, so
 #    the planner names the parts of `cargo xtask mac-check` the change needs (`bun tools/ci-plan/plan.ts --mac-checks`),
 #    and <git-dir>/doze-mac-ok, where mac-check writes the tree and what it ran, must have every one of them for the
 #    tree. A stamp of `mac-check --all` always passes, and is not planned again. Without bun or origin/main the planner

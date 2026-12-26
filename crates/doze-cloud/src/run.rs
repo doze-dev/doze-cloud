@@ -35,16 +35,16 @@ pub(crate) fn main(cfg: &Config, started: Instant) -> i32 {
     let colour = std::io::IsTerminal::is_terminal(&std::io::stderr())
         && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty());
     crate::logging::init(colour);
-    // A flush on macOS is fsync(2), not F_FULLFSYNC, as doze-kafka's is: it keeps a write through a crash of doze-cloud or of macOS,
-    // and does not empty the drive's cache for every program on the machine once per durable write (weight.md, "Workstream 2").
-    // `--full-fsync` asks for F_FULLFSYNC, so an acknowledged write survives a power cut too (docs/port/aws/durability.md).
+    // A flush on macOS is fsync(2), not F_FULLFSYNC, as doze-broker's is: it keeps a write through a crash of doze-cloud or of macOS,
+    // and does not empty the drive's cache for every program on the machine once per durable write.
+    // `--full-fsync` asks for F_FULLFSYNC, so an acknowledged write survives a power cut too (docs/aws/data.md).
     doze_fs::fs::full_flush(cfg.switch("full-fsync"));
     raise_open_files();
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .thread_name("doze-cloud")
         // WHY: tokio's default is 512 blocking threads kept 10 s; a burst of 40 large downloads made 43 threads whose memory the
-        // allocator kept after they ended. The measured choice is in weight.md, "Workstream 2".
+        // allocator kept after they ended. Eight held the same burst to 11 threads, and the transfers were no slower.
         .max_blocking_threads(BLOCKING_THREADS)
         .thread_keep_alive(BLOCKING_KEEP_ALIVE)
         .build()
@@ -87,6 +87,7 @@ fn outbound_tls(cfg: &Config) -> Result<(), String> {
 
 async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     let data = cfg.data_dir();
+    let listen = could_start(cfg, &data)?;
     let _lock = match DataDirLock::take(&data, "doze-cloud") {
         Ok(lock) => lock,
         Err(doze_runtime::LockError::Held { .. }) => {
@@ -99,10 +100,6 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     let health = crate::health::channel();
     outbound_tls(cfg)?;
     let on = crate::services::parse_list(&cfg.list("services"))?;
-    let listen: std::net::SocketAddr = cfg
-        .text("listen")
-        .parse()
-        .map_err(|e| format!("--listen: {e}"))?;
     let mut me = instance_of(cfg, &data, &on);
     let console = crate::console::plan(cfg).await?;
     let mut gw = aws_gateway::Config::new(listen);
@@ -165,6 +162,25 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     tasks.shutdown().await;
     instance::remove(&data);
     Ok(())
+}
+
+/// Where to listen. Refuses a start that the port or the data directory stops, before anything is made or said: no data directory is left behind by a
+/// start that never was, and no warning about the console comes before the reason.
+fn could_start(cfg: &Config, data: &std::path::Path) -> Result<std::net::SocketAddr, String> {
+    let listen: std::net::SocketAddr = cfg
+        .text("listen")
+        .parse()
+        .map_err(|e| format!("--listen: {e}"))?;
+    if instance::held(data) {
+        return Err(crate::startfail::data_dir_held(data));
+    }
+    match std::net::TcpListener::bind(listen) {
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+            Err(crate::startfail::port_taken(listen))
+        }
+        // Let go at once; what else can be wrong with the address is said by the listening itself.
+        _ => Ok(listen),
+    }
 }
 
 /// What the instance file says of this process before it listens.
@@ -254,7 +270,8 @@ fn announce(
     if template.is_empty() {
         return;
     }
-    let client = me.client();
+    // By the address people are told, so what the template's outputs name is what everything else here names.
+    let client = me.client().map(|c| c.calling(me.public_endpoint()));
     let cwd = std::env::current_dir().unwrap_or_default();
     let plan = crate::apply::Plan {
         file: PathBuf::from(template),

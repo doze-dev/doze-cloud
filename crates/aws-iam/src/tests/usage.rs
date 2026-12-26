@@ -392,7 +392,10 @@ async fn a_post_carries_its_parameters_as_json() {
     .await
     .unwrap();
     let web_side = iam.web().unwrap();
-    assert!(web_side.local(), "the gateway guards IAM's local addresses");
+    assert!(
+        !web_side.open("/_doze/iam/DozeAccessLog"),
+        "the gateway guards IAM's local addresses"
+    );
     let mut post = web("/_doze/iam/DozeAccessLog", "");
     post.method = "POST".into();
     post.body = br#"{"Reset": true}"#.to_vec().into();

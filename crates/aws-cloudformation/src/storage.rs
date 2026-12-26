@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use aws_wire::service::BoxFuture;
 use aws_wire::storage::{
-    Emptied, File, Names, Note, Prune, Resource, Storage, StorageError, Usage,
+    Emptied, File, Kind, Names, Note, Prune, Resource, Storage, StorageError, Usage,
 };
 use doze_store::record;
 
@@ -37,7 +37,14 @@ struct Size {
 struct Tally {
     live: Size,
     deleted: Size,
+    live_count: u64,
     deleted_count: u64,
+}
+
+/// `1 deleted stack`, `3 deleted stacks`.
+fn deleted(n: u64) -> String {
+    let s = if n == 1 { "" } else { "s" };
+    format!("{n} deleted stack{s}")
 }
 
 fn is_deleted(s: &Stack) -> bool {
@@ -104,6 +111,7 @@ impl Core {
                 t.deleted_count += 1;
                 &mut t.deleted
             } else {
+                t.live_count += 1;
                 &mut t.live
             };
             slot.events += size.events;
@@ -116,14 +124,22 @@ impl Core {
                     notes.push(Note {
                         bytes: t.deleted.bytes,
                         text: format!(
-                            "in {} deleted stacks, kept with their templates and events",
-                            t.deleted_count
+                            "in {}, kept with templates and events",
+                            deleted(t.deleted_count)
                         ),
                         prune: Some(Prune::default()),
                     });
                 }
                 Resource {
                     region: region.to_owned(),
+                    kind: if t.live_count == 0 {
+                        Kind::Also {
+                            one: "deleted stack",
+                            many: "deleted stacks",
+                        }
+                    } else {
+                        Kind::Own
+                    },
                     name,
                     bytes: t.live.bytes + t.deleted.bytes,
                     items: t.live.events + t.deleted.events,
@@ -249,6 +265,7 @@ impl Storage for Cloudformation {
             one: "stack",
             many: "stacks",
             units: "events",
+            empties: true,
             prunes: &["before"],
         }
     }

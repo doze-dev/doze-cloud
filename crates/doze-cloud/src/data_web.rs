@@ -5,6 +5,8 @@
 //! - `POST /_doze/data/reset`   `{service?, dry_run}`              everything (or one service), as if it never ran
 //! - `POST /_doze/data/compact` `{}`                               the space deletes left, back to the disk
 //!
+//! A `POST` may say the folder it means as `data_dir`; one that is not this server's is refused, and nothing is removed.
+//!
 //! These remove data without a signature, so they are guarded as every `/_doze/` address is (`aws_wire::local::guard`): no page
 //! from another origin, a removal only as `application/json`, and under `--auth verify` the configured secret key in `X-Doze-Key`.
 
@@ -69,6 +71,16 @@ impl Web for DataHook {
                 return error(503, "doze-cloud is still starting");
             };
             let body: Value = serde_json::from_slice(&req.body).unwrap_or(Value::Null);
+            // A caller that says which folder it means is refused when it is not this one.
+            let here = data.dir().display().to_string();
+            if let Some(meant) = body.get("data_dir").and_then(Value::as_str)
+                && meant != here
+            {
+                let why = format!(
+                    "this doze-cloud keeps its data in {here}, not in {meant}: nothing was removed"
+                );
+                return error(409, &why);
+            }
             match (req.method.as_str(), req.path.as_str()) {
                 ("GET", PATH) => report(data, service_param(&req.query).as_deref()).await,
                 ("POST", "/_doze/data/empty") => empty(data, &body).await,

@@ -6,7 +6,7 @@
 //! - an object with a website redirect location answers 301 to it, and `RedirectAllRequestsTo` answers every request with a 301;
 //! - anything else not found is a 404, with the `ErrorDocument` object as its body when the bucket has one.
 //!
-//! Routing rules are not applied (SCOPE.md cuts them); a configuration that has them is served as if it had none.
+//! Routing rules are not applied; a configuration that has them is served as if it had none.
 
 use aws_wire::ApiError;
 use serde_json::{Value, json};

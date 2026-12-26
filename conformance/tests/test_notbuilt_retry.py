@@ -1,12 +1,10 @@
-"""boto3 does not retry the answer for an operation doze-aws does not build.
+"""boto3 does not retry the answer for an operation doze-cloud does not build.
 
-A not-built refusal is HTTP 501 with the code NotImplemented (plan decision
-D5). The claim that carries the design is that no SDK retries a 501: if one
+A not-built refusal is HTTP 501 with the code NotImplemented. The claim that carries the design is that no SDK retries a 501: if one
 did, a caller would wait through its backoff for an answer that cannot change.
-internal/awshttp/notbuilt_sdk_test.go proves it for the Go SDKs; this proves it
-for boto3, in both of its retry modes.
+This proves it for boto3, in both of its retry modes.
 
-It does not need the doze-aws binary, and it does not compare with AWS. It
+It does not need the doze-cloud binary, and it does not compare with AWS. It
 serves the refusal itself, in each wire envelope, and counts the requests that
 reach it. The same call answered with a 500 is the control: it must be
 retried, or "one request" would only mean the client never retries anything.

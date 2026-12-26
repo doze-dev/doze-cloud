@@ -2,28 +2,30 @@
 
 ## Reporting a vulnerability
 
-Please report a vulnerability privately, through GitHub: open this repository's **Security** tab and choose
-**Report a vulnerability**. The report reaches the maintainers only, and we discuss and fix it with you there before
-anything is public.
+Report it privately, through GitHub: open this repository's **Security** tab and choose **Report a vulnerability**. Only
+the maintainers see the report. We work out the fix with you there before anything is public, so please do not open an
+issue or a pull request for it.
 
-Please do not open a public issue, pull request or discussion for a vulnerability.
+Tell us:
 
-A useful report says:
+- the version (`doze-cloud --version`) or commit, and the operating system;
+- the flags doze-cloud was started with, and the steps that show the problem;
+- what somebody could do with it.
 
-- what is affected (the doze version or commit, and the operating system);
-- how to reproduce it, as a series of steps or a small doze.hcl;
-- what an attacker could do with it.
+## What counts
 
-## What is in scope
+doze-cloud runs on a developer's machine, so the reports that matter most are about someone else getting in or getting
+something out:
 
-doze runs on a developer's own machine. Of most concern is anything that lets someone other than that developer
-reach or control it: a service answering beyond the machine when it should not, a module or download that is not
-what the signed registry says it is, the root helpers that serve `.doze` names doing more than that, or the local
-certificate authority's key leaving the machine.
+- a request that gets past `--auth verify` or `--iam enforce` when it should have been stopped;
+- a web page in the developer's browser reaching the console, or reading or removing data;
+- a request that can crash the server, make it take memory without limit, or write outside its data folder;
+- a password, key or secret in a log, in the console or in a file others can read.
 
-doze's local-development defaults are not vulnerabilities in themselves: for example, doze-cloud accepting any access
-key, or logging IAM refusals rather than enforcing them, until you switch either on.
+Its open defaults are not vulnerabilities. With no flags it listens on `127.0.0.1` only, accepts any key, and logs what
+IAM would refuse without refusing it; the console has no login. Lambda functions run as programs with your rights.
+[docs/aws/permissions.md](docs/aws/permissions.md) says what is open and how to close it.
 
 ## Supported versions
 
-Fixes go into the latest release. doze is in beta; there are no long-term support branches yet.
+Fixes go into the latest release. There are no long-term support branches.

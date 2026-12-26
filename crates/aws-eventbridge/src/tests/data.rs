@@ -74,7 +74,8 @@ fn an_archive_is_measured_emptied_and_its_space_given_back() {
     else {
         panic!()
     };
-    assert_eq!(resources.len(), 1);
+    let names: Vec<&str> = resources.iter().map(|r| &*r.name).collect();
+    assert_eq!(names, ["a", "r", "shop"], "the archive, the rule, the bus");
     assert_eq!(resources[0].items, 300);
     assert!(resources[0].bytes > 300 * (4 << 10));
     assert_eq!(resources[0].notes.len(), 1, "no retention: kept forever");

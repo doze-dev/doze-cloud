@@ -1,13 +1,13 @@
 //! Parameter Store's data for a person to see and remove (`doze-cloud aws data`). A parameter is a definition, not a container of data;
-//! what grows is its history: every `PutParameter --overwrite` keeps the version before (AWS keeps 100). A parameter with old
-//! versions is listed with its bytes and a note, and emptying it with `--old-versions` removes the old versions no label points at
+//! what grows is its history: every `PutParameter --overwrite` keeps the version before (AWS keeps 100). Every parameter is
+//! listed, one with old versions with a note, and emptying it with `--old-versions` removes the old versions no label points at
 //! (a labelled version is a name someone resolves, so it stays). Its value, its newest version and its tags always stay. A reset
 //! removes every parameter, document and changed service setting (`doc_storage.rs` holds the documents' part).
 
 use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
 use aws_wire::storage::{
-    Emptied, File, Names, Note, Prune, Resource, Storage, StorageError, Usage,
+    Emptied, File, Kind, Names, Note, Prune, Resource, Storage, StorageError, Usage,
 };
 use doze_store::record;
 
@@ -50,7 +50,6 @@ impl Core {
     fn usage(&self, region: &str) -> Vec<Resource> {
         self.params
             .iter()
-            .filter(|(_, p)| !p.older.is_empty())
             .map(|(name, p)| {
                 let old: Vec<&Version> = removable(p).collect();
                 let mut notes = Vec::new();
@@ -69,6 +68,7 @@ impl Core {
                 }
                 Resource {
                     region: region.to_owned(),
+                    kind: Kind::Own,
                     name: name.to_owned(),
                     bytes: row_bytes(name, p),
                     items: p.older.len() as u64 + 1,
@@ -161,6 +161,7 @@ impl Storage for Ssm {
             one: "parameter",
             many: "parameters",
             units: "versions",
+            empties: false,
             prunes: &["old-versions"],
         }
     }

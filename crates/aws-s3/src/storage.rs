@@ -42,6 +42,7 @@ impl Storage for S3 {
             one: "bucket",
             many: "buckets",
             units: "objects",
+            empties: true,
             prunes: &["before", "prefix", "old-versions", "unused"],
         }
     }
