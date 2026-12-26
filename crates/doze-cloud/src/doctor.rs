@@ -6,7 +6,7 @@ use std::net::{SocketAddr, TcpListener};
 use std::path::Path;
 
 use crate::called::{Where, command};
-use crate::config::{Config, display_path};
+use crate::config::{Config, Source, display_path};
 use crate::instance::{Instance, endpoint_of};
 use crate::style::{Stream, Style, Verdict, pad};
 
@@ -32,7 +32,7 @@ fn check(verdict: Verdict, name: &'static str, detail: String, fix: Option<Strin
 pub(crate) fn run(cfg: &Config) -> i32 {
     let running = crate::locate::find(cfg);
     let env: Vec<(String, String)> = std::env::vars().collect();
-    let mut checks = vec![running_check(running.as_ref())];
+    let mut checks = vec![running_check(cfg, running.as_ref())];
     checks.push(port_check(cfg, running.as_ref()));
     checks.push(data_check(cfg, running.as_ref()));
     checks.extend(disk_check(&cfg.data_dir()));
@@ -71,13 +71,30 @@ fn print(checks: &[Check], cfg: &Config, s: Style) {
     }
 }
 
-fn running_check(running: Option<&Instance>) -> Check {
+/// The flags this was given that a server started for it needs too.
+fn given(cfg: &Config) -> String {
+    ["listen", "data-dir"]
+        .iter()
+        .filter_map(|key| cfg.get(key))
+        .filter(|s| s.source == Source::Flag)
+        .map(|s| {
+            format!(
+                "--{} {}",
+                s.key.name,
+                crate::called::quote(&s.value.concat())
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn running_check(cfg: &Config, running: Option<&Instance>) -> Check {
     let Some(i) = running else {
         return check(
             Verdict::Warn,
             "running",
             "no doze-cloud is running for this directory".into(),
-            Some(command("")),
+            Some(command(&given(cfg))),
         );
     };
     if crate::locate::health(&i.endpoint).is_none() {
@@ -92,7 +109,7 @@ fn running_check(running: Option<&Instance>) -> Check {
             Some(format!(
                 "kill {}   # then start it again: {}",
                 i.pid,
-                command("")
+                command(&given(cfg))
             )),
         );
     }

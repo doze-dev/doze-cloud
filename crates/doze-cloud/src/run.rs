@@ -87,6 +87,7 @@ fn outbound_tls(cfg: &Config) -> Result<(), String> {
 
 async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     let data = cfg.data_dir();
+    let listen = could_start(cfg, &data)?;
     let _lock = match DataDirLock::take(&data, "doze-cloud") {
         Ok(lock) => lock,
         Err(doze_runtime::LockError::Held { .. }) => {
@@ -99,10 +100,6 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     let health = crate::health::channel();
     outbound_tls(cfg)?;
     let on = crate::services::parse_list(&cfg.list("services"))?;
-    let listen: std::net::SocketAddr = cfg
-        .text("listen")
-        .parse()
-        .map_err(|e| format!("--listen: {e}"))?;
     let mut me = instance_of(cfg, &data, &on);
     let console = crate::console::plan(cfg).await?;
     let mut gw = aws_gateway::Config::new(listen);
@@ -165,6 +162,25 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     tasks.shutdown().await;
     instance::remove(&data);
     Ok(())
+}
+
+/// Where to listen. Refuses a start that the port or the data directory stops, before anything is made or said: no data directory is left behind by a
+/// start that never was, and no warning about the console comes before the reason.
+fn could_start(cfg: &Config, data: &std::path::Path) -> Result<std::net::SocketAddr, String> {
+    let listen: std::net::SocketAddr = cfg
+        .text("listen")
+        .parse()
+        .map_err(|e| format!("--listen: {e}"))?;
+    if instance::held(data) {
+        return Err(crate::startfail::data_dir_held(data));
+    }
+    match std::net::TcpListener::bind(listen) {
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+            Err(crate::startfail::port_taken(listen))
+        }
+        // Let go at once; what else can be wrong with the address is said by the listening itself.
+        _ => Ok(listen),
+    }
 }
 
 /// What the instance file says of this process before it listens.
@@ -254,7 +270,8 @@ fn announce(
     if template.is_empty() {
         return;
     }
-    let client = me.client();
+    // By the address people are told, so what the template's outputs name is what everything else here names.
+    let client = me.client().map(|c| c.calling(me.public_endpoint()));
     let cwd = std::env::current_dir().unwrap_or_default();
     let plan = crate::apply::Plan {
         file: PathBuf::from(template),
