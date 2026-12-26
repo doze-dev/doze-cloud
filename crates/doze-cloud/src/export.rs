@@ -9,7 +9,7 @@ use crate::config::Config;
 
 /// Runs the command; the exit code.
 pub(crate) fn run(args: &ExportArgs, cfg: &Config) -> i32 {
-    let Some(target) = crate::locate::find(cfg) else {
+    let Some(target) = crate::locate::find_or_told(cfg) else {
         eprintln!("{}", crate::locate::not_running(cfg));
         return 1;
     };
@@ -17,7 +17,7 @@ pub(crate) fn run(args: &ExportArgs, cfg: &Config) -> i32 {
         .stack
         .clone()
         .unwrap_or_else(|| crate::apply::stack_name(&std::env::current_dir().unwrap_or_default()));
-    let cfn = match target.client() {
+    let cfn = match target.client_as_told() {
         Ok(c) => Cfn::new(c),
         Err(e) => {
             eprintln!("doze-cloud aws export: {e}");

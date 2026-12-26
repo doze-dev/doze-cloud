@@ -28,7 +28,7 @@ pub(crate) struct Plan {
 
 /// Runs the command; the exit code.
 pub(crate) fn run(args: ApplyArgs, cfg: &Config) -> i32 {
-    let Some(target) = crate::locate::find(cfg) else {
+    let Some(target) = crate::locate::find_or_told(cfg) else {
         eprintln!("{}", crate::locate::not_running(cfg));
         return 1;
     };
@@ -40,7 +40,7 @@ pub(crate) fn run(args: ApplyArgs, cfg: &Config) -> i32 {
             return 2;
         }
     };
-    match target.client() {
+    match target.client_as_told() {
         Ok(client) => apply(&Cfn::new(client), &plan, Style::of(Stream::Out)),
         Err(e) => {
             eprintln!("doze-cloud aws apply: {e}");

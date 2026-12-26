@@ -5,7 +5,7 @@ use std::net::{Ipv6Addr, SocketAddr, TcpStream};
 use std::time::Duration;
 
 use crate::client::Client;
-use crate::config::Config;
+use crate::config::{Config, Source};
 use crate::instance::{self, Instance, endpoint_of};
 
 /// The running doze-cloud for this configuration, if there is one.
@@ -13,19 +13,34 @@ pub(crate) fn find(cfg: &Config) -> Option<Instance> {
     instance::running(&cfg.data_dir()).or_else(|| by_health(cfg))
 }
 
+/// The running doze-cloud `apply` and `export` mean: [`find`]'s, else the one this shell's AWS tools are pointed at, when nobody
+/// said where to look. The commands that remove data do not follow the shell.
+pub(crate) fn find_or_told(cfg: &Config) -> Option<Instance> {
+    find(cfg).or_else(|| {
+        let said = cfg
+            .get("listen")
+            .is_some_and(|s| s.source != Source::Default);
+        let told = std::env::var("AWS_ENDPOINT_URL").ok().filter(|_| !said)?;
+        Some(with_keys(health(told.trim_end_matches('/'))?, cfg))
+    })
+}
+
 fn by_health(cfg: &Config) -> Option<Instance> {
     let listen: SocketAddr = cfg.text("listen").parse().ok()?;
     if listen.port() == 0 {
         return None;
     }
-    let found = listening_at(listen)?;
-    // The health answer leaves the keys out: under verify they are the configured ones.
+    Some(with_keys(listening_at(listen)?, cfg))
+}
+
+/// The health answer leaves the keys out: under verify they are the configured ones.
+fn with_keys(found: Instance, cfg: &Config) -> Instance {
     let verify = found.auth == "verify";
-    Some(Instance {
+    Instance {
         access_key: verify.then(|| cfg.text("access-key")),
         secret_key: verify.then(|| cfg.text("secret-key")),
         ..found
-    })
+    }
 }
 
 /// The doze-cloud that listens on `listen`, if one answers there. It does not say what people's tools are told, so that is worked out
@@ -79,6 +94,12 @@ impl Instance {
             (Some(a), Some(s)) if self.auth == "verify" => (a.clone(), s.clone()),
             _ => ("test".to_owned(), "test".to_owned()),
         }
+    }
+
+    /// A client of this instance that calls it by the address people's tools are told, so that what it makes is named as theirs
+    /// is (a queue's URL has the address it was made by). It connects to where the instance listens.
+    pub(crate) fn client_as_told(&self) -> Result<Client, String> {
+        Ok(self.client()?.calling(self.public_endpoint()))
     }
 
     /// A client of this instance, in its region.
