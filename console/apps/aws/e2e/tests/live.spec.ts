@@ -56,37 +56,49 @@ test("calls made with the AWS CLI appear as they are answered, without a reload"
   expect(await first.locator("td").nth(5).evaluate((td) => Math.max(0, td.scrollWidth - td.clientWidth))).toBe(0);
 });
 
-test("Pause holds new calls aside and counts them; Resume shows them", async ({ page, cli }) => {
-  await openLive(page);
-  expect(cli(["sqs", "list-queues"]).code).toBe(0);
-  await expect(rows(page).first().locator("td").nth(2)).toHaveText("ListQueues");
-  const top = await rows(page).first().getAttribute("data-row");
-  const before = await rows(page).count();
+/** The ports of a doze-cloud of a test's own, per browser. */
+function ports(browserName: string): [number, number] {
+  const at = { firefox: 0, webkit: 2, chromium: 4 }[browserName] ?? 6;
+  return [LISTEN_PORT + 10 + at, LISTEN_PORT + 11 + at];
+}
 
-  await page.getByTestId("live-pause").click();
-  await expect(page.getByTestId("live-status")).toHaveText("Paused");
-  expect(cli(["sns", "list-topics"]).code).toBe(0);
-  expect(cli(["dynamodb", "list-tables"]).code).toBe(0);
-  await expect(page.getByTestId("held-pill")).toContainText("2 new");
-  // Nothing on screen moved.
-  await expect(rows(page).first()).toHaveAttribute("data-row", top!);
-  await expect(rows(page)).toHaveCount(before);
+test("Pause holds new calls aside and counts them; Resume shows them", async ({ page, accessKey, browserName }) => {
+  // A doze-cloud of its own: the count is of every call, and on the shared one what earlier tests set going still makes some.
+  const server = await start(...ports(browserName));
+  const cli = (args: string[]) => aws(server.endpoint, args, { accessKey });
+  try {
+    await openLive(page, `${server.console}/live`);
+    expect(cli(["sqs", "list-queues"]).code).toBe(0);
+    await expect(rows(page).first().locator("td").nth(2)).toHaveText("ListQueues");
+    const top = await rows(page).first().getAttribute("data-row");
+    const before = await rows(page).count();
 
-  await page.getByTestId("live-resume").click();
-  await expect(page.getByTestId("live-status")).toHaveText("Live");
-  await expect(page.getByTestId("held-pill")).toHaveCount(0);
-  // The two held calls are on top of the row that was. Read by place, not by counting rows: the record holds the last 1,024
-  // calls, so on a shared doze-cloud that is full (the third browser's run) each new call pushes the oldest out.
-  await expect(rows(page).nth(0).locator("td").nth(2)).toHaveText("ListTables");
-  await expect(rows(page).nth(1).locator("td").nth(2)).toHaveText("ListTopics");
-  await expect(rows(page).nth(2)).toHaveAttribute("data-row", top!);
-  // The pill shows them too.
-  await page.getByTestId("live-pause").click();
-  expect(cli(["sqs", "list-queues"]).code).toBe(0);
-  await page.getByTestId("held-pill").click();
-  await expect(page.getByTestId("live-status")).toHaveText("Live");
-  await expect(rows(page).nth(0).locator("td").nth(2)).toHaveText("ListQueues");
-  await expect(rows(page).nth(3)).toHaveAttribute("data-row", top!);
+    await page.getByTestId("live-pause").click();
+    await expect(page.getByTestId("live-status")).toHaveText("Paused");
+    expect(cli(["sns", "list-topics"]).code).toBe(0);
+    expect(cli(["dynamodb", "list-tables"]).code).toBe(0);
+    await expect(page.getByTestId("held-pill")).toContainText("2 new");
+    // Nothing on screen moved.
+    await expect(rows(page).first()).toHaveAttribute("data-row", top!);
+    await expect(rows(page)).toHaveCount(before);
+
+    await page.getByTestId("live-resume").click();
+    await expect(page.getByTestId("live-status")).toHaveText("Live");
+    await expect(page.getByTestId("held-pill")).toHaveCount(0);
+    // The two held calls are on top of the row that was.
+    await expect(rows(page).nth(0).locator("td").nth(2)).toHaveText("ListTables");
+    await expect(rows(page).nth(1).locator("td").nth(2)).toHaveText("ListTopics");
+    await expect(rows(page).nth(2)).toHaveAttribute("data-row", top!);
+    // The pill shows them too.
+    await page.getByTestId("live-pause").click();
+    expect(cli(["sqs", "list-queues"]).code).toBe(0);
+    await page.getByTestId("held-pill").click();
+    await expect(page.getByTestId("live-status")).toHaveText("Live");
+    await expect(rows(page).nth(0).locator("td").nth(2)).toHaveText("ListQueues");
+    await expect(rows(page).nth(3)).toHaveAttribute("data-row", top!);
+  } finally {
+    await server.stop();
+  }
 });
 
 test("a row opens a drawer over the page with everything the record has for the call", async ({ page, cli, accessKey, browserName }) => {
@@ -175,9 +187,8 @@ test.describe("when requests fail", () => {
   });
 
   test("a doze-cloud that stops is said on the page, and the page comes back by itself when it starts again", async ({ page, browserName }) => {
-    // A doze-cloud of this test's own (it is stopped in the middle), on ports of its own per browser.
-    const at = { firefox: 0, webkit: 2, chromium: 4 }[browserName] ?? 6;
-    let server = await start(LISTEN_PORT + 10 + at, LISTEN_PORT + 11 + at);
+    // A doze-cloud of this test's own: it is stopped in the middle.
+    let server = await start(...ports(browserName));
     const { endpoint, console: consoleUrl } = server;
     try {
       expect(aws(endpoint, ["sqs", "create-queue", "--queue-name", "before-the-stop"]).code).toBe(0);
@@ -194,7 +205,7 @@ test.describe("when requests fail", () => {
       // What was on the page stays: it is not blanked by the failure.
       await expect(rows(page).first().locator("td").nth(2)).toHaveText("CreateQueue");
 
-      server = await start(LISTEN_PORT + 10 + at, LISTEN_PORT + 11 + at);
+      server = await start(...ports(browserName));
       expect((await about(page, consoleUrl)).pid).not.toBe(firstRun);
       await expect(page.getByTestId("live-status")).toHaveText("Live", { timeout: 20_000 });
       await expect(stopped).toHaveCount(0);
