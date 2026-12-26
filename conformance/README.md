@@ -22,14 +22,14 @@ has recorded. Unverified is not passed: nothing was compared.
 
 `--save` writes the scores to `results.tsv`, from which `docs/aws/COMPATIBILITY.md` is made.
 
-To work on one scenario, start doze-cloud yourself and call pytest:
+To work on one scenario, call pytest. It builds doze-cloud and starts it on a free port with an empty folder:
 
 ```sh
 cd conformance
-CONFORMANCE_ENDPOINT=http://127.0.0.1:4666 uv run --frozen pytest tests/test_sqs.py -k fifo
+uv run --frozen pytest tests/test_sqs.py -k fifo
 ```
 
-`CONFORMANCE_ENDPOINT` is needed. `bun tools/conformance/snap.ts sqs test_batch_refusals` prints what AWS answered in a
+`CONFORMANCE_ENDPOINT=http://127.0.0.1:4666` uses one you started yourself. `bun tools/conformance/snap.ts sqs test_batch_refusals` prints what AWS answered in a
 scenario, and `CONFORMANCE_CLOUDWATCH_PROTOCOL=cbor` makes boto3 speak CloudWatch's other protocol.
 
 ## Differences on purpose

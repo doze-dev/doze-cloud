@@ -38,7 +38,7 @@ bun test tools/ci-plan                        # the rules' tests
    | Job | Runs when |
    |---|---|
    | check; macos-check | any crate is affected; they lint, test and document those crates. check runs `codegen --check` when a generated crate or the generator is among them |
-   | windows | any crate is affected (`cargo check` of the workspace) |
+   | windows | any crate is affected (`cargo clippy` of the workspace) |
    | modules; macos-modules | doze-cloud is affected (nearly every crate reaches it) |
    | weight-aws | a crate doze-cloud is *built* from changed: its normal and build dependencies, and only their own files (the console's sources reach the binary through `web-dist`, which is aws-console's) |
    | console-check | `console/**` changed, or aws-console did (it holds the bundle, and writes the API types `console/` compiles against) |
