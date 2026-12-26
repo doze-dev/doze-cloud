@@ -4,7 +4,7 @@
 //! string parameters added, the connection's invocation header, query string and body parameters laid over them (the connection wins,
 //! as documented), Basic and API key credentials, and a JSON body (the connection's body parameters join it when it is an object).
 //! `http://` and `https://` endpoints are called (`aws-webhook`; a certificate must be one the machine trusts, and a refused one is
-//! explained with the flag that fixes it). **Not built:** OAuth client credentials (the token request is deferred, SCOPE.md): stored,
+//! explained with the flag that fixes it). **Not built:** OAuth client credentials (nothing asks for the token): stored,
 //! not delivered, and the log says so.
 //!
 //! **The request is made off the actor**: the actor builds it from the destination and the connection and hands it to a task, so a

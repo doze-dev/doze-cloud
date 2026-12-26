@@ -2,7 +2,7 @@
 //! task's containers on a container engine (`run/`).
 //!
 //! Nothing runs, and no file is opened, until the first request; no engine is looked for until the first task. Operations not
-//! built are held (accepted and stored) or refused by name by the gateway (`docs/aws/ecs.md`, `docs/aws/COMPATIBILITY.md`).
+//! built are held (accepted and stored) or refused by name by the gateway (`docs/aws/COMPATIBILITY.md`).
 
 mod answer;
 mod authz;

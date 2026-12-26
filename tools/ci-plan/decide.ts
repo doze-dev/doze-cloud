@@ -47,7 +47,7 @@ export const FUZZ_SHARDS = 2;
 /** The job names, in ci.yml's order. */
 export const JOBS = ["check", "windows", "modules", "weight-aws", "console-check", "console-e2e", "supply-chain", "fuzz"] as const;
 
-/** What only a Mac can check, by part. CI has no macOS job for any event (owner 2026-12-24: GitHub rarely has a Mac
+/** What only a Mac can check, by part. CI has no macOS job for any event (GitHub rarely has a Mac
  * runner free); these were its `macos-check` and the macOS leg of `modules`. The same rules plan them, apart from the
  * jobs, and `cargo xtask mac-check` runs both (xtask/src/mac_check.rs, held to this list by its test). */
 export const MAC_CHECKS = ["macos-check", "macos-modules"] as const;

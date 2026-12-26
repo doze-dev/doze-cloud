@@ -45,7 +45,7 @@ if has doze-cloud; then
 fi
 
 if [ "$platform_only" != true ]; then
-  # The generated aws-model crates are what the models and overlays produce (docs/port/aws/PLAN.md, rule 11). A change to
+  # The generated aws-model crates are what the models and overlays produce. A change to
   # a model or to the generator puts every aws-model crate among the checked ones (tools/ci-plan/rules.ts GENERATORS),
   # and so does a generated file edited by hand.
   if has aws-model- || has codegen; then step cargo xtask codegen --check; fi

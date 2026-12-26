@@ -11,7 +11,7 @@
 //! one) comes back as `core::Effect`s, carried out here once the records are on disk, on blocking threads.
 //!
 //! Scanning, replication and pull-through caches are not built: the registry's settings are kept and answered (`settings`),
-//! pull-through cache rules are accepted and stored by the gateway, and nothing acts on either (`docs/aws/ecr.md`).
+//! pull-through cache rules are accepted and stored by the gateway, and nothing acts on either.
 
 mod admit;
 mod answer;

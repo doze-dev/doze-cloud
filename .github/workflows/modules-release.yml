@@ -1,4 +1,4 @@
-# Release the aws module and the standalone download (docs/port/core/RELEASE.md in doze-dev/doze, "Modules").
+# Release the aws module and the standalone download (docs/releasing.md).
 #
 # - A tag `module/aws/v<version>` (module/aws/v0.3.8) pushed here releases it at that version.
 # - A manual run (`gh workflow run modules-release --ref <branch> -f version=0.3.8 -f dry_run=true`) builds, tests and
@@ -6,11 +6,11 @@
 # - The label `modules-release-dry-run` on a pull request: a dry run of that pull request's code (a manual run can only
 #   start a workflow that is already on main).
 #
-# The macOS programs (the module's and the standalone one) are built on the owner's Mac (owner 2026-12-24: GitHub rarely
+# The macOS programs (the module's and the standalone one) are built on the owner's Mac (GitHub rarely
 # has a Mac runner free), by `just release-mac module/aws/v<version> --upload`, which leaves them on a draft release of the
 # tag. `mac-files` checks them. Until they are there that job fails and says what to type, and nothing is published; then
 # `gh run rerun <run> --failed` goes on from there without building the rest again (within 30 days). A dry run has no macOS
-# programs: `just release-mac --dry-run`, on a Mac, is that half of it. docs/release.md has the steps, and who vouches for what.
+# programs: `just release-mac --dry-run`, on a Mac, is that half of it. docs/releasing.md has the steps, and what is checked.
 #
 # The aws module is the module face of doze-cloud: one binary is the stack and, started as `aws-plugin`, the module. Each
 # target runs the binary's unit tests and its boot test (tests/module_boot.rs: the published example boots and

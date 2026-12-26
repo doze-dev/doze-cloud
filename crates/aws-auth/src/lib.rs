@@ -8,8 +8,8 @@
 //! - [`creds`]: the [`Credentials`] a verifier looks secrets up in.
 //! - [`sigv2`]: S3's SigV2 presigned URLs (HMAC-SHA1), which boto3 still makes by default.
 //!
-//! Nothing here reads a socket or a body. Ported from spike B (2026-11-08), whose known-answer tests are the worked examples of
-//! the S3 documentation; the hand-rolled path costs 1.7 KB where the `aws-sigv4` signer costs 81 KB, and that crate is kept as a
+//! Nothing here reads a socket or a body. The known-answer tests are the worked examples of
+//! the S3 documentation. The hand-rolled path costs 1.7 KB where the `aws-sigv4` signer costs 81 KB, and that crate is kept as a
 //! test oracle only.
 
 pub mod canonical;

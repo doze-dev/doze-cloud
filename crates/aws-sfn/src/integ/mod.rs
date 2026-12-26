@@ -3,8 +3,8 @@
 //! outcome is a result or a failure `Retry` and `Catch` can match (`Lambda.ResourceNotFoundException`, `DynamoDB.
 //! ConditionalCheckFailedException`, the function's own `errorType`, ...).
 //!
-//! An integration whose service does not run here (ECS, Glue, Batch, a `.sync` on anything but Step Functions) fails the state
-//! with `States.TaskFailed` and a cause that says so (decision D3): a `Catch` can take it, and nothing is faked.
+//! An integration whose service does not run here (Glue, Batch), ECS's `runTask`, and a `.sync` on anything but Step Functions fail the state
+//! with `States.TaskFailed` and a cause that says so: a `Catch` can take it, and nothing is faked.
 
 mod http;
 mod lambda;

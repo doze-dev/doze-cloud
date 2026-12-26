@@ -7,7 +7,7 @@ replication or scanning configuration.
 
 NOT YET RECORDED: until someone records them (`bun tools/aws-rec/record.ts ecr`), every compared label is UNVERIFIED.
 
-doze-cloud's `repositoryUri` is `localhost:<port>/<account>/<region>/<name>` (docs/aws/ecr.md) where AWS's is
+doze-cloud's `repositoryUri` is `localhost:<port>/<account>/<region>/<name>` where AWS's is
 `<account>.dkr.ecr.<region>.amazonaws.com/<name>`: the recording will show that difference on every repository that is made.
 Scenarios that ask for what doze-cloud refuses by name (501) are marked xfail on doze-cloud, strictly.
 """

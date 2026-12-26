@@ -276,7 +276,7 @@ impl Core {
         }
         self.entities
             .remove(&crate::core::entity_key(Kind::Role, name));
-        // The deletion is finished at once (SCOPE.md: asynchronous deletion is not built).
+        // The deletion is finished at once (AWS does it in the background).
         Ok(json!({"DeletionTaskId": format!("task{}/{name}/{}", self.now_ms(), new_id("")?)}))
     }
 

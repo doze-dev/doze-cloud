@@ -108,8 +108,8 @@ impl std::fmt::Debug for Answer {
     }
 }
 
-/// The operations this service runs. The others are refused by name before their request is read: capacity providers and Managed
-/// Instances and function scaling are cut (SCOPE.md); `InvokeAsync` is deprecated.
+/// The operations this service runs. The others are the gateway's to keep and flag, or to refuse (`aws_gateway::held`): capacity
+/// providers and Managed Instances, function scaling, and `InvokeAsync`, which AWS has deprecated.
 pub(crate) fn built(op: Operation) -> bool {
     !matches!(
         op,

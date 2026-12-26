@@ -1,7 +1,7 @@
 #!/bin/sh
 # render.sh VERSION CHECKSUMS OUT: the Homebrew formula of a release, OUT (doze-cloud.rb), from doze-cloud.rb.tmpl: the
 # version, and each archive's sha256 from CHECKSUMS (the checksums.txt packaging/aws/archives.sh wrote). The release
-# workflow runs it and puts OUT on the release. It does not go to doze-dev/homebrew-tap by itself: docs/release.md.
+# workflow runs it and puts OUT on the release. It does not go to doze-dev/homebrew-tap by itself: docs/releasing.md.
 set -eu
 [ $# -eq 3 ] || { echo "usage: $0 VERSION CHECKSUMS OUT" >&2; exit 64; }
 version=$1 sums=$2 out=$3

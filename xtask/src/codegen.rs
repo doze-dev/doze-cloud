@@ -1,6 +1,6 @@
 //! `cargo xtask codegen [--check]`: regenerates the `aws-model-*` crates from `models/` and the overlays in
 //! `codegen/overlays/`. With `--check` nothing is written: the task fails if any generated file differs from
-//! what the models would produce (PLAN.md rule 11).
+//! what the models would produce.
 
 use std::process::{Command, ExitCode};
 

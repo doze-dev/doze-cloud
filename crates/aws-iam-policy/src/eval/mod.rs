@@ -7,7 +7,7 @@
 //!    policy that allows only the account root delegates to the identity policies and adds nothing of its own.
 //! 4. Anything else is an **implicit deny**.
 //!
-//! Cross-account access, service control policies and resource-control policies are not modelled: the emulator has one account.
+//! Cross-account access, service control policies and resource-control policies are not modelled: doze-cloud has one account.
 
 mod cond;
 mod context;
@@ -54,7 +54,7 @@ pub struct Decision {
     pub verdict: Verdict,
     /// Every statement whose action, resource, principal and conditions all matched.
     pub matched: Vec<Matched>,
-    /// Condition keys that AWS supplies and this emulator does not, which a statement hung on (so the answer is a guess).
+    /// Condition keys that AWS supplies and doze-cloud does not, which a statement hung on (so the answer is a guess).
     pub unsupplied: Vec<String>,
 }
 

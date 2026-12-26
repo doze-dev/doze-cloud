@@ -1,4 +1,4 @@
-//! Custom resources (`AWS::CloudFormation::CustomResource` and `Custom::*`), native first (decision D6): the CDK's own helpers
+//! Custom resources (`AWS::CloudFormation::CustomResource` and `Custom::*`), native first: the CDK's own helpers
 //! (`Custom::S3AutoDeleteObjects`, `Custom::S3BucketNotifications`, `Custom::LogRetention`, `Custom::CDKBucketDeployment*`,
 //! `Custom::AWS`) are done here, in-process, because their real handlers are Node functions that import the AWS SDK and expect the
 //! Lambda runtime. Any other custom resource is run as AWS runs it: its `ServiceToken` function (or SNS topic) is sent the request

@@ -14,7 +14,7 @@
 //! A path (`service-role/`) is not part of the rule: the name decides. A name the rules do not cover is not a policy
 //! (`NoSuchEntity`), so a template that names one fails where it would otherwise be silently allowed nothing.
 //!
-//! **The documents are approximate** (decision D9: the real ones are to be recorded from the AWS account): the action lists of the
+//! **The documents are approximate** (the real ones have not been recorded from AWS): the action lists of the
 //! Lambda execution roles and of `PowerUserAccess`'s second statement are from memory, and the read-only and full-access documents
 //! cover the services doze-cloud serves where AWS's list a great many more actions. Nothing here is built until a policy is named.
 

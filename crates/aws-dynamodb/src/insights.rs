@@ -1,6 +1,6 @@
 //! Contributor Insights: `UpdateContributorInsights`, `DescribeContributorInsights` and `ListContributorInsights`, accepted and stored
 //! with the status AWS reports. Nothing is computed: there is no CloudWatch Contributor Insights rule behind a setting here, so no rule
-//! is named (SCOPE: accept and flag). Terraform's `aws_dynamodb_contributor_insights` enables, waits for `ENABLED`, and disables.
+//! is named. Terraform's `aws_dynamodb_contributor_insights` enables, waits for `ENABLED`, and disables.
 //!
 //! The statuses are AWS's: an update answers the transition (`ENABLING`, `DISABLING`) and the setting is in place at once, so the
 //! next describe says `ENABLED` or `DISABLED`. That shape, the default mode and every message here are `(memory)`.

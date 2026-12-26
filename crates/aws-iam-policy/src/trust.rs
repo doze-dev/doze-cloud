@@ -6,7 +6,7 @@
 //! A service assuming a role for a resource tells STS whose resource it is: AWS supplies `aws:SourceAccount` and `aws:SourceArn`
 //! (and the organization keys), which a trust policy often names in a condition (the confused-deputy guard). The account is
 //! supplied here, and the resource when the caller knows it. A condition of an `Allow` on a source key the caller cannot supply
-//! is passed over: a role is not refused locally for a fact this emulator does not have.
+//! is passed over: a role is not refused locally for a fact doze-cloud does not have.
 
 use crate::document::{Document, Effect};
 use crate::eval::{Context, Policies, Request, Subject, Verdict, evaluate};

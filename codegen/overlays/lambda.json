@@ -3,13 +3,13 @@
     "com.amazonaws.lambda#CreateFunctionRequest$Command": {
       "target": "com.amazonaws.lambda#StringList",
       "traits": {
-        "smithy.api#documentation": "<p>A doze extension, not AWS: the command that replaces the runtime's launch line (docs/port/aws/stages/a13-lambda.md). Declared here so the decoder keeps it; it skips members the model does not know.</p>"
+        "smithy.api#documentation": "<p>A doze extension, not AWS: the command that replaces the runtime's launch line. Declared here so the decoder keeps it; it skips members the model does not know.</p>"
       }
     },
     "com.amazonaws.lambda#UpdateFunctionConfigurationRequest$Command": {
       "target": "com.amazonaws.lambda#StringList",
       "traits": {
-        "smithy.api#documentation": "<p>A doze extension, not AWS: the command that replaces the runtime's launch line (docs/port/aws/stages/a13-lambda.md). Declared here so the decoder keeps it; it skips members the model does not know.</p>"
+        "smithy.api#documentation": "<p>A doze extension, not AWS: the command that replaces the runtime's launch line. Declared here so the decoder keeps it; it skips members the model does not know.</p>"
       }
     },
     "com.amazonaws.lambda#InvocationRequest$SourceArn": {

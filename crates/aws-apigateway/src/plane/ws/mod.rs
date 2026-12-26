@@ -1,4 +1,4 @@
-//! WebSocket APIs (decision D8): a client connects at the API's stage address with `Upgrade: websocket`; the `$connect` route (when
+//! WebSocket APIs: a client connects at the API's stage address with `Upgrade: websocket`; the `$connect` route (when
 //! the API has one) runs first and may refuse; each message is routed by the API's `routeSelectionExpression` (`$request.body.action`)
 //! to its route or `$default`; `$disconnect` runs when the connection ends. A backend talks back through the `@connections`
 //! management API (`POST`, `GET`, `DELETE /<stage>/@connections/<id>`, the `apigatewaymanagementapi` client pointed at

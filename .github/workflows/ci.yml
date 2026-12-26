@@ -16,7 +16,7 @@ name: ci
 # root manifest or lock, the toolchain, or a file no rule places runs everything. `bun tools/ci-plan/plan.ts` shows the
 # plan for a branch before CI runs it.
 #
-# No job here runs on macOS, for any event (owner 2026-12-24: GitHub rarely has a Mac runner free). What the macOS jobs
+# No job here runs on macOS, for any event: GitHub rarely has a Mac runner free. What the macOS jobs
 # checked is `cargo xtask mac-check`, run on a Mac before a push: .githooks/pre-push asks for its stamp when the
 # planner says the change could reach macOS. A module release's macOS files are built and
 # tested on the owner's Mac too (tools/release-mac).
@@ -177,7 +177,7 @@ jobs:
           save-if: ${{ github.event_name == 'schedule' }}
       - run: .github/ci/modules.sh ${{ matrix.target }}
 
-  # Weight is a feature (docs/port/weight.md): the size, packages and idle memory of doze-cloud and of the standalone
+  # What the program weighs: the size, packages and idle memory of doze-cloud and of the standalone
   # download against their lines in xtask/weight-limits.txt, built with its own profile, release-aws. Runs when a crate doze-cloud is built from
   # changed.
   weight-aws:

@@ -2,7 +2,7 @@
 //!
 //! The tables are one word array and one string pool, with no pointer in either, so the linker records no
 //! relocations. A string is `offset (20 bits) | length (12 bits)` into the pool. The binary holds both as one zstd frame
-//! (about a quarter of their size: 759 KB of tables are 192 KB, docs/port/weight.md, "Trim pass 2"), unpacked the first
+//! (about a quarter of their size: 759 KB of tables are 192 KB), unpacked the first
 //! time the model is read, which is when its service first works: a service that sleeps never pays for its model, and a
 //! model that has been read stays, as the read-only pages it replaces did.
 

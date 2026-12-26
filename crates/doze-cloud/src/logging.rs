@@ -2,7 +2,7 @@
 //!
 //! The filter is tracing-subscriber's `Targets`: a default level and a level per target (a module path prefix), and no
 //! regex engine. `EnvFilter`'s span and field directives (`target[span{field=value}]=level`) need one (`regex-automata`,
-//! `regex-syntax`, `matchers`: about 200 KB of the Linux binary, docs/port/weight.md, "Trim pass 2"); doze-kafka made the
+//! `regex-syntax`, `matchers`: about 300 KB of the Linux binary); doze-broker made the
 //! same change. A filter this build cannot read is said in one line on stderr and `info` is used, as `EnvFilter` fell back
 //! to `info` on a filter it could not parse.
 

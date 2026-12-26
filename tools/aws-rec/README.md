@@ -1,33 +1,28 @@
-# aws-rec: the recorder account's tools
+# Tools for recording from AWS
 
-The recorder account is the main AWS account, reached through IAM Identity Center with the permission set
-`doze-recorder-limited` (profile `doze-rec-main`; `aws sso login --profile doze-rec-main` every 8 hours). No access keys exist.
+For maintainers who record `conformance/snapshots` from a real account ([RECORDING.md](../../conformance/RECORDING.md)).
+The tools sign in with the AWS profile `doze-rec-main` (`aws sso login --profile doze-rec-main`), through IAM Identity
+Center, so no access key exists. They refuse to run in any account but the recorder's.
 
-- `teardown.ts`: deletes everything named `doze-rec-*` (and KMS keys tagged `doze-rec=true`). Dry run by default; `--delete` deletes
-  and then lists again. `--only sqs,s3` restricts it. Run it after every recording session. It refuses to run in another account.
-- `seed-test.ts`: creates throwaway `doze-rec-td-*` resources to test the teardown. `--new` makes only the ECS, ECR and SES ones.
-- `recorder-permission-set.ts`: generates the inline policy of the permission set (`bun recorder-permission-set.ts` writes the JSON).
-- `recorder-scp.json`: a service control policy for a dedicated member account. Not used now (the member account is parked).
+| | |
+|---|---|
+| `record.ts ecr ecs …` | records modules, one at a time, and sweeps after each |
+| `teardown.ts` | lists everything named `doze-rec-…`, and KMS keys tagged `doze-rec=true`; `--delete` removes it and lists again; `--only sqs,s3` narrows it |
+| `recorder-permission-set.ts` | writes the policy of the role that records |
+| `permission-audit.ts` | compares what the scenarios call with what that policy allows |
+| `seed-test.ts` | makes throwaway resources to test the teardown on; `--new` only the ECS, ECR and SES ones |
+| `asl-corpus.ts` | records `conformance/jsonata-corpus.json` through Step Functions' `TestState`, which makes nothing |
+| `recorder-scp.json` | a service control policy for an account made only for recording. Not in use |
 
-The Identity Center KMS key in the account is not ours and the policy denies touching it.
+What the policy keeps out, so those answers are unrecorded:
 
-## ECS, ECR and SES (added 2026-12-17)
+- **ECS**: running a task, and services that name subnets, which is how Fargate starts. The scenarios stay with
+  clusters, definitions, and services of zero tasks.
+- **ECR**: scans, replication and registry-wide settings. Images are a few hundred bytes.
+- **SES**: every send, and verifying an address, because both write to somebody. Identities are domains under
+  example.com.
+- Whatever changes a whole account, and the Identity Center's own KMS key.
 
-`bun tools/aws-rec/record.ts ecr ecs ses sesv2` records `conformance/tests/test_{ecr,ecs,ses,sesv2}.py`, one module at a time, each followed by a sweep.
-What those scenarios may do is what the policy allows, and nothing in them costs money while it stands:
-
-- **ECS**: the control plane. Clusters, task definitions, capacity-provider settings, services at a desired count of 0 and task sets of an
-  external service. No task is run (`RunTask` and `StartTask` are denied), and a service that names subnets, which is how Fargate starts,
-  is denied. The sweep removes services, clusters, capacity providers and task definitions (deregistered, then deleted; a deleted revision
-  shows as `DELETE_IN_PROGRESS` for a while and is AWS's, not ours).
-- **ECR**: small repositories with images of a few hundred bytes, pushed through the registry's `/v2/` API. The sweep force-deletes them.
-  Image scans, replication, the registry policy and registry-wide settings are not touched (reads only).
-- **SES**: v1 and v2 share one store. Identities are domains under example.com (an address identity would mail a verification
-  message, so `ses:CreateEmailIdentity` on a name with `@` is denied). Nothing is sent: `ses:Send*` and `ses:VerifyEmail*` are denied.
-  The sweep removes identities, templates, configuration sets and contact lists.
-- Not recordable with this policy (those answers stay doze-cloud's own): sends, address verification, receipt rules and filters, the
-  suppression list, dedicated IPs, tenants, import and export jobs, pull-through cache rules, repository creation templates, and every
-  account-wide setting. `proof/aws-recorder-additions-2026-12-17.md` (in the workspace, outside this repository) lists what was granted
-  and the cost risk of each.
-- AWS matches `familyPrefix` of `ListTaskDefinitions` against the whole family name up to a hyphen: `doze-rec-` finds nothing, so the
-  sweep lists every revision and filters by name.
+Two things to know when the sweep looks wrong: a deleted task definition shows as `DELETE_IN_PROGRESS` for a while, and
+AWS matches `familyPrefix` of `ListTaskDefinitions` up to a hyphen only, so the sweep lists everything and filters by
+name.

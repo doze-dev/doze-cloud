@@ -1,7 +1,7 @@
 //! `cargo xtask weight [package ...]`: builds a package in release mode and measures what it weighs:
 //! binary size, packages linked, and resident memory at idle. Each package has a line in
-//! `xtask/weight-limits.txt`; a number over its limit fails. Weight is a feature (docs/port/weight.md):
-//! a limit only moves with a written reason.
+//! `xtask/weight-limits.txt`; a number over its limit fails. A limit moves only
+//! with its reason written in that file.
 //!
 //! The limits file has one package per line: `package max_bytes max_packages max_rss_kb args...` (`doze-cloud-alone` is
 //! doze-cloud as the standalone download is built, without the doze module face: `build_of`), where the args start the
@@ -194,7 +194,7 @@ fn measure(limit: &Limit) -> Result<Measure, String> {
     };
     if limit.package == "doze-cloud" && !limit.args.is_empty() {
         let after = after_use(&binary, &limit.args)?;
-        // Reported, not yet held to a limit (docs/port/weight.md, "Workstream 2").
+        // Reported, not limited: it moves by several hundred KB between runs.
         println!(
             "{:<16} after use, once idle: {} KB resident, {} threads (no limit yet)",
             limit.package, after.rss_kb, after.threads
@@ -250,7 +250,7 @@ fn unique_packages(text: &str) -> usize {
 }
 
 /// How many times the server is started to measure idle memory. One sample moved by up to 870 KB between
-/// CI runs (docs/port/weight.md, 2026-11-14); the median of three fresh starts is the figure compared.
+/// CI runs; the median of three fresh starts is the figure compared.
 const IDLE_SAMPLES: usize = 3;
 
 /// The median of [`IDLE_SAMPLES`] idle measurements, each from a fresh start.

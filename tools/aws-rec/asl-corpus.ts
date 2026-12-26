@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
-// Records the S4 corpus: JSONata expressions inside single Pass states, run through states:TestState on the recorder account.
-//   bun tools/aws-rec/asl-corpus.ts          writes docs/port/aws/spikes/S4-corpus.json
+// Records the JSONata corpus: JSONata expressions inside single Pass states, run through states:TestState on the recorder account.
+//   bun tools/aws-rec/asl-corpus.ts          writes conformance/jsonata-corpus.json
 // TestState is free and creates nothing, so there is nothing to sweep. Needs: aws sso login --profile doze-rec-main
 import { assertRecorder, PROFILE } from "./lib.ts";
 
@@ -93,7 +93,7 @@ await Promise.all(Array.from({ length: 4 }, async () => {
 }));
 const order = new Map(cases.map((c, i) => [c.id, i]));
 results.sort((a: any, b: any) => order.get(a.id)! - order.get(b.id)!);
-const out = `${import.meta.dir}/../../docs/port/aws/spikes/S4-corpus.json`;
+const out = `${import.meta.dir}/../../conformance/jsonata-corpus.json`;
 await Bun.write(out, JSON.stringify(results, null, 1) + "\n");
 const by: Record<string, number> = {};
 for (const r of results as any[]) by[r.expected.status] = (by[r.expected.status] ?? 0) + 1;

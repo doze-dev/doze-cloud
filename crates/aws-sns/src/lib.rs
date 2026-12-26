@@ -5,7 +5,7 @@
 //! **What is stored and not delivered:** SQS, Lambda, `http` and `https` endpoints are delivered to (an endpoint is sent its
 //! `SubscriptionConfirmation` and confirms through the `SubscribeURL`, `webhook.rs`). Subscriptions for
 //! `email`, `email-json` and `firehose` are kept (the first two wait for a confirmation no one is sent), and SMS and mobile-push
-//! messages are accepted (decision D1) and sent nowhere; the log says so for each. The SMS sandbox keeps its numbers and verifies
+//! messages are accepted and sent nowhere; the log says so for each. The SMS sandbox keeps its numbers and verifies
 //! them with a one-time password written to the log and served at `/_doze/sns/DozeSmsSandbox` (`sandbox`); there are no
 //! origination numbers.
 

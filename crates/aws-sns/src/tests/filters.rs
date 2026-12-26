@@ -80,7 +80,7 @@ fn the_body_scope_reads_the_message_as_json() {
 
 #[test]
 fn a_body_policy_does_not_drop_what_an_attribute_policy_would_pass() {
-    // A body policy is matched against the body, never the attributes (SCOPE.md, row (b)).
+    // A body policy is matched against the body, never the attributes.
     let (mut w, topic) = setup(r#"{"colour":["red"]}"#, "MessageBody");
     assert!(delivered(
         &mut w,

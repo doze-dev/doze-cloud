@@ -1,6 +1,6 @@
 //! Where held resources are kept: one record per resource in `held.redb` under the data directory, keyed by account, region, API,
 //! family and the resource's own key, so a family's resources are one range of keys. A change is committed before its call is
-//! answered (`docs/port/aws/durability.md`). Without a directory (tests, `doze-cloud aws compat`) the records live in memory only.
+//! answered. Without a directory (tests, `doze-cloud aws compat`) the records live in memory only.
 
 use std::path::Path;
 

@@ -9,8 +9,8 @@
 //! again when a wait, a retry, a callback or a chained invoke comes due.
 //!
 //! **Stored and flagged, not acted on:** provisioned concurrency, code signing, runtime management, recursion detection, SnapStart,
-//! VPC, file systems, tracing, KMS keys (a durable execution's `KMSKeyArn` too). **Refused by name:** capacity providers, function scaling,
-//! `InvokeAsync`.
+//! VPC, file systems, tracing, KMS keys (a durable execution's `KMSKeyArn` too). **Not built here,** and kept or refused by the gateway:
+//! capacity providers, function scaling, `InvokeAsync`.
 //! A container-image function runs in a container on a Docker-compatible engine (`aws-containers`), found at its first invoke.
 
 mod aliases;
