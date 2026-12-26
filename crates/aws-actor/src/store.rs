@@ -1,7 +1,7 @@
 //! What an actor does with its file for a data question: report its size, compact it, count and clear its tables. Every
 //! service's actor keeps its records in one `doze-store` database (none before its first write), so these are written once.
 
-use aws_wire::storage::File;
+use aws_wire::storage::{File, Kind, Resource};
 use doze_store::Db;
 use doze_store::records::Records;
 
@@ -48,6 +48,30 @@ pub fn tally<T: serde::Serialize + serde::de::DeserializeOwned>(
         let row = doze_store::record::encode("record", 1, v).map_or(0, |b| b.len());
         (n + 1, bytes + (k.len() + row) as u64)
     })
+}
+
+/// Every record of a table as a resource `doze-cloud aws data` lists: named by `name` (left out when that is `None`), with the
+/// bytes of its row, and one unit.
+pub fn listed<T: serde::Serialize + serde::de::DeserializeOwned>(
+    records: &Records<T>,
+    region: &str,
+    kind: Kind,
+    name: impl Fn(&str, &T) -> Option<String>,
+) -> Vec<Resource> {
+    records
+        .iter()
+        .filter_map(|(k, v)| {
+            let row = doze_store::record::encode("record", 1, v).map_or(0, |b| b.len());
+            Some(Resource {
+                region: region.to_owned(),
+                name: name(k, v)?,
+                bytes: (k.len() + row) as u64,
+                kind,
+                items: 1,
+                notes: Vec::new(),
+            })
+        })
+        .collect()
 }
 
 /// Finishes a data question that removed something (a reset, an emptying): waits until what the actor flushed (`flushed`) is on

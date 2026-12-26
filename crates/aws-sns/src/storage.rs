@@ -1,11 +1,12 @@
 //! SNS's data for a person to see and remove (`doze-cloud aws data`). SNS keeps no messages: a publish is delivered as it is made, and a
 //! FIFO topic remembers deduplication ids for five minutes. What it keeps are definitions (topics, subscriptions, platform
-//! applications and endpoints, SMS settings), a few KB; usage reports its files, emptying is refused with a sentence, and a reset
+//! applications and endpoints, SMS settings), a few KB; usage lists them, emptying is refused with a sentence, and a reset
 //! removes them all, as on a fresh data directory.
 
+use aws_actor::store::listed;
 use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
-use aws_wire::storage::{Emptied, Names, Prune, Storage, StorageError, Usage};
+use aws_wire::storage::{Emptied, Kind, Names, Prune, Resource, Storage, StorageError, Usage};
 
 use crate::Sns;
 use crate::core::Core;
@@ -15,7 +16,7 @@ impl Core {
     pub(crate) async fn data(&mut self, region: &str, ask: DataAsk) -> DataReply {
         match ask {
             DataAsk::Usage => DataReply::Usage(Ok((
-                Vec::new(),
+                self.usage(region),
                 aws_actor::store::file_of(self.db.as_ref(), region),
             ))),
             DataAsk::Empty { .. } => {
@@ -28,6 +29,24 @@ impl Core {
                 DataReply::Compacted(aws_actor::store::compact(self.db.as_mut()).await)
             }
         }
+    }
+
+    /// The topics, each with its subscriptions, and the platform applications.
+    fn usage(&self, region: &str) -> Vec<Resource> {
+        let mut all = listed(&self.topics, region, Kind::Own, |_, t| Some(t.name.clone()));
+        for (_, s) in self.subs.iter() {
+            if let Some(t) = all.iter_mut().find(|t| t.name == s.topic) {
+                t.items += 1;
+            }
+        }
+        let apps = Kind::Also {
+            one: "platform application",
+            many: "platform applications",
+        };
+        all.extend(listed(&self.apps, region, apps, |_, a| {
+            Some(a.name.clone())
+        }));
+        all
     }
 
     async fn reset(&mut self, dry_run: bool) -> Result<Emptied, String> {
@@ -59,6 +78,7 @@ impl Storage for Sns {
             one: "topic",
             many: "topics",
             units: "definitions",
+            empties: false,
             prunes: &[],
         }
     }

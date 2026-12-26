@@ -10,7 +10,7 @@
 use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
 use aws_wire::storage::{
-    Emptied, File, Names, Note, Prune, Resource, Storage, StorageError, Usage,
+    Emptied, File, Kind, Names, Note, Prune, Resource, Storage, StorageError, Usage,
 };
 use doze_store::{Db, StoreError};
 
@@ -134,6 +134,7 @@ impl Core {
             }
             out.push(Resource {
                 region: region.to_owned(),
+                kind: Kind::Own,
                 name: name.to_owned(),
                 bytes: held.bytes,
                 items: held.rows,
@@ -291,6 +292,7 @@ impl Storage for Logs {
             one: "log group",
             many: "log groups",
             units: "events",
+            empties: true,
             prunes: &["before"],
         }
     }

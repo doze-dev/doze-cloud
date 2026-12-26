@@ -1,9 +1,9 @@
 //! The documents' and settings' part of `doze-cloud aws data`. A document grows by its versions (`UpdateDocument` keeps every one, up to
-//! 1,000): one with more than one version is listed as `document/<name>`, and `--old-versions` removes the versions that are
+//! 1,000): each is listed as `document/<name>`, and `--old-versions` removes the versions that are
 //! neither its default nor its latest (the two a caller resolves without naming a number). A reset removes every document and
 //! every changed service setting (a setting then reads as its default).
 
-use aws_wire::storage::{Emptied, Note, Prune, Resource, StorageError};
+use aws_wire::storage::{Emptied, Kind, Note, Prune, Resource, StorageError};
 use doze_store::record;
 
 use crate::core::{Core, VERSION};
@@ -32,7 +32,6 @@ impl Core {
     pub(crate) fn document_usage(&self, region: &str) -> Vec<Resource> {
         self.documents
             .iter()
-            .filter(|(_, d)| d.versions.len() > 1)
             .map(|(name, d)| {
                 let old: Vec<&DocVersion> = removable(d).collect();
                 let notes = if old.is_empty() {
@@ -52,6 +51,10 @@ impl Core {
                 };
                 Resource {
                     region: region.to_owned(),
+                    kind: Kind::Also {
+                        one: "document",
+                        many: "documents",
+                    },
                     name: format!("{PREFIX}{name}"),
                     bytes: doc_bytes(name, d),
                     items: d.versions.len() as u64,

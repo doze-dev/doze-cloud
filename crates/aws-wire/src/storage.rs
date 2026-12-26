@@ -18,11 +18,30 @@ pub struct Resource {
     pub name: String,
     /// The bytes of data it holds: its rows' keys and values and the files it owns (an object's body, a function's code).
     pub bytes: u64,
+    /// What it is, when it is not what [`Names::one`] says.
+    pub kind: Kind,
     /// How many of its units it holds (messages, objects, items, records, events, executions).
     pub items: u64,
     /// What a part of it is that someone may not know is there: old object versions, events no retention will remove, a
     /// dead-letter queue nobody reads.
     pub notes: Vec<Note>,
+}
+
+/// What a [`Resource`] is, so that a count says what it counts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Kind {
+    /// What the service's [`Names`] call a resource: a queue, a function.
+    #[default]
+    Own,
+    /// Something else the service keeps, called by its own words: a Lambda layer, an ECS cluster.
+    Also {
+        /// One of them: `layer`.
+        one: &'static str,
+        /// Several: `layers`.
+        many: &'static str,
+    },
+    /// Data that belongs to no resource (Lambda's unused code, CloudWatch's alarm history): listed, never counted.
+    Leftover,
 }
 
 /// A part of a resource's data worth pointing at, and what removes it.
@@ -143,6 +162,9 @@ pub struct Names {
     pub many: &'static str,
     /// What a resource holds: `messages`.
     pub units: &'static str,
+    /// Whether emptying a resource whole does something. False where a resource is a definition and not data (a topic, a
+    /// parameter): then only what `prunes` names can go.
+    pub empties: bool,
     /// The [`Prune`] fields its `empty` honours besides the default: `["before"]`, `["before", "prefix", "old-versions"]`.
     pub prunes: &'static [&'static str],
 }

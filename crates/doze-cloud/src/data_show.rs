@@ -82,18 +82,49 @@ fn by_size(items: &[Value]) -> Vec<&Value> {
     sorted
 }
 
-/// `3 queues` / `1 queue`.
-fn things(service: &Value, n: usize) -> String {
-    let word = if n == 1 {
-        s(service, "one")
-    } else {
-        s(service, "many")
-    };
-    if word.is_empty() {
-        String::new()
-    } else {
-        format!("{n} {word}")
+/// What a service holds, by what it is: `3 queues`, `1 function, 2 layers`, `0 topics`. What belongs to no resource (Lambda's
+/// unused code) is not counted.
+fn things(service: &Value) -> String {
+    let (own_one, own_many) = (s(service, "one"), s(service, "many"));
+    if own_many.is_empty() {
+        return String::new();
     }
+    let mut counts: Vec<(&str, &str, u64)> = vec![(own_one, own_many, 0)];
+    for r in list(service, "resources") {
+        let kind = r.get("kind").filter(|k| !k.is_null());
+        let (one, many) = kind.map_or((own_one, own_many), |k| (s(k, "one"), s(k, "many")));
+        if many.is_empty() {
+            continue;
+        }
+        match counts.iter_mut().find(|c| c.1 == many) {
+            Some(c) => c.2 += 1,
+            None => counts.push((one, many, 1)),
+        }
+    }
+    if counts.iter().any(|c| c.2 > 0) {
+        counts.retain(|c| c.2 > 0);
+    }
+    let said: Vec<String> = counts
+        .iter()
+        .map(|(one, many, n)| format!("{} {}", count(*n), if *n == 1 { one } else { many }))
+        .collect();
+    said.join(", ")
+}
+
+/// What one resource is called: its own word, or the service's; `data` for what belongs to no resource.
+fn word<'a>(service: &'a Value, r: &'a Value) -> &'a str {
+    match r.get("kind").filter(|k| !k.is_null()) {
+        None => s(service, "one"),
+        Some(k) => k.get("one").and_then(Value::as_str).unwrap_or("data"),
+    }
+}
+
+/// Whether `data empty` takes a resource of this service whole. A report of an older server does not say: it did.
+fn empties(service: &Value) -> bool {
+    service
+        .get("empties")
+        .and_then(Value::as_bool)
+        .unwrap_or(true)
 }
 
 /// The overview: every service with data, the largest first, then what is worth a look.
@@ -121,13 +152,15 @@ pub(crate) fn overview(report: &Value, shown_dir: &str, st: Style) -> String {
         .map(|x| s(x, "title").len())
         .max()
         .unwrap_or(0);
-    for svc in &services {
+    let held: Vec<String> = services.iter().map(|svc| things(svc)).collect();
+    let held_width = held.iter().map(String::len).max().unwrap_or(0);
+    for (svc, held) in services.iter().zip(&held) {
         let resources = by_size(list(svc, "resources"));
         let mut line = format!(
-            "  {}  {:>7}   {:<16}",
+            "  {}  {:>7}   {}  ",
             crate::style::pad(s(svc, "title"), width),
             size(u(svc, "bytes")),
-            things(svc, resources.len())
+            crate::style::pad(held, held_width)
         );
         if let Some(top) = resources.first().filter(|r| u(r, "bytes") > 0) {
             line.push_str(&st.dim(&format!(
@@ -291,12 +324,15 @@ pub(crate) fn service(svc: &Value, st: Style) -> String {
             count_of(u(r, "items"), s(svc, "units")),
         ));
     }
-    out.push_str(&st.dim(&format!(
-        "\nOne {}: doze-cloud aws data {} <name>   Empty one: doze-cloud aws data empty {} <name>\n",
-        s(svc, "one"),
-        s(svc, "name"),
-        s(svc, "name")
-    )));
+    let name = s(svc, "name");
+    let mut hint = format!("\nOne {}: doze-cloud aws data {name} <name>", s(svc, "one"));
+    if empties(svc) {
+        hint.push_str(&format!(
+            "   Empty one: doze-cloud aws data empty {name} <name>"
+        ));
+    }
+    hint.push('\n');
+    out.push_str(&st.dim(&hint));
     out
 }
 
@@ -306,7 +342,7 @@ pub(crate) fn resource(svc: &Value, r: &Value, st: Style) -> String {
     let mut out = format!(
         "{} {} {}  ({})\n  {} in {}\n",
         s(svc, "title"),
-        s(svc, "one"),
+        word(svc, r),
         st.bold(s(r, "name")),
         s(r, "region"),
         size(u(r, "bytes")),
@@ -322,14 +358,21 @@ pub(crate) fn resource(svc: &Value, r: &Value, st: Style) -> String {
             out.push_str(&format!("      {}\n", st.cyan(&cmd)));
         }
     }
-    out.push_str(&format!(
-        "\n  Empty it (the {} stays):  {}\n",
-        s(svc, "one"),
-        st.cyan(&format!(
-            "doze-cloud aws data empty {service} {}",
-            quoted(s(r, "name"))
-        ))
-    ));
+    let command = format!(
+        "doze-cloud aws data empty {service} {}",
+        quoted(s(r, "name"))
+    );
+    if empties(svc) {
+        // Emptying takes the service's own resources and the leftovers; anything else goes by its note, if at all.
+        let how = match r.get("kind").filter(|k| !k.is_null()) {
+            None => Some(format!("Empty it (the {} stays):", s(svc, "one"))),
+            Some(k) if s(k, "one").is_empty() => Some("Empty it:".to_owned()),
+            Some(_) => None,
+        };
+        if let Some(how) = how {
+            out.push_str(&format!("\n  {how}  {}\n", st.cyan(&command)));
+        }
+    }
     let prunes: Vec<&str> = list(svc, "prunes")
         .iter()
         .filter_map(Value::as_str)
@@ -343,10 +386,17 @@ pub(crate) fn resource(svc: &Value, r: &Value, st: Style) -> String {
                 other => format!("--{other}"),
             })
             .collect();
-        out.push_str(&st.dim(&format!(
-            "  Only part of it:          {}\n",
-            flags.join(", ")
-        )));
+        out.push_str(&if empties(svc) {
+            st.dim(&format!(
+                "  Only part of it:          {}\n",
+                flags.join(", ")
+            ))
+        } else {
+            format!(
+                "\n  What can go:  {}\n",
+                st.cyan(&format!("{command} {}", flags.join(" or ")))
+            )
+        });
     }
     out
 }

@@ -1,12 +1,13 @@
 //! KMS's data for a person to see and remove (`doze-cloud aws data`). KMS keeps definitions only: keys (with their material, sealed),
-//! aliases and grants, a few KB, nothing that grows; usage reports its files, emptying is refused with a sentence, and a reset
+//! aliases and grants, a few KB, nothing that grows; usage lists them, emptying is refused with a sentence, and a reset
 //! removes every key and alias, the AWS-managed `alias/aws/*` keys too (they are made again when their service first asks, as in a
 //! fresh account), and makes the file's sealing key afresh. A reset of KMS alone leaves what other services sealed with its keys
 //! (SSM `SecureString`s, secrets) unreadable: `doze-cloud aws data reset` of everything is the way to start again.
 
+use aws_actor::store::listed;
 use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
-use aws_wire::storage::{Emptied, Names, Prune, Storage, StorageError, Usage};
+use aws_wire::storage::{Emptied, Kind, Names, Prune, Resource, Storage, StorageError, Usage};
 
 use crate::Kms;
 use crate::core::Core;
@@ -16,7 +17,7 @@ impl Core {
     pub(crate) async fn data(&mut self, region: &str, ask: DataAsk) -> DataReply {
         match ask {
             DataAsk::Usage => DataReply::Usage(Ok((
-                Vec::new(),
+                self.usage(region),
                 aws_actor::store::file_of(self.db.as_ref(), region),
             ))),
             DataAsk::Empty { .. } => {
@@ -29,6 +30,21 @@ impl Core {
                 DataReply::Compacted(aws_actor::store::compact(self.db.as_mut()).await)
             }
         }
+    }
+
+    /// The keys a caller made, and those made for a service (`alias/aws/ssm`).
+    fn usage(&self, region: &str) -> Vec<Resource> {
+        let made = Kind::Also {
+            one: "AWS managed key",
+            many: "AWS managed keys",
+        };
+        let mut all = listed(&self.keys, region, Kind::Own, |_, k| {
+            (!k.aws_managed).then(|| k.id.clone())
+        });
+        all.extend(listed(&self.keys, region, made, |_, k| {
+            k.aws_managed.then(|| k.id.clone())
+        }));
+        all
     }
 
     async fn reset(&mut self, dry_run: bool) -> Result<Emptied, String> {
@@ -60,6 +76,7 @@ impl Storage for Kms {
             one: "key",
             many: "keys",
             units: "keys",
+            empties: false,
             prunes: &[],
         }
     }

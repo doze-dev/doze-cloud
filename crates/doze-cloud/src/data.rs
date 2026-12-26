@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use aws_wire::service::Service;
-use aws_wire::storage::{Emptied, Prune, Resource, StorageError, Usage};
+use aws_wire::storage::{Emptied, Kind, Prune, Resource, StorageError, Usage};
 use serde_json::{Value, json};
 
 use crate::services::Svc;
@@ -327,6 +327,7 @@ fn part_json(p: &Part) -> Value {
         "one": p.names.map(|n| n.one),
         "many": p.names.map(|n| n.many),
         "units": p.names.map(|n| n.units),
+        "empties": p.names.map(|n| n.empties),
         "prunes": p.names.map(|n| n.prunes.to_vec()),
         "error": p.error,
         "files": p.usage.files.iter().map(|f| json!({"region": f.region, "bytes": f.bytes, "reclaimable": f.reclaimable})).collect::<Vec<_>>(),
@@ -335,7 +336,14 @@ fn part_json(p: &Part) -> Value {
 }
 
 fn resource_json(r: &Resource) -> Value {
+    // What it is called, when that is not the service's own `one`; both `null` for what is never counted.
+    let words = match r.kind {
+        Kind::Own => None,
+        Kind::Also { one, many } => Some(json!({"one": one, "many": many})),
+        Kind::Leftover => Some(json!({"one": null, "many": null})),
+    };
     json!({
+        "kind": words,
         "region": r.region,
         "name": r.name,
         "bytes": r.bytes,

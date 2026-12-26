@@ -5,7 +5,9 @@
 use aws_actor::store::clear;
 use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
-use aws_wire::storage::{Emptied, File, Names, Prune, Resource, Storage, StorageError, Usage};
+use aws_wire::storage::{
+    Emptied, File, Kind, Names, Prune, Resource, Storage, StorageError, Usage,
+};
 
 use crate::Ecs;
 use crate::cluster_status::ClusterStatus;
@@ -50,6 +52,7 @@ impl Core {
                 }
                 _ => out.push(Resource {
                     region: region.to_owned(),
+                    kind: Kind::Own,
                     name: d.family.clone(),
                     bytes: d.body.len() as u64,
                     items: 1,
@@ -63,6 +66,10 @@ impl Core {
                 .filter(|(_, c)| c.status == ClusterStatus::Active)
                 .map(|(_, c)| Resource {
                     region: region.to_owned(),
+                    kind: Kind::Also {
+                        one: "cluster",
+                        many: "clusters",
+                    },
                     name: c.name.clone(),
                     bytes: 0,
                     items: 0,
@@ -135,8 +142,9 @@ impl Storage for Ecs {
     fn names(&self) -> Names {
         Names {
             one: "task definition family",
-            many: "task definition families and clusters",
+            many: "task definition families",
             units: "revisions",
+            empties: true,
             prunes: &[],
         }
     }

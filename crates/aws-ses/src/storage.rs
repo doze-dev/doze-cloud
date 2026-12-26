@@ -5,7 +5,9 @@
 use aws_actor::store::clear;
 use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
-use aws_wire::storage::{Emptied, File, Names, Prune, Resource, Storage, StorageError, Usage};
+use aws_wire::storage::{
+    Emptied, File, Kind, Names, Prune, Resource, Storage, StorageError, Usage,
+};
 
 use crate::core::{Ask, Core};
 use crate::mail::Filter;
@@ -42,6 +44,7 @@ impl Core {
             .into_iter()
             .map(|(region, (items, bytes))| Resource {
                 region: region.to_owned(),
+                kind: Kind::Own,
                 name: SENT.to_owned(),
                 bytes,
                 items,
@@ -130,6 +133,7 @@ impl Storage for crate::SesV1 {
             one: "region's sent mail",
             many: "regions' sent mail",
             units: "messages",
+            empties: true,
             prunes: &["before"],
         }
     }

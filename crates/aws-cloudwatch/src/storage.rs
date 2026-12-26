@@ -11,7 +11,9 @@ use aws_actor::{DataAsk, DataReply};
 use std::collections::BTreeMap;
 
 use aws_wire::service::BoxFuture;
-use aws_wire::storage::{Emptied, File, Names, Prune, Resource, Storage, StorageError, Usage};
+use aws_wire::storage::{
+    Emptied, File, Kind, Names, Prune, Resource, Storage, StorageError, Usage,
+};
 use doze_store::record;
 
 use crate::Cloudwatch;
@@ -103,6 +105,7 @@ impl Core {
             .into_iter()
             .map(|(name, (items, bytes))| Resource {
                 region: region.to_owned(),
+                kind: Kind::Own,
                 name,
                 bytes,
                 items,
@@ -113,6 +116,7 @@ impl Core {
         if items > 0 {
             resources.push(Resource {
                 region: region.to_owned(),
+                kind: Kind::Leftover,
                 name: ALARM_HISTORY.to_owned(),
                 bytes,
                 items,
@@ -286,6 +290,7 @@ impl Storage for Cloudwatch {
             one: "namespace",
             many: "namespaces",
             units: "data points",
+            empties: true,
             prunes: &["before"],
         }
     }

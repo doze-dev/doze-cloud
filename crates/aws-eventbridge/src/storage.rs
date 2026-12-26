@@ -4,11 +4,11 @@
 //! definitions: emptying never touches them; a reset removes them, and the default bus comes back on the next call, as on a fresh
 //! data directory.
 
-use aws_actor::store::clear;
+use aws_actor::store::{clear, listed};
 use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;
 use aws_wire::storage::{
-    Emptied, File, Names, Note, Prune, Resource, Storage, StorageError, Usage,
+    Emptied, File, Kind, Names, Note, Prune, Resource, Storage, StorageError, Usage,
 };
 
 use crate::Eventbridge;
@@ -24,6 +24,11 @@ fn range(a: &Archive, before: Option<i64>) -> (String, String) {
         |b| event_key(&a.account, &a.name, b.max(0), ""),
     );
     (from, to)
+}
+
+/// A rule or a bus holds no events: its units are none.
+fn definition(r: Resource) -> Resource {
+    Resource { items: 0, ..r }
 }
 
 impl Core {
@@ -72,8 +77,10 @@ impl Core {
         done
     }
 
+    /// The archives with their events, and the rules and buses (not the `default` bus every account has).
     fn usage(&self, region: &str) -> Vec<Resource> {
-        self.archives
+        let mut all: Vec<Resource> = self
+            .archives
             .iter()
             .map(|(_, a)| {
                 let (from, to) = range(a, None);
@@ -88,13 +95,35 @@ impl Core {
                 }
                 Resource {
                     region: region.to_owned(),
+                    kind: Kind::Own,
                     name: a.name.clone(),
                     bytes,
                     items,
                     notes,
                 }
             })
-            .collect()
+            .collect();
+        let rule = Kind::Also {
+            one: "rule",
+            many: "rules",
+        };
+        all.extend(
+            listed(&self.rules, region, rule, |_, r| Some(r.name.clone()))
+                .into_iter()
+                .map(definition),
+        );
+        let bus = Kind::Also {
+            one: "event bus",
+            many: "event buses",
+        };
+        all.extend(
+            listed(&self.buses, region, bus, |_, b| {
+                (b.name != "default").then(|| b.name.clone())
+            })
+            .into_iter()
+            .map(definition),
+        );
+        all
     }
 
     fn file(&self, region: &str) -> File {
@@ -190,6 +219,7 @@ impl Storage for Eventbridge {
             one: "archive",
             many: "archives",
             units: "events",
+            empties: true,
             prunes: &["before"],
         }
     }
