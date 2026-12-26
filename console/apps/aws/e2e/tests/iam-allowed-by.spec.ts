@@ -61,8 +61,11 @@ test("a call an identity policy allowed says which policy, in Live's Result and 
     await page.goto(`${server.console}/resources/sns/topics/orders`);
     const cell = page.getByTestId("recent-calls").locator("tr[data-row]", { has: page.getByTestId("allowed-by") }).first();
     const box = async (id: string) => (await cell.getByTestId(id).boundingBox())!;
-    const [policy, took] = [await box("allowed-by"), await box("call-took")];
-    expect(policy.x + policy.width).toBeLessThanOrEqual(took.x);
+    // Tried again until the row is drawn: a box asked for before that is none (Firefox).
+    await expect(async () => {
+      const [policy, took] = [await box("allowed-by"), await box("call-took")];
+      expect(policy.x + policy.width).toBeLessThanOrEqual(took.x);
+    }).toPass();
     await expect(page.getByTestId("wired-strip")).toContainText("seller");
   } finally {
     // Off its page first: a page left open on a stopped doze-aws logs the stream's failed reconnects.
