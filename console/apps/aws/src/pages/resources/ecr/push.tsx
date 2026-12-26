@@ -17,6 +17,9 @@ export function commands(uri: string, region: string): string {
   ].join("\n");
 }
 
+/** Whether the registry is reached by a name (inside doze): engines take plain HTTP from `localhost` alone. */
+export const named = (uri: string) => !/^localhost(:|\/)/.test(uri);
+
 export function PushCommands({ d }: { d: ResourceDetail }) {
   const uri = field(d, "URI");
   if (!uri) return null;
@@ -35,6 +38,13 @@ export function PushCommands({ d }: { d: ResourceDetail }) {
       }
       testId="ecr-push"
     >
+      {named(uri) && (
+        <p className="mb-3 text-[12.5px] text-muted-foreground" data-testid="ecr-push-plain">
+          This address is plain HTTP, and container engines expect HTTPS from a name. Add <span className="font-mono text-foreground">{uri.split("/")[0]}</span> to your engine's insecure registries first
+          (Docker: <span className="font-mono text-foreground">insecure-registries</span> in <span className="font-mono text-foreground">daemon.json</span>); until then a login fails with
+          “server gave HTTP response to HTTPS client”.
+        </p>
+      )}
       <CodeBlock code={commands(uri, region)} what="Push commands copied" testId="ecr-push-commands" />
     </Card>
   );

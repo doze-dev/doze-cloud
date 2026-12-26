@@ -41,7 +41,7 @@ async fn answer(ecr: &Ecr, request: &WebRequest, upload: Box<dyn Upload>) -> Web
         .check(header("authorization"), ecr.work.ctx.clock.now_ms())
     {
         Ok(account) => account,
-        Err(denied) => return refused(&denied, request, &target),
+        Err(denied) => return refused(&denied, request),
     };
     if target.account.is_empty() {
         target.account.clone_from(&account);
@@ -62,12 +62,8 @@ async fn answer(ecr: &Ecr, request: &WebRequest, upload: Box<dyn Upload>) -> Web
 }
 
 /// No credentials: the challenge that makes `docker login` send them. Credentials that are not a live token: refused.
-fn refused(denied: &Denied, request: &WebRequest, target: &Target) -> WebStream {
-    let scheme = if target.prefix.is_empty() && !target.account.is_empty() {
-        "https"
-    } else {
-        "http"
-    };
+fn refused(denied: &Denied, request: &WebRequest) -> WebStream {
+    let scheme = crate::uri::scheme(&request.endpoint);
     let challenge = format!(
         "Basic realm=\"{scheme}://{}/\",service=\"ecr.amazonaws.com\"",
         request.host
