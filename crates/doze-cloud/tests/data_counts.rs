@@ -143,7 +143,8 @@ fn check(dir: &Path, when: &str) {
         ("CloudWatch", "1 namespace"),
         ("Secrets Manager", "1 secret"),
         ("SSM Parameter Store", "1 parameter"),
-        ("KMS", "1 key"),
+        // The secret and the bucket have AWS's own key made for them.
+        ("KMS", "1 key, 1 AWS managed key"),
         ("IAM", "1 role"),
         ("CloudFormation", "1 stack"),
     ] {

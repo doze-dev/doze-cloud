@@ -22,13 +22,12 @@ mod names_support;
 
 use std::time::Duration;
 
+use aws_testkit::have;
 use doze_names::ca::Ca;
 use doze_names::front_door::{FrontConfig, serve};
 use doze_names::{Name, Registry};
 use names_support::verify;
-use names_support::{
-    Door, REGION, Scheme, direct, free_port, have, json, signed, start, zip_bootstrap,
-};
+use names_support::{Door, REGION, Scheme, direct, free_port, json, signed, start, zip_bootstrap};
 
 const INSTANCE: &str = "cloud.shop.doze";
 

@@ -8,15 +8,22 @@ use serde_json::{Value, json};
 
 use crate::config::Config;
 use crate::data::{self, Data, Target};
+use crate::data_place::Place;
+
+/// The engine, and which data it is about.
+pub(crate) struct Via {
+    engine: Engine,
+    place: Place,
+}
 
 /// Where the engine is.
-pub(crate) enum Via {
+enum Engine {
     Server(crate::client::Client, Option<String>),
     Local(Local),
 }
 
 /// The engine in this process, its runtime, and the lock that keeps a server from starting under it.
-pub(crate) struct Local {
+struct Local {
     runtime: tokio::runtime::Runtime,
     data: Arc<Data>,
     tasks: doze_runtime::Tasks,
@@ -25,11 +32,13 @@ pub(crate) struct Local {
 
 impl Via {
     pub(crate) fn open(cfg: &Config) -> Result<Self, String> {
-        if let Some(found) = crate::locate::find(cfg) {
+        let place = crate::data_place::of(cfg)?;
+        if let Some(found) = &place.server {
             let key = (found.auth == "verify").then(|| found.keys().1);
-            return Ok(Self::Server(found.client()?, key));
+            let engine = Engine::Server(found.client()?, key);
+            return Ok(Self { engine, place });
         }
-        let dir = cfg.data_dir();
+        let dir = place.dir.clone();
         let lock =
             doze_runtime::DataDirLock::take(&dir, "doze-cloud aws data").map_err(|e| match e {
                 doze_runtime::LockError::Held { .. } => crate::startfail::data_dir_held(&dir),
@@ -45,18 +54,24 @@ impl Via {
         gw.held = data::held_book(&dir);
         let (_gateway, _resume, data, _apis) =
             crate::wire::gateway(cfg, (gw, &aws_peers::Peers::new()), &all, &tasks, None);
-        Ok(Self::Local(Local {
+        let engine = Engine::Local(Local {
             runtime,
             data,
             tasks,
             _lock: lock,
-        }))
+        });
+        Ok(Self { engine, place })
+    }
+
+    /// The folder this is about, and whose it is: what a person is told before anything goes.
+    pub(crate) fn place(&self) -> &Place {
+        &self.place
     }
 
     /// `GET /_doze/data`, or the engine's report.
     pub(crate) fn report(&self, only: Option<&str>) -> Result<Value, String> {
-        match self {
-            Self::Server(client, key) => {
+        match &self.engine {
+            Engine::Server(client, key) => {
                 let path = only.map_or_else(
                     || "/_doze/data".to_owned(),
                     |s| format!("/_doze/data?service={s}"),
@@ -68,7 +83,7 @@ impl Via {
                     Duration::from_secs(120),
                 ))
             }
-            Self::Local(l) => l.runtime.block_on(async {
+            Engine::Local(l) => l.runtime.block_on(async {
                 let parts = l.data.report(only).await.map_err(|r| r.message)?;
                 Ok(data::to_json(l.data.dir(), l.data.total(), &parts))
             }),
@@ -77,9 +92,15 @@ impl Via {
 
     /// A removal: `POST /_doze/data/<what>` with `body`, or the engine's own.
     pub(crate) fn post(&self, what: &str, body: &Value) -> Result<Value, String> {
-        match self {
-            Self::Server(client, key) => {
-                let bytes = serde_json::to_vec(body).map_err(|e| e.to_string())?;
+        match &self.engine {
+            Engine::Server(client, key) => {
+                // The folder that was named goes with it: a server started since on another one refuses.
+                let body = data::with(
+                    body.clone(),
+                    "data_dir",
+                    self.place.dir.display().to_string(),
+                );
+                let bytes = serde_json::to_vec(&body).map_err(|e| e.to_string())?;
                 let path = format!("/_doze/data/{what}");
                 answer(client.hook(
                     &path,
@@ -88,12 +109,12 @@ impl Via {
                     Duration::from_secs(600),
                 ))
             }
-            Self::Local(l) => l.runtime.block_on(local_post(&l.data, what, body)),
+            Engine::Local(l) => l.runtime.block_on(local_post(&l.data, what, body)),
         }
     }
 
     pub(crate) fn close(self) {
-        if let Self::Local(l) = self {
+        if let Engine::Local(l) = self.engine {
             // The services flush and close their files before the lock is let go.
             l.runtime.block_on(l.tasks.shutdown());
         }

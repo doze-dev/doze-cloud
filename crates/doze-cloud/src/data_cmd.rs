@@ -11,9 +11,9 @@ use aws_wire::storage::Prune;
 use serde_json::{Value, json};
 
 use crate::cli::{DataAction, DataArgs, EmptyArgs, ResetArgs};
-use crate::config::{Config, Source, display_path};
+use crate::config::{Config, Source};
 use crate::data;
-use crate::data_show::{count, count_of, size};
+use crate::data_show::{count_of, size};
 use crate::data_via::Via;
 use crate::style::{Stream, Style};
 
@@ -28,12 +28,16 @@ pub(crate) fn run(args: DataArgs, cfg: &Config) -> i32 {
         }
     };
     let result = match args.action {
-        None => show(&via, &args, cfg, st),
+        None => show(&via, &args, st),
         Some(DataAction::Empty(e)) => empty(&via, &e, cfg, st),
-        Some(DataAction::Reset(r)) => reset(&via, &r, cfg, st),
+        Some(DataAction::Reset(r)) => reset(&via, &r, st),
         Some(DataAction::Compact) => via.post("compact", &json!({})).map(|v| {
             let freed = v.get("freed").and_then(Value::as_u64).unwrap_or(0);
-            println!("Compacted: the disk got back {}.", size(freed));
+            println!(
+                "Compacted {}: the disk got back {}.",
+                via.place().said(),
+                size(freed)
+            );
         }),
     };
     via.close();
@@ -46,16 +50,12 @@ pub(crate) fn run(args: DataArgs, cfg: &Config) -> i32 {
     }
 }
 
-fn shown_dir(cfg: &Config) -> String {
-    display_path(
-        &cfg.data_dir(),
-        &std::env::current_dir().unwrap_or_default(),
-    )
-}
-
-fn show(via: &Via, args: &DataArgs, cfg: &Config, st: Style) -> Result<(), String> {
+fn show(via: &Via, args: &DataArgs, st: Style) -> Result<(), String> {
     let report = via.report(args.service.as_deref())?;
     if args.json {
+        // The report says its folder (`data_dir`); beside it, the server that has it, or none.
+        let server = via.place().server.as_ref().map(|i| i.public_endpoint());
+        let report = data::with(report, "server", server);
         println!(
             "{}",
             serde_json::to_string_pretty(&report).unwrap_or_default()
@@ -65,7 +65,7 @@ fn show(via: &Via, args: &DataArgs, cfg: &Config, st: Style) -> Result<(), Strin
     let Some(_) = &args.service else {
         print!(
             "{}",
-            crate::data_show::overview(&report, &shown_dir(cfg), st)
+            crate::data_show::overview(&report, &via.place().said(), st)
         );
         return Ok(());
     };
@@ -74,6 +74,7 @@ fn show(via: &Via, args: &DataArgs, cfg: &Config, st: Style) -> Result<(), Strin
         .and_then(Value::as_array)
         .and_then(|s| s.first())
         .ok_or("no such service")?;
+    println!("In {}:\n", via.place().said());
     let Some(name) = &args.resource else {
         print!("{}", crate::data_show::service(svc, st));
         return Ok(());
@@ -152,6 +153,7 @@ fn empty(via: &Via, e: &EmptyArgs, cfg: &Config, st: Style) -> Result<(), String
     let (items, bytes) = (data::num(&look, "items"), data::num(&look, "bytes"));
     let what = describe_target(e, &name, &look);
     let units = data::text(&look, "units").to_owned();
+    println!("In {}:", via.place().said());
     if items == 0 {
         println!("{what}: nothing to remove.");
         return Ok(());
@@ -195,8 +197,11 @@ fn describe_target(e: &EmptyArgs, name: &str, look: &Value) -> String {
     let title = data::text(look, "title");
     let mut what = if e.unused {
         format!(
-            "{title}: what nothing uses ({})",
-            data::text(look, "region")
+            "{title}: what nothing uses{}",
+            match data::text(look, "region") {
+                "" => String::new(),
+                region => format!(" ({region})"),
+            }
         )
     } else {
         format!(
@@ -217,7 +222,7 @@ fn describe_target(e: &EmptyArgs, name: &str, look: &Value) -> String {
     what
 }
 
-fn reset(via: &Via, r: &ResetArgs, cfg: &Config, st: Style) -> Result<(), String> {
+fn reset(via: &Via, r: &ResetArgs, st: Style) -> Result<(), String> {
     let look = via.post("reset", &json!({"service": r.service, "dry_run": true}))?;
     let report = via.report(r.service.as_deref())?;
     let services = |v: &Value| {
@@ -228,13 +233,13 @@ fn reset(via: &Via, r: &ResetArgs, cfg: &Config, st: Style) -> Result<(), String
     };
     let (scope, on_disk) = match &r.service {
         Some(s) => (
-            format!("everything {s} keeps"),
+            format!("everything {s} keeps in {}", via.place().said()),
             services(&report)
                 .first()
                 .map_or(0, |p| data::num(p, "bytes")),
         ),
         None => (
-            format!("everything doze-cloud keeps in {}", shown_dir(cfg)),
+            format!("everything doze-cloud keeps in {}", via.place().said()),
             data::num(&report, "bytes"),
         ),
     };
@@ -242,12 +247,10 @@ fn reset(via: &Via, r: &ResetArgs, cfg: &Config, st: Style) -> Result<(), String
         "This removes {scope} ({}): resources, settings and data, as if it had never run.",
         size(on_disk)
     );
-    for s in services(&look) {
-        let items = data::num(&s, "items");
-        if items > 0 {
-            println!("  {:<16} {} items", data::text(&s, "service"), count(items));
-        }
-    }
+    print!(
+        "{}",
+        crate::data_show::going(&services(&look), &services(&report))
+    );
     if r.dry_run {
         println!("{}", st.dim("Dry run: nothing was removed."));
         return Ok(());

@@ -111,6 +111,37 @@ fn things(service: &Value) -> String {
     said.join(", ")
 }
 
+/// What a reset removes, a line for each service: what `report` says it holds, not only how much data is in it (a queue with no
+/// message goes too). `looked` is the reset's own dry run, which also counts what no service has: the requests of operations
+/// that are only stored.
+pub(crate) fn going(looked: &[Value], report: &[Value]) -> String {
+    let lines: Vec<(&str, String)> = looked
+        .iter()
+        .filter_map(|l| {
+            let (name, items) = (s(l, "service"), u(l, "items"));
+            if name == "held" {
+                let what = format!(
+                    "{} that doze-cloud only stores",
+                    count_of(items, "settings")
+                );
+                return Some(("Other", what));
+            }
+            let service = report.iter().find(|r| s(r, "name") == name)?;
+            let holds = things(service);
+            let data = match s(service, "units") {
+                units if items > 0 && empties(service) => format!(" ({})", count_of(items, units)),
+                _ => String::new(),
+            };
+            Some((s(service, "title"), format!("{holds}{data}")))
+        })
+        .collect();
+    let width = lines.iter().map(|l| l.0.len()).max().unwrap_or(0);
+    lines
+        .iter()
+        .map(|(title, what)| format!("  {}  {what}\n", crate::style::pad(title, width)))
+        .collect()
+}
+
 /// What one resource is called: its own word, or the service's; `data` for what belongs to no resource.
 fn word<'a>(service: &'a Value, r: &'a Value) -> &'a str {
     match r.get("kind").filter(|k| !k.is_null()) {

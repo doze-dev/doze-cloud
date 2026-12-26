@@ -99,8 +99,6 @@ pub(crate) fn free_port() -> u16 {
     }
 }
 
-pub(crate) use aws_testkit::have;
-
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Scheme {
     Http,

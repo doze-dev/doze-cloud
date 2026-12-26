@@ -25,7 +25,8 @@ pub(crate) fn find_or_told(cfg: &Config) -> Option<Instance> {
     })
 }
 
-fn by_health(cfg: &Config) -> Option<Instance> {
+/// The doze-cloud that answers at the configured address.
+pub(crate) fn by_health(cfg: &Config) -> Option<Instance> {
     let listen: SocketAddr = cfg.text("listen").parse().ok()?;
     if listen.port() == 0 {
         return None;

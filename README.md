@@ -76,7 +76,7 @@ is under **Resources**, and **Live** shows each call you just made.
 
 Stop doze-cloud with Ctrl-C in the first terminal. The bucket is in the folder `doze-cloud-aws-data`, and it is there
 again the next time you start from the same place. To throw everything away, run `doze-cloud aws data reset`, with the
-server running or not. It shows what it will remove and asks first.
+server running or not. It names the folder, shows what it will remove, and asks first.
 
 ## Point your app at it
 

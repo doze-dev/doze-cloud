@@ -43,6 +43,10 @@ doze-cloud aws data reset s3                            # every bucket
 doze-cloud aws data reset                               # everything
 ```
 
+Each names the folder it is about before it asks, and the address of the server when one is running on it. With no
+`--data-dir` that is the folder of the server at your address, wherever you type the command. If you name a folder and the
+server at that address uses another, the command stops: it reads and removes nothing.
+
 - Emptying a bucket also removes objects under Object Lock. Nothing else could free that space.
 - Resetting KMS makes secrets and SecureString parameters unreadable, because their keys are gone.
 - Resetting CloudFormation forgets the stacks and leaves what they made.
