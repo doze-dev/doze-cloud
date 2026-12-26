@@ -40,6 +40,41 @@ fn version_has_its_flags_and_its_command() {
     ));
 }
 
+/// What somebody who has never heard of doze needs from the first thing they type.
+#[test]
+fn help_says_how_to_start_use_and_stop_it() {
+    let help = command().render_help().to_string();
+    for said in [
+        "http://127.0.0.1:4566",
+        "http://127.0.0.1:4567",
+        "eval \"$(doze-aws env)\"",
+        "AWS_ACCESS_KEY_ID=test",
+        "./doze-aws-data",
+        "Ctrl-C",
+        "--data-dir",
+    ] {
+        assert!(help.contains(said), "{said} is not in\n{help}");
+    }
+    let start = help.find("  Start").unwrap();
+    assert!(start < help.find("Usage:").unwrap(), "{help}");
+    assert!(!help.contains("doze.hcl"), "{help}");
+}
+
+#[test]
+fn every_setting_but_dozes_own_is_in_the_help_of_config_print() {
+    let mut top = command();
+    let config = top.find_subcommand_mut("config").unwrap();
+    let help = config
+        .find_subcommand_mut("print")
+        .unwrap()
+        .render_help()
+        .to_string();
+    for key in KEYS {
+        let listed = help.contains(&format!("--{}", key.name));
+        assert_eq!(listed, !key.by_doze, "{}", key.name);
+    }
+}
+
 #[test]
 fn commands_take_their_own_arguments_and_the_settings() {
     let (cli, m) = parse(&[

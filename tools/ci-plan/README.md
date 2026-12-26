@@ -23,7 +23,7 @@ bun test tools/ci-plan                        # the rules' tests
    | `models/*.json`, `codegen/**` (the generator and its overlays) | **every generated crate changed** (`aws-model-*`), so `codegen --check` runs and so does every crate that stands on a model; `codegen/**` is also the generator's own crate, and a model is read by aws-modelcheck's tests |
    | `crates/<crate>/fuzz/**` | that crate's fuzz targets, and that crate's own tests |
    | anything else inside a crate's folder (sources, tests, test data, notes, `web-dist`) | that crate changed |
-   | `docs/**`, a root `*.md`, `LICENSE`, `NOTICE`, `.gitignore`, `justfile`, `.prototools`, `models/*.md`, `conformance/**`, the recorders, reports and generators under `tools/` | nothing: no job reads them |
+   | `docs/**`, a root `*.md`, `LICENSE`, `NOTICE`, `.gitignore`, `justfile`, `.prototools`, `packaging/**`, `models/*.md`, `conformance/**`, the recorders, reports and generators under `tools/` | nothing: no job reads them |
    | `console/**` | the `console-check` and `console-e2e` jobs, and aws-console's own tests (they hash the sources against the committed bundle and compare the API's types) |
    | `.githooks/**` | xtask's own tests (they run the hooks' shell test) |
    | **anything no line places** | **everything**, so a new top-level folder is never silently skipped |

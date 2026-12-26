@@ -154,3 +154,7 @@
 # binary 430,192 B over the 20,000,000 B line. Nothing of it is built at start, and idle stayed under its line. The owner: "doze-aws lets up the limit to
 # 30 mb. 30 mb wont hurt us." The byte line is 30,000,000 B; packages (310) and idle (16,384 KB) are unchanged. docs/port/weight.md, the ECR entry.
 doze-aws 30000000 310 16384 --listen 127.0.0.1:{port} --data-dir {data}
+# 2026-12-26, the standalone download: doze-aws without the doze module face (--no-default-features), measured on darwin/arm64 as 13,311,568 B, 237
+# packages, idle 8,720 KB. Its line is doze-aws's own, less the seven packages only the module face brings: the byte and idle marks are the
+# owner's ceilings for doze-aws and this build is a part of it. CI measures it on x86_64 Linux beside doze-aws. docs/port/weight.md.
+doze-aws-alone 30000000 303 16384 --listen 127.0.0.1:{port} --data-dir {data}

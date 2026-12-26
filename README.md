@@ -14,12 +14,28 @@ Which operations of which services it answers, and how closely, is in
 [registry page](https://registry.doze-dev.com/doze/aws/).
 doze-aws is one Rust binary: the stack doze runs, and, started as `aws-plugin`, the module doze talks to.
 
+## Without doze
+
+doze-cloud also runs by itself. Each `module/aws/v<version>` release has a download for macOS (Apple silicon) and Linux
+(x86_64 and arm64), one program with every service and the console:
+
+```sh
+./doze-aws                                # the APIs on http://127.0.0.1:4566, the console on http://127.0.0.1:4567
+eval "$(/path/to/doze-aws env)"           # in another terminal: its AWS tools now come here
+aws s3 mb s3://photos
+```
+
+[docs/aws/install.md](docs/aws/install.md) has the files, the first start and the build from source.
+
+## What is here
+
 | Part | Where |
 |---|---|
 | The aws module: the server, its services and their stores | `crates/doze-aws`, `crates/aws-*` |
 | The service models the protocol crates are generated from | `models/`, `codegen/` (`cargo xtask codegen`) |
 | The web console doze-cloud serves (React), and the UI kit it is built from | `console/`, bundled into `crates/aws-console/web-dist` |
 | How close each operation is to real AWS, scored against recordings | `docs/aws/COMPATIBILITY.md`, `conformance/` |
+| What the standalone download holds, and its Homebrew formula | `packaging/` |
 | Design notes and plans | `docs/port/aws/` |
 
 doze-cloud builds on doze's module SDK (doze-module, doze-runtime, doze-store and their kin), taken from doze-dev/doze

@@ -62,11 +62,12 @@ impl Instance {
 /// What to tell someone when nothing is running.
 pub(crate) fn not_running(cfg: &Config) -> String {
     format!(
-        "doze-cloud is not running: nothing holds {} and nothing answers at {}.\n  Start it:  doze-aws",
+        "doze-cloud is not running: nothing holds {} and nothing answers at {}.\n  Start it:  {}",
         crate::config::display_path(
             &cfg.data_dir(),
             &std::env::current_dir().unwrap_or_default()
         ),
         cfg.text("listen"),
+        crate::called::command(""),
     )
 }

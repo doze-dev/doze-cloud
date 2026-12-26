@@ -9,7 +9,7 @@ use crate::toml::quote;
 pub(crate) fn version() -> String {
     let names: Vec<&str> = ALL.iter().map(|s| s.name).collect();
     format!(
-        "doze-aws {}\nlocal AWS, {} services: {}\n",
+        "doze-aws {}\ndoze-cloud: {} services with the AWS APIs, for development on this computer: {}\n",
         crate::VERSION,
         names.len(),
         names.join(", ")

@@ -29,8 +29,17 @@ gh run rerun <run> --failed -R doze-dev/doze-cloud
 gh workflow run publish.yml -R doze-dev/doze-registry -f modules="aws"
 ```
 
-The version is public once `publish` is green, and not before: it uploads the archives first and `index.yaml` last, so
-doze-registry never finds a version whose files are not there. A version already in the index is refused.
+Two things become public: the standalone download, on the tag's own release, once `standalone` is green, and then the
+module, once `publish` is. Each is refused if that version is already out.
+
+```sh
+# 7. The Homebrew formula: the release has it as doze-cloud.rb. Nothing sends it to the tap; a pull request there does.
+gh release download module/aws/vX.Y.Z -R doze-dev/doze-cloud -p doze-cloud.rb
+#    then, in a clone of doze-dev/homebrew-tap: Formula/doze-cloud.rb. `brew install doze-dev/tap/doze-cloud`.
+```
+
+The tag's release holds `doze-cloud_X.Y.Z_darwin_arm64.tar.gz`, `doze-cloud_X.Y.Z_linux_amd64.tar.gz`,
+`doze-cloud_X.Y.Z_linux_arm64.tar.gz`, `checksums.txt`, `doze-cloud.rb`, `mac-build.json` and `mac-build.json.sig`.
 
 `just release-mac` without `--upload` builds and checks and sends nothing; `--upload` afterwards sends those same files
 without building again. A rerun keeps what the first run built. GitHub allows one for 30 days, and keeps the files as
@@ -57,10 +66,12 @@ is on main, no real release can be published.**
 GitHub, and that commit is on origin/main. With `--upload` it also refuses a version that is already published, and a key
 that is not on main. Then, in a fresh clone in a temporary folder, with a cargo home, a home and a target folder of its
 own and none of the shell's variables, it runs what the workflow's macOS job ran (`tools/release-mac/recipe.ts`):
-the boot tests with `DOZE_ACCEPTANCE=1` and the real `aws` CLI, the `release-aws` build, and that it says its version. Two checks are new: no program asks for a newer macOS than before (11.0), and none
+the boot tests with `DOZE_ACCEPTANCE=1` and the real `aws` CLI, the two `release-aws` builds, that both say their version, and
+that the standalone program starts, answers the `aws` CLI, serves its console and keeps its data
+(`packaging/aws/smoke.sh`, which the workflow runs on Linux too). Two checks are new: no program asks for a newer macOS than before (11.0), and none
 holds a path under the owner's home.
 
-It leaves `doze-module-aws-aarch64-apple-darwin` and `mac-build.json` in
+It leaves `doze-module-aws-aarch64-apple-darwin`, `doze-aws-aarch64-apple-darwin` (the standalone program) and `mac-build.json` in
 `target/release-mac/<tag>/`: the tag, the commit, the versions of the tools, the checks that passed, and each file's
 size and sha256. `--upload` signs that manifest and puts everything on a draft release of the tag. It never publishes.
 
@@ -71,7 +82,11 @@ size and sha256. `--upload` signs that manifest and puts everything on a draft r
   each program runs on. The jobs after it use the files it checked, not the draft.
 - `package` runs `doze-module-release --accepted` per target. For macOS, "accepted" now rests on the owner's signed word
   that the acceptance tests passed on the Mac.
-- `publish` (`tools/release-mac/publish.ts`) adds the version to the rolling `aws` release, then deletes the tag's draft.
+- `standalone` packs the download (`packaging/aws/archives.sh`) and its formula (`packaging/homebrew/render.sh`), puts them on
+  the draft, takes out the bare programs, reads the draft back, and publishes it only if each file is the one built
+  (`tools/release-mac/publish.ts`).
+- `publish` adds the version to the rolling `aws` release: the archives first and `index.yaml` last, so doze-registry never
+  finds a version whose files are not there.
 
 ## Who vouches for what
 

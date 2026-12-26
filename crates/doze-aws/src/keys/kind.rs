@@ -30,6 +30,18 @@ pub(crate) struct Key {
     pub(crate) help: &'static str,
     /// The heading it is listed under.
     pub(crate) group: &'static str,
+    /// Only doze sets it, for the instance it runs: left out of `--help`, as a person has no use for it.
+    pub(crate) by_doze: bool,
+}
+
+impl Key {
+    /// Marks a setting only doze gives.
+    pub(super) const fn by_doze(self) -> Self {
+        Self {
+            by_doze: true,
+            ..self
+        }
+    }
 }
 
 /// A row of the table.
@@ -48,5 +60,6 @@ pub(super) const fn key(
         value_name,
         help,
         group,
+        by_doze: false,
     }
 }

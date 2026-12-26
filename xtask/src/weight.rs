@@ -3,9 +3,9 @@
 //! `xtask/weight-limits.txt`; a number over its limit fails. Weight is a feature (docs/port/weight.md):
 //! a limit only moves with a written reason.
 //!
-//! The limits file has one package per line: `package max_bytes max_packages max_rss_kb args...`, where
-//! the args start the server and may use `{port}` and `{data}`. Lines starting with `#` are comments. A line with no
-//! args is a program that serves nothing by itself (the `doze` CLI): its size and packages are weighed, its idle memory
+//! The limits file has one package per line: `package max_bytes max_packages max_rss_kb args...` (`doze-aws-alone` is
+//! doze-aws as the standalone download is built, without the doze module face: `build_of`), where the args start the
+//! server and may use `{port}` and `{data}`. Lines starting with `#` are comments. A line with no args is a program that serves nothing by itself (the `doze` CLI): its size and packages are weighed, its idle memory
 //! is not (write 0).
 
 use std::collections::BTreeSet;
@@ -138,23 +138,35 @@ fn breaches(m: &Measure, limit: &Limit) -> Vec<String> {
     out
 }
 
-/// The binary a package builds (each is named after its package here).
-fn binary_of(package: &str) -> &str {
-    package
+/// What a line of the limits file is built from.
+#[derive(Debug, PartialEq, Eq)]
+struct Built<'a> {
+    /// The package, which its binary is named after.
+    package: &'a str,
+    /// doze-aws has a profile of its own, a smaller one (see the workspace `Cargo.toml`).
+    profile: &'static str,
+    features: &'static [&'static str],
 }
 
-/// The build profile a package is weighed in: doze-aws has its own, smaller one (see the workspace `Cargo.toml`).
-fn profile_of(package: &str) -> &'static str {
-    match package {
-        "doze-aws" => "release-aws",
-        _ => "release",
+/// A line is named after its package; `doze-aws-alone` is doze-aws as modules-release.yml builds the standalone download.
+fn build_of(line: &str) -> Built<'_> {
+    let (package, profile, features): (_, _, &[&str]) = match line {
+        "doze-aws" => (line, "release-aws", &[]),
+        "doze-aws-alone" => ("doze-aws", "release-aws", &["--no-default-features"]),
+        _ => (line, "release", &[]),
+    };
+    Built {
+        package,
+        profile,
+        features,
     }
 }
 
 fn measure(limit: &Limit) -> Result<Measure, String> {
-    let profile = profile_of(&limit.package);
+    let built = build_of(&limit.package);
     let status = Command::new("cargo")
-        .args(["build", "--profile", profile, "-p", &limit.package])
+        .args(["build", "--profile", built.profile, "-p", built.package])
+        .args(built.features)
         .status()
         .map_err(|e| format!("cargo build: {e}"))?;
     if !status.success() {
@@ -163,9 +175,9 @@ fn measure(limit: &Limit) -> Result<Measure, String> {
     // Where cargo put it: CARGO_TARGET_DIR when set (one target directory per agent), else the workspace's own.
     let target = std::env::var_os("CARGO_TARGET_DIR")
         .map_or_else(|| "target".into(), std::path::PathBuf::from);
-    let binary = target.join(profile).join(format!(
+    let binary = target.join(built.profile).join(format!(
         "{}{}",
-        binary_of(&limit.package),
+        built.package,
         std::env::consts::EXE_SUFFIX
     ));
     let bytes = fs::metadata(&binary)
@@ -173,7 +185,7 @@ fn measure(limit: &Limit) -> Result<Measure, String> {
         .len();
     let measured = Measure {
         bytes,
-        packages: count_packages(&limit.package)?,
+        packages: count_packages(&built)?,
         rss_kb: if limit.args.is_empty() {
             0
         } else {
@@ -205,11 +217,18 @@ fn after_use(binary: &Path, args: &[String]) -> Result<crate::weight_use::AfterU
 }
 
 /// Unique packages in the normal dependency tree, ours included.
-fn count_packages(package: &str) -> Result<usize, String> {
+fn count_packages(built: &Built<'_>) -> Result<usize, String> {
     let out = Command::new("cargo")
         .args([
-            "tree", "-p", package, "--prefix", "none", "--edges", "normal",
+            "tree",
+            "-p",
+            built.package,
+            "--prefix",
+            "none",
+            "--edges",
+            "normal",
         ])
+        .args(built.features)
         .output()
         .map_err(|e| format!("cargo tree: {e}"))?;
     let text = String::from_utf8_lossy(&out.stdout);
@@ -355,6 +374,21 @@ mod tests {
             l.args,
             ["--listen", "127.0.0.1:{port}", "--data-dir", "{data}"]
         );
+    }
+
+    #[test]
+    fn the_standalone_line_is_doze_aws_as_the_release_builds_it() {
+        let alone = build_of("doze-aws-alone");
+        assert_eq!(
+            (alone.package, alone.profile),
+            ("doze-aws", build_of("doze-aws").profile)
+        );
+        assert_eq!(alone.features, ["--no-default-features"]);
+        // The release's own command, and the line itself.
+        let workflow = include_str!("../../.github/workflows/modules-release.yml");
+        assert!(workflow.contains("--profile release-aws -p \"$CRATE\" --no-default-features"));
+        let limits = parse_limits(include_str!("../weight-limits.txt")).unwrap();
+        assert!(limits.iter().any(|l| l.package == "doze-aws-alone"));
     }
 
     #[test]

@@ -4,8 +4,8 @@
 
 doze-cloud is local cloud APIs for development, written in Rust: AWS-compatible services (SQS, S3, DynamoDB, Lambda,
 IAM and more) in one binary, `doze-aws`, that start when a client connects and sleep when nothing uses them. It ships
-as the doze `aws` module (module key `aws`; the same binary, started as `aws-plugin`, is the module doze talks to), with
-a web console whose header says doze-cloud. It is not AWS and not for production.
+as the doze `aws` module (module key `aws`; the same binary, started as `aws-plugin`, is the module doze talks to) and as a
+standalone download (the same without the module face), with a web console whose header says doze-cloud. It is not AWS and not for production.
 
 It is one of several repositories:
 
@@ -39,7 +39,8 @@ compatible with; `doze-aws` is the command a person types.
 | `xtask/` | `gates`, `codegen`, `lint-size`, `fuzz-check`, `weight`, `conformance`, and `weight-limits.txt` |
 | `tools/ci-plan` | what CI runs for a change, and what a Mac must check (bun); the rest of `tools/` is recorders and reports run by hand |
 | `.github/ci`, `.github/workflows` | CI's scripts; `ci.yml` and `modules-release.yml` |
-| `docs/aws`, `docs/port` | the compatibility listing; design notes, plans and the weight log |
+| `docs/aws`, `docs/port` | installing it, the compatibility listing; design notes, plans and the weight log |
+| `packaging/` | the standalone download: its read-me, `archives.sh`, `smoke.sh`; the Homebrew formula's template |
 | `tools/release-mac` | a release's macOS files: built on the owner's Mac, checked and published by the workflow (bun). The same in doze, doze-containers and doze-broker, apart from `recipe.ts` and its test |
 
 ## Build and check
@@ -54,7 +55,7 @@ cargo xtask mac-check          # on a Mac: what this branch needs of what CI can
 cargo xtask mac-check --all    # the same, every part whole: for `main` before a release
 .github/ci/check.sh            # CI's check job: the planner's tests and guard, the gates' steps, the docs
 cargo xtask codegen            # rewrite crates/aws-model-* from models/ and codegen/overlays (--check only compares)
-cargo xtask weight doze-aws    # release-aws size, package count, idle memory against xtask/weight-limits.txt
+cargo xtask weight             # release-aws size, package count, idle memory against xtask/weight-limits.txt: both builds
 just fuzz aws-yaml fuzz_yaml 60                             # one fuzz target, 60 seconds (`just fuzz-list`)
 cd console && bun install --frozen-lockfile && bun run build && bun run lint && bun run test
 cargo build -p doze-aws && (cd console && bun run e2e)      # the browser tests: Firefox, WebKit, Chromium; slow
@@ -92,7 +93,8 @@ change on macOS, so say so in the pull request. No run looks at `main` on macOS 
   outside tests, `unsafe` is forbidden, and functions stay under 70 lines (`Cargo.toml` lints, `clippy.toml`).
 - Weight is a feature. The `doze-aws` line in `xtask/weight-limits.txt` (30 MB, 310 packages, 16 MB idle) moves only
   with a written reason in `docs/port/weight.md`. Nothing is built at start that a first request could build: validation
-  tables and the like are made lazily, and idle memory is measured.
+  tables and the like are made lazily, and idle memory is measured. `doze-aws-alone` is the standalone build's line: it
+  holds no doze module code, so what only the module face uses is behind `#[cfg(feature = "module")]`.
 - Never edit `crates/aws-model-*`: change the model, the overlay or the generator and run `cargo xtask codegen`. The
   gates and CI fail on a stale or hand-edited file (`codegen --check`).
 - `crates/aws-console/web-dist` is rebuilt from `console/` (`bun run build`) and committed with the sources; never edit
@@ -121,7 +123,8 @@ merge queue, which runs every job, and `all-green` is the one required check. Ne
 ## Releases
 
 - A tag `module/aws/v<version>` on main, pushed here, runs `modules-release.yml`: tests and builds per target, then
-  publishes the module archives and index to this repository's rolling `aws` release.
+  publishes the standalone download on the tag's own release, then the module archives and index on this repository's
+  rolling `aws` release.
 - The macOS files are built on the owner's Mac: `just release-mac module/aws/v<version> --upload`. Until they are there,
   signed by a key `tools/release-mac/allowed-signers` on main lists, the workflow stops at `mac-files` and publishes
   nothing. An agent never signs or uploads them. `docs/release.md` has the steps.

@@ -112,6 +112,7 @@ impl Client {
     }
 
     /// A signed S3 request: `path` is the bucket, or the bucket and key.
+    #[cfg(feature = "module")]
     pub(crate) fn s3(
         &self,
         method: &str,
@@ -158,6 +159,7 @@ impl Client {
     }
 
     /// What `CreateBucket` is sent to make a bucket in this client's Region: nothing in us-east-1, as AWS asks.
+    #[cfg(feature = "module")]
     pub(crate) fn location(&self) -> String {
         if self.region == aws_core::regions::HOME {
             return String::new();

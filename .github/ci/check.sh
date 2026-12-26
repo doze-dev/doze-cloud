@@ -38,6 +38,12 @@ elif [ "$scope" = crates ]; then
   step cargo test "${crates[@]}"
 fi
 
+# The runs above build doze-aws with the doze module face. The standalone download is the same without it.
+if has doze-aws; then
+  step cargo clippy -p doze-aws --no-default-features --all-targets -- -D warnings
+  step cargo test -p doze-aws --no-default-features --bins --test first_run
+fi
+
 if [ "$platform_only" != true ]; then
   # The generated aws-model crates are what the models and overlays produce (docs/port/aws/PLAN.md, rule 11). A change to
   # a model or to the generator puts every aws-model crate among the checked ones (tools/ci-plan/rules.ts GENERATORS),

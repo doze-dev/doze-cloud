@@ -9,21 +9,42 @@ use clap::{Arg, ArgAction, ArgMatches, Args, CommandFactory, Parser, Subcommand}
 use crate::config::{Given, Source};
 use crate::keys::{KEYS, Kind, env_var};
 
+/// The top of `doze-aws --help`, for somebody who has just downloaded the program and knows nothing else of doze.
+const ABOUT: &str = "\
+doze-cloud answers the AWS APIs on this computer, for development: S3, SQS, SNS, DynamoDB, Lambda, IAM and more
+(`doze-aws version` lists them). It needs no AWS account. It is not for production.
+
+  Start   doze-aws
+          The APIs are then at http://127.0.0.1:4566, and a console for your browser at http://127.0.0.1:4567.
+          Both are for this computer only.
+
+  Use     In another terminal:
+            eval \"$(doze-aws env)\"
+            aws s3 mb s3://photos
+          The first line points that terminal's AWS tools at doze-cloud. By hand, it is
+          AWS_ENDPOINT_URL=http://127.0.0.1:4566, a region (AWS_REGION=us-east-1) and the test keys
+          AWS_ACCESS_KEY_ID=test and AWS_SECRET_ACCESS_KEY=test. Any other keys do as well.
+
+  Data    Kept in ./doze-aws-data, in the folder you start it from, and there again at the next start.
+          --data-dir names another folder. `doze-aws data` shows what is kept, and removes it.
+
+  Stop    Ctrl-C";
+
 const EXAMPLES: &str = "\
 Examples:
-  doze-aws                                 serve every service on 127.0.0.1:4566
   doze-aws --services sqs,s3,lambda        serve just those three
   doze-aws --listen 127.0.0.1:0            serve on any free port
-  eval \"$(doze-aws env)\"                   point this shell's AWS SDKs at it
   doze-aws apply                           create or update a stack from ./template.yaml
   doze-aws doctor                          check what could be in the way
 
-Settings: flag > DOZE_AWS_<NAME> > doze-aws.toml > default. `doze-aws config print` shows them all.";
+ECS tasks, and functions made from container images, need a container engine such as Docker or doze-containers.
 
-/// AWS APIs on this machine for development, in one binary. ECS tasks and functions from container images need a container engine;
-/// nothing else does.
+These are the settings most people want. `doze-aws config print --help` lists every one, and `doze-aws config print` shows
+their values. Each is a flag, or DOZE_AWS_<NAME> in the environment, or a line in ./doze-aws.toml, in that order.";
+
+/// The command line (`ABOUT` is what its help says first).
 #[derive(Debug, Parser)]
-#[command(name = "doze-aws", disable_version_flag = true, after_help = EXAMPLES)]
+#[command(name = "doze-aws", disable_version_flag = true, about = ABOUT, after_help = EXAMPLES)]
 pub(crate) struct Cli {
     #[command(subcommand)]
     pub(crate) command: Option<Command>,
@@ -35,22 +56,22 @@ pub(crate) struct Cli {
 /// The commands.
 #[derive(Debug, Subcommand)]
 pub(crate) enum Command {
-    /// Print the version and the services this build serves.
-    Version,
     /// Print the shell lines that point AWS SDKs and the AWS CLI at the running doze-cloud.
     Env(EnvArgs),
-    /// The configuration.
-    #[command(subcommand)]
-    Config(ConfigCommand),
     /// Create or update a CloudFormation stack on the running doze-cloud, following its events as they happen.
     Apply(ApplyArgs),
     /// Print the template a stack on the running doze-cloud was made from.
     Export(ExportArgs),
-    /// Check what could get in the way, and say what fixes it.
-    Doctor,
     /// What doze-cloud keeps on disk, and removing it: one resource, one service, or everything.
     #[command(args_conflicts_with_subcommands = true, after_help = DATA_EXAMPLES)]
     Data(DataArgs),
+    /// Check what could get in the way, and say what fixes it.
+    Doctor,
+    /// Every setting, its value and where the value came from (`config print`).
+    #[command(subcommand)]
+    Config(ConfigCommand),
+    /// Print the version and the services this build serves.
+    Version,
     /// Every AWS operation this build answers, as JSON (what the compatibility page is made from).
     #[command(hide = true)]
     Compat,
@@ -186,8 +207,21 @@ pub(crate) struct ExportArgs {
 /// The command line with the server settings added, at the top and (mostly hidden) on the commands that find a server.
 pub(crate) fn command() -> clap::Command {
     let shown_on_commands = ["config", "data-dir", "listen"];
+    let shown_at_the_top = [
+        "config",
+        "listen",
+        "data-dir",
+        "region",
+        "services",
+        "template",
+        "console",
+        "auth",
+        "access-key",
+        "secret-key",
+        "iam",
+    ];
     Cli::command()
-        .args(setting_args(&[]))
+        .args(setting_args(&shown_at_the_top))
         .mut_subcommand("env", |c| c.args(setting_args(&shown_on_commands)))
         .mut_subcommand("apply", |c| c.args(setting_args(&shown_on_commands)))
         .mut_subcommand("export", |c| c.args(setting_args(&shown_on_commands)))
@@ -204,7 +238,8 @@ pub(crate) fn command() -> clap::Command {
         })
 }
 
-/// A flag for every setting, and `--config`. With `shown` non-empty, the others are hidden from help (they still work).
+/// A flag for every setting, and `--config`. With `shown` non-empty, the others are hidden from help (they still work); what
+/// only doze sets is always hidden.
 fn setting_args(shown: &[&str]) -> Vec<Arg> {
     let hide = |name: &str| !shown.is_empty() && !shown.contains(&name);
     let config = Arg::new("config")
@@ -222,7 +257,7 @@ fn setting_args(shown: &[&str]) -> Vec<Arg> {
             .env(env_var(key.name))
             .hide_env_values(true)
             .help_heading(key.group)
-            .hide(hide(key.name));
+            .hide(key.by_doze || hide(key.name));
         arg = match key.kind {
             Kind::Switch => arg.action(ArgAction::SetTrue).help(key.help),
             Kind::List => arg

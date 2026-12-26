@@ -177,8 +177,8 @@ jobs:
           save-if: ${{ github.event_name == 'schedule' }}
       - run: .github/ci/modules.sh ${{ matrix.target }}
 
-  # Weight is a feature (docs/port/weight.md): doze-aws's size, packages and idle memory against its
-  # line in xtask/weight-limits.txt, built with its own profile, release-aws. Runs when a crate doze-aws is built from
+  # Weight is a feature (docs/port/weight.md): the size, packages and idle memory of doze-aws and of the standalone
+  # download against their lines in xtask/weight-limits.txt, built with its own profile, release-aws. Runs when a crate doze-aws is built from
   # changed.
   weight-aws:
     needs: plan
@@ -193,7 +193,12 @@ jobs:
         with:
           shared-key: linux-release-aws
           save-if: ${{ github.event_name == 'schedule' }}
-      - run: cargo xtask weight doze-aws
+      # The build doze runs, then the standalone download's (no doze module face).
+      - run: cargo xtask weight doze-aws doze-aws-alone
+      - name: The standalone build holds nothing of the doze module face
+        run: |
+          cargo tree --locked -p doze-aws --no-default-features --prefix none --edges normal > "$RUNNER_TEMP/tree"
+          ! grep -E "^doze-module" "$RUNNER_TEMP/tree" || { echo "::error::the standalone build contains the doze module face"; exit 1; }
 
   # The aws console (console/): its built bundle is committed in crates/aws-console/web-dist so that `cargo build` needs no
   # bun. This checks the bundle and the API types are the ones the sources build, then lints and tests the sources. Runs

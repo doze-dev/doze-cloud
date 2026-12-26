@@ -3,6 +3,8 @@
 use std::net::SocketAddr;
 use std::path::Path;
 
+use crate::called::{Where, command};
+use crate::env::Shell;
 use crate::instance::endpoint_of;
 
 /// The data directory is held by another process: most often a doze-aws already running here, which is named.
@@ -12,22 +14,27 @@ pub(crate) fn data_dir_held(dir: &Path) -> String {
     match crate::instance::read(dir) {
         Some(other) => format!(
             "doze-cloud is already running on {shown} (pid {}, {}).\n\n  \
-             Use it:            eval \"$(doze-aws env)\"\n  \
+             Use it:            {}\n  \
              Or stop it:        kill {}\n  \
-             Or run a second:   doze-aws --data-dir <another directory> --listen 127.0.0.1:0",
-            other.pid, other.endpoint, other.pid
+             Or run a second:   {}",
+            other.pid,
+            other.endpoint,
+            Shell::pick(None).hint(Where::Here),
+            other.pid,
+            command("--data-dir <another directory> --listen 127.0.0.1:0")
         ),
         None => format!(
             "another process holds the data directory {shown}.\n\n  \
-             Run with another:  doze-aws --data-dir <another directory>"
+             Run with another:  {}",
+            command("--data-dir <another directory>")
         ),
     }
 }
 
 /// The address is taken: by a doze-aws (asked over `/_doze/health`), by a program `lsof` can name, or by something.
 pub(crate) fn port_taken(addr: SocketAddr) -> String {
-    let next = SocketAddr::new(addr.ip(), addr.port().wrapping_add(1));
-    let who = match crate::locate::health(&endpoint_of(addr)) {
+    let other = crate::locate::health(&endpoint_of(addr));
+    let who = match &other {
         Some(other) => format!(
             "another doze-cloud (pid {}, data {})",
             other.pid, other.data_dir
@@ -37,10 +44,36 @@ pub(crate) fn port_taken(addr: SocketAddr) -> String {
             |(pid, cmd)| format!("{cmd} (pid {pid})"),
         ),
     };
-    format!(
-        "doze-cloud cannot listen on {addr}: it is taken by {who}.\n\n  \
-         Any free port:     doze-aws --listen {}:0\n  \
-         Another port:      doze-aws --listen {next}",
-        addr.ip()
-    )
+    let mut said = format!("doze-cloud cannot listen on {addr}: it is taken by {who}.\n");
+    if other.is_some() {
+        said.push_str(&format!(
+            "\n  Use that one:      {}",
+            Shell::pick(None).hint(Where::Here)
+        ));
+    }
+    said.push_str(&format!(
+        "\n  Another port:      {}\n  Any free port:     {}",
+        command(&format!("--listen {}", another(addr))),
+        command(&format!("--listen {}", SocketAddr::new(addr.ip(), 0)))
+    ));
+    said
+}
+
+/// An address to offer instead: a hundred ports on, not the next one, which is where the console goes.
+fn another(addr: SocketAddr) -> SocketAddr {
+    let port = addr.port();
+    let on = port.checked_add(100).or_else(|| port.checked_sub(100));
+    SocketAddr::new(addr.ip(), on.unwrap_or(0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_port_offered_is_not_the_consoles() {
+        let at = |s: &str| another(s.parse().unwrap()).to_string();
+        assert_eq!(at("127.0.0.1:4566"), "127.0.0.1:4666");
+        assert_eq!(at("[::1]:65535"), "[::1]:65435");
+    }
 }

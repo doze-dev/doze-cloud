@@ -1,4 +1,4 @@
-# Release the aws module (docs/port/core/RELEASE.md in doze-dev/doze, "Modules").
+# Release the aws module and the standalone download (docs/port/core/RELEASE.md in doze-dev/doze, "Modules").
 #
 # - A tag `module/aws/v<version>` (module/aws/v0.3.8) pushed here releases it at that version.
 # - A manual run (`gh workflow run modules-release --ref <branch> -f version=0.3.8 -f dry_run=true`) builds, tests and
@@ -6,11 +6,11 @@
 # - The label `modules-release-dry-run` on a pull request: a dry run of that pull request's code (a manual run can only
 #   start a workflow that is already on main).
 #
-# The macOS program is built on the owner's Mac (owner 2026-12-24: GitHub rarely has a Mac runner free), by `just
-# release-mac module/aws/v<version> --upload`, which leaves it on a draft release of the tag. `mac-files` checks it. Until
-# it is there that job fails and says what to type, and nothing is published; then `gh run rerun <run> --failed` goes on
-# from there without building the rest again (within 30 days). A dry run has no macOS program: `just release-mac
-# --dry-run`, on a Mac, is that half of it. docs/release.md has the steps, and who vouches for what.
+# The macOS programs (the module's and the standalone one) are built on the owner's Mac (owner 2026-12-24: GitHub rarely
+# has a Mac runner free), by `just release-mac module/aws/v<version> --upload`, which leaves them on a draft release of the
+# tag. `mac-files` checks them. Until they are there that job fails and says what to type, and nothing is published; then
+# `gh run rerun <run> --failed` goes on from there without building the rest again (within 30 days). A dry run has no macOS
+# programs: `just release-mac --dry-run`, on a Mac, is that half of it. docs/release.md has the steps, and who vouches for what.
 #
 # The aws module is the module face of doze-aws: one binary is the stack and, started as `aws-plugin`, the module. Each
 # target runs the binary's unit tests and its boot test (tests/module_boot.rs: the published example boots and
@@ -24,6 +24,7 @@
 #   --release-base https://github.com/doze-dev/doze-cloud/releases/download/aws
 # (from registry/doze/aws/source). Releases up to 0.3.7 were published from doze-dev/doze (then doze-rs) and stay
 # there: the index here starts with the first release made here, and the registry's signed index keeps the older ones.
+# The standalone download goes on the tag's own release, as doze-broker's does.
 name: modules-release
 
 on:
@@ -131,8 +132,24 @@ jobs:
           path: dist/doze-module-*
           if-no-files-found: error
           retention-days: 30
+      # The standalone download, for people who want the AWS APIs without doze: every service and the console, without the
+      # doze module face. `cargo xtask weight doze-aws-alone` holds this build to its line. After the module, whose binary
+      # is already copied out of target/release-aws.
+      - name: The standalone program (release-aws)
+        run: |
+          DOZE_AWS_VERSION="$VERSION" cargo build --locked --profile release-aws -p "$CRATE" --no-default-features
+          packaging/aws/smoke.sh "target/release-aws/$CRATE" "$VERSION"
+          mkdir -p standalone
+          cp "target/release-aws/$CRATE" "standalone/doze-aws-$TARGET"
+          ls -l standalone
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone-${{ matrix.target }}
+          path: standalone/doze-aws-*
+          if-no-files-found: error
+          retention-days: 30
 
-  # The macOS program, built and tested on the owner's Mac, checked here before anything is published
+  # The macOS programs, built and tested on the owner's Mac, checked here before anything is published
   # (tools/release-mac/check.ts says what it refuses). It never waits: it comes after the Linux builds, and without the
   # Mac's files it fails at once, with what to type. The jobs after it take the files it checked from this run, never from
   # the draft again. `contents: write` is only because GitHub shows a draft release to no lesser token.
@@ -159,7 +176,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: module-aarch64-apple-darwin
-          path: dist/*
+          path: |
+            dist/doze-module-*
+            dist/mac-build.json*
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone-aarch64-apple-darwin
+          path: |
+            dist/doze-aws-*
+            dist/mac-build.json*
           if-no-files-found: error
           retention-days: 30
 
@@ -230,9 +257,73 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # The standalone download, doze-cloud: one archive per target (doze-cloud_<v>_darwin_arm64.tar.gz), each holding the
+  # `doze-aws` executable, checksums.txt, and doze-cloud.rb, the Homebrew formula for them. A real run puts them on the
+  # GitHub release of the tag (module/aws/v<v>), never on the bare-name `aws` release the registry reads; it is not marked
+  # latest. mac-build.json and its signature go with them.
+  standalone:
+    needs: [plan, build, mac-files, package]
+    if: >-
+      !cancelled() && needs.build.result == 'success' && needs.package.result == 'success' &&
+      (needs.mac-files.result == 'success' || (needs.plan.outputs.dry_run == 'true' && needs.mac-files.result == 'skipped'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      DRY_RUN: ${{ needs.plan.outputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: standalone-*
+          merge-multiple: true
+          path: bin
+      - name: The archives
+        run: |
+          targets="x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu"
+          if [ "$DRY_RUN" != true ]; then targets="$targets aarch64-apple-darwin"; fi
+          # shellcheck disable=SC2086
+          packaging/aws/archives.sh "$VERSION" bin dist $targets
+          if [ "$DRY_RUN" != true ]; then
+            cp bin/mac-build.json bin/mac-build.json.sig dist/
+            packaging/homebrew/render.sh "$VERSION" dist/checksums.txt dist/doze-cloud.rb
+            ruby -c dist/doze-cloud.rb
+            cat dist/doze-cloud.rb
+          fi
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: doze-cloud-standalone-${{ env.VERSION }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+      - name: On the tag's release
+        if: needs.plan.outputs.dry_run != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          tag="module/$MODULE/v$VERSION"
+          cat > "$RUNNER_TEMP/notes.md" <<NOTES
+          doze-cloud: the AWS APIs on your computer, for development. S3, SQS, SNS, DynamoDB, Lambda, IAM and more, 21 services at one address, with a web console and the data on your disk. It needs no AWS account, and it is not for production.
+
+          This is the standalone program, for use without doze; in a doze project, \`doze\` fetches its own. Unpack, then run \`./doze-aws\`: the APIs are at http://127.0.0.1:4566 and the console at http://127.0.0.1:4567. \`./doze-aws --help\` and README.md inside say the rest. For macOS on Apple silicon, and Linux on x86_64 and arm64 (glibc 2.35 or newer). \`checksums.txt\` holds the SHA-256 of each archive, and \`doze-cloud.rb\` is a Homebrew formula for them.
+
+          Where it was built: Linux by GitHub Actions, macOS on the maintainer's Mac. \`mac-build.json\` says with which tools and which checks passed, and \`mac-build.json.sig\` is the maintainer's signature on it.
+          NOTES
+          # The tag's draft, where the Mac left its programs, gets the archives instead, is read back, and only then is
+          # published; a published release is never changed (tools/release-mac/publish.ts).
+          bun tools/release-mac/publish.ts release --tag "$tag" --dir dist --title "doze-cloud $VERSION" --notes "$RUNNER_TEMP/notes.md" --latest false
+          echo "::notice::doze-cloud $VERSION standalone: https://github.com/$REPO/releases/tag/$tag"
+
   # The module's rolling release in this repository (tag = its name). Real runs only.
   publish:
-    needs: [plan, package]
+    # Last, so that doze-registry finds a version only once the standalone download is out too.
+    needs: [plan, package, standalone]
     if: needs.plan.outputs.dry_run != 'true'
     runs-on: ubuntu-24.04
     permissions:
@@ -249,10 +340,10 @@ jobs:
           name: ${{ env.MODULE }}-${{ env.VERSION }}
           path: release
       # The archives first and index.yaml last; a version already in the published index is refused
-      # (tools/release-mac/publish.ts). Then the tag's draft, whose program is now in an archive, is deleted.
+      # (tools/release-mac/publish.ts). The tag's draft is the `standalone` job's, which publishes it.
       - name: Upload to ${{ github.repository }} release ${{ env.MODULE }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          bun tools/release-mac/publish.ts rolling --tag "module/$MODULE/v$VERSION" --module "$MODULE" --version "$VERSION" --dir release --drop-draft true
+          bun tools/release-mac/publish.ts rolling --tag "module/$MODULE/v$VERSION" --module "$MODULE" --version "$VERSION" --dir release
           echo "::notice::doze-registry signs $MODULE $VERSION from the '$MODULE' release."
