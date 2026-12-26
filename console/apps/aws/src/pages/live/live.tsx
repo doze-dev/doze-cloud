@@ -98,7 +98,7 @@ function ConsoleLine({ hidden, shown, set }: { hidden: number; shown: boolean; s
   );
 }
 
-/** Live: every AWS API call this doze-aws answers, and every call one service makes to another, as it happens. The map draws
+/** Live: every AWS API call this doze-cloud answers, and every call one service makes to another, as it happens. The map draws
  * who calls what; the wire lists the calls, newest first, repeats folded. Every value on screen is a field of the contract. */
 export function LivePage() {
   useTailOwnsRefresh();

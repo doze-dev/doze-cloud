@@ -1,5 +1,5 @@
 // A stream's Data stream sharing tab (kinesis__stream-sharing, stream-sharing-none) and the Visual policy editor (stream-sharing-create): the resource-based
-// policy the stream carries. doze-aws stores it and answers GetResourcePolicy with it; it evaluates nothing from it (crates/aws-kinesis/src/settings.rs).
+// policy the stream carries. doze-cloud stores it and answers GetResourcePolicy with it; it evaluates nothing from it (crates/aws-kinesis/src/settings.rs).
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { PlusIcon, TrashIcon } from "lucide-react";

@@ -2,7 +2,7 @@
 //!
 //! On AWS a new account is in the SMS sandbox and may text only numbers it has verified: `CreateSMSSandboxPhoneNumber` texts the number
 //! a one-time password, and `VerifySMSSandboxPhoneNumber` checks it. No SMS is sent locally (decision D1), so the password is written
-//! to doze-aws's log and served at `GET /_doze/sns/DozeSmsSandbox?Region=<region>` (doze only, not AWS), where a test or a person
+//! to doze-cloud's log and served at `GET /_doze/sns/DozeSmsSandbox?Region=<region>` (doze only, not AWS), where a test or a person
 //! reads it and verifies the number as the phone's owner would. `GetSMSSandboxAccountStatus` says the account is in the sandbox, as a
 //! new AWS account is; publishing a text is not held to verified numbers, since nothing is sent.
 //!

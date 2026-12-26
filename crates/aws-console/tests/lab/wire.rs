@@ -55,7 +55,8 @@ impl Wire {
 }
 
 pub(crate) async fn start(tag: &str) -> Wire {
-    let dir = std::env::temp_dir().join(format!("doze-aws-lab-wire-{tag}-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("doze-cloud-lab-wire-{tag}-{}", std::process::id()));
     let ctx = |name: &str| {
         Arc::new(Ctx {
             dir: dir.join(name),

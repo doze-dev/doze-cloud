@@ -1,4 +1,4 @@
-//! SQS's data for a person to see and remove (`doze-aws data`): each queue's messages, emptied whole or older than a time, and the
+//! SQS's data for a person to see and remove (`doze-cloud aws data`): each queue's messages, emptied whole or older than a time, and the
 //! database compacted after, so the disk gets the space back. A dead-letter queue that holds messages says so: nothing reads it
 //! unless someone redrives it, so it is the queue most likely to grow unnoticed.
 

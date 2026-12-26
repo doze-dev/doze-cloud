@@ -30,7 +30,7 @@ pub enum AddError {
     TooMany(Field),
     /// An entry that is empty, too long, or holds a control character.
     BadEntry(Field),
-    /// A service no doze-aws has.
+    /// A service no doze-cloud has.
     UnknownService(String),
     /// An operation none of the services named has.
     UnknownOperation(String),

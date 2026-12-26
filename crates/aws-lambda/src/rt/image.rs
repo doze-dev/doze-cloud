@@ -218,7 +218,7 @@ pub(crate) fn create(
         .take(40)
         .collect();
     Ok(Create {
-        name: Some(format!("doze-aws-{safe}-{short}")),
+        name: Some(format!("doze-cloud-{safe}-{short}")),
         image: p.image.clone(),
         platform: run.platform.clone(),
         env: environment(

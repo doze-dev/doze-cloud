@@ -1,4 +1,4 @@
-// Fault rules in the Lab page, against a real doze-aws of the test's own and the real AWS CLI: a rule is made in the dialog (its sentence and
+// Fault rules in the Lab page, against a real doze-cloud of the test's own and the real AWS CLI: a rule is made in the dialog (its sentence and
 // its problems are the server's), the CLI is bent by it, Live tags the calls, and Stop all lets them through.
 import { aws } from "../server";
 import { expect, test, unique } from "./fixtures";

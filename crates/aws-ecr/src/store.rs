@@ -6,7 +6,7 @@
 //! image until it is deleted. So before each collection every manifest ECR still lists is asked after by digest (`HEAD`), which
 //! the registry counts as use and keeps young; then whatever ECR deleted, and the layers only it used, go once their grace (an
 //! hour, the longest a single push may take between its first layer and its manifest) has passed. A collection runs after a
-//! delete, at most every five minutes, and on `doze-aws data compact`.
+//! delete, at most every five minutes, and on `doze-cloud aws data compact`.
 
 use std::collections::HashMap;
 use std::path::PathBuf;

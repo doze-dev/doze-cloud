@@ -1,5 +1,5 @@
 // What the rail remembers in this browser: the resources a person pinned, and the ones opened most recently. Both are kept in
-// this browser only (localStorage under this console's own keys); doze-aws does not know them. A resource is its address.
+// this browser only (localStorage under this console's own keys); doze-cloud does not know them. A resource is its address.
 import { useSyncExternalStore } from "react";
 import { selectedRegion, useSelectedRegion } from "../api/region";
 import { PINNED_KEY, VISITED_KEY } from "../nav";

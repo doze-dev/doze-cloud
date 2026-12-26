@@ -21,7 +21,7 @@ pub(crate) fn metadata(
 
 /// A new replica as `ReplicateKey` shows it. On AWS a replica is made in the background: the call answers `Creating`, not
 /// enabled, with no current material yet (recorded: test_kms.py::test_multi_region_replica), and the key is `Enabled` moments
-/// later. doze-aws makes it at once, so only this answer says `Creating`; `DescribeKey` already says `Enabled`.
+/// later. doze-cloud makes it at once, so only this answer says `Creating`; `DescribeKey` already says `Enabled`.
 pub(crate) fn creating(
     m: &mut Object<'_, Meta>,
     key: &Key,

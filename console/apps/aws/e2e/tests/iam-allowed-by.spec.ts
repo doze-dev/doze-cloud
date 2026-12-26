@@ -1,4 +1,4 @@
-// Which policy let a call through, on Live, against a real doze-aws: under `--iam enforce` a call by an IAM user whose group or own
+// Which policy let a call through, on Live, against a real doze-cloud: under `--iam enforce` a call by an IAM user whose group or own
 // policy allows it says `allowed by <policy>` in its Result and in the drawer; a call by the account root, one IAM refused, and
 // every call under `--iam off` name no policy. The drawer's Allowed by states the mode of the run (off, soft, enforce). The user and
 // its policies are made with the real AWS CLI.
@@ -68,7 +68,7 @@ test("a call an identity policy allowed says which policy, in Live's Result and 
     }).toPass();
     await expect(page.getByTestId("wired-strip")).toContainText("seller");
   } finally {
-    // Off its page first: a page left open on a stopped doze-aws logs the stream's failed reconnects.
+    // Off its page first: a page left open on a stopped doze-cloud logs the stream's failed reconnects.
     await page.goto("about:blank");
     await page.goto("about:blank");
     await server.stop();

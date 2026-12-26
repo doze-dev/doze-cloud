@@ -31,7 +31,7 @@ export function listRows(rows: readonly ResourceRow[]): QueueRow[] {
   });
 }
 
-/** What a delete leaves: AWS keeps the name for 60 seconds. doze-aws does the same unless it was started with the flag. */
+/** What a delete leaves: AWS keeps the name for 60 seconds. doze-cloud does the same unless it was started with the flag. */
 export const deletedWords = (): string =>
   "The queue and its messages are gone. AWS refuses to create a queue of the same name for 60 seconds (QueueDeletedRecently); doze-cloud does the same unless it was started with --sqs-skip-60s-waits.";
 

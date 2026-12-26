@@ -11,7 +11,7 @@ use super::{Done, Made, Rc, gone, text};
 use crate::j::J;
 use crate::model::Res;
 
-/// The name API Gateway v2 is called by on the peer bus. It signs as `apigateway`, as v1 does, so doze-aws registers it on the bus
+/// The name API Gateway v2 is called by on the peer bus. It signs as `apigateway`, as v1 does, so doze-cloud registers it on the bus
 /// as `apigatewayv2` (the bus keys services by name, and one name cannot mean both).
 pub(crate) const SVC: &str = "apigatewayv2";
 

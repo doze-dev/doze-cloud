@@ -1,8 +1,9 @@
 //! A repository's addresses. One repository has two, and both are served:
 //!
-//! - **By host**: `<account>.dkr.ecr.<region>.<endpoint host>/<repository>`. Inside doze the endpoint host is the instance's own
-//!   name (`aws.shop.doze`), which doze's front door serves over https with a certificate for exactly that name, as it does
-//!   for Lambda's function URLs (`<id>.lambda-url.<region>.aws.shop.doze`).
+//! - **By host**: `<account>.dkr.ecr.<region>.<endpoint host>/<repository>`, with the endpoint's port when it has one. Inside doze
+//!   the endpoint is the instance's own name at its port (`http://aws.shop.doze:4566`), so the address is plain HTTP with that
+//!   port, and an engine must be told to take the registry without https. Nothing serves the registry over https yet: on 443
+//!   doze's front door sends the name to the console.
 //! - **By path**: `localhost:<port>/<account>/<region>/<repository>`, over plain HTTP. Docker and doze-containers allow plain
 //!   HTTP to localhost; a `*.localhost` name is HTTPS-only to Docker 29's containerd image store.
 //!
@@ -167,7 +168,7 @@ fn component(part: &str) -> bool {
 }
 
 /// The registry's address where the caller reached doze-cloud (`endpoint`, `http://host:port`): `localhost:<port>/<account>/<region>`
-/// for a loopback endpoint, `<account>.dkr.ecr.<region>.<host>` for a name. No scheme.
+/// for a loopback endpoint, `<account>.dkr.ecr.<region>.<host>[:<port>]` for a name. No scheme.
 #[must_use]
 pub fn registry(endpoint: &str, account: &str, region: &str) -> String {
     let host = endpoint
@@ -197,7 +198,8 @@ pub fn repository(endpoint: &str, account: &str, region: &str, name: &str) -> St
     format!("{}/{name}", registry(endpoint, account, region))
 }
 
-/// What `docker login` is pointed at: the registry's host, with `https://` for a name and `http://` for loopback.
+/// What `docker login` is pointed at: the registry's host, with `http://` for loopback and `https://` for a name, as AWS answers it
+/// (`docker login` drops the scheme; a name with a port, as inside doze, is served over plain HTTP all the same).
 #[must_use]
 pub fn proxy_endpoint(endpoint: &str, account: &str, region: &str) -> String {
     let registry = registry(endpoint, account, region);
@@ -273,6 +275,10 @@ mod tests {
         assert_eq!(
             repository("http://aws.shop.doze", ACCT, "eu-west-1", "team/app"),
             "123456789012.dkr.ecr.eu-west-1.aws.shop.doze/team/app"
+        );
+        assert_eq!(
+            repository("http://aws.shop.doze:4566", ACCT, "eu-west-1", "team/app"),
+            "123456789012.dkr.ecr.eu-west-1.aws.shop.doze:4566/team/app"
         );
         assert_eq!(
             proxy_endpoint("http://aws.shop.doze", ACCT, "eu-west-1"),

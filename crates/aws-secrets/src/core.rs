@@ -75,7 +75,7 @@ pub(crate) enum Request {
         name: String,
         token: String,
     },
-    /// From `doze-aws data`: what the secrets hold, or remove some of it.
+    /// From `doze-cloud aws data`: what the secrets hold, or remove some of it.
     Data(Box<aws_actor::DataCall>),
     /// From a primary's region: take this secret as its replica.
     Mirror(Box<Mirror>),

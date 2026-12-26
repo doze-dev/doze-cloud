@@ -1,6 +1,6 @@
 //! `AWS::SSM::Document`, made through SSM's own `CreateDocument`. `Content` may be the document as an object (written as JSON, or as
 //! YAML when `DocumentFormat` is `YAML`) or as text. An update writes a new version with `UpdateDocument` and makes it the default
-//! (memory: what the handler does with `UpdateMethod: NewVersion`; doze-aws does the same for `Replace`, the default, since a
+//! (memory: what the handler does with `UpdateMethod: NewVersion`; doze-cloud does the same for `Replace`, the default, since a
 //! document's content is all that differs). `Ref` is the document's name.
 
 use serde_json::{Value, json};

@@ -1,5 +1,5 @@
 //! What IAM can tell the console, asked in this process on IAM's own doze-only addresses (`/_doze/iam/...`, the ones
-//! `doze-aws` documents for the access log): who an access key is (`DozePrincipals`) and every authorization question it
+//! `doze-cloud` documents for the access log): who an access key is (`DozePrincipals`) and every authorization question it
 //! answered (`DozeAccessLog`). Neither is an AWS call, so neither shows in Live, and neither is asked until a page asks.
 
 use std::collections::{BTreeSet, HashMap};

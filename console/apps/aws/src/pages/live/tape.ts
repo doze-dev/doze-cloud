@@ -5,7 +5,7 @@
 // - While paused the stream stays open and its calls are held aside, counted; Resume puts them on the tape.
 // - The tape and the hold are bounded by the record's own capacity: what the server no longer holds, the page does not either.
 //   The server lets this console's own calls go first once they pass a quarter of it (ring.rs): the tape does the same ({@link admit}).
-// - `reset` (doze-aws restarted: the cursor was another run's) drops everything held from the old run.
+// - `reset` (doze-cloud restarted: the cursor was another run's) drops everything held from the old run.
 import type { CallRecord } from "../../api/types/CallRecord";
 import type { CallsPage } from "../../api/types/CallsPage";
 import type { RingFill } from "../../api/types/RingFill";

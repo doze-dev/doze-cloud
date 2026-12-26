@@ -1,4 +1,4 @@
-// The world the Step Functions boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: a role Step Functions
+// The world the Step Functions boards are drawn in ("market"), made with the real AWS CLI against a doze-cloud: a role Step Functions
 // and Lambda may assume, two queues, an orders table, the send-email function (it reads event["email"]), two activities, the Standard
 // machine order-fulfilment (three versions, the aliases PROD and STAGING, eight executions: running, succeeded, failed, aborted) and
 // the Express machine thumbnail-batch with nothing at all. `bun e2e/tests/stepfunctions-seed.ts http://127.0.0.1:45800 [account]` seeds a

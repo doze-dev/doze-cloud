@@ -1,4 +1,4 @@
-// The world the Lambda boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: a role, four queues and two
+// The world the Lambda boards are drawn in ("market"), made with the real AWS CLI against a doze-cloud: a role, four queues and two
 // topics, four functions (send-email with environment variables, three versions, two aliases, an SNS trigger and an SQS mapping;
 // resize-product-image and export-report as the other rows of the list; dispatch-hook with nothing at all) and a layer with three
 // versions. `bun e2e/tests/lambda-seed.ts http://127.0.0.1:44990 [account]` seeds a running one by hand.

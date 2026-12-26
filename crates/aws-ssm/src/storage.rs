@@ -1,4 +1,4 @@
-//! Parameter Store's data for a person to see and remove (`doze-aws data`). A parameter is a definition, not a container of data;
+//! Parameter Store's data for a person to see and remove (`doze-cloud aws data`). A parameter is a definition, not a container of data;
 //! what grows is its history: every `PutParameter --overwrite` keeps the version before (AWS keeps 100). A parameter with old
 //! versions is listed with its bytes and a note, and emptying it with `--old-versions` removes the old versions no label points at
 //! (a labelled version is a name someone resolves, so it stays). Its value, its newest version and its tags always stay. A reset

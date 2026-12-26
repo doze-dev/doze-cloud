@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-/// `GET /api/v1/lab/once`: the kinds of forced event this doze-aws can carry out, and what was forced lately.
+/// `GET /api/v1/lab/once`: the kinds of forced event this doze-cloud can carry out, and what was forced lately.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LabOnceIndex {

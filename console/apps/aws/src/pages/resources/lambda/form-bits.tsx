@@ -62,7 +62,7 @@ export function FnFormPage({ p, title, label, sub, children, request, refusal, c
 /** The muted words after a rule (`Changed from 256 MB. Stored, not applied locally.`). */
 export const Muted = ({ children }: { children: React.ReactNode }) => <span className="text-muted-foreground">{children}</span>;
 
-/** A setting doze-aws does not have: its title, why, and an Expand that is off. */
+/** A setting doze-cloud does not have: its title, why, and an Expand that is off. */
 export function NotHere({ title, why, optional = false, testId }: { title: string; why: React.ReactNode; optional?: boolean; testId: string }) {
   return (
     <section className="min-w-0 rounded-[var(--radius-card)] border bg-card p-6 opacity-80 lg:p-7" data-testid={testId}>

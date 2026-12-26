@@ -1,4 +1,4 @@
-// The connection check: the newest call an app made to this address, counted only from `since` (0: since doze-aws started).
+// The connection check: the newest call an app made to this address, counted only from `since` (0: since doze-cloud started).
 // "Check again" moves `since` to now, so the check starts over and only a call made after it ticks the row.
 import type { CallRecord } from "../../api/types/CallRecord";
 import type { HomeView } from "../../api/types/HomeView";

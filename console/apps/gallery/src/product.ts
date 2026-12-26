@@ -6,7 +6,7 @@ import kafkaUrl from "@doze/ui/themes/kafka.css?url";
 
 export const PRODUCTS = [
   { value: "kafka", label: "doze-kafka", mark: "/brand/doze-kafka.svg", url: kafkaUrl },
-  { value: "aws", label: "doze-aws", mark: "/brand/doze-aws.svg", url: awsUrl },
+  { value: "aws", label: "doze-cloud", mark: "/brand/doze-cloud.svg", url: awsUrl },
 ] as const;
 export type Product = (typeof PRODUCTS)[number]["value"];
 

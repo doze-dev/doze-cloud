@@ -1,4 +1,4 @@
-//! DynamoDB's data for a person to see and remove (`doze-aws data`): each table's items, the entries its indexes and time to live
+//! DynamoDB's data for a person to see and remove (`doze-cloud aws data`): each table's items, the entries its indexes and time to live
 //! keep for them, its stream's records and its point-in-time recovery log, and each on-demand backup (a resource of its own,
 //! `<table>/backup/<id>`, since it outlives its table), emptied whole, and the database compacted after, so the disk gets the space back. A
 //! table's stream records are counted with it and pointed at: they stay for 24 hours after every write whether or not anything
@@ -40,7 +40,7 @@ impl Held {
 /// Above every key of the backup and recovery-log spaces (16 bytes of id, then more).
 const ALL_END: [u8; 17] = [0xFF; 17];
 
-/// A backup's name as `doze-aws data` shows it: the resource part of its ARN, `<table>/backup/<id>`.
+/// A backup's name as `doze-cloud aws data` shows it: the resource part of its ARN, `<table>/backup/<id>`.
 fn backup_name(b: &crate::side_records::Backup) -> &str {
     b.arn
         .rsplit_once(":table/")
@@ -108,7 +108,7 @@ impl Core {
         Ok(out)
     }
 
-    /// Deletes a backup by the name `doze-aws data` shows.
+    /// Deletes a backup by the name `doze-cloud aws data` shows.
     async fn empty_backup(&mut self, name: &str, dry_run: bool) -> Result<Emptied, StorageError> {
         let found = self
             .side_records

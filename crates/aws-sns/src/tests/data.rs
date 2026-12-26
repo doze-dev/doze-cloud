@@ -1,4 +1,4 @@
-//! `doze-aws data` on SNS: no messages are kept, so emptying is refused; a reset removes every topic and subscription, the file
+//! `doze-cloud aws data` on SNS: no messages are kept, so emptying is refused; a reset removes every topic and subscription, the file
 //! shrinks, and a restart finds nothing.
 
 use std::sync::Arc;

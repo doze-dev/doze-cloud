@@ -141,7 +141,7 @@ export function ConfigMode({ name, setName, cfg, set, taken, where, definition, 
   );
 }
 
-/** A setting with a switch. `stored`: doze-aws keeps the setting and does nothing with it, said dim and inline after the sentence, as the board does. */
+/** A setting with a switch. `stored`: doze-cloud keeps the setting and does nothing with it, said dim and inline after the sentence, as the board does. */
 function Toggle({ id, checked, onChange, title, body, stored, children }: { id: string; checked: boolean; onChange: (v: boolean) => void; title: string; body: string; stored?: boolean; children?: React.ReactNode }) {
   return (
     <div className="flex items-start gap-3.5">

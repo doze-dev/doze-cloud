@@ -1,11 +1,11 @@
-// The browser gate of the doze-aws console: the built bundle, served by a REAL doze-aws (e2e/global-setup.ts starts it), called
+// The browser gate of the doze-cloud console: the built bundle, served by a REAL doze-cloud (e2e/global-setup.ts starts it), called
 // with the real AWS CLI, in Firefox (the owner's Zen), WebKit and Chromium.
 //
 //   bun run build                                  (in console/apps/aws: writes crates/aws-console/web-dist)
-//   cargo build -p doze-aws                        (embeds it)
+//   cargo build -p doze-cloud                        (embeds it)
 //   bun run e2e                                    (in console/apps/aws, or console/ for the gallery too)
 //
-// One browser at a time (workers: 1): the tests share one doze-aws and its Live record, and the machine is shared.
+// One browser at a time (workers: 1): the tests share one doze-cloud and its Live record, and the machine is shared.
 import { defineConfig, devices } from "@playwright/test";
 import { CONSOLE_PORT } from "./global-setup";
 

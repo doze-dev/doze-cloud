@@ -3,7 +3,7 @@
 //! The answer is worked out from the model's tables (the same ones the Lab reads), never by calling the service: `json` is the
 //! request as the wire shows it (a JSON protocol's body; a query protocol's form members as an object, a number or a flag keeping
 //! its type; a REST protocol's body members, the rest being in the address), `cli` and `boto3` are the call as the AWS CLI and boto3 write it, and `missing`
-//! names the required members `input` lacks. An operation doze-aws has not built, or a service it does not have, is 404
+//! names the required members `input` lacks. An operation doze-cloud has not built, or a service it does not have, is 404
 //! `NOT_BUILT`.
 
 use aws_schema::meta::Protocol;

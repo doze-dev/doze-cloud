@@ -1,4 +1,4 @@
-//! ECR's data for a person to see and remove (`doze-aws data`). A repository's bytes are its images' sizes (the layers they
+//! ECR's data for a person to see and remove (`doze-cloud aws data`). A repository's bytes are its images' sizes (the layers they
 //! name, counted once per image, so layers two images share are counted twice). Emptying a repository removes its images and
 //! keeps it; a reset removes every repository and the region's content store. The content store gives the bytes back once
 //! nothing refers to them (`store.rs`).

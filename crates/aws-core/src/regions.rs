@@ -10,7 +10,7 @@ pub const AWS_CN: &str = "aws-cn";
 pub const AWS_US_GOV: &str = "aws-us-gov";
 
 /// The Region kept in a service's own directory; every other Region is kept under its `regions/<code>` directory. A service's
-/// actors, `aws_actor::key_of`, the console and `doze-aws data` all read the layout by this one name.
+/// actors, `aws_actor::key_of`, the console and `doze-cloud aws data` all read the layout by this one name.
 pub const HOME: &str = "us-east-1";
 
 /// One Region.

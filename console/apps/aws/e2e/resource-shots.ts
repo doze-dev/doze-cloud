@@ -1,4 +1,4 @@
-// Screenshots of Resources for a person to look at: a real doze-aws of its own (ports from the environment, else 42110 and
+// Screenshots of Resources for a person to look at: a real doze-cloud of its own (ports from the environment, else 42110 and
 // 42111), resources made with the real AWS CLI (queues with a dead-letter queue, a topic subscribed by a queue, a table, a
 // bucket with objects, a secret, parameters, a key), then the index, a list, a detail, the create dialog and the delete
 // confirmation, light and dark, in each browser.
@@ -8,7 +8,7 @@ import { chromium, firefox, type Page, webkit } from "@playwright/test";
 import { aws, start } from "./server";
 
 const [out = "resource-shots", only = "firefox,webkit,chromium"] = process.argv.slice(2);
-const listen = Number(process.env.DOZE_AWS_SHOTS_PORT ?? 42110);
+const listen = Number(process.env.DOZE_CLOUD_AWS_SHOTS_PORT ?? 42110);
 const server = await start(listen, listen + 1);
 const engines = { firefox, webkit, chromium };
 

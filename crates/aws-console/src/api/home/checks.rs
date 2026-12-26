@@ -202,7 +202,7 @@ async fn failed_stacks(bus: &Bus) -> Result<Vec<Signal>, String> {
 /// Data Firehose): what `crates/aws-sns/src/deliver.rs` does not deliver.
 const STORED_ONLY: &[&str] = &["email", "email-json", "sms", "application", "firehose"];
 
-/// Subscriptions a script made that doze-aws keeps and delivers nothing to.
+/// Subscriptions a script made that doze-cloud keeps and delivers nothing to.
 async fn stored_only(bus: &Bus) -> Result<Vec<Signal>, String> {
     let got = bus
         .call("sns", "ListSubscriptions", &json!({}))

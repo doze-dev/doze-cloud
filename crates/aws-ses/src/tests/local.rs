@@ -279,7 +279,7 @@ fn the_http_routes_read_the_question() {
 }
 
 #[test]
-fn doze_aws_data_sees_and_empties_the_sent_mail() {
+fn doze_cloud_data_sees_and_empties_the_sent_mail() {
     use aws_actor::{DataAsk, DataReply};
     use aws_wire::storage::Prune;
     let mut w = World::new();

@@ -1,4 +1,4 @@
-// What the Home, Connect, Live and direction boards' specs share: a real doze-aws for each browser (seeded as the boards' "market"
+// What the Home, Connect, Live and direction boards' specs share: a real doze-cloud for each browser (seeded as the boards' "market"
 // world, its apps called), the photograph of a page light and dark, and the small moves every spec makes.
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,15 +14,15 @@ const BASE = Number(process.env.E2E_BASE_PORT ?? 45800);
 export const world = { server: undefined as unknown as Running, browser: "", apps: undefined as unknown as Apps, dir: "" };
 export const url = (path: string) => `${world.server.console}${path}`;
 
-/** One doze-aws for the spec's tests, seeded and called as the apps of the world; `slot` keeps two specs' servers apart. */
+/** One doze-cloud for the spec's tests, seeded and called as the apps of the world; `slot` keeps two specs' servers apart. */
 export function serveWorld(slot: number, args: string[] = []) {
   test.describe.configure({ mode: "serial" });
   test.beforeAll(async ({ browserName }) => {
     world.browser = browserName;
     const port = BASE + ({ firefox: 10, webkit: 20, chromium: 30 }[browserName] ?? 40) + slot * 4;
-    // The world is made, then doze-aws starts again over the same data: the Live record holds only what the apps do next, not the
+    // The world is made, then doze-cloud starts again over the same data: the Live record holds only what the apps do next, not the
     // calls that set the world up.
-    world.dir = mkdtempSync(join(tmpdir(), "doze-aws-home-"));
+    world.dir = mkdtempSync(join(tmpdir(), "doze-cloud-home-"));
     const first = await start(port, port + 1, { args, dataDir: world.dir });
     world.apps = seedHome(first.endpoint, first.account);
     await first.stop();

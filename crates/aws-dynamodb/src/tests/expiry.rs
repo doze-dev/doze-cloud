@@ -231,7 +231,7 @@ fn the_streams_api_lists_a_tables_stream_with_its_shard() {
     );
 }
 
-/// The windows a host passes (`doze-aws --dynamodb-create-ms`) reach every region's actor.
+/// The windows a host passes (`doze-cloud aws --dynamodb-create-ms`) reach every region's actor.
 #[tokio::test]
 async fn the_host_s_windows_reach_the_actor() {
     let dir = TempDir::new("ddb-windows");

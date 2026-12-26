@@ -102,7 +102,7 @@ pub(crate) fn built(op: Operation) -> bool {
     )
 }
 
-/// What the actor is asked: a call from the wire, a data question from `doze-aws data`, or a subscription's (`SubscribeToShard`).
+/// What the actor is asked: a call from the wire, a data question from `doze-cloud aws data`, or a subscription's (`SubscribeToShard`).
 #[derive(Debug)]
 pub(crate) enum Ask {
     Call(Box<Call>),

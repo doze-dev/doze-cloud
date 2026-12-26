@@ -25,7 +25,7 @@ pub(crate) fn invalid_id(thing: &str) -> ApiError {
     not_found(format!("Invalid {thing} identifier specified"))
 }
 
-/// An operation doze-aws refuses by name.
+/// An operation doze-cloud refuses by name.
 pub(crate) fn refused(op: &str) -> ApiError {
     ApiError::new(
         501,

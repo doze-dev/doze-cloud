@@ -1,4 +1,4 @@
-// The world the CloudFormation boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: a topic and a role the stacks
+// The world the CloudFormation boards are drawn in ("market"), made with the real AWS CLI against a doze-cloud: a topic and a role the stacks
 // name, a bucket of templates, a table that clashes with the template the wizard makes, and eight stacks in every state the boards show:
 // market-core (parameters, outputs, exports, tags, a topic, a bucket it retains, two change sets), market-edge (imports an export of
 // market-observability, and has a nested stack), market-sandbox (no outputs, no parameters, no change sets), market-hotfix (an update
@@ -140,7 +140,7 @@ export async function settled(cli: Cli, stack: string, ms = 30_000): Promise<str
   }
 }
 
-/** Makes the market world; the account is the one the doze-aws serves. */
+/** Makes the market world; the account is the one the doze-cloud serves. */
 export async function seedMarket(endpoint: string, account: string): Promise<void> {
   const cli = runner(endpoint);
   const dir = mkdtempSync(join(tmpdir(), "cfn-seed-"));

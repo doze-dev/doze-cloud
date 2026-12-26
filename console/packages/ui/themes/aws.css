@@ -1,4 +1,4 @@
-/* The doze-aws theme: every role of @doze/ui, for light and for dark. Values only; no component is named here but two (the
+/* The doze-cloud theme: every role of @doze/ui, for light and for dark. Values only; no component is named here but two (the
    frame, at the end).
 
    Built on the logo's two colours, Navy #1F2A44 and Sky #5BB8E8 (doze-website/public/brand/doze-aws.svg), the way doze-kafka's
@@ -6,7 +6,7 @@
    FRAME (top bar and sidebar) is navy in light and in dark: that is the recognisable part. Sky is the accent: a FILL (the
    primary button, the active item, selection) with navy text on it, and the focus ring. Sky is too light for text or a ring on
    a white ground, so in light those are a deeper sky (--link, --ring); in dark and on the navy frame the sky itself is used.
-   AWS's orange is deliberately not used: the navy-and-orange pair is AWS's own trade dress, and doze-aws must not look like
+   AWS's orange is deliberately not used: the navy-and-orange pair is AWS's own trade dress, and doze-cloud must not look like
    an AWS product. The one warm colour is the YELLOW of the main action button (--cta, owner 2026-11-23: bright, on navy text),
    and it is used for that button and nothing else: sky stays the colour of selection, the active item and the focus ring, so
    a yellow thing always means "press this". The warning amber (--warn) is a different, orange-leaning hue.

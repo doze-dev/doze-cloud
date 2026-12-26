@@ -1,4 +1,4 @@
-// The hash of the sources the doze-aws bundle is built from. crates/aws-console/src/web/tests.rs computes the same hash the
+// The hash of the sources the doze-cloud bundle is built from. crates/aws-console/src/web/tests.rs computes the same hash the
 // same way and fails when web-dist/source-hash.txt differs: the committed bundle is stale.
 //
 // Files: everything under console/ except the directories in SKIP_DIRS, the files skipFile names, and every app under

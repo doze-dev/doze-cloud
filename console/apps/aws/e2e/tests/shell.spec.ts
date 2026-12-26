@@ -25,9 +25,9 @@ test("the rail has the six spaces, each opens its page, and its address survives
     await page.reload();
     await expect(page.locator("h1").first()).toHaveText(s.label);
   }
-  // The mark is the brand's file, served by doze-aws itself, and it drew.
+  // The mark is the brand's file, served by doze-cloud itself, and it drew.
   const mark = page.getByTestId("brand").locator("img");
-  await expect(mark).toHaveAttribute("src", /\/assets\/doze-aws-[\w-]+\.svg$/);
+  await expect(mark).toHaveAttribute("src", /\/assets\/doze-cloud-[\w-]+\.svg$/);
   expect(await mark.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
 });
 
@@ -36,7 +36,7 @@ test("the palette goes to a space and switches the theme, by the keyboard alone"
   await page.keyboard.press("ControlOrMeta+k");
   const input = page.getByTestId("palette-input");
   await expect(input).toBeFocused();
-  // The six spaces and the three theme choices are offered (and, under them, the resources of the shared doze-aws).
+  // The six spaces and the three theme choices are offered (and, under them, the resources of the shared doze-cloud).
   await expect(page.getByTestId("palette-list").getByRole("group", { name: "Spaces" }).getByRole("option")).toHaveCount(6);
   await expect(page.getByTestId("palette-list").getByRole("group", { name: "Theme" }).getByRole("option")).toHaveCount(3);
   await input.fill("lab");

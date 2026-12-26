@@ -1,7 +1,7 @@
 //! The review of a change template (Change Manager): `UpdateDocumentMetadata` and `ListDocumentMetadataHistory`. Each action on a
 //! version is kept as a reviewer response (when, the status it led to, the comment, who), and the version's review status is the
 //! last one's. As the model says (`ReviewStatus`): only one version is `APPROVED` at a time, the one approved before it becoming
-//! `REJECTED`; only one is `PENDING` at a time. Who acted is the account (its root's user ID is the account id): doze-aws does not
+//! `REJECTED`; only one is `PENDING` at a time. Who acted is the account (its root's user ID is the account id): doze-cloud does not
 //! ask IAM for a user name here. Words not recorded are (memory).
 
 use aws_model_ssm::keys::{

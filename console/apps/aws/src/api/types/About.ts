@@ -2,11 +2,11 @@
 import type { ServiceName } from "./ServiceName";
 
 /**
- * `GET /api/v1/about`: this doze-aws.
+ * `GET /api/v1/about`: this doze-cloud.
  */
 export type About = { 
 /**
- * `doze-aws`.
+ * `doze-cloud`.
  */
 name: string, version: string, 
 /**
@@ -22,7 +22,7 @@ region: string,
  */
 regions: Array<string>, 
 /**
- * The URL AWS SDKs and the AWS CLI reach doze-aws at.
+ * The URL AWS SDKs and the AWS CLI reach doze-cloud at.
  */
 endpoint: string, 
 /**
@@ -38,7 +38,7 @@ auth: string,
  */
 iam: string, 
 /**
- * The doze.hcl whose aws block holds the settings, when doze runs doze-aws as its module; null when it runs on its own.
+ * The doze.hcl whose aws block holds the settings, when doze runs doze-cloud as its module; null when it runs on its own.
  */
 set_in: string | null, data_dir: string, pid: number, 
 /**

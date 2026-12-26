@@ -50,7 +50,7 @@ fn machine(name: &str, p: &Value) -> Result<Value, ApiError> {
 /// `AWS::Serverless::StateMachine` as a state machine, its role, and its events.
 ///
 /// # Errors
-/// An event type doze-aws does not serve, or a policy SAM refuses.
+/// An event type doze-cloud does not serve, or a policy SAM refuses.
 pub(crate) fn state_machine(name: &str, r: &Value, out: &mut Out) -> Result<(), ApiError> {
     let p = r.get("Properties").cloned().unwrap_or(json!({}));
     let mut m = machine(name, &p)?;

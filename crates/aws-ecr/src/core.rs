@@ -74,7 +74,7 @@ pub(crate) enum Request {
     Catalog { account: String },
     /// Every image's `[account, repository, digest]`: what a collection of the content store must keep.
     Live,
-    /// From `doze-aws data`.
+    /// From `doze-cloud aws data`.
     Data(Box<aws_actor::DataCall>),
 }
 

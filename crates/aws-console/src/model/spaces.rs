@@ -148,7 +148,7 @@ pub enum SignalKind {
     Alarm,
     FailedExecutions,
     FailedStack,
-    /// Resources a script created that doze-aws keeps and does nothing with (an email subscription).
+    /// Resources a script created that doze-cloud keeps and does nothing with (an email subscription).
     NotActive,
 }
 

@@ -81,7 +81,7 @@ pub(crate) struct Answer {
     pub(crate) next_due: Option<i64>,
 }
 
-/// What the actor is asked: a call from the wire, a data question from `doze-aws data`, a Live Tail session to open, or the
+/// What the actor is asked: a call from the wire, a data question from `doze-cloud aws data`, a Live Tail session to open, or the
 /// scheduled queries that are due to be run.
 #[derive(Debug)]
 pub(crate) enum Ask {

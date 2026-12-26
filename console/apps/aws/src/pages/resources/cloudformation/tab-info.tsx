@@ -1,5 +1,5 @@
 // A stack's "Stack info" tab (cloudformation__stack-detail): the overview, its tags, stack policy, rollback configuration and
-// notification options. What doze-aws does with each setting is said where it is shown, from the crate: tags go to the resources
+// notification options. What doze-cloud does with each setting is said where it is shown, from the crate: tags go to the resources
 // (res/mod.rs `tag_list`), notifications are published (notify.rs), the stack policy is enforced on updates (stackpolicy.rs); a
 // rollback configuration is not kept (describe.rs answers an empty one) and the IAM role is kept and returned, never assumed.
 import { CodeBlock, pretty } from "@doze/ui/components/app/code-block";

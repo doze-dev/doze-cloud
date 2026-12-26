@@ -1146,3 +1146,16 @@ doze can use it, and a program that cannot be a module is a shorter thing to exp
 
 The new line, `doze-aws-alone`, is doze-aws's own less those seven packages: 30,000,000 B, 303 packages, 16,384 KB idle. No
 line of doze-aws moves. The Linux figures are CI's to give.
+
+## The program is doze-cloud (2026-12-26, branch `doze-cloud-name`), release-aws, darwin/arm64
+
+`doze-aws` is `doze-cloud aws` from here on, and the lines are `doze-cloud` and `doze-cloud-alone`; above, the old name stays. New
+in the file: the word for the cloud, the reading of the former names, and the second listener on `[::1]`.
+
+| | `doze-cloud` (what doze runs) | `doze-cloud-alone` (the download) |
+|---|---|---|
+| file | 13,594,960 B (was 13,594,928) | 13,311,632 B (was 13,311,568) |
+| packages | 244 (as before) | 237 (as before) |
+| idle resident, median of 3 | 8,912 KB (samples 8,928, 8,912, 8,848; was 8,864) | 8,800 KB (samples 8,800, 8,848, 8,800; was 8,720) |
+
+No line moves.

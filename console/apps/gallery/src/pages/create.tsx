@@ -91,7 +91,7 @@ function QueueForm({ refused = false }: { refused?: boolean }) {
           <Switch id="sse" checked={encrypt} onCheckedChange={setEncrypt} />
           <Label htmlFor="sse">{encrypt ? "Enabled" : "Disabled"}</Label>
         </div>
-        <LocalStatus state="stored" reason="doze-aws keeps the encryption settings and returns them; it encrypts no message." />
+        <LocalStatus state="stored" reason="doze-cloud keeps the encryption settings and returns them; it encrypts no message." />
       </FormSection>
       <FormSection title="Tags" optional collapsible defaultOpen={false} summary={filled(tags).length ? `${filled(tags).length} tags.` : "No tags."} description="Cost allocation tags. Tags are case-sensitive, and a new tag with an existing key overwrites it.">
         <KeyValueEditor rows={tags} onChange={setTags} rules={TAG_RULES} testId="form-tags" />
@@ -151,7 +151,7 @@ function SecretWizard() {
             <Switch id="rot" checked={rotate} onCheckedChange={setRotate} />
             <Label htmlFor="rot">Automatic rotation</Label>
           </div>
-          <LocalStatus state="inactive" reason="doze-aws stores the schedule and runs no rotation." />
+          <LocalStatus state="inactive" reason="doze-cloud stores the schedule and runs no rotation." />
         </FormSection>
       )}
       {current === 3 && (

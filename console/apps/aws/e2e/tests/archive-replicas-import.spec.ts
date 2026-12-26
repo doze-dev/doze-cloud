@@ -1,4 +1,4 @@
-// What three newer behaviours look like in the console, in a real browser against a real doze-aws seeded with the AWS CLI: an
+// What three newer behaviours look like in the console, in a real browser against a real doze-cloud seeded with the AWS CLI: an
 // archived S3 object restored from its page, a DynamoDB table's replicas, and a CloudFormation change set that imports a resource
 // that already exists. With SHOTS_DIR=<dir> the chromium run saves each page, light and dark, and at a narrow width.
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";

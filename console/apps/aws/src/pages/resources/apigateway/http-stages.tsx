@@ -1,5 +1,5 @@
 // An HTTP API's Stages (apigateway__http-stages, http-stages-none): the stages with their automatic deployment, the one chosen as details
-// (its invoke URL in AWS's form and this doze-aws's, its deployment), Create stage, Deploy for a stage deployed by hand, and Edit.
+// (its invoke URL in AWS's form and this doze-cloud's, its deployment), Create stage, Deploy for a stage deployed by hand, and Edit.
 import { useNavigate } from "@tanstack/react-router";
 import { PlusIcon, UploadIcon, PencilIcon, Layers3Icon, Trash2Icon } from "lucide-react";
 import { useState } from "react";

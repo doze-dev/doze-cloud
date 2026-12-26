@@ -234,7 +234,7 @@ mod tests {
     use super::*;
 
     fn named(op: &str, body: &str) -> Option<(&'static str, String)> {
-        let dir = std::env::temp_dir().join(format!("doze-aws-naming-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("doze-cloud-naming-{}", std::process::id()));
         let ctx = doze_runtime::Ctx {
             dir,
             idle: std::time::Duration::from_secs(60),

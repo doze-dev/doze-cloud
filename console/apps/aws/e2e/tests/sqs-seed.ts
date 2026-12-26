@@ -1,4 +1,4 @@
-// The world the SQS boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: seven queues (one FIFO, one
+// The world the SQS boards are drawn in ("market"), made with the real AWS CLI against a doze-cloud: seven queues (one FIFO, one
 // dead-letter queue with a message, one with tags, a KMS key and an access policy), two SNS topics, a bus with the rule that
 // feeds pick-lists, and Lambda functions to poll with. `bun e2e/tests/sqs-seed.ts http://127.0.0.1:44500 [account]` seeds a
 // running one by hand.
@@ -36,7 +36,7 @@ export const rulePolicy = (account: string) =>
     ],
   });
 
-/** Makes the market world; the account is the one the doze-aws serves. */
+/** Makes the market world; the account is the one the doze-cloud serves. */
 export function seedMarket(endpoint: string, account: string): void {
   const cli = runner(endpoint);
   const url = (n: string) => queueUrl(endpoint, account, n);

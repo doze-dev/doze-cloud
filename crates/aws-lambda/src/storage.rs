@@ -1,4 +1,4 @@
-//! Lambda's data for a person to see and remove (`doze-aws data`): each function's and layer's code and rows, the code nothing uses,
+//! Lambda's data for a person to see and remove (`doze-cloud aws data`): each function's and layer's code and rows, the code nothing uses,
 //! and the runtime clients; `unused` removes the last two, and a reset removes everything and ends every function's processes. The
 //! counting and removing are in `data.rs`, inside the region's actor.
 

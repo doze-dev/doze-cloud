@@ -26,7 +26,7 @@ use tower::ServiceExt;
 /// The `Host` the tests ask with: where the console of [`state`] says it listens.
 pub(crate) const HOST: &str = "127.0.0.1:4567";
 
-/// A doze-aws that serves SQS and has S3 in its catalogue with nothing behind it.
+/// A doze-cloud that serves SQS and has S3 in its catalogue with nothing behind it.
 pub(crate) fn facts() -> Facts {
     let dir = std::env::temp_dir().join(format!("aws-console-test-{}", std::process::id()));
     let ctx = Arc::new(doze_runtime::Ctx {
@@ -43,7 +43,7 @@ pub(crate) fn facts() -> Facts {
         endpoint: "http://127.0.0.1:4566".to_owned(),
         auth: "trust".to_owned(),
         iam: "soft".to_owned(),
-        data_dir: "/tmp/doze-aws-data".to_owned(),
+        data_dir: "/tmp/doze-cloud-aws-data".to_owned(),
         pid: 42,
         started: 1_800_000_000,
         services: vec![

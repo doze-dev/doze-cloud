@@ -1,5 +1,5 @@
 // A method's integration request page (apigateway__rest-integration-request): what the backend is sent (its type, verb, URL, timeout), the
-// parameters mapped from the method request, and the mapping templates. What doze-aws applies and what it keeps is said where each is shown.
+// parameters mapped from the method request, and the mapping templates. What doze-cloud applies and what it keeps is said where each is shown.
 import { PencilIcon } from "lucide-react";
 import { useState } from "react";
 import { type DataColumn, DataTable } from "@doze/ui/components/app/data-table";

@@ -1,5 +1,5 @@
 // Screenshots of what the console shows of held operations (accepted and stored, not active), for a person to look at: a real
-// doze-aws of its own (ports from the environment, else 42041 and 42042), a few held resources made with the real AWS CLI beside
+// doze-cloud of its own (ports from the environment, else 42041 and 42042), a few held resources made with the real AWS CLI beside
 // live ones, then Live with a held call and its drawer, a service's list with its "Stored, not active locally" section, the
 // Resources index and Home's services, light and dark, and one narrow width.
 //   bun e2e/held-shots.ts <out dir> [firefox,webkit,chromium]
@@ -8,7 +8,7 @@ import { chromium, firefox, type Page, webkit } from "@playwright/test";
 import { aws, start } from "./server";
 
 const [out = "held-shots", only = "firefox,webkit,chromium"] = process.argv.slice(2);
-const listen = Number(process.env.DOZE_AWS_SHOTS_PORT ?? 42041);
+const listen = Number(process.env.DOZE_CLOUD_AWS_SHOTS_PORT ?? 42041);
 const server = await start(listen, listen + 1);
 const engines = { firefox, webkit, chromium };
 

@@ -1,4 +1,4 @@
-# The cfn-response module CloudFormation puts beside inline Python code (`Code.ZipFile`), written for doze-aws: the same send() with
+# The cfn-response module CloudFormation puts beside inline Python code (`Code.ZipFile`), written for doze-cloud: the same send() with
 # the same arguments, using only the standard library.
 import json
 import urllib.request

@@ -16,7 +16,7 @@
       },
     },
     "apps/aws": {
-      "name": "doze-aws-console",
+      "name": "doze-cloud-console",
       "version": "0.0.0",
       "dependencies": {
         "@doze/ui": "workspace:*",
@@ -490,7 +490,7 @@
 
     "detect-node-es": ["detect-node-es@1.1.0", "", {}, "sha512-ypdmJU/TbBby2Dxibuv7ZLW3Bs1QEmM7nHjEANfohJLvE0XVujisn1qPJcZxg+qDucsr+bP6fLD1rPS3AhJ7EQ=="],
 
-    "doze-aws-console": ["doze-aws-console@workspace:apps/aws"],
+    "doze-cloud-console": ["doze-cloud-console@workspace:apps/aws"],
 
     "doze-console-gallery": ["doze-console-gallery@workspace:apps/gallery"],
 

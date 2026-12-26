@@ -39,10 +39,10 @@ bun test tools/ci-plan                        # the rules' tests
    |---|---|
    | check; macos-check | any crate is affected; they lint, test and document those crates. check runs `codegen --check` when a generated crate or the generator is among them |
    | windows | any crate is affected (`cargo check` of the workspace) |
-   | modules; macos-modules | doze-aws is affected (nearly every crate reaches it) |
-   | weight-aws | a crate doze-aws is *built* from changed: its normal and build dependencies, and only their own files (the console's sources reach the binary through `web-dist`, which is aws-console's) |
+   | modules; macos-modules | doze-cloud is affected (nearly every crate reaches it) |
+   | weight-aws | a crate doze-cloud is *built* from changed: its normal and build dependencies, and only their own files (the console's sources reach the binary through `web-dist`, which is aws-console's) |
    | console-check | `console/**` changed, or aws-console did (it holds the bundle, and writes the API types `console/` compiles against) |
-   | console-e2e | `console/**` changed, or a crate the console's server is built from did: doze-aws, aws-console, and aws-console's normal dependencies (the gateway, the bus, the wire, schema, auth, core and seal crates) |
+   | console-e2e | `console/**` changed, or a crate the console's server is built from did: doze-cloud, aws-console, and aws-console's normal dependencies (the gateway, the bus, the wire, schema, auth, core and seal crates) |
    | supply-chain | a `Cargo.toml` changed (the root manifest, `Cargo.lock` and `deny.toml` run everything) |
    | fuzz | a fuzzed crate or a crate it is built from changed, or its fuzz folder did, or a crate its fuzz manifest names; only those crates' targets, each in its usual shard |
 
@@ -58,7 +58,7 @@ skipped.
 ## What a plan can miss, and what catches it
 
 - **A service breaks a page of the console.** The browser tests (about half an hour in each of three browsers) drive
-  the console against a real doze-aws, and a page shows what a service answers. A change to one service's crate alone
+  the console against a real doze-cloud, and a page shows what a service answers. A change to one service's crate alone
   does not run them. What it does run: aws-console's Rust tests, which call the same API over the real services (every
   service is a dev-dependency of aws-console, so every service change reaches them). The merge queue then runs the
   browsers before anything reaches main. If a pull request changes what a service answers the console, give it `ci-all`.

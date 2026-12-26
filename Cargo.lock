@@ -1791,7 +1791,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "doze-aws"
+name = "doze-cloud"
 version = "0.0.0"
 dependencies = [
  "aws-apigateway",

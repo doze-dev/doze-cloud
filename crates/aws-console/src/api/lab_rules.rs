@@ -1,4 +1,4 @@
-//! The Lab's fault rules: what a person makes in the console to bend the calls their apps send to doze-aws.
+//! The Lab's fault rules: what a person makes in the console to bend the calls their apps send to doze-cloud.
 //!
 //! - `GET  /api/v1/lab/rules`: the rules in force, the ones that ended, and the bounds.
 //! - `POST /api/v1/lab/rules/check`: the sentence a rule would be and everything wrong with it, in words; nothing is made.

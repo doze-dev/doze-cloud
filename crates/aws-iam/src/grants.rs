@@ -3,13 +3,13 @@
 //! boundaries, resource policies and denies do not narrow them.
 //!
 //! An action with a wildcard in its service part (`*`, `s3*:...`), or a `NotAction`, grants every service it can match. AWS matches
-//! those against all of its services (several hundred); here they are matched against the services doze-aws runs, listed below.
+//! those against all of its services (several hundred); here they are matched against the services doze-cloud runs, listed below.
 
 use std::collections::BTreeSet;
 
 use aws_iam_policy::{Document, Effect};
 
-/// The services doze-aws runs: namespace and the name AWS gives it in a last-accessed report (memory: the names).
+/// The services doze-cloud runs: namespace and the name AWS gives it in a last-accessed report (memory: the names).
 pub(crate) const SERVICES: [(&str, &str); 19] = [
     ("apigateway", "Amazon API Gateway"),
     ("cloudformation", "AWS CloudFormation"),
@@ -32,7 +32,7 @@ pub(crate) const SERVICES: [(&str, &str); 19] = [
     ("sts", "AWS Security Token Service"),
 ];
 
-/// The name of a service, or its namespace when doze-aws does not run it.
+/// The name of a service, or its namespace when doze-cloud does not run it.
 pub(crate) fn service_name(namespace: &str) -> &str {
     SERVICES
         .iter()

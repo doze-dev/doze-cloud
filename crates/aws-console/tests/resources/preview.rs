@@ -178,7 +178,7 @@ async fn a_rest_call_is_the_members_that_are_not_in_its_address() {
 }
 
 #[tokio::test]
-async fn a_call_doze_aws_does_not_do_is_not_built() {
+async fn a_call_doze_cloud_does_not_do_is_not_built() {
     let w = world("preview-not-built", Mode::Soft, &[]);
     for (service, operation) in [("sqs", "Frobnicate"), ("nothing", "CreateQueue")] {
         let (status, p) = preview(&w, service, operation, &json!({})).await;

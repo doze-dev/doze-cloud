@@ -176,7 +176,7 @@ fn ctx(dir: std::path::PathBuf) -> Arc<Ctx> {
 async fn the_issuer_serves_its_discovery_document_and_the_keys_that_verify_its_tokens() {
     let dir = temp();
     let (iam, sts) = services(ctx(dir.path().to_owned()));
-    let (bi, bs) = services(ctx(std::env::temp_dir().join("doze-aws-iam-unused")));
+    let (bi, bs) = services(ctx(std::env::temp_dir().join("doze-cloud-iam-unused")));
     let (bi, bs) = (Harness::new(bi), Harness::new(bs));
     let ix = bi.op("EnableOutboundWebIdentityFederation");
     let out = iam.call(bi.call(ix, &json!({})).unwrap()).await.unwrap();

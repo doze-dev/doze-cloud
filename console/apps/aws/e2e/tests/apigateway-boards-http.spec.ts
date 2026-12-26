@@ -1,5 +1,5 @@
 // The HTTP boards of API Gateway (the four-step create, routes, integrations, authorization, CORS, stages, and their empty states), each reached against
-// a real doze-aws (one per browser, seeded as the boards' "market" world) and, in Chromium, photographed light and dark. The REST boards are
+// a real doze-cloud (one per browser, seeded as the boards' "market" world) and, in Chromium, photographed light and dark. The REST boards are
 // apigateway-boards.spec.ts, the usage plans apigateway-boards-plans.spec.ts.
 import { advance, expect, expectNoErrorAnswers, test } from "./fixtures";
 import { apiPath, begin, choose, cli, ctx, end, go, json, pick, shot } from "./apigateway-kit";

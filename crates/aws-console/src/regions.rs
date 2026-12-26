@@ -1,6 +1,6 @@
 //! The regions of the console: the AWS regions it can look at, the ones that hold something on disk, and the one a request is for.
 //!
-//! doze-aws itself answers for any region name (each region is kept apart, and one nobody uses costs nothing). The console is
+//! doze-cloud itself answers for any region name (each region is kept apart, and one nobody uses costs nothing). The console is
 //! narrower on purpose: it offers the regions AWS has, in one list, and looks at one at a time: the one a request names in
 //! `X-Console-Region`, else the default (`--region`).
 

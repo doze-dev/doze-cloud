@@ -71,7 +71,7 @@ export function nameProblem(value: string, what: keyof typeof NAME_RULES): strin
 /** An ARN or a path cut after each `:` and `/`, where a line may end: the pieces joined are the text. */
 export const breakPoints = (text: string): string[] => text.match(/[^:/]*[:/]?/g)?.filter((s) => s !== "") ?? [];
 
-/** The existing names that differ from `value` only in case: IAM treats them as the same name, and doze-aws refuses the second. */
+/** The existing names that differ from `value` only in case: IAM treats them as the same name, and doze-cloud refuses the second. */
 export const sameIgnoringCase = (value: string, names: readonly string[]): string[] => names.filter((n) => n !== value && n.toLowerCase() === value.toLowerCase());
 
 /** What stops a new `what` called `name` when `taken` holds one of that name (or one that differs only in case: names are not told apart by case); `null` when nothing does. */
@@ -336,6 +336,6 @@ export function suggestedResource(doc: string, account: string, region: string):
 /** Whether a statement of the document lacks a Resource (and a NotResource): what CreatePolicy answers `MalformedPolicyDocument` to. */
 export const lacksResource = (doc: Doc): boolean => statements(doc).some((s) => s.Resource === undefined && s.NotResource === undefined);
 
-/** The AWS managed policies the pickers offer besides the ones IAM lists: names doze-aws makes a document for when they are attached by ARN. */
+/** The AWS managed policies the pickers offer besides the ones IAM lists: names doze-cloud makes a document for when they are attached by ARN. */
 export const WELL_KNOWN = ["AdministratorAccess", "PowerUserAccess", "ReadOnlyAccess", "AmazonSQSReadOnlyAccess", "AmazonS3ReadOnlyAccess"] as const;
 export const awsArn = (name: string): string => `arn:aws:iam::aws:policy/${name}`;

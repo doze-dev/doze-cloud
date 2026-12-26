@@ -48,7 +48,7 @@ pub(crate) enum Request {
     Sweep {
         table: String,
     },
-    /// From `doze-aws data`: what the tables hold, or remove some of it.
+    /// From `doze-cloud aws data`: what the tables hold, or remove some of it.
     Data(Box<aws_actor::DataCall>),
     /// What work done outside the actor found (`work.rs`).
     Done(Box<Done>),

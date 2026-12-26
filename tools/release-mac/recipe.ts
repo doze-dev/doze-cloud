@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { Recipe } from "./rules";
 
 const MODULE = "doze-module-aws-aarch64-apple-darwin";
-const STANDALONE = "doze-aws-aarch64-apple-darwin";
+const STANDALONE = "doze-cloud-aarch64-apple-darwin";
 const TESTS = "the module's tests, acceptance included";
 const SAYS = "both programs run, and say their version";
 const SMOKE = "the standalone program starts, answers the aws CLI, serves its console, and keeps its data";
@@ -30,20 +30,20 @@ export const recipe: Recipe = {
     if (!aws) throw new Error("the module's tests need the aws CLI: brew install awscli");
     symlinkSync(aws, join(b.dir("bin"), "aws"));
     const PATH = `${b.dir("bin")}:${b.env.PATH}`;
-    const version = { DOZE_AWS_VERSION: b.version };
-    const built = join(b.src, "target/release-aws/doze-aws");
+    const version = { DOZE_CLOUD_VERSION: b.version };
+    const built = join(b.src, "target/release-aws/doze-cloud");
     await b.check(TESTS, () =>
-      b.run(["cargo", "test", "--locked", "-p", "doze-aws", "--bins", "--test", "module_boot", "--no-fail-fast", "--", "--nocapture"], { PATH }),
+      b.run(["cargo", "test", "--locked", "-p", "doze-cloud", "--bins", "--test", "module_boot", "--no-fail-fast", "--", "--nocapture"], { PATH }),
     );
-    await b.run(["cargo", "build", "--locked", "--profile", "release-aws", "-p", "doze-aws"], version);
+    await b.run(["cargo", "build", "--locked", "--profile", "release-aws", "-p", "doze-cloud"], version);
     copyFileSync(built, join(b.out, MODULE));
-    // The standalone build, after the module's is copied away: they share target/release-aws/doze-aws.
-    await b.run(["cargo", "build", "--locked", "--profile", "release-aws", "-p", "doze-aws", "--no-default-features"], version);
+    // The standalone build, after the module's is copied away: they share target/release-aws/doze-cloud.
+    await b.run(["cargo", "build", "--locked", "--profile", "release-aws", "-p", "doze-cloud", "--no-default-features"], version);
     copyFileSync(built, join(b.out, STANDALONE));
     await b.check(SAYS, () => {
       for (const f of [MODULE, STANDALONE]) {
         const said = b.read([join(b.out, f), "--version"]).split("\n")[0];
-        if (said !== `doze-aws ${b.version}`) throw new Error(`${f} --version says '${said}', not 'doze-aws ${b.version}'`);
+        if (said !== `doze-cloud ${b.version}`) throw new Error(`${f} --version says '${said}', not 'doze-cloud ${b.version}'`);
       }
     });
     await b.check(SMOKE, () => b.run(["packaging/aws/smoke.sh", join(b.out, STANDALONE), b.version], { PATH }));

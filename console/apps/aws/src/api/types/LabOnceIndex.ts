@@ -3,7 +3,7 @@ import type { LabOnce } from "./LabOnce";
 import type { LabOnceKind } from "./LabOnceKind";
 
 /**
- * `GET /api/v1/lab/once`: the kinds of forced event this doze-aws can carry out, and what was forced lately.
+ * `GET /api/v1/lab/once`: the kinds of forced event this doze-cloud can carry out, and what was forced lately.
  */
 export type LabOnceIndex = { 
 /**

@@ -7,7 +7,7 @@
 //! - `GET  /api/v1/lab/once/guide`: the lesson of each kind.
 //!
 //! Behind the same-origin proof like every write. A forced event is a call the console makes as the account's root on the bus: what it
-//! may do is what the person running doze-aws may do.
+//! may do is what the person running doze-cloud may do.
 
 use axum::body::Bytes;
 use axum::extract::{Path, RawQuery, State};

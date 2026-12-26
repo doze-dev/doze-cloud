@@ -1,4 +1,4 @@
-// doze-aws's Node.js runtime client: the Lambda Runtime API loop, in one file.
+// doze-cloud's Node.js runtime client: the Lambda Runtime API loop, in one file.
 //
 // It stands in for aws-lambda-ric — which ships a native addon compiled
 // against the Node ABI at install time — so a nodejs*.x function runs with
@@ -86,7 +86,7 @@ function errorNamed(type, message, stack) {
   return e;
 }
 
-// A trace line as Lambda shows it: the function's code is at /var/task there, not in the directory doze-aws unpacked it to.
+// A trace line as Lambda shows it: the function's code is at /var/task there, not in the directory doze-cloud unpacked it to.
 const shown = (line) => {
   const root = (process.env.LAMBDA_TASK_ROOT || "").replace(/\/$/, "");
   return root ? line.split(`file://${root}/`).join("/var/task/").split(`${root}/`).join("/var/task/") : line;

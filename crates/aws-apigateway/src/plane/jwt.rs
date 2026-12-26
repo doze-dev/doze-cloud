@@ -6,7 +6,7 @@
 //! `client_id`) and the route's scopes (`scope`/`scp`). A refusal is 401 `{"message":"Unauthorized"}` with a
 //! `www-authenticate: Bearer scope="" error="invalid_token" error_description="…"` header, a missing scope 403 `Forbidden` with
 //! `error="insufficient_scope"` (the header and its descriptions are (memory)). When the keys cannot be fetched (the issuer is down,
-//! or its certificate is refused), the token is refused, as AWS refuses it, and doze-aws's log says why (with the flag that fixes a
+//! or its certificate is refused), the token is refused, as AWS refuses it, and doze-cloud's log says why (with the flag that fixes a
 //! refused certificate).
 //!
 //! **COGNITO_USER_POOLS** (REST APIs): the claims are checked; the signature is not, because Cognito is not served here and a token

@@ -1,5 +1,5 @@
 //! The account, per region: sending paused or not, the details and suppression attributes set through v2, the quota (the sandbox's
-//! when doze-aws is told to act as a sandboxed account), and the counts `GetSendStatistics` reports, all from what was really sent.
+//! when doze-cloud is told to act as a sandboxed account), and the counts `GetSendStatistics` reports, all from what was really sent.
 
 use aws_wire::ApiError;
 use aws_wire::input::In;

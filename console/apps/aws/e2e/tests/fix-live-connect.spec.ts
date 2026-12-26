@@ -1,4 +1,4 @@
-// What the third audit found of Home, Live and Connect, each against a real doze-aws of its own (one per browser) called with the real AWS CLI:
+// What the third audit found of Home, Live and Connect, each against a real doze-cloud of its own (one per browser) called with the real AWS CLI:
 // the wire's columns, the map fitting its box and the node picked kept in view, By domain as framed columns with lines that pass over them,
 // the tabs of Connect, its callouts and its Waiting state, the Home subtitle and the Activities crumb.
 import { aws, start, type Running } from "../server";

@@ -1,5 +1,5 @@
 // Edit key policy (kms__key-policy-edit): the policy as JSON, a statement builder beside it that says what the chosen statement
-// grants, and the PutKeyPolicy call. doze-aws checks that the policy is a JSON object and stores it as written.
+// grants, and the PutKeyPolicy call. doze-cloud checks that the policy is a JSON object and stores it as written.
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";

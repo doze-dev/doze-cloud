@@ -8,7 +8,7 @@
 //! one go when they are in, so a describe right after the call says `COMPLETED` (the answer itself says `IN_PROGRESS`, as AWS's does)
 //! and the table is `ACTIVE`. An item that cannot be read or does not fit the key schema is counted in `ErrorCount` and left out, as
 //! AWS does; AWS also writes each to a CloudWatch Logs group, which is not done here. When nothing can be read at all (no such
-//! bucket, no objects) the import is `FAILED` and the table is removed. `ZSTD` is refused when asked for: doze-aws links no zstd
+//! bucket, no objects) the import is `FAILED` and the table is removed. `ZSTD` is refused when asked for: doze-cloud links no zstd
 //! decoder. Every message is `(memory)`.
 
 use aws_expr::Item;

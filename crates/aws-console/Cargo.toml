@@ -14,7 +14,7 @@ workspace = true
 [dependencies]
 # The Observer the Live ring implements: the dependency points from the console to the gateway, never back.
 aws-gateway = { path = "../aws-gateway" }
-# The Service trait (`/api/v1/services` counts each API's operations on the services themselves, as `doze-aws compat` does).
+# The Service trait (`/api/v1/services` counts each API's operations on the services themselves, as `doze-cloud aws compat` does).
 aws-wire = { path = "../aws-wire" }
 # The bus's call watcher (the Live record is told about calls between services too) and its table of resource members.
 aws-peers = { path = "../aws-peers" }

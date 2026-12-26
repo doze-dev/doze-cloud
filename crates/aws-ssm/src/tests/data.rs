@@ -1,4 +1,4 @@
-//! `doze-aws data` on Parameter Store: a parameter with history is listed with a note, `--old-versions` removes the old versions no
+//! `doze-cloud aws data` on Parameter Store: a parameter with history is listed with a note, `--old-versions` removes the old versions no
 //! label points at and keeps the value, other prunes are refused, and a reset removes every parameter.
 
 use aws_wire::storage::{Emptied, Prune, StorageError};

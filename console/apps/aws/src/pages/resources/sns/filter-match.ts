@@ -1,6 +1,6 @@
 // Whether a message satisfies a subscription's filter policy, for the publish page's preview. It reads the rules of SNS's filter
 // policy that a message's attributes decide by plain comparison (exact strings and numbers, prefix, suffix, anything-but, exists,
-// equals-ignore-case, numeric comparisons); a policy that uses more says `unknown` and the page does not guess. doze-aws's own
+// equals-ignore-case, numeric comparisons); a policy that uses more says `unknown` and the page does not guess. doze-cloud's own
 // matcher (crates/aws-sns/src/filter_match.rs) is what decides a delivery: this is what the page tells beforehand.
 export type Attribute = { type: "String" | "String.Array" | "Number" | "Binary"; value: string };
 export type Verdict = "match" | "no-match" | "unknown";

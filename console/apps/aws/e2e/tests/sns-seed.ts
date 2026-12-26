@@ -1,4 +1,4 @@
-// The world the SNS boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: the queues the topics deliver to, a KMS key and an
+// The world the SNS boards are drawn in ("market"), made with the real AWS CLI against a doze-cloud: the queues the topics deliver to, a KMS key and an
 // IAM role for the settings that name them, a Lambda function, and two topics: orders-created (three SQS queues, settings, tags) and alerts (a
 // function, and an email address that waits for a confirmation no one is sent). The boards add a FIFO topic and a webhook, which is a real local
 // server here, so the confirmation message SNS posts to it can be read and its SubscribeURL pasted.
@@ -49,7 +49,7 @@ export function startWebhook(port = 0): Webhook {
   };
 }
 
-/** Makes the market world; the account is the one the doze-aws serves. */
+/** Makes the market world; the account is the one the doze-cloud serves. */
 export function seedMarket(endpoint: string, account: string): void {
   const cli = runner(endpoint);
   const key = (JSON.parse(cli(["kms", "create-key", "--description", "Market application data key"])) as { KeyMetadata: { KeyId: string } }).KeyMetadata.KeyId;

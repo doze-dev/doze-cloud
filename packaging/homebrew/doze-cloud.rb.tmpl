@@ -26,21 +26,21 @@ class DozeCloud < Formula
   end
 
   def install
-    bin.install "doze-aws"
+    bin.install "doze-cloud"
     doc.install "README.md"
   end
 
   def caveats
     <<~EOS
-      The command is `doze-aws`. It listens on http://127.0.0.1:4566, with its console on http://127.0.0.1:4567,
-      and keeps its data in ./doze-aws-data, in the folder you start it from. `doze-aws --help` says the rest.
+      The command is `doze-cloud aws`. It listens on http://localhost:4566, with its console on http://127.0.0.1:4567,
+      and keeps its data in ./doze-cloud-aws-data, in the folder you start it from. `doze-cloud aws --help` says the rest.
     EOS
   end
 
   test do
-    assert_match(/^doze-aws #{Regexp.escape(version.to_s)}$/, shell_output("#{bin}/doze-aws --version"))
+    assert_match(/^doze-cloud #{Regexp.escape(version.to_s)}$/, shell_output("#{bin}/doze-cloud --version"))
     port = free_port
-    pid = spawn bin/"doze-aws", "--listen", "127.0.0.1:#{port}", "--no-console", "--data-dir", testpath/"data"
+    pid = spawn bin/"doze-cloud", "aws", "--listen", "127.0.0.1:#{port}", "--no-console", "--data-dir", testpath/"data"
     begin
       health = shell_output("curl -s --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:#{port}/_doze/health")
       assert_match version.to_s, health

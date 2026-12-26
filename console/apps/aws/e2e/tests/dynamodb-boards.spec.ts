@@ -1,4 +1,4 @@
-// The DynamoDB boards (29 of the canvas), each reached against a real doze-aws (one per browser, with its own data, seeded as the
+// The DynamoDB boards (29 of the canvas), each reached against a real doze-cloud (one per browser, with its own data, seeded as the
 // boards' "market" world with the real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR for a person to set beside
 // the board. The tests run in order: each leaves the world as the next board needs it.
 import { mkdirSync } from "node:fs";

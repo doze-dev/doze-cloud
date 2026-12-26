@@ -1,4 +1,4 @@
-//! The doze-aws web console: a view of the running doze-aws, in the same process, on a listener of its own.
+//! The doze-cloud web console: a view of the running doze-cloud, in the same process, on a listener of its own.
 //!
 //! Its own port, not the gateway's: the gateway serves objects out of local S3, and a page served from a bucket on the console's
 //! origin could script the console. On its own origin the console answers only its own pages.

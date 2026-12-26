@@ -1,4 +1,4 @@
-// What IAM did to a call, on Live, against real doze-aws processes: a call `--iam soft` let through that the caller's policies
+// What IAM did to a call, on Live, against real doze-cloud processes: a call `--iam soft` let through that the caller's policies
 // refuse is OK with a "would be denied" marker; the same call under `--iam enforce` is Denied. The caller is an IAM user made
 // with the real AWS CLI and given no policy, so IAM refuses everything it asks.
 import { LISTEN_PORT } from "../global-setup";
@@ -14,7 +14,7 @@ function refusedCaller(endpoint: string, name: string): string {
 }
 
 test("a call soft IAM let through is OK, marked would be denied, and the drawer says why", async ({ page, browserName }) => {
-  // The shared doze-aws runs with IAM's default, soft.
+  // The shared doze-cloud runs with IAM's default, soft.
   const key = refusedCaller(ENDPOINT, unique("nobody", browserName));
   expect(aws(ENDPOINT, ["sqs", "list-queues"], { accessKey: key }).code).toBe(0);
   await openLive(page);
@@ -43,7 +43,7 @@ test("a call soft IAM let through is OK, marked would be denied, and the drawer 
 });
 
 test("a call enforced IAM refused is Denied, told apart from an error", async ({ page, browserName }) => {
-  // A doze-aws of this test's own, enforcing, on ports of its own per browser.
+  // A doze-cloud of this test's own, enforcing, on ports of its own per browser.
   const at = { firefox: 0, webkit: 2, chromium: 4 }[browserName] ?? 6;
   const server = await start(LISTEN_PORT + 20 + at, LISTEN_PORT + 21 + at, { args: ["--iam", "enforce"] });
   try {
@@ -72,7 +72,7 @@ test("a call enforced IAM refused is Denied, told apart from an error", async ({
     await expect(page.getByTestId("call-summary")).toContainText("IAM refused it");
     await expect(page.getByTestId("call-outcome")).toHaveText("denied");
   } finally {
-    // Off its page first: a page left open on a stopped doze-aws logs the stream's failed reconnects.
+    // Off its page first: a page left open on a stopped doze-cloud logs the stream's failed reconnects.
     await page.goto("about:blank");
     await page.goto("about:blank"); // the page stops polling before its server goes (WebKit reports the refused poll)
     await server.stop();

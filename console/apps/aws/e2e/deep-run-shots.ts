@@ -1,4 +1,4 @@
-// Screenshots of the deep pages (half B) for a person to look at: a real doze-aws of its own (ports from the environment, else
+// Screenshots of the deep pages (half B) for a person to look at: a real doze-cloud of its own (ports from the environment, else
 // 42320 and 42321), a function, a state machine, a log group and a stack made with the real AWS CLI, then each deep page, tab
 // and dialog, light and dark, in each browser.
 //   bun e2e/deep-shots.ts <out dir> [firefox,webkit,chromium]
@@ -10,7 +10,7 @@ import { chromium, firefox, type Page, webkit } from "@playwright/test";
 import { aws, start } from "./server";
 
 const [out = "deep-shots", only = "firefox,webkit,chromium"] = process.argv.slice(2);
-const listen = Number(process.env.DOZE_AWS_SHOTS_PORT ?? 42320);
+const listen = Number(process.env.DOZE_CLOUD_AWS_SHOTS_PORT ?? 42320);
 const server = await start(listen, listen + 1);
 const engines = { firefox, webkit, chromium };
 const enc = encodeURIComponent;
@@ -35,7 +35,7 @@ while true; do
 done
 `;
 
-const dir = join(tmpdir(), `doze-aws-deep-shots-${process.pid}`);
+const dir = join(tmpdir(), `doze-cloud-deep-shots-${process.pid}`);
 mkdirSync(dir, { recursive: true });
 
 try {

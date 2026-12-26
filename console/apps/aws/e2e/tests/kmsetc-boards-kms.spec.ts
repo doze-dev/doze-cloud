@@ -1,4 +1,4 @@
-// The 22 KMS boards, each reached against a real doze-aws (one per browser, seeded as the boards' "market" world with the real AWS
+// The 22 KMS boards, each reached against a real doze-cloud (one per browser, seeded as the boards' "market" world with the real AWS
 // CLI) and, in Chromium, photographed light and dark into SHOTS_DIR.
 import { advance, press, expect, test } from "./fixtures";
 import { start, type Running } from "../server";

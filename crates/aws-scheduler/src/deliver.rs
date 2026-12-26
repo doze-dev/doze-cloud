@@ -5,7 +5,7 @@
 //! Templated targets call the one operation AWS documents for each: SQS `SendMessage` (`SqsParameters.MessageGroupId` for a FIFO
 //! queue), SNS `Publish`, Lambda `Invoke` (asynchronous, `InvocationType: Event`), EventBridge `PutEvents` (`EventBridgeParameters`),
 //! Step Functions `StartExecution` and Kinesis `PutRecord` (`KinesisParameters`). Universal targets are in `universal`. A target on a
-//! service doze-aws does not run is not delivered, and the log says so; it is not dead-lettered (AWS would have delivered it).
+//! service doze-cloud does not run is not delivered, and the log says so; it is not dead-lettered (AWS would have delivered it).
 
 use std::sync::Arc;
 

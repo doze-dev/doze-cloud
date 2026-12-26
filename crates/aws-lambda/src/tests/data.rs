@@ -1,4 +1,4 @@
-//! `doze-aws data` on Lambda: a function is measured by the code packages its `$LATEST` and published versions hold, a layer by its
+//! `doze-cloud aws data` on Lambda: a function is measured by the code packages its `$LATEST` and published versions hold, a layer by its
 //! versions' code; a function is never emptied (deleting it is the AWS call), but the code nothing points at and the runtime clients
 //! go with `unused`; a reset removes every function, layer and mapping with all their code, and the names are free at once.
 

@@ -1,7 +1,7 @@
-// The flat-memory gate for large objects: streams SIZE_MIB of data into S3 and back out through a release doze-aws, sampling the
+// The flat-memory gate for large objects: streams SIZE_MIB of data into S3 and back out through a release doze-cloud, sampling the
 // server's resident memory the whole time, and fails if it grew by more than LIMIT_MIB over where it started.
 //
-//   bun crates/aws-s3/tests/large_upload.ts target/release-aws/doze-aws [size_mib=1024] [limit_mib=64]
+//   bun crates/aws-s3/tests/large_upload.ts target/release-aws/doze-cloud [size_mib=1024] [limit_mib=64]
 //
 // The data is generated as it is sent and hashed as it comes back, so neither the client nor the server holds the object.
 
@@ -12,14 +12,14 @@ import { join } from "node:path";
 
 const [bin, sizeArg = "1024", limitArg = "64"] = process.argv.slice(2);
 if (!bin) {
-  console.error("usage: bun large_upload.ts <doze-aws binary> [size_mib] [limit_mib]");
+  console.error("usage: bun large_upload.ts <doze-cloud binary> [size_mib] [limit_mib]");
   process.exit(2);
 }
 const sizeMib = Number(sizeArg);
 const limitMib = Number(limitArg);
 const port = 20000 + Math.floor(Math.random() * 20000);
 const dir = mkdtempSync(join(tmpdir(), "s3-large-"));
-const server = spawn(bin, ["--listen", `127.0.0.1:${port}`, "--data-dir", dir, "--account", "111122223333"], { stdio: "ignore" });
+const server = spawn(bin, ["aws", "--listen", `127.0.0.1:${port}`, "--data-dir", dir, "--account", "111122223333"], { stdio: "ignore" });
 
 const auth =
   "AWS4-HMAC-SHA256 Credential=test/20260101/us-east-1/s3/aws4_request, SignedHeaders=host, Signature=00";

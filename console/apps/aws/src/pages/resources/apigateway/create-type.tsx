@@ -1,5 +1,5 @@
 // Create API (apigateway__api-create-type): the three kinds of API as cards (HTTP, REST, WebSocket) with what each builds on, and how they
-// differ in doze-aws. Build opens the wizard (HTTP), the form (REST) or the WebSocket form.
+// differ in doze-cloud. Build opens the wizard (HTTP), the form (REST) or the WebSocket form.
 import { useNavigate } from "@tanstack/react-router";
 import { Share2Icon } from "lucide-react";
 import { PageHeader } from "@doze/ui/components/app/page-header";

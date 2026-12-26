@@ -1,4 +1,4 @@
-// The world the EventBridge boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: the queues and the topic the
+// The world the EventBridge boards are drawn in ("market"), made with the real AWS CLI against a doze-cloud: the queues and the topic the
 // rules deliver to (with the policies that let EventBridge publish), a KMS alias, the bus market (tagged) with three archives, and the rules
 // order-placed (an SNS target with an input transformer, a retry policy and a dead-letter queue), payment-settled (an SQS target), audit-sweep
 // (no target) and, on the default bus, nightly-export (a cron). The bus market-audit, the connections, the API destinations and the replays are
@@ -23,7 +23,7 @@ export const busArn = (account: string, name: string) => `arn:aws:events:us-east
 export const PATTERN = { source: ["market.orders"], "detail-type": ["OrderPlaced"], detail: { total_cents: [{ numeric: [">", 0] }] } };
 export const PAYMENT_PATTERN = { source: ["market.payments"], "detail-type": ["PaymentSettled"] };
 
-/** Makes the market world; the account is the one the doze-aws serves. */
+/** Makes the market world; the account is the one the doze-cloud serves. */
 export function seedMarket(endpoint: string, account: string): void {
   const cli = runner(endpoint);
   const key = (JSON.parse(cli(["kms", "create-key", "--description", "Market application data key"])) as { KeyMetadata: { KeyId: string } }).KeyMetadata.KeyId;

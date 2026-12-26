@@ -1,4 +1,4 @@
-//! S3's data for a person to see and remove (`doze-aws data`): each bucket's objects, old versions, delete markers and unfinished
+//! S3's data for a person to see and remove (`doze-cloud aws data`): each bucket's objects, old versions, delete markers and unfinished
 //! uploads, emptied whole or by prefix, by time, of old versions only or of unfinished uploads only; the bucket and its settings
 //! stay. The removal itself is in `data.rs`, inside the region's actor.
 

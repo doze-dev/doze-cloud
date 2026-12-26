@@ -42,7 +42,7 @@ pub(crate) enum Request {
     Progress(Progress),
     /// A job asks for a nested stack.
     Child(Box<crate::nested::Ask>),
-    /// From `doze-aws data`: what the stacks hold, or remove some of it.
+    /// From `doze-cloud aws data`: what the stacks hold, or remove some of it.
     Data(Box<aws_actor::DataCall>),
     /// What a drift detection found.
     Drift(Box<crate::drift::Found>),

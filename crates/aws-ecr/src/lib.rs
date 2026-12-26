@@ -1,10 +1,10 @@
 //! ECR: repositories, images, lifecycle policies and login tokens as a state machine behind a lazy actor per region, and the
-//! registry itself: the SDK's `doze_oci_registry` (the OCI Distribution API over a content store) served by doze-aws on its own
+//! registry itself: the SDK's `doze_oci_registry` (the OCI Distribution API over a content store) served by doze-cloud on its own
 //! port, behind ECR's login (`docker login` with `AWS:<token>`), refusing a push to a repository that does not exist and a push
 //! over an immutable tag, as ECR does.
 //!
 //! **Two addresses, one repository** (`uri`): `<account>.dkr.ecr.<region>.<endpoint host>/<name>` by host (inside doze, under the
-//! instance's own `.doze` name, over https), and `localhost:<port>/<account>/<region>/<name>` by path, over plain HTTP. The data
+//! instance's own `.doze` name and port, over plain HTTP), and `localhost:<port>/<account>/<region>/<name>` by path, over plain HTTP. The data
 //! plane is in `plane`; the content stores, one per region and account, in `store`.
 //!
 //! **Effects.** The actor keeps the records; what a call means for the content store (make a repository, push a manifest, delete

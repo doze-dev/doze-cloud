@@ -111,7 +111,7 @@ pub fn app(state: Shared, limits: Limits) -> axum::Router {
 /// Accepts until `stop`, serving each connection on a task of its own; then waits for them to wind down.
 ///
 /// The router is built when the first connection is accepted, not before: axum boxes each route's service and its layers
-/// (about 7 KB of heap a route, measured on doze-kafka's console), held for as long as the console runs, and a doze-aws whose
+/// (about 7 KB of heap a route, measured on doze-kafka's console), held for as long as the console runs, and a doze-cloud whose
 /// console is never opened should not pay it at idle.
 async fn accept_loop(
     listener: TcpListener,

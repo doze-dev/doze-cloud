@@ -1,4 +1,4 @@
-// The world the DynamoDB boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: orders-table (order_id and
+// The world the DynamoDB boards are drawn in ("market"), made with the real AWS CLI against a doze-cloud: orders-table (order_id and
 // created_at, an index by-customer, two tags), deliveries (provisioned 5 and 5, no index, no tag), search-index (on demand), an S3
 // bucket to export to and a Kinesis stream to send changes to. `bun e2e/tests/dynamodb-seed.ts http://127.0.0.1:44800` seeds a running one.
 import { aws } from "../server";
@@ -27,7 +27,7 @@ export const ORDERS = [
   { order_id: s("ord-20261108-0411"), created_at: s("2026-11-08T07:51:40Z"), customer_id: s("cus-0877"), status: s("shipped"), total: n("118.35") },
 ];
 
-/** Makes the market world; the account is the one the doze-aws serves. */
+/** Makes the market world; the account is the one the doze-cloud serves. */
 export function seedMarket(endpoint: string): void {
   const cli = runner(endpoint);
   const attrs = (names: [string, string][]) => ["--attribute-definitions", ...names.map(([a, t]) => `AttributeName=${a},AttributeType=${t}`)];

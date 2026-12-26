@@ -1,8 +1,8 @@
 // loop-probe: how long a cheap call waits while something heavy runs.
 //
-// doze-aws answers every service on one event loop (crates/doze-aws/src/run.rs). Work that blocks it (key
+// doze-cloud answers every service on one event loop (crates/doze-cloud/src/run.rs). Work that blocks it (key
 // generation, hashing, fsync, a directory delete) shows up as latency on unrelated calls. This probe fires an SQS
-// ListQueues (signed with SigV4, the credentials doze-aws accepts) every few milliseconds, one at a time, and prints
+// ListQueues (signed with SigV4, the credentials doze-cloud accepts) every few milliseconds, one at a time, and prints
 // p50/p99/max of the round trip. Start it, run the heavy operation in another shell, stop it with Ctrl-C (or give
 // --seconds) and read the numbers. It starts no server.
 //

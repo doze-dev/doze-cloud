@@ -2,7 +2,7 @@
 
 The components the doze consoles share. **Behaviour and layout, never a colour**: every component reads role variables
 (`--background`, `--primary`, `--good`, `--row-h`, ...) and each console sets them in its own theme file. doze-kafka and
-doze-aws use the same Button, DataTable, Sheet and palette and look like two products.
+doze-cloud use the same Button, DataTable, Sheet and palette and look like two products.
 
 Seeded from doze-kafka's console (`web/src`, copied, not moved). The plan: `docs/port/aws/console-react-plan.md`.
 
@@ -70,14 +70,14 @@ app's client; every request and the event stream carry `X-Console: 1`.
    or read `themes/kafka.css`.
 2. **Density and motion.** Also roles, not code: `--control-h` (a button, a field, a select), `--row-h` (a DataTable row,
    read where the table is), `--dur-in`, `--dur-out`, `--ease` (a Dialog and a Sheet coming and going), `--dur-highlight`
-   (a new row). doze-aws is denser than doze-kafka with the same table. Reduced motion is honoured in `base.css`.
+   (a new row). doze-cloud is denser than doze-kafka with the same table. Reduced motion is honoured in `base.css`.
 3. **Variants.** The components keep shadcn's `cva` variants and take `className` (merged with `tailwind-merge`, so the
-   app's class wins). A product-only tone (doze-aws's Denied) is a class or a wrapper in that app, using that app's own
+   app's class wins). A product-only tone (doze-cloud's Denied) is a class or a wrapper in that app, using that app's own
    role, not an edit here.
 4. **Override.** When a component must behave differently in one product, the app keeps its own file and imports that one.
    The shared file is untouched. Each override is listed in `apps/<app>/OVERRIDES.md` with its reason. Use sparingly.
 
-A role only one product has (doze-aws's `--denied`, doze-kafka's `--hatch`) lives in that app's theme and that app's
+A role only one product has (doze-cloud's `--denied`, doze-kafka's `--hatch`) lives in that app's theme and that app's
 components: this package does not know it.
 
 ## Guard rails

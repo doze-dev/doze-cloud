@@ -28,7 +28,7 @@ doze-runtime = { workspace = true }
 doze-store = { workspace = true }
 serde = { version = "1", features = ["derive"] }
 # `preserve_order`: a generated model template lists the properties in the schema's order, as AWS does (recorded 2026-11-19). The
-# doze-aws binary already links it (jlens-core, through aws-asl); naming it here keeps the crate's own build the same.
+# doze-cloud binary already links it (jlens-core, through aws-asl); naming it here keeps the crate's own build the same.
 serde_json = { version = "1", features = ["preserve_order"] }
 bytes = "1"
 # The headers of a request handed to a REST service's router (`aws_path`); already linked by aws-wire.

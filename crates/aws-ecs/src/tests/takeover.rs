@@ -1,4 +1,4 @@
-//! Taking over what an older build held. The whole way, from a book 0.3.13 wrote, is in doze-aws's `tests/ecs_takeover.rs`.
+//! Taking over what an older build held. The whole way, from a book 0.3.13 wrote, is in doze-cloud's `tests/ecs_takeover.rs`.
 
 use serde_json::{Value, json};
 

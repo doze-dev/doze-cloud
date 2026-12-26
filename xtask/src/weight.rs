@@ -3,8 +3,8 @@
 //! `xtask/weight-limits.txt`; a number over its limit fails. Weight is a feature (docs/port/weight.md):
 //! a limit only moves with a written reason.
 //!
-//! The limits file has one package per line: `package max_bytes max_packages max_rss_kb args...` (`doze-aws-alone` is
-//! doze-aws as the standalone download is built, without the doze module face: `build_of`), where the args start the
+//! The limits file has one package per line: `package max_bytes max_packages max_rss_kb args...` (`doze-cloud-alone` is
+//! doze-cloud as the standalone download is built, without the doze module face: `build_of`), where the args start the
 //! server and may use `{port}` and `{data}`. Lines starting with `#` are comments. A line with no args is a program that serves nothing by itself (the `doze` CLI): its size and packages are weighed, its idle memory
 //! is not (write 0).
 
@@ -143,16 +143,16 @@ fn breaches(m: &Measure, limit: &Limit) -> Vec<String> {
 struct Built<'a> {
     /// The package, which its binary is named after.
     package: &'a str,
-    /// doze-aws has a profile of its own, a smaller one (see the workspace `Cargo.toml`).
+    /// doze-cloud has a profile of its own, a smaller one (see the workspace `Cargo.toml`).
     profile: &'static str,
     features: &'static [&'static str],
 }
 
-/// A line is named after its package; `doze-aws-alone` is doze-aws as modules-release.yml builds the standalone download.
+/// A line is named after its package; `doze-cloud-alone` is doze-cloud as modules-release.yml builds the standalone download.
 fn build_of(line: &str) -> Built<'_> {
     let (package, profile, features): (_, _, &[&str]) = match line {
-        "doze-aws" => (line, "release-aws", &[]),
-        "doze-aws-alone" => ("doze-aws", "release-aws", &["--no-default-features"]),
+        "doze-cloud" => (line, "release-aws", &[]),
+        "doze-cloud-alone" => ("doze-cloud", "release-aws", &["--no-default-features"]),
         _ => (line, "release", &[]),
     };
     Built {
@@ -192,7 +192,7 @@ fn measure(limit: &Limit) -> Result<Measure, String> {
             idle_rss_kb(&binary, &limit.args)?
         },
     };
-    if limit.package == "doze-aws" && !limit.args.is_empty() {
+    if limit.package == "doze-cloud" && !limit.args.is_empty() {
         let after = after_use(&binary, &limit.args)?;
         // Reported, not yet held to a limit (docs/port/weight.md, "Workstream 2").
         println!(
@@ -377,18 +377,18 @@ mod tests {
     }
 
     #[test]
-    fn the_standalone_line_is_doze_aws_as_the_release_builds_it() {
-        let alone = build_of("doze-aws-alone");
+    fn the_standalone_line_is_doze_cloud_as_the_release_builds_it() {
+        let alone = build_of("doze-cloud-alone");
         assert_eq!(
             (alone.package, alone.profile),
-            ("doze-aws", build_of("doze-aws").profile)
+            ("doze-cloud", build_of("doze-cloud").profile)
         );
         assert_eq!(alone.features, ["--no-default-features"]);
         // The release's own command, and the line itself.
         let workflow = include_str!("../../.github/workflows/modules-release.yml");
         assert!(workflow.contains("--profile release-aws -p \"$CRATE\" --no-default-features"));
         let limits = parse_limits(include_str!("../weight-limits.txt")).unwrap();
-        assert!(limits.iter().any(|l| l.package == "doze-aws-alone"));
+        assert!(limits.iter().any(|l| l.package == "doze-cloud-alone"));
     }
 
     #[test]

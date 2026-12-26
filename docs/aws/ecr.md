@@ -1,13 +1,13 @@
 # ECR in doze-cloud: a registry for your images
 
-doze-cloud runs ECR inside `doze-aws`: the API (repositories, images, lifecycle policies, login tokens) and the registry itself,
+doze-cloud runs ECR: the API (repositories, images, lifecycle policies, login tokens) and the registry itself,
 the OCI distribution API that `docker`, `podman`, `crane` and `skopeo` speak. Images are kept under the data directory; nothing
 is fetched from or sent to AWS.
 
 ## Push and pull
 
 ```sh
-eval "$(doze-aws env)"
+eval "$(doze-cloud aws env)"
 aws ecr create-repository --repository-name team/app
 # "repositoryUri": "localhost:4566/000000000000/us-east-1/team/app"
 
@@ -21,8 +21,12 @@ A repository has two addresses, and `repositoryUri` gives the one that works whe
 
 | Address | Form | When |
 |---|---|---|
-| By path | `localhost:<port>/<account>/<region>/<repository>` over plain HTTP | doze-aws on its own, the endpoint is on this machine |
-| By host | `<account>.dkr.ecr.<region>.<instance name>/<repository>` over https | doze-aws inside doze, which gives it a name and a certificate |
+| By path | `localhost:<port>/<account>/<region>/<repository>` over plain HTTP | doze-cloud on its own, the endpoint is on this machine |
+| By host | `<account>.dkr.ecr.<region>.<instance name>:<port>/<repository>` over plain HTTP | doze-cloud inside doze, which gives it a name (`000000000000.dkr.ecr.us-east-1.aws.shop.doze:4566/team/app`) |
+
+The by-host address has the port of the project's AWS address (4566) and is plain HTTP, as that address is. It is not served
+over https: the same name without the port reaches the console, which refuses it. The `proxyEndpoint` of
+`GetAuthorizationToken` begins with `https://` there, as AWS's does; the port behind it speaks HTTP.
 
 The login is ECR's: user `AWS`, password from `GetAuthorizationToken` (`aws ecr get-login-password`), valid 12 hours. Without it
 the registry answers 401 with a `Basic` challenge, which is what makes `docker login` and credential helpers work. A token opens
@@ -46,8 +50,8 @@ that account and region here: `aws_ecr::uri::parse` reads every form (real, by h
   repository creation templates, answered as ECR answers them before and after they are set. Nothing acts on them.
 - `DescribeImageScanFindings` answers `ScanNotFoundException` (no image has been scanned) and `DescribeImageReplicationStatus` answers
   no statuses (no image has been copied).
-- `doze-aws data` lists each repository with its images and bytes, empties one (its images go, the repository stays), and resets
-  ECR; `doze-aws data compact` also frees the bytes of deleted images.
+- `doze-cloud aws data` lists each repository with its images and bytes, empties one (its images go, the repository stays), and resets
+  ECR; `doze-cloud aws data compact` also frees the bytes of deleted images.
 
 ## Stored only
 
@@ -64,7 +68,7 @@ the registry API instead), image signing status, referrers and archive storage, 
 
 ## Container engines on a Mac
 
-doze-aws listens on the Mac. Docker Desktop, Colima, OrbStack and Podman run their engine in a virtual machine, and it is the
+doze-cloud listens on the Mac. Docker Desktop, Colima, OrbStack and Podman run their engine in a virtual machine, and it is the
 engine, not the `docker` command, that pushes and pulls. So the registry must be reachable from that machine, and the engine must
 accept a registry over plain HTTP. What each engine's own documentation says (read 2026-12-12):
 
@@ -77,13 +81,13 @@ accept a registry over plain HTTP. What each engine's own documentation says (re
 
 Docker treats registries on 127.0.0.0/8 as insecure without being told, and says not to rely on it. No engine's documentation
 says that `localhost:<port>` in an image reference reaches the Mac, so the by-path address may need the engine's name for the Mac
-(`host.docker.internal:<port>/...`) and that name in its insecure registries. Inside doze, the by-host address over https needs
-neither step. A tool that pushes from the Mac itself reaches `localhost`
+(`host.docker.internal:<port>/...`) and that name in its insecure registries. Inside doze, the by-host address needs its
+`<host>:4566` in the insecure registries of the engine too, doze's own included. A tool that pushes from the Mac itself reaches `localhost`
 directly: `crane` does, and treats `localhost` as plain HTTP on its own.
 
 ## How it is built
 
-The registry is the doze SDK's `doze-oci-registry` crate (request handling over a content store), served by doze-aws on its own
+The registry is the doze SDK's `doze-oci-registry` crate (request handling over a content store), served by doze-cloud on its own
 port. ECR adds, in `crates/aws-ecr`: the login check, the path form (the account and region prefix taken off on the way in and put
 back on `Location` and `Link`), the catalog, the refusals above, and the records ECR keeps of what was pushed, deleted and pulled.
 Uploads stream through: a layer is never held whole in memory, and the gateway's body limit for API calls does not apply.
@@ -91,7 +95,7 @@ Uploads stream through: a layer is never held whole in memory, and the gateway's
 There is one content store per region and account, under `<data>/ecr/registry/<region>/<account>`. A layer shared by two
 repositories is stored once. Deleted images free their bytes once they are an hour old (the time a push in progress may take
 between its first layer and its manifest), at the next collection: after deletes, at most every five minutes, and on
-`doze-aws data compact`.
+`doze-cloud aws data compact`.
 
 What doze-cloud builds on top of the SDK crate today, and would rather the crate did (`doze-oci-registry`, sdk-v0.12.0):
 

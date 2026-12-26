@@ -1,7 +1,7 @@
 // The planner's rules, on a made-up workspace with this repository's shape: aws-core, aws-schema and aws-seal under
 // everything; aws-auth, aws-wire, aws-peers and aws-gateway above them; two generated crates (aws-model-sqs, aws-model-s3)
 // on aws-schema; two services (aws-sqs, aws-s3); aws-console, built from the gateway and tested against the services;
-// doze-aws on top; aws-yaml and aws-cron, which only a service uses; aws-testkit and aws-modelcheck, which nothing ships;
+// doze-cloud on top; aws-yaml and aws-cron, which only a service uses; aws-testkit and aws-modelcheck, which nothing ships;
 // codegen and xtask. Fuzzed: auth, console, core, cron, schema (whose fuzz manifest names a model), wire, yaml.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -28,7 +28,7 @@ const GRAPH: Record<string, { deps: string[]; dev?: string[] }> = {
   "aws-s3": { deps: ["aws-core", "aws-model-s3", "aws-peers", "aws-schema", "aws-wire", "aws-yaml"], dev: ["aws-sqs", "aws-testkit"] },
   "aws-modelcheck": { deps: ["aws-model-s3", "aws-model-sqs", "aws-schema"] },
   "aws-console": { deps: ["aws-auth", "aws-core", "aws-gateway", "aws-peers", "aws-schema", "aws-wire"], dev: ["aws-model-s3", "aws-model-sqs", "aws-s3", "aws-sqs"] },
-  "doze-aws": { deps: ["aws-auth", "aws-console", "aws-core", "aws-gateway", "aws-peers", "aws-s3", "aws-schema", "aws-sqs", "aws-wire"] },
+  "doze-cloud": { deps: ["aws-auth", "aws-console", "aws-core", "aws-gateway", "aws-peers", "aws-s3", "aws-schema", "aws-sqs", "aws-wire"] },
   codegen: { deps: [] },
   xtask: { deps: [] },
 };
@@ -51,14 +51,14 @@ const RUST = ["check", "windows"];
 
 describe("the graph", () => {
   test("every crate that depends on a crate, directly or not", () => {
-    expect([...(ws.rdeps.get("aws-yaml") ?? [])].sort()).toEqual(["aws-console", "aws-s3", "doze-aws"]);
-    expect([...(ws.rdeps.get("aws-gateway") ?? [])].sort()).toEqual(["aws-console", "aws-s3", "aws-sqs", "doze-aws"]);
+    expect([...(ws.rdeps.get("aws-yaml") ?? [])].sort()).toEqual(["aws-console", "aws-s3", "doze-cloud"]);
+    expect([...(ws.rdeps.get("aws-gateway") ?? [])].sort()).toEqual(["aws-console", "aws-s3", "aws-sqs", "doze-cloud"]);
     expect([...(ws.rdeps.get("aws-schema") ?? [])].sort()).toEqual(EVERY.filter((n) => !["aws-schema", "aws-core", "aws-seal", "aws-yaml", "aws-cron", "aws-auth", "codegen", "xtask"].includes(n)));
   });
   test("a dev-dependency is an edge for tests and not for the binary", () => {
     expect(ws.deps.get("aws-console")?.has("aws-sqs")).toBe(true);
     expect(ws.builds.get("aws-console")?.has("aws-sqs")).toBe(false);
-    expect(closure(ws, "doze-aws", "builds").has("aws-testkit")).toBe(false);
+    expect(closure(ws, "doze-cloud", "builds").has("aws-testkit")).toBe(false);
     expect(closure(ws, "aws-console", "builds").has("aws-model-sqs")).toBe(false);
   });
   test("a member outside crates/ (xtask, codegen) is a member", () => {
@@ -123,15 +123,15 @@ describe("docs and notes", () => {
 
 describe("a crate's change", () => {
   test("the binary alone: checked, booted, weighed and driven by the browsers; nothing fuzzed", () => {
-    const p = plan(["crates/doze-aws/src/main.rs"]);
-    expect(p.crates).toEqual(["doze-aws"]);
+    const p = plan(["crates/doze-cloud/src/main.rs"]);
+    expect(p.crates).toEqual(["doze-cloud"]);
     expect(ran(p)).toEqual([...RUST, "modules", "weight-aws", "console-e2e"]);
     expect(p.fuzz).toEqual([]);
     expect(p.checkScope).toBe("crates");
   });
   test("a service: itself, the console's tests and the binary; no browser run", () => {
     const p = plan(["crates/aws-sqs/src/lib.rs"]);
-    expect(p.crates).toEqual(["aws-console", "aws-s3", "aws-sqs", "doze-aws"]);
+    expect(p.crates).toEqual(["aws-console", "aws-s3", "aws-sqs", "doze-cloud"]);
     expect(ran(p)).toEqual([...RUST, "modules", "weight-aws", "fuzz"]);
     expect(p.fuzz).toEqual(["aws-console"]);
     expect(p.jobs["console-e2e"].run).toBe(false);
@@ -139,7 +139,7 @@ describe("a crate's change", () => {
   });
   test("a parser only a service uses: that service and what stands on it, and its own fuzzer", () => {
     const p = plan(["crates/aws-yaml/src/lib.rs"]);
-    expect(p.crates).toEqual(["aws-console", "aws-s3", "aws-yaml", "doze-aws"]);
+    expect(p.crates).toEqual(["aws-console", "aws-s3", "aws-yaml", "doze-cloud"]);
     expect(p.fuzz).toEqual(["aws-console", "aws-yaml"]);
     expect(ran(p)).toEqual([...RUST, "modules", "weight-aws", "fuzz"]);
   });
@@ -153,13 +153,13 @@ describe("a crate's change", () => {
     expect(p.fuzz).toEqual(["aws-console", "aws-schema", "aws-wire"]);
   });
   test("a test file is a change like any other: the crates that depend on it are retested (their tests may read it)", () => {
-    expect(plan(["crates/aws-sqs/tests/fixtures/queue.json"]).crates).toEqual(["aws-console", "aws-s3", "aws-sqs", "doze-aws"]);
+    expect(plan(["crates/aws-sqs/tests/fixtures/queue.json"]).crates).toEqual(["aws-console", "aws-s3", "aws-sqs", "doze-cloud"]);
   });
   test("a crate nothing ships: tested (with the crates whose tests use it), not weighed", () => {
     expect(ran(plan(["crates/aws-modelcheck/tests/agree.rs"]))).toEqual(RUST);
     // aws-s3's tests use the testkit, and the console's tests and the binary stand on aws-s3.
     const p = plan(["crates/aws-testkit/src/lib.rs"]);
-    expect(p.crates).toEqual(["aws-console", "aws-s3", "aws-testkit", "doze-aws"]);
+    expect(p.crates).toEqual(["aws-console", "aws-s3", "aws-testkit", "doze-cloud"]);
     expect(ran(p)).toEqual([...RUST, "modules", "fuzz"]);
   });
   test("a crate's manifest also runs supply-chain", () => {
@@ -222,7 +222,7 @@ describe("the console", () => {
   });
   test("the committed bundle is aws-console's own file: the binary is rebuilt, weighed and booted too", () => {
     const p = plan(["console/apps/aws/src/pages/home.tsx", "crates/aws-console/web-dist/index.html", "crates/aws-console/web-dist/source-hash.txt"]);
-    expect(p.crates).toEqual(["aws-console", "doze-aws"]);
+    expect(p.crates).toEqual(["aws-console", "doze-cloud"]);
     expect(ran(p)).toEqual([...RUST, "modules", "weight-aws", "console-check", "console-e2e", "fuzz"]);
     expect(p.fuzz).toEqual(["aws-console"]);
   });
@@ -253,9 +253,9 @@ describe("fuzz folders and files outside the crates", () => {
     expect(p.crates).toEqual(["xtask"]);
     expect(ran(p)).toEqual(RUST);
   });
-  test("the compatibility notes: aws-gateway embeds their held keys, doze-aws's tests check them", () => {
+  test("the compatibility notes: aws-gateway embeds their held keys, doze-cloud's tests check them", () => {
     const p = plan(["docs/aws/compatibility-notes.toml"]);
-    expect(p.crates).toEqual(["aws-gateway", "doze-aws"]);
+    expect(p.crates).toEqual(["aws-gateway", "doze-cloud"]);
     expect(ran(p)).toEqual([...RUST, "modules"]);
   });
 });
@@ -276,14 +276,14 @@ describe("the fuzz shards", () => {
 
 describe("macOS: checked on a Mac, never in CI", () => {
   test("no macOS part is a job of the plan, whatever changed", () => {
-    for (const p of [plan(["crates/doze-aws/src/main.rs"]), plan([], { full: "the nightly run" })]) expect(Object.keys(p.jobs)).toEqual(ALL);
+    for (const p of [plan(["crates/doze-cloud/src/main.rs"]), plan([], { full: "the nightly run" })]) expect(Object.keys(p.jobs)).toEqual(ALL);
   });
-  test("any crate asks for the lint and tests there, doze-aws for the module too", () => {
-    expect(mac(plan(["crates/doze-aws/src/main.rs"]))).toEqual(["macos-check", "macos-modules"]);
+  test("any crate asks for the lint and tests there, doze-cloud for the module too", () => {
+    expect(mac(plan(["crates/doze-cloud/src/main.rs"]))).toEqual(["macos-check", "macos-modules"]);
     // In words: macos-check for each crate the change reaches, macos-modules whole, and both whole when everything runs.
     expect(plan(["crates/aws-modelcheck/tests/agree.rs"]).macWords).toEqual(["macos-check:aws-modelcheck"]);
-    const words = plan(["crates/doze-aws/src/main.rs"]).macWords;
-    expect(words).toContain("macos-check:doze-aws");
+    const words = plan(["crates/doze-cloud/src/main.rs"]).macWords;
+    expect(words).toContain("macos-check:doze-cloud");
     expect(words.at(-1)).toBe("macos-modules");
     expect(plan(["Cargo.lock"]).macWords).toEqual([...MAC_CHECKS]);
     expect(plan(["README.md"]).macWords).toEqual([]);

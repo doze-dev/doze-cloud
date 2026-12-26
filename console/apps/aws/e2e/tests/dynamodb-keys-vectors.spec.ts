@@ -1,4 +1,4 @@
-// Multi-attribute keys of a global secondary index and vector indexes, against a real doze-aws seeded with the real AWS CLI: the
+// Multi-attribute keys of a global secondary index and vector indexes, against a real doze-cloud seeded with the real AWS CLI: the
 // Indexes tab shows each key attribute with its role and place, the create-index form makes a key of several attributes, the item
 // explorer queries one left to right, and Search vectors ranks the nearest items. In Chromium each page is photographed light, dark
 // and 1024 px wide into SHOTS_DIR.

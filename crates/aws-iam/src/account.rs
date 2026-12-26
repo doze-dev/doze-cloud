@@ -90,7 +90,7 @@ impl Core {
     }
 
     /// `SetSecurityTokenServicePreferences`: the version of the tokens the global STS endpoint gives. Kept and reported in
-    /// `GetAccountSummary`; doze-aws has one endpoint and one token form, valid in every region.
+    /// `GetAccountSummary`; doze-cloud has one endpoint and one token form, valid in every region.
     pub(crate) fn set_sts_preferences(&mut self, r: &In<'_>) -> Value {
         let version = if r.s("GlobalEndpointTokenVersion") == "v2Token" {
             2

@@ -9,8 +9,8 @@
 
 use aws_wire::ApiError;
 
-/// The namespaces AWS publishes public parameters under (`/aws/service/<namespace>/...`). The ones doze-aws serves names from
-/// (see `public.rs`) and, beside them, the other ones in common use (memory), so a real name doze-aws does not serve is a miss and
+/// The namespaces AWS publishes public parameters under (`/aws/service/<namespace>/...`). The ones doze-cloud serves names from
+/// (see `public.rs`) and, beside them, the other ones in common use (memory), so a real name doze-cloud does not serve is a miss and
 /// not a refusal.
 const NAMESPACES: &[&str] = &[
     "ami-amazon-linux-latest",

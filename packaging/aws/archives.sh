@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # archives.sh VERSION BIN OUT TARGET...: the standalone download of doze-cloud. For each Rust target it packs
-# BIN/doze-aws-TARGET as OUT/doze-cloud_VERSION_<system>.tar.gz (one folder: the program `doze-aws`, README.md, LICENSE,
+# BIN/doze-cloud-TARGET as OUT/doze-cloud_VERSION_<system>.tar.gz (one folder: the program `doze-cloud`, README.md, LICENSE,
 # NOTICE), then writes OUT/checksums.txt over all of them. modules-release.yml's `standalone` job runs it.
 set -euo pipefail
 [ $# -ge 4 ] || { echo "usage: $0 VERSION BIN OUT TARGET..." >&2; exit 64; }
@@ -22,7 +22,7 @@ for target in "$@"; do
   esac
   name="doze-cloud_${version}_$system"
   mkdir "$stage/$name"
-  install -m 0755 "$bin/doze-aws-$target" "$stage/$name/doze-aws"
+  install -m 0755 "$bin/doze-cloud-$target" "$stage/$name/doze-cloud"
   install -m 0644 "$root/LICENSE" "$root/NOTICE" "$root/packaging/aws/README.md" "$stage/$name/"
   tar -C "$stage" -czf "$out/$name.tar.gz" "$name"
 done

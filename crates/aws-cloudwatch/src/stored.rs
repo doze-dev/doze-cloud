@@ -218,7 +218,7 @@ pub(crate) fn stored(d: &Doc) -> Value {
     serde_json::from_str(&d.json).unwrap_or_else(|_| json!({}))
 }
 
-/// Takes off the keys kept for doze-aws itself (they start with `_`).
+/// Takes off the keys kept for doze-cloud itself (they start with `_`).
 pub(crate) fn strip(v: &mut Value) {
     if let Some(o) = v.as_object_mut() {
         o.retain(|k, _| !k.starts_with('_'));

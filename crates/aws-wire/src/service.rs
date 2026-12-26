@@ -361,7 +361,7 @@ pub trait Service: Send + Sync + 'static {
         None
     }
 
-    /// What the service keeps on disk, for `doze-aws data` and the console to show and remove. `None` for a service that keeps
+    /// What the service keeps on disk, for `doze-cloud aws data` and the console to show and remove. `None` for a service that keeps
     /// nothing (STS) or is a second face of another (DynamoDB Streams answers through DynamoDB).
     fn storage(&self) -> Option<&dyn crate::storage::Storage> {
         None

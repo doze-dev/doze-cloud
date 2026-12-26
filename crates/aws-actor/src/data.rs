@@ -1,4 +1,4 @@
-//! A question about a service's data (`doze-aws data`, the console): sent to the actor of each region that has files, answered
+//! A question about a service's data (`doze-cloud aws data`, the console): sent to the actor of each region that has files, answered
 //! on a channel beside the actor's own reply, so the actor answers it in its turn with everything else.
 //!
 //! Every service asks the same four questions ([`DataAsk`]) and is answered the same way ([`DataReply`]); the loops over its

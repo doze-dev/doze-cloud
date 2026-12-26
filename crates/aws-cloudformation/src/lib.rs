@@ -69,7 +69,7 @@ use crate::core::{Answer, Core, Request};
 use crate::engine::Runner;
 use crate::web::Responses;
 
-/// What happens to a resource type doze-aws does not make.
+/// What happens to a resource type doze-cloud does not make.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Unsupported {
     /// Accepted without being made: the resource completes with a status reason saying so, and the deploy logs a warning per type.
@@ -82,12 +82,12 @@ pub enum Unsupported {
 /// How CloudFormation behaves where a choice is the developer's.
 #[derive(Clone, Debug, Default)]
 pub struct Config {
-    /// What happens to types doze-aws does not make (skip by default; fail is strict mode).
+    /// What happens to types doze-cloud does not make (skip by default; fail is strict mode).
     pub unsupported: Unsupported,
     /// Per-type overrides (`AWS::RDS::DBInstance` = skip), taking precedence over `unsupported`.
     pub overrides: Vec<(String, Unsupported)>,
     /// Name resources that have no name in the template after their logical id instead of AWS's `<stack>-<logical>-<random>` (the
-    /// default): a doze-aws convenience, off unless asked for.
+    /// default): a doze-cloud convenience, off unless asked for.
     pub logical_names: bool,
 }
 

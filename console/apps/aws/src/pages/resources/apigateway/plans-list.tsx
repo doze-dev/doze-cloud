@@ -1,5 +1,5 @@
 // Usage plans (apigateway__rest-usage-plans, usage-plans-none): who may use which stages, and how fast. A plan groups the API keys you hand to
-// customers with the stages they may call; doze-aws enforces its throttle and its quota.
+// customers with the stages they may call; doze-cloud enforces its throttle and its quota.
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { PlusIcon, Trash2Icon, GaugeIcon } from "lucide-react";
 import { useState } from "react";

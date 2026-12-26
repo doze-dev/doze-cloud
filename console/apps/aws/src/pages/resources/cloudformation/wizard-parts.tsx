@@ -44,7 +44,7 @@ export function Note({ lead, children, testId }: { lead?: string; children: Reac
   );
 }
 
-/** The bucket and key an S3 URL names (virtual-hosted, path-style or `s3://`), as doze-aws reads them; `null` for another URL. */
+/** The bucket and key an S3 URL names (virtual-hosted, path-style or `s3://`), as doze-cloud reads them; `null` for another URL. */
 export function s3Of(url: string): { bucket: string; key: string } | null {
   const t = url.trim();
   const plain = /^s3:\/\/([^/]+)\/(.+)$/.exec(t);

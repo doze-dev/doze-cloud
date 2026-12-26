@@ -112,7 +112,7 @@ pub(crate) fn resource_info(d: Option<&ResourceDrift>, res: &Res) -> Value {
     }
 }
 
-/// The refusal of `DetectStackResourceDrift` on a resource that is not checked. A type that is not checked (one doze-aws did not
+/// The refusal of `DetectStackResourceDrift` on a resource that is not checked. A type that is not checked (one doze-cloud did not
 /// make, or cannot read back) is refused in AWS's words for a type it does not check (recorded 2026-11-19). A resource not in a
 /// complete state: (memory) the words.
 pub(crate) fn not_supported(logical: &str, res: &Res) -> ApiError {

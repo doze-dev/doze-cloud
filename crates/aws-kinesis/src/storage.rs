@@ -1,4 +1,4 @@
-//! Kinesis's data for a person to see and remove (`doze-aws data`): each stream's records, emptied whole or of those that arrived
+//! Kinesis's data for a person to see and remove (`doze-cloud aws data`): each stream's records, emptied whole or of those that arrived
 //! before a time, and the database compacted after, so the disk gets the space back. A stream whose retention is above the default
 //! 24 hours says so, with the prune that keeps just the last day.
 //!

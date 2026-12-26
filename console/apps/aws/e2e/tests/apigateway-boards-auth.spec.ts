@@ -1,4 +1,4 @@
-// The REST boards of the stages never deployed and of the authorizers (a token authorizer made, listed, deleted to none), each reached against a real doze-aws
+// The REST boards of the stages never deployed and of the authorizers (a token authorizer made, listed, deleted to none), each reached against a real doze-cloud
 // (one per browser, seeded as the boards' "market" world) and, in Chromium, photographed light and dark. The rest of the REST boards are apigateway-boards.spec.ts.
 import { advance, expect, expectNoErrorAnswers, test } from "./fixtures";
 import { apiPath, begin, ctx, end, go, pick, shot } from "./apigateway-kit";

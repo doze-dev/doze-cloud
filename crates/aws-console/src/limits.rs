@@ -1,7 +1,7 @@
 //! What one console connection may cost: how long a request may take to arrive, how many connections and event streams may be
 //! open at once, and the answer to one that is over.
 //!
-//! The console has no login, so a client that opens connections and says nothing must not be able to hold doze-aws's descriptors
+//! The console has no login, so a client that opens connections and says nothing must not be able to hold doze-cloud's descriptors
 //! or memory. The numbers are smaller than doze-kafka's console (256 and 64): one developer, a few tabs.
 
 use std::time::Duration;

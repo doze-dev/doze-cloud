@@ -1,4 +1,4 @@
-// The world the IAM boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: three users (dev with a key and the
+// The world the IAM boards are drawn in ("market"), made with the real AWS CLI against a doze-cloud: three users (dev with a key and the
 // group developers, ci-bot with a key and a policy of its own, temp-auditor with neither), a user (tester) and a group (contractors) with
 // nothing, roles report-job / lambda-exec / market-admin / dispatch-role, two customer managed policies, an alias, and the calls the
 // boards read as "used": dev's key reads a queue, ci-bot's key assumes report-job. `bun e2e/tests/iam-seed.ts http://127.0.0.1:45190
@@ -21,7 +21,7 @@ const doc = (action: string | string[], resource: string | string[]) => JSON.str
 /** The keys the world made, by user. */
 export type World = { dev: string; ciBot: string };
 
-/** Makes the market world; the account is the one the doze-aws serves. */
+/** Makes the market world; the account is the one the doze-cloud serves. */
 export function seedMarket(endpoint: string, account: string): World {
   const cli = runner(endpoint);
   const key = (user: string) => (JSON.parse(cli(["iam", "create-access-key", "--user-name", user])) as { AccessKey: { AccessKeyId: string } }).AccessKey.AccessKeyId;

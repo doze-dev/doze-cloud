@@ -121,7 +121,7 @@ function MachineView({ d, updatedAt, fetching, refresh }: { d: ResourceDetail; u
   );
 }
 
-/** Delete state machine (stepfunctions__machine-delete): what goes with it, what is running, and how doze-aws differs from AWS. */
+/** Delete state machine (stepfunctions__machine-delete): what goes with it, what is running, and how doze-cloud differs from AWS. */
 function DeleteMachine({ d, open, onOpenChange, feeders }: { d: ResourceDetail; open: boolean; onOpenChange: (o: boolean) => void; feeders: string[] }) {
   const del = useDelete("stepfunctions", "machines");
   const blockers = useBlockers({ service: d.service, kind: d.kind, name: d.name }, open);

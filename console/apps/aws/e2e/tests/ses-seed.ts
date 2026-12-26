@@ -1,4 +1,4 @@
-// The world the SES pages are drawn in ("shop"), made with the real AWS CLI against a doze-aws: a verified domain, a configuration
+// The world the SES pages are drawn in ("shop"), made with the real AWS CLI against a doze-cloud: a verified domain, a configuration
 // set whose events go to an SNS topic, a template, and the mail a shop sends (a sign-up's verification link in text, an order
 // confirmation in HTML with a remote image and an invoice attached, a welcome in HTML with a link, copied (Cc) and blind-copied (Bcc), a templated shipping note, and sends to the mailbox
 // simulator's bounce and complaint addresses), with one address on the suppression list.

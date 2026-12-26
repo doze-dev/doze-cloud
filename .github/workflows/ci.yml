@@ -151,7 +151,7 @@ jobs:
         run: cargo check --workspace --all-targets
 
   # The aws module's face against the real aws CLI (.github/ci/modules.sh), on the Linux targets it ships for (on
-  # macOS, `cargo xtask mac-check`). Runs when doze-aws is affected.
+  # macOS, `cargo xtask mac-check`). Runs when doze-cloud is affected.
   modules:
     needs: plan
     if: needs.plan.outputs.run_modules == 'true'
@@ -177,8 +177,8 @@ jobs:
           save-if: ${{ github.event_name == 'schedule' }}
       - run: .github/ci/modules.sh ${{ matrix.target }}
 
-  # Weight is a feature (docs/port/weight.md): the size, packages and idle memory of doze-aws and of the standalone
-  # download against their lines in xtask/weight-limits.txt, built with its own profile, release-aws. Runs when a crate doze-aws is built from
+  # Weight is a feature (docs/port/weight.md): the size, packages and idle memory of doze-cloud and of the standalone
+  # download against their lines in xtask/weight-limits.txt, built with its own profile, release-aws. Runs when a crate doze-cloud is built from
   # changed.
   weight-aws:
     needs: plan
@@ -194,10 +194,10 @@ jobs:
           shared-key: linux-release-aws
           save-if: ${{ github.event_name == 'schedule' }}
       # The build doze runs, then the standalone download's (no doze module face).
-      - run: cargo xtask weight doze-aws doze-aws-alone
+      - run: cargo xtask weight doze-cloud doze-cloud-alone
       - name: The standalone build holds nothing of the doze module face
         run: |
-          cargo tree --locked -p doze-aws --no-default-features --prefix none --edges normal > "$RUNNER_TEMP/tree"
+          cargo tree --locked -p doze-cloud --no-default-features --prefix none --edges normal > "$RUNNER_TEMP/tree"
           ! grep -E "^doze-module" "$RUNNER_TEMP/tree" || { echo "::error::the standalone build contains the doze module face"; exit 1; }
 
   # The aws console (console/): its built bundle is committed in crates/aws-console/web-dist so that `cargo build` needs no
@@ -221,9 +221,9 @@ jobs:
       - run: bun run lint && bun run test
         working-directory: console
 
-  # The Playwright gate, one job a browser: the gallery, and the aws console against a real doze-aws (a debug build)
+  # The Playwright gate, one job a browser: the gallery, and the aws console against a real doze-cloud (a debug build)
   # called with the real AWS CLI. About half an hour a browser, so a pull request runs it only when console/ changed or a
-  # crate the console's server is built from did (aws-console, the gateway and what they stand on, doze-aws); the merge
+  # crate the console's server is built from did (aws-console, the gateway and what they stand on, doze-cloud); the merge
   # queue and the nightly run always do (tools/ci-plan/README.md).
   console-e2e:
     needs: plan
@@ -251,8 +251,8 @@ jobs:
       # current).
       - run: bun run build
         working-directory: console
-      - name: doze-aws for the browser tests (debug)
-        run: cargo build -p doze-aws
+      - name: doze-cloud for the browser tests (debug)
+        run: cargo build -p doze-cloud
       - name: The Playwright version (the browsers' cache key)
         id: playwright
         working-directory: console/apps/aws

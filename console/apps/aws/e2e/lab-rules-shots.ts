@@ -1,5 +1,5 @@
 // Screenshots of the Lab's Rehearse tab with rules in force, the rule dialog, a rule's sheet and the forced-event forms, light and dark, at
-// 1440 x 900. Against a doze-aws that is running (it makes its own queue, rules and forced events):
+// 1440 x 900. Against a doze-cloud that is running (it makes its own queue, rules and forced events):
 //   bun --bun e2e/lab-rules-shots.ts <out dir> <console url> <endpoint> [browser]
 import { mkdirSync } from "node:fs";
 import { chromium, firefox, type Page, webkit } from "@playwright/test";

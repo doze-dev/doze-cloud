@@ -22,7 +22,7 @@ function Tabs({ tab }: { tab: LabTab }) {
   );
 }
 
-/** The Lab: rehearse what production does to a client, and send any call doze-aws has built. */
+/** The Lab: rehearse what production does to a client, and send any call doze-cloud has built. */
 export function LabPage() {
   const search = useSearch({ from: "/lab" });
   const navigate = useNavigate({ from: "/lab" });

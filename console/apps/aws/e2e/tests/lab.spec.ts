@@ -1,4 +1,4 @@
-// The Lab's page: its two tabs (in the address), and the recipes that name the person's own things. A recipe is tested against a doze-aws
+// The Lab's page: its two tabs (in the address), and the recipes that name the person's own things. A recipe is tested against a doze-cloud
 // of its own (an empty one, started here), so "nothing there" and "something there" are known, and the AWS CLI sees what the recipe did.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

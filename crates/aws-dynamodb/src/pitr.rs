@@ -5,7 +5,7 @@
 //! The log is kept for [`LOG_MS`] (a day), whatever recovery period the table asks for: a laptop does not need five weeks of every
 //! write, and the window a describe reports says so honestly (`EarliestRestorableDateTime` is when recovery was turned on, or a day
 //! ago, whichever is later). Entries older than that are removed a few at a time as the table is written, and all of them when
-//! recovery is turned off or the table is deleted. `doze-aws data` counts them with the table.
+//! recovery is turned off or the table is deleted. `doze-cloud aws data` counts them with the table.
 
 use std::collections::HashMap;
 

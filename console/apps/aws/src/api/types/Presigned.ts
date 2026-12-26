@@ -6,6 +6,6 @@ export type Presigned = { url: string,
  */
 expires_at: number, expires_in: number, 
 /**
- * Whether this doze-aws checks signatures: when it does, the link made here is refused (the console holds no issued key).
+ * Whether this doze-cloud checks signatures: when it does, the link made here is refused (the console holds no issued key).
  */
 verified: boolean, };

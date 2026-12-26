@@ -1,4 +1,4 @@
-// Held operations against the real doze-aws: an operation this build does not run, made with the real AWS CLI, is
+// Held operations against the real doze-cloud: an operation this build does not run, made with the real AWS CLI, is
 // accepted and stored. Live marks the call "Accepted, not active" and its drawer says why, and the service's list shows
 // what was stored in a group of its own, apart from the live resources.
 import { expect, open, openLive, overflowX, rows, test, unique } from "./fixtures";

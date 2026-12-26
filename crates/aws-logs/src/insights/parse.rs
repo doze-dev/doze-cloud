@@ -45,7 +45,7 @@ pub(crate) fn parse(src: &str) -> Result<Query, QueryError> {
 
 /// Why a query that names no log group is refused. AWS then reads it as one that must name its own with `SOURCE` (recorded
 /// 2026-11-19, `StartQuery` and `CreateScheduledQuery`: "Invalid syntax while using query definition snippets: unexpected symbol
-/// found fields at line 1 and position 0"); doze-aws does not run `SOURCE`, and says so for a query that begins with it.
+/// found fields at line 1 and position 0"); doze-cloud does not run `SOURCE`, and says so for a query that begins with it.
 pub(crate) fn without_groups(src: &str) -> QueryError {
     if src
         .trim_start()

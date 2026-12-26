@@ -4,7 +4,7 @@
 //! | Name | Document |
 //! |---|---|
 //! | `AdministratorAccess` | everything |
-//! | `ReadOnlyAccess` | the read verbs of every service doze-aws serves |
+//! | `ReadOnlyAccess` | the read verbs of every service doze-cloud serves |
 //! | `PowerUserAccess` | everything but `iam`, `organizations` and `account`, and the few IAM reads it keeps |
 //! | `Amazon<Svc>FullAccess`, `AWS<Svc>FullAccess`, `<Svc>FullAccess`, `AWS<Svc>_FullAccess`, `<Svc>ReadWrite` | `<prefix>:*` |
 //! | `Amazon<Svc>ReadOnlyAccess` (and the same spellings) | the service's read verbs |
@@ -16,7 +16,7 @@
 //!
 //! **The documents are approximate** (decision D9: the real ones are to be recorded from the AWS account): the action lists of the
 //! Lambda execution roles and of `PowerUserAccess`'s second statement are from memory, and the read-only and full-access documents
-//! cover the services doze-aws serves where AWS's list a great many more actions. Nothing here is built until a policy is named.
+//! cover the services doze-cloud serves where AWS's list a great many more actions. Nothing here is built until a policy is named.
 
 use serde_json::{Value, json};
 
@@ -30,7 +30,7 @@ const LAMBDA_LOGS: &[&str] = &[
     "logs:PutLogEvents",
 ];
 
-/// The name AWS embeds in a policy name, and the service prefix of its actions: the services doze-aws serves, and the services
+/// The name AWS embeds in a policy name, and the service prefix of its actions: the services doze-cloud serves, and the services
 /// their policies name. Compared without case.
 const SERVICES: &[(&str, &str)] = &[
     ("S3", "s3"),

@@ -1,4 +1,4 @@
-// The 37 Lambda boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "market" world
+// The 37 Lambda boards, each reached against a real doze-cloud (one per browser, with its own data, seeded as the boards' "market" world
 // with the real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR for a person to set beside the board.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -417,7 +417,7 @@ test("lambda__destination-add: where the asynchronous invocations report, and th
   await expectCrumbsEnd(page, ["send-email", "Add destination"]);
   await expect(page.getByTestId("field-source")).toContainText("Asynchronous invocation");
   await expect(page.getByTestId("field-source")).toContainText("The alerts topic invokes send-email this way.");
-  // The source is a select (the board's); S3 is the one destination type doze-aws does not deliver to.
+  // The source is a select (the board's); S3 is the one destination type doze-cloud does not deliver to.
   await expect(page.getByTestId("dsource")).toHaveText("Asynchronous invocation");
   await expect(page.getByTestId("dtype-off")).toHaveCount(1);
   await expect(page.getByTestId("dtype-off")).toContainText("Amazon S3 bucket");

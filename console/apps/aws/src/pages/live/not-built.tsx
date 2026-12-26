@@ -5,7 +5,7 @@ import type { CallRecord } from "../../api/types/CallRecord";
 import { copyCommand } from "./actions";
 import { resourceHref, resourceName, resourceSearchOf } from "./resource";
 
-/** What does the job of an operation doze-aws does not build, for the ones people reach for. The nearest thing is named and not
+/** What does the job of an operation doze-cloud does not build, for the ones people reach for. The nearest thing is named and not
  * pretended to be the same. */
 const INSTEAD: Record<string, string> = {
   SelectObjectContent: "GetObject returns the whole object; the filtering S3 Select does is not built, so read it and filter in your code.",

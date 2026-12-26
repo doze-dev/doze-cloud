@@ -1,4 +1,4 @@
-//! A region's functions as data (`doze-aws data`): each function's code packages (the archive and the tree unpacked from it, under
+//! A region's functions as data (`doze-cloud aws data`): each function's code packages (the archive and the tree unpacked from it, under
 //! `code/<id>`) across `$LATEST` and its published versions, and its rows; each layer's the same; the code nothing points at any
 //! more; and, in the home region, the Runtime API clients written for Python, Node and Ruby functions.
 //!
@@ -16,7 +16,7 @@ use crate::core::{Core, VERSION};
 
 /// The resource that stands for the code no function, version or layer points at.
 pub(crate) const UNUSED: &str = "(unused code)";
-/// The resource that stands for the Runtime API clients doze-aws writes (home region only).
+/// The resource that stands for the Runtime API clients doze-cloud writes (home region only).
 pub(crate) const CLIENTS: &str = "(runtime clients)";
 
 /// How a function, a layer or a prune that cannot apply is refused.

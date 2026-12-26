@@ -9,7 +9,7 @@ import { expect, test } from "./fixtures";
 import { LISTEN_PORT } from "../global-setup";
 import { start } from "../server";
 
-/** The scope label of a server on `dataDir` (crates/doze-aws/src/wire/engine.rs: FNV-1a of its real path). */
+/** The scope label of a server on `dataDir` (crates/doze-cloud/src/wire/engine.rs: FNV-1a of its real path). */
 function scopeOf(dataDir: string): string {
   let h = 0xcbf29ce484222325n;
   for (const b of Buffer.from(realpathSync(dataDir))) h = ((h ^ BigInt(b)) * 0x100000001b3n) & 0xffffffffffffffffn;

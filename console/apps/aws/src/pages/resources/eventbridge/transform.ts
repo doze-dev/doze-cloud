@@ -1,4 +1,4 @@
-// An input transformer worked out in the browser, for "Generate output": the same rules doze-aws applies when it delivers an event
+// An input transformer worked out in the browser, for "Generate output": the same rules doze-cloud applies when it delivers an event
 // (crates/aws-eventbridge/src/input.rs and jsonpath.rs): each `<name>` in the template is replaced by the value its path finds in the
 // event. Inside a JSON string a text value goes in as it is and any other value as JSON; outside a string, in a template that is JSON,
 // text is quoted and other values are JSON; in a template that is plain text every text value goes in as it is. A path that finds

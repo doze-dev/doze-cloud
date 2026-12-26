@@ -1,5 +1,5 @@
 // A method's response page (apigateway__rest-method-response): the status codes the method can return, each with its headers and its model
-// by content type, Create response, and what doze-aws does with them.
+// by content type, Create response, and what doze-cloud does with them.
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@doze/ui/components/ui/button";

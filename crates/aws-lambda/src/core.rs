@@ -52,7 +52,7 @@ pub(crate) enum Ask {
     Position(String),
     /// Notes what a mapping's last invocation did.
     Result { uuid: String, result: String },
-    /// From `doze-aws data`: what the functions hold, or remove some of it.
+    /// From `doze-cloud aws data`: what the functions hold, or remove some of it.
     Data(Box<crate::storage::Asked>),
     /// A durable execution's life: start, invocations, chained invokes, the timers.
     Durable(Box<crate::durable::life::DurableAsk>),

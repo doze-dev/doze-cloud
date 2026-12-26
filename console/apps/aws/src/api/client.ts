@@ -1,5 +1,5 @@
 // The console's client: one `createApi` of @doze/ui (every request and the event stream carry `X-Console: 1`, the proof the
-// server's API guard asks for), with doze-aws's own words for a request that got no answer.
+// server's API guard asks for), with doze-cloud's own words for a request that got no answer.
 import { createApi } from "@doze/ui/lib/api";
 import { deletedBy, forget } from "../shell/pins";
 import { regionHeader } from "./region";

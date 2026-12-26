@@ -247,7 +247,7 @@ fn an_alias_adds_the_executed_version_and_the_ring_is_bounded() {
     assert_eq!(m.slots.lock().map(|s| s.len()).unwrap_or(0), MAX_SLOTS);
 }
 
-/// Before: an asynchronous invocation dropped by a full queue left only a line in doze-aws's log.
+/// Before: an asynchronous invocation dropped by a full queue left only a line in doze-cloud's log.
 #[test]
 fn a_dropped_asynchronous_invocation_is_counted_as_async_events_dropped() {
     let m = Meter::default();

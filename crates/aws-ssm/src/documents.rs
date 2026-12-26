@@ -169,7 +169,7 @@ impl Core {
             o.put_object(Described::DOCUMENT, |d| {
                 shown(d, name, doc, ver, "Active");
                 // DescribeDocument alone answers the categories, empty for a document made without them (recorded:
-                // test_ssm.py::test_document_lifecycle); doze-aws keeps none.
+                // test_ssm.py::test_document_lifecycle); doze-cloud keeps none.
                 d.put_list(aws_model_ssm::keys::DocumentDescription::CATEGORY, |_| {});
                 d.put_list(
                     aws_model_ssm::keys::DocumentDescription::CATEGORY_ENUM,

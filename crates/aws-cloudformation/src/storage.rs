@@ -1,4 +1,4 @@
-//! CloudFormation's data for a person to see and remove (`doze-aws data`). A resource is a stack name; its bytes are the rows of
+//! CloudFormation's data for a person to see and remove (`doze-cloud aws data`). A resource is a stack name; its bytes are the rows of
 //! its stacks (template as given and as processed, parameters, resources), their events and change sets. What grows unnoticed is
 //! deleted stacks: AWS lists a `DELETE_COMPLETE` stack for 90 days; here nothing ages one out, so each create-and-delete leaves a
 //! stack with its templates and events behind. They are noted, and emptying a name removes its deleted stacks (all, or those

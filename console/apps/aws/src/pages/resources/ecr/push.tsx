@@ -29,7 +29,7 @@ export function PushCommands({ d }: { d: ResourceDetail }) {
       lede={
         <>
           The password is a login token from GetAuthorizationToken and lasts 12 hours. The AWS CLI needs <span className="font-mono text-foreground">AWS_ENDPOINT_URL</span> pointing here (
-          <span className="font-mono text-foreground">doze-aws env</span>). A container engine that runs in a virtual machine (Docker Desktop, Colima, OrbStack, Podman) needs a trust step before it
+          <span className="font-mono text-foreground">doze-cloud aws env</span>). A container engine that runs in a virtual machine (Docker Desktop, Colima, OrbStack, Podman) needs a trust step before it
           pushes here, described in doze-cloud's ECR guide.
         </>
       }

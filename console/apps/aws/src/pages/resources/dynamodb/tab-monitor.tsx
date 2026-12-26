@@ -1,5 +1,5 @@
 // A table's Monitor tab (dynamodb__table-monitor): CloudWatch Contributor Insights of the table and of each global secondary index, read
-// with DescribeContributorInsights and set with UpdateContributorInsights. doze-aws keeps the setting and answers it as AWS does;
+// with DescribeContributorInsights and set with UpdateContributorInsights. doze-cloud keeps the setting and answers it as AWS does;
 // it computes no most-accessed or most-throttled keys (crates/aws-dynamodb/src/insights.rs).
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { Alert, errorWords } from "@doze/ui/components/app/alert";

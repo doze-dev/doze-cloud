@@ -3,7 +3,7 @@
 ## What this repository is
 
 doze-cloud is local cloud APIs for development, written in Rust: AWS-compatible services (SQS, S3, DynamoDB, Lambda,
-IAM and more) in one binary, `doze-aws`, that start when a client connects and sleep when nothing uses them. It ships
+IAM and more) in one binary, `doze-cloud`, that start when a client connects and sleep when nothing uses them. It ships
 as the doze `aws` module (module key `aws`; the same binary, started as `aws-plugin`, is the module doze talks to) and as a
 standalone download (the same without the module face), with a web console whose header says doze-cloud. It is not AWS and not for production.
 
@@ -12,20 +12,22 @@ It is one of several repositories:
 | Repository | What |
 |---|---|
 | doze-dev/doze | the platform, and the module SDK this repository uses by git tag (`sdk-vX.Y.Z`) |
-| doze-dev/doze-cloud | this one: the aws module, binary `doze-aws`, module key `aws` |
+| doze-dev/doze-cloud | this one: the aws module, binary `doze-cloud`, module key `aws` |
 | doze-dev/doze-broker | the kafka module, binary `doze-kafka`, module key `kafka` |
 | doze-dev/doze-containers | the container engine |
 | doze-dev/doze-examples | the example stacks (Market, shop) |
 | doze-dev/doze-registry | signs module releases |
 
 In prose the products are doze, doze-cloud and doze-broker. AWS, Kafka and Docker are named only as what a product is
-compatible with; `doze-aws` is the command a person types.
+compatible with: AWS never stands in the name of a product or of its command. A person types `doze-cloud aws`: the cloud is the
+word after the program, and what is named for that command has both (`doze-cloud-aws.toml`, `./doze-cloud-aws-data`,
+`DOZE_CLOUD_AWS_*`). Through 0.3.16 the program was `doze-aws`; `crates/doze-cloud/src/former.rs` reads what is left under that name.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `crates/doze-aws` | the binary: flags and subcommands, the doze module face (`src/module`) |
+| `crates/doze-cloud` | the binary: flags and subcommands, the doze module face (`src/module`) |
 | `crates/aws-gateway`, `aws-wire`, `aws-auth`, `aws-peers` | the HTTP front; wire protocols; SigV4; the services' bus |
 | `crates/aws-core`, `aws-schema`, `aws-seal`, `aws-testkit` | helpers; decoding by model; sealed secrets; test support |
 | `crates/aws-sqs`, `aws-s3`, `aws-lambda`, … | one crate a service, with its store |
@@ -58,7 +60,7 @@ cargo xtask codegen            # rewrite crates/aws-model-* from models/ and cod
 cargo xtask weight             # release-aws size, package count, idle memory against xtask/weight-limits.txt: both builds
 just fuzz aws-yaml fuzz_yaml 60                             # one fuzz target, 60 seconds (`just fuzz-list`)
 cd console && bun install --frozen-lockfile && bun run build && bun run lint && bun run test
-cargo build -p doze-aws && (cd console && bun run e2e)      # the browser tests: Firefox, WebKit, Chromium; slow
+cargo build -p doze-cloud && (cd console && bun run e2e)      # the browser tests: Firefox, WebKit, Chromium; slow
 bun test tools/ci-plan && bun tools/ci-plan/guard.ts        # the CI planner's tests and its guard
 just hooks                     # opt in to .githooks (git config core.hooksPath .githooks)
 ```
@@ -91,9 +93,9 @@ change on macOS, so say so in the pull request. No run looks at `main` on macOS 
   `other`, `misc` (alone or as `*_more`), `*_rest`, `*_second`, `*_a`/`*_b`, `part<n>`/`*_part<n>`, `r<n>`/`*_r<n>`.
 - Production code does not panic: `unwrap`, `expect`, indexing, `panic!`, `todo!` and `dbg!` are denied by clippy
   outside tests, `unsafe` is forbidden, and functions stay under 70 lines (`Cargo.toml` lints, `clippy.toml`).
-- Weight is a feature. The `doze-aws` line in `xtask/weight-limits.txt` (30 MB, 310 packages, 16 MB idle) moves only
+- Weight is a feature. The `doze-cloud` line in `xtask/weight-limits.txt` (30 MB, 310 packages, 16 MB idle) moves only
   with a written reason in `docs/port/weight.md`. Nothing is built at start that a first request could build: validation
-  tables and the like are made lazily, and idle memory is measured. `doze-aws-alone` is the standalone build's line: it
+  tables and the like are made lazily, and idle memory is measured. `doze-cloud-alone` is the standalone build's line: it
   holds no doze module code, so what only the module face uses is behind `#[cfg(feature = "module")]`.
 - Never edit `crates/aws-model-*`: change the model, the overlay or the generator and run `cargo xtask codegen`. The
   gates and CI fail on a stale or hand-edited file (`codegen --check`).

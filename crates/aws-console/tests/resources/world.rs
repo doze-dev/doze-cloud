@@ -16,7 +16,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::support::{HOST, get, json as answer, keys, ts_keys};
 
-/// A doze-aws's worth of services on one bus, watched by a Live record, with IAM deciding in `mode`.
+/// A doze-cloud's worth of services on one bus, watched by a Live record, with IAM deciding in `mode`.
 pub(crate) struct World {
     pub(crate) app: Router,
     pub(crate) state: Shared,
@@ -80,7 +80,7 @@ fn services(dir: &std::path::Path, peers: &Arc<Peers>, mode: Mode) -> Named {
     for (_, _, s) in &services {
         peers.register(Arc::clone(s));
     }
-    // API Gateway's two APIs sign alike: the bus names the second `apigatewayv2`, as doze-aws does.
+    // API Gateway's two APIs sign alike: the bus names the second `apigatewayv2`, as doze-cloud does.
     let (rest, http) = aws_apigateway::services(ctx("apigateway"));
     let (rest, http): (Arc<dyn Service>, Arc<dyn Service>) = (Arc::new(rest), Arc::new(http));
     peers.register_as("apigateway", Arc::clone(&rest));

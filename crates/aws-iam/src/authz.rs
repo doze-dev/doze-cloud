@@ -224,7 +224,7 @@ impl Core {
             .set("aws:RequestedRegion", caller.region.clone())
             .set("aws:PrincipalAccount", caller.account_id.clone())
             // Always true. AWS sets it when the request was sent over TLS, and the code under test reaches AWS's endpoints over
-            // https (every SDK and the CLI do by default); the plain-HTTP hop to doze-aws is the local stand-in for that endpoint,
+            // https (every SDK and the CLI do by default); the plain-HTTP hop to doze-cloud is the local stand-in for that endpoint,
             // not the code's choice. Reporting it would make the usual deny-unless-TLS policy (CDK's `enforceSSL`, the standard S3
             // and SQS hardening) refuse every request, where on AWS the same code is never refused by it.
             .set("aws:SecureTransport", "true")

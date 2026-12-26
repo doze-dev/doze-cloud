@@ -1,5 +1,5 @@
 // What the Lab keeps in this browser: a list under a key of its own for each region the console looks at (a call sent to eu-west-1 is
-// not in us-east-1's history). doze-aws does not know these lists; a private window forgets them on reload.
+// not in us-east-1's history). doze-cloud does not know these lists; a private window forgets them on reload.
 import { useMemo, useSyncExternalStore } from "react";
 import { selectedRegion, useSelectedRegion } from "../../api/region";
 

@@ -1,5 +1,5 @@
 // Screenshots of the platform services' resources (identity and keys, logs and metrics, streams, events and schedules,
-// workflows, APIs and stacks) for a person to look at: a real doze-aws of its own (ports from the environment, else
+// workflows, APIs and stacks) for a person to look at: a real doze-cloud of its own (ports from the environment, else
 // 42120 and 42121), resources made with the real AWS CLI (IAM, Logs, Kinesis, CloudWatch, EventBridge, Scheduler, Step
 // Functions, API Gateway, CloudFormation, KMS), then their lists, details and dialogs, and Live with the console's own calls
 // hidden, light and dark, in each browser.
@@ -11,7 +11,7 @@ import { chromium, firefox, type Page, webkit } from "@playwright/test";
 import { aws, start } from "./server";
 
 const [out = "platform-resource-shots", only = "firefox,webkit,chromium"] = process.argv.slice(2);
-const listen = Number(process.env.DOZE_AWS_SHOTS_PORT ?? 42120);
+const listen = Number(process.env.DOZE_CLOUD_AWS_SHOTS_PORT ?? 42120);
 const server = await start(listen, listen + 1);
 const engines = { firefox, webkit, chromium };
 
@@ -126,7 +126,7 @@ try {
 }
 
 function mkdirSafe(): string {
-  const dir = join(tmpdir(), `doze-aws-shots-${process.pid}`);
+  const dir = join(tmpdir(), `doze-cloud-shots-${process.pid}`);
   mkdirSync(dir, { recursive: true });
   return dir;
 }

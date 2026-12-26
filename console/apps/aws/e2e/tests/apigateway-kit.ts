@@ -1,4 +1,4 @@
-// What the API Gateway board specs share: the doze-aws of one browser (with its own data, seeded as "market"), the CLI against it, the shots in
+// What the API Gateway board specs share: the doze-cloud of one browser (with its own data, seeded as "market"), the CLI against it, the shots in
 // Chromium (light and dark), and the small moves the pages ask for (a Select, a combobox, a page by its title).
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";

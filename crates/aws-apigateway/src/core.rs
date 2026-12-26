@@ -52,7 +52,7 @@ pub(crate) enum Ask {
         stage: String,
         now_ms: i64,
     },
-    /// From `doze-aws data`: what API Gateway holds, or remove it all.
+    /// From `doze-cloud aws data`: what API Gateway holds, or remove it all.
     Data(Box<aws_actor::DataCall>),
 }
 

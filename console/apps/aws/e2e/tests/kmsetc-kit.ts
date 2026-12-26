@@ -1,5 +1,5 @@
 // What the KMS, Secrets Manager and Parameter Store board specs share: the photographs (light, then dark, Chromium only), a page opened
-// by its heading, and a real doze-aws per browser on ports of the spec's own (E2E_BASE_PORT, default 46200).
+// by its heading, and a real doze-cloud per browser on ports of the spec's own (E2E_BASE_PORT, default 46200).
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";

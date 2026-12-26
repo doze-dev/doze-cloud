@@ -33,7 +33,7 @@ const NO_LOG: LogForm = { on: false, rate: "100", success: "", failure: "" };
 export const emptyTopicForm = (): TopicForm => ({ fifo: false, name: "", display: "", dedup: false, scope: "Topic", maxKib: "256", sse: false, kms: "", policy: "", retry: { ...DEFAULT_RETRY }, logging: { HTTP: { ...NO_LOG }, Lambda: { ...NO_LOG }, SQS: { ...NO_LOG } }, tracing: false, archive: "", tags: [] });
 
 /** The policy SNS gives a new topic: any principal of the owner's account may use the account-level actions (as `GetTopicAttributes`
- * reads it back from doze-aws, crates/aws-sns/src/topic_attrs.rs). */
+ * reads it back from doze-cloud, crates/aws-sns/src/topic_attrs.rs). */
 export function defaultPolicy(name: string, region: string, account: string): string {
   return JSON.stringify(
     {

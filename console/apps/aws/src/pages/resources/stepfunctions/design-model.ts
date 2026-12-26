@@ -26,7 +26,7 @@ export const FLOW: Offer[] = [
   { id: "fail", label: "Fail", group: "flow", kind: "terminal", make: () => ({ Type: "Fail", Error: "Error", Cause: "" }) },
 ];
 
-/** What doze-aws can run as a Task: the integrations its Step Functions serves (crates/aws-sfn/src/integ). */
+/** What doze-cloud can run as a Task: the integrations its Step Functions serves (crates/aws-sfn/src/integ). */
 export const ACTIONS: Offer[] = [
   { id: "lambda-invoke", label: "Lambda Invoke", group: "action", kind: "linear", service: "Lambda", make: () => task("arn:aws:states:::lambda:invoke", { FunctionName: "my-function", "Payload.$": "$" }) },
   { id: "sqs-send", label: "SQS SendMessage", group: "action", kind: "linear", service: "SQS", make: (c) => task("arn:aws:states:::sqs:sendMessage", { QueueUrl: `${c.endpoint}/${c.account}/my-queue`, "MessageBody.$": "States.JsonToString($)" }) },

@@ -1,6 +1,6 @@
 //! The Lab's fault engine: the table the gateway asks about each request ([`aws_gateway::Faults`]) and everything it is made of.
 //!
-//! A rule makes the calls clients send to the doze-aws port slow, fail the way AWS fails, or drop. The console (`aws-console`) is
+//! A rule makes the calls clients send to the doze-cloud port slow, fail the way AWS fails, or drop. The console (`aws-console`) is
 //! the only way to make one, and teaches the Lab in its own words (`lab_teach`). Rules live in memory, and a restart clears
 //! them. Design: `docs/port/aws/lab.md`; behaviours: `docs/port/behaviours/aws-lab.md`.
 //!

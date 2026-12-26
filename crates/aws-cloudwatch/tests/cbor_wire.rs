@@ -101,7 +101,7 @@ async fn cbor(addr: SocketAddr, op: &str, body: &[u8]) -> (u16, String, Value) {
 
 /// A gateway with CloudWatch behind it on a directory of its own, and the time now in seconds.
 async fn start(tag: &str) -> (aws_gateway::Running, SocketAddr, std::path::PathBuf, f64) {
-    let dir = std::env::temp_dir().join(format!("doze-aws-cw-wire-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("doze-cloud-cw-wire-{tag}-{}", std::process::id()));
     let ctx = Arc::new(Ctx {
         dir: dir.clone(),
         idle: Duration::from_secs(300),

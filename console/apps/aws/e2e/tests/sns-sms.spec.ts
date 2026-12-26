@@ -1,4 +1,4 @@
-// SNS's Text messaging (SMS) page against a real doze-aws (one per browser, with its own data): the account's place in the SMS sandbox and
+// SNS's Text messaging (SMS) page against a real doze-cloud (one per browser, with its own data): the account's place in the SMS sandbox and
 // its origination numbers, a number added in the console and verified with the one-time password the page shows (the same one SNS serves
 // at /_doze/sns/DozeSmsSandbox, since no SMS is sent), a wrong password refused, a number added with the AWS CLI, and a delete.
 import type { Page } from "@playwright/test";

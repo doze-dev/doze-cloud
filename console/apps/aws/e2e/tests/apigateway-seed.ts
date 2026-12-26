@@ -1,4 +1,4 @@
-// The world the API Gateway boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: the Lambda functions the
+// The world the API Gateway boards are drawn in ("market"), made with the real AWS CLI against a doze-cloud: the Lambda functions the
 // APIs call, a REST API (market-public: a catalog and a receipts resource, an authorizer, the stage prod with its variables and
 // access log, a usage plan with three keys and one without), a second REST API never deployed (market-internal), an HTTP API
 // (market-admin: three routes, two integrations, a Lambda authorizer, an automatic `$default` stage and a manual one) and an HTTP API

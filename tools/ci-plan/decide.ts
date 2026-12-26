@@ -35,7 +35,7 @@ export type Plan = {
 };
 
 /** The binary the weight job measures, the module job boots and the browser tests drive. */
-export const BINARY = "doze-aws";
+export const BINARY = "doze-cloud";
 /** The crate that holds the console: its listener, its JSON API, the committed bundle (`web-dist`), and the test that
  * writes the API's TypeScript types into `console/`. */
 export const CONSOLE = "aws-console";
@@ -128,7 +128,7 @@ export function decide(ws: Workspace, fuzzCrates: string[], c: Change): Plan {
   j["weight-aws"] = job([...direct].some((d) => shipped.has(d)), `a crate ${BINARY} is built from changed`, `nothing ${BINARY} is built from changed`);
   const sources = named.has("console-check");
   j["console-check"] = job(sources || direct.has(CONSOLE), sources ? "the console's sources changed" : `${CONSOLE} changed (it holds the committed bundle and writes the API's types)`, `neither console/ nor ${CONSOLE} changed`);
-  // The browser tests drive the console in a real doze-aws. They run for the console's sources, and for the crates the
+  // The browser tests drive the console in a real doze-cloud. They run for the console's sources, and for the crates the
   // console's own server is built from: aws-console, what it is built from (the gateway, the bus, the wire and schema
   // crates), and the binary that starts it. A service crate alone does not start them: what a service answers the console
   // is held by aws-console's Rust tests, which every service reaches (a dev-dependency) and which run in check.

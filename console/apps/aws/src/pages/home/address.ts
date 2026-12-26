@@ -1,10 +1,10 @@
-// The address an app reaches this doze-aws at. A doze-aws on its own has one: the IP and port it listens on, and every service
-// answers there. The .doze name belongs to the doze app that hosts doze-aws as a module: the console knows it only when the address
+// The address an app reaches this doze-cloud at. A doze-cloud on its own has one: the IP and port it listens on, and every service
+// answers there. The .doze name belongs to the doze app that hosts doze-cloud as a module: the console knows it only when the address
 // it was told to say is that name (`dozeName`).
 export const ADDRESS = { id: "ip", label: "IP and port" } as const;
 
 /** What the address is: `IP and port` for an address of numbers (or localhost), `.doze name` for a name (under the doze app, with names
- * on, the address doze-aws is told to say is the name's). */
+ * on, the address doze-cloud is told to say is the name's). */
 export function addressLabel(endpoint: string | undefined): string {
   const host = hostOf(endpoint ?? "").replace(/:\d+$/, "").replace(/^\[|\]$/g, "");
   if (host === "" || host === "localhost" || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(":")) return ADDRESS.label;

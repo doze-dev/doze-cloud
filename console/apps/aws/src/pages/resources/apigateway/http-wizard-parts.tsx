@@ -38,7 +38,7 @@ export function IntegrationFields({ i, count, form, region, set, remove, tried, 
           <Field label="Lambda function" error={tried && !form.fn ? "Choose the Lambda function." : undefined} hint={sentence ? <Emphasis text={sentence} names={[form.fn ?? ""]} /> : undefined}>
             {(id) => (
               <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
-                {/* doze-aws serves one Region, so the Region of the function is the one choice. */}
+                {/* doze-cloud serves one Region, so the Region of the function is the one choice. */}
                 <Select value={region}><SelectTrigger className="w-full bg-card font-mono" aria-label="Region of the function" data-testid={tid("function-region", i)}><SelectValue /></SelectTrigger><SelectContent><SelectItem value={region} className="font-mono">{region}</SelectItem></SelectContent></Select>
                 <FunctionPicker id={id} by="name" value={form.fn} onChange={(fn) => set({ fn })} />
               </div>

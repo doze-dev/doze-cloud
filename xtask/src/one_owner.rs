@@ -224,8 +224,8 @@ mod tests {
         },
         Rule {
             pattern: "Reporter::from_doze",
-            owners: &["crates/doze-aws/src/health.rs"],
-            why: "what is wrong with the server is said to doze from one place, doze-aws's health.rs, which reads each fact from its owner",
+            owners: &["crates/doze-cloud/src/health.rs"],
+            why: "what is wrong with the server is said to doze from one place, doze-cloud's health.rs, which reads each fact from its owner",
         },
     ];
 

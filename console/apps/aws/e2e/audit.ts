@@ -1,8 +1,8 @@
-// The UX audit's sweep: a real doze-aws of its own (ports from the environment, else 42630 and 42631) with a world made through
+// The UX audit's sweep: a real doze-cloud of its own (ports from the environment, else 42630 and 42631) with a world made through
 // its endpoint (the AWS CLI for the resources with parts, plain JSON calls for the bulk: 1,000 queues, 1,000 items, long names),
 // then every page at each width, light and dark, in each browser: a screenshot and a measure of what spills (the page scrolling
 // sideways, a table scrolling sideways inside itself, text cut without an ellipsis, a box past the window's edge). With
-// `focus`, each page is also walked with Tab, noting a focused control that shows no ring. With `down`, doze-aws is stopped
+// `focus`, each page is also walked with Tab, noting a focused control that shows no ring. With `down`, doze-cloud is stopped
 // after every page has been seen once and each page is opened again, for its error state.
 //   bun e2e/audit.ts <out dir> [firefox,webkit,chromium] [1024,1280,1440,1920] [focus] [down]
 import { execFileSync } from "node:child_process";
@@ -13,7 +13,7 @@ import { chromium, firefox, type Page, webkit } from "@playwright/test";
 import { aws, start } from "./server";
 
 const [out = "audit", only = "firefox,webkit,chromium", sizes = "1024,1280,1440,1920", ...flags] = process.argv.slice(2);
-const listen = Number(process.env.DOZE_AWS_SHOTS_PORT ?? 42630);
+const listen = Number(process.env.DOZE_CLOUD_AWS_SHOTS_PORT ?? 42630);
 const engines = { firefox, webkit, chromium };
 const APP = "AKIAMARKETAPP0000001";
 const server = await start(listen, listen + 1);
@@ -27,7 +27,7 @@ function run(args: string[]) {
   return r;
 }
 
-/** A JSON-protocol call signed with nothing (doze-aws trusts any key by default): the bulk goes faster than a CLI each. */
+/** A JSON-protocol call signed with nothing (doze-cloud trusts any key by default): the bulk goes faster than a CLI each. */
 async function call(service: string, target: string, body: unknown, version = "1.0") {
   const d = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
   const res = await fetch(`${server.endpoint}/`, {
@@ -39,7 +39,7 @@ async function call(service: string, target: string, body: unknown, version = "1
 }
 
 async function seed() {
-  const dir = join(tmpdir(), `doze-aws-audit-${process.pid}`);
+  const dir = join(tmpdir(), `doze-cloud-audit-${process.pid}`);
   mkdirSync(dir, { recursive: true });
   run(["sqs", "create-queue", "--queue-name", "pick-lists-dlq"]);
   const policy = JSON.stringify({ deadLetterTargetArn: `arn:aws:sqs:us-east-1:${acct}:pick-lists-dlq`, maxReceiveCount: 5 });

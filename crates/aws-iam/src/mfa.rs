@@ -1,6 +1,6 @@
 //! Virtual MFA devices: made with a seed an authenticator app takes, enabled for a user with two consecutive codes, and asked for a
 //! code when STS makes a session with `SerialNumber` and `TokenCode`. The codes are real TOTP (`totp`): any authenticator app, or
-//! `oathtool --totp -b <seed>`, gives the codes doze-aws accepts. Hardware tokens and FIDO keys cannot be registered locally.
+//! `oathtool --totp -b <seed>`, gives the codes doze-cloud accepts. Hardware tokens and FIDO keys cannot be registered locally.
 //!
 //! Wording marked (memory) was not seen recorded.
 

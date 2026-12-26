@@ -1,6 +1,6 @@
 // "Additional copy settings > Specify settings" of Copy, Move and Rename: the board's six (storage class, ACLs, object tags, metadata,
 // server-side encryption, additional checksums). Each starts as the source has it, so choosing to specify changes only what is
-// changed. What doze-aws applies and what it only keeps is said under each (`LocalStatus` where it is kept).
+// changed. What doze-cloud applies and what it only keeps is said under each (`LocalStatus` where it is kept).
 import { KeyValueEditor } from "@doze/ui/components/app/key-value-editor";
 import type { KeyValueRow } from "@doze/ui/components/app/key-values";
 import { Field, TAG_RULES } from "../../../kit";

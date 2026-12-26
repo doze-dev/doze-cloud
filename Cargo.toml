@@ -1,4 +1,4 @@
-# doze-cloud: local cloud APIs for doze, as doze modules. The aws module (crates/doze-aws and the aws-* crates) today;
+# doze-cloud: local cloud APIs for doze, as doze modules. The aws module (crates/doze-cloud and the aws-* crates) today;
 # more providers later. Cut from doze-dev/doze's history in the repository split (2026-12); doze itself, and the module
 # SDK this workspace builds on, stay there.
 [workspace]
@@ -56,14 +56,14 @@ let_underscore_must_use = "deny"
 no_effect_underscore_binding = "deny"
 
 # The base the aws profile inherits. doze's own release profile also sets per-package levels (the HTTP stack, clap,
-# regex, at "z"); release-aws is "z" throughout, so they changed nothing for doze-aws and are not repeated here.
+# regex, at "z"); release-aws is "z" throughout, so they changed nothing for doze-cloud and are not repeated here.
 [profile.release]
 lto = "fat"
 codegen-units = 1
 strip = true
 panic = "abort"
 
-# doze-aws is built smaller than the broker: optimised for size ("z") with fat LTO. "s" was 33% smaller than the release profile on the same
+# doze-cloud is built smaller than the broker: optimised for size ("z") with fat LTO. "s" was 33% smaller than the release profile on the same
 # code (6.97 MB to 4.66 MB, 2026-11-13) and "z" a further 25% (6.50 MB to 4.87 MB at the Lambda stage), for 30 to 60% more server CPU per
 # request (0.2 to 0.7 ms) and about 0.4 MB more idle memory; wall time is unchanged. The owner chose "z" on 2026-11-13.
 # `cargo xtask weight` builds it with this profile.

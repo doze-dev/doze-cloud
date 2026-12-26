@@ -1,4 +1,4 @@
-//! The HTTP front of doze-aws.
+//! The HTTP front of doze-cloud.
 //!
 //! A [`Gateway`] owns the listening socket and a set of [`aws_wire::service::Service`]s. A request is routed by the service
 //! named in its SigV4 credential scope, authenticated (verified, or trusted: see [`Auth`]), read into memory up to a limit,
@@ -15,6 +15,7 @@ mod fault;
 mod head;
 mod health;
 pub mod held;
+mod listening;
 pub mod not_run;
 mod observe;
 mod pipeline;

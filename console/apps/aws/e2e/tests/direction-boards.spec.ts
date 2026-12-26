@@ -1,5 +1,5 @@
 // Access home, the Resources index, and the direction boards (Main, Spaces, Patterns, System, Scope): what each one says is real
-// in the console, reached against a real doze-aws whose apps have called, photographed light and dark in Chromium.
+// in the console, reached against a real doze-cloud whose apps have called, photographed light and dark in Chromium.
 import { expect, test } from "./fixtures";
 import { go, serveWorld, shot, world } from "./home-kit";
 

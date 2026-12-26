@@ -86,7 +86,7 @@ impl Both {
         };
         let (iam, sts) = services(Arc::new(ctx(dir.path().to_owned())));
         let (bi, bs) = services(Arc::new(ctx(
-            std::env::temp_dir().join("doze-aws-iam-unused")
+            std::env::temp_dir().join("doze-cloud-iam-unused")
         )));
         Self {
             iam,

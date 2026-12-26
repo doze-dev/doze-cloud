@@ -6,7 +6,7 @@
 //! **The queue.** As AWS's, an accepted event waits in a queue for its function: here one per function, in memory, run by at most
 //! [`RUNNING_PER_FUNCTION`] tasks (as many as the function may have processes), each of which takes the next event when it is done; no
 //! task waits for a process. At most [`QUEUED_EVENTS`] events and [`QUEUED_BYTES`] of payload wait in all. Past that, an event is
-//! still accepted (`202`, as AWS accepts it) and is dropped, with a warning in doze-aws's log and a count in the function's
+//! still accepted (`202`, as AWS accepts it) and is dropped, with a warning in doze-cloud's log and a count in the function's
 //! `AsyncEventsDropped` metric (`AWS/Lambda`, as AWS counts its own drops; the name is from AWS's documentation, see `metrics.rs`),
 //! and the `Invoke` is marked dropped in the console's Live record (`answer::accepted`): AWS keeps a queue for six hours, a
 //! local process keeps its memory bounded. A restart loses what waits, as it loses the retries.

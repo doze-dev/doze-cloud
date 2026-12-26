@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 
-// A page says what doze-aws does in plain words; the source file that does it is cited in the deviations doc and in code
+// A page says what doze-cloud does in plain words; the source file that does it is cited in the deviations doc and in code
 // comments, never in text the user reads. The scanner below reads each file as TypeScript, so comments never count and a
 // string, a template's text or JSX text always does.
 

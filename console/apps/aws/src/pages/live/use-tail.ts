@@ -11,7 +11,7 @@ import { EMPTY, reduce, retryDelayMs, type Tape } from "./tape";
 /** What the connection is doing. `waiting`: it failed or ended, and is tried again in a moment (`error` says what happened). */
 export type Conn = { state: "connecting" } | { state: "live" } | { state: "waiting"; error: unknown };
 
-/** The stream closed without an error: doze-aws stopped, or something between closed it. */
+/** The stream closed without an error: doze-cloud stopped, or something between closed it. */
 export class StreamEnded extends Error {
   constructor() {
     super("The live stream ended. doze-cloud may have stopped.");

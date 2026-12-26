@@ -27,7 +27,7 @@ const RETRY: RetryField[] = [
   { key: "numMaxDelayRetries", unit: "retries", help: "The number of retries in the post-backoff phase, with the maximum delay between them. 0 or greater, default 0." },
 ];
 
-/** How SNS retries a failed delivery to an HTTP or HTTPS endpoint. doze-aws applies it to those (crates/aws-sns/src/webhook.rs). */
+/** How SNS retries a failed delivery to an HTTP or HTTPS endpoint. doze-cloud applies it to those (crates/aws-sns/src/webhook.rs). */
 export function RetryPolicy({ f, set, p, show, collapsed, note }: FieldProps & { collapsed: boolean; note?: React.ReactNode }) {
   const r = f.retry;
   const put = (patch: Partial<Retry>) => set({ retry: { ...r, ...patch } });
@@ -97,7 +97,7 @@ function RolePick({ id, value, onChange, label, account }: { id: string; value: 
   );
 }
 
-/** Per protocol: log its deliveries, at what sample rate, with which roles. Stored, not applied: doze-aws writes no delivery logs. */
+/** Per protocol: log its deliveries, at what sample rate, with which roles. Stored, not applied: doze-cloud writes no delivery logs. */
 export function Logging({ f, set, p, show, collapsed, account }: FieldProps & { collapsed: boolean; account: string }) {
   const on = LOGGED.filter((l) => f.logging[l].on).map((l) => NAMES[l]);
   const put = (l: Logged, patch: Partial<TopicLog>) => set({ logging: { ...f.logging, [l]: { ...f.logging[l], ...patch } } });

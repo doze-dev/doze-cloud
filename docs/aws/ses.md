@@ -1,13 +1,13 @@
 # SES in doze-cloud: reading what your app sent
 
-doze-cloud runs SES (both APIs: `ses`, the v1 email API, and `sesv2`) inside `doze-aws`. Nothing is delivered. Every message
+doze-cloud runs SES (both APIs: `ses`, the v1 email API, and `sesv2`). Nothing is delivered. Every message
 your app sends is kept, with what SES would have done with it (sent, delivered, bounced, complained about), so you can see
 exactly what went out, read it from your tests, and exercise your bounce and complaint handling. A real copy reaches a real
 inbox only if you set up the relay below.
 
 ## Sending
 
-Point your SDK at doze-aws as for any other service (`eval "$(doze-aws env)"`). The sender must be a verified identity, as on
+Point your SDK at doze-cloud as for any other service (`eval "$(doze-cloud aws env)"`). The sender must be a verified identity, as on
 AWS; locally an identity is verified the moment you make it:
 
 ```sh
@@ -18,14 +18,14 @@ aws sesv2 send-email --from-email-address orders@example.com \
   --content 'Simple={Subject={Data=Hello},Body={Text={Data="Open https://app.example/verify?t=abc"}}}'
 ```
 
-doze-aws logs one line for each message it accepts:
+doze-cloud logs one line for each message it accepts:
 
 ```
 INFO ses: SendEmail from orders@example.com to ann@example.net "Hello" (Delivery) 0100019... http://127.0.0.1:4567/resources/ses/sent/0100019...
 ```
 
-The account is out of the SES sandbox by default: any recipient is accepted. `--ses-sandbox` (or `DOZE_AWS_SES_SANDBOX=true`, or
-`ses-sandbox = true` in `doze-aws.toml`) behaves as a new AWS account does: recipients must be verified too (or the mailbox
+The account is out of the SES sandbox by default: any recipient is accepted. `--ses-sandbox` (or `DOZE_CLOUD_AWS_SES_SANDBOX=true`, or
+`ses-sandbox = true` in `doze-cloud-aws.toml`) behaves as a new AWS account does: recipients must be verified too (or the mailbox
 simulator), and at most 200 messages are accepted in 24 hours.
 
 ## What happens to a message
@@ -49,7 +49,7 @@ identity's notification topics, in SES's JSON.
 
 ## Reading sent mail
 
-The sent-mail address is doze-aws's own, on the same port as the APIs, unsigned. Under `--auth verify` it needs your secret key
+The sent-mail address is doze-cloud's own, on the same port as the APIs, unsigned. Under `--auth verify` it needs your secret key
 in the `X-Doze-Key` header.
 
 | Request | Answer |
@@ -64,18 +64,18 @@ in the `X-Doze-Key` header.
 | `DELETE /_doze/ses/messages` | removes them all (or those the same filters name, `q` too); answers `{"deleted": n}` |
 | `POST /_doze/ses/messages/<id>/bounce` `{"recipient": "ann@example.net", "bounceType": "Permanent"}` | that recipient bounces (`Transient` too) |
 | `POST /_doze/ses/messages/<id>/complaint` `{"recipient": "ann@example.net"}` | that recipient complains |
-| `GET /_doze/ses/settings` | the sandbox, the bounds, the relay (never its password: only whether one is set), what the relay last did (`lastRelay`: the newest kept message it acted on), and `setIn`: the doze.hcl the settings are written in when doze runs doze-aws |
+| `GET /_doze/ses/settings` | the sandbox, the bounds, the relay (never its password: only whether one is set), what the relay last did (`lastRelay`: the newest kept message it acted on), and `setIn`: the doze.hcl the settings are written in when doze runs doze-cloud |
 
 A bounce or complaint made this way is published to the message's event destinations and the identity's topics, counted in
 the account's statistics, and puts the address on the suppression list when the account (or the configuration set) suppresses
 for that reason, all as AWS does when a real mailbox bounces.
 
 ```sh
-curl -s 'http://127.0.0.1:4566/_doze/ses/messages?to=ann@example.net&limit=1' | jq '.messages[0] | {id, subject, outcome}'
-curl -s "http://127.0.0.1:4566/_doze/ses/messages/$ID" | jq -r .message.text
+curl -s 'http://localhost:4566/_doze/ses/messages?to=ann@example.net&limit=1' | jq '.messages[0] | {id, subject, outcome}'
+curl -s "http://localhost:4566/_doze/ses/messages/$ID" | jq -r .message.text
 curl -s -X POST -H 'content-type: application/json' -d '{"recipient":"ann@example.net"}' \
-  "http://127.0.0.1:4566/_doze/ses/messages/$ID/bounce" | jq '.events[-1]'
-curl -s -X DELETE http://127.0.0.1:4566/_doze/ses/messages
+  "http://localhost:4566/_doze/ses/messages/$ID/bounce" | jq '.events[-1]'
+curl -s -X DELETE http://localhost:4566/_doze/ses/messages
 ```
 
 ### From a test
@@ -85,7 +85,7 @@ A sign-up test that follows the verification link the app mailed:
 ```python
 import json, re, urllib.request
 
-ENDPOINT = "http://127.0.0.1:4566"
+ENDPOINT = "http://localhost:4566"
 
 def sent_to(address):
     with urllib.request.urlopen(f"{ENDPOINT}/_doze/ses/messages?to={address}&limit=1") as r:
@@ -128,7 +128,7 @@ server).
 ## How much is kept
 
 The newest 1,000 messages or 50 MB, whichever is reached first; the oldest go. `--ses-max-messages` and `--ses-max-mb` change
-both. The messages are under the data directory (`ses/ses.redb`) and survive a restart; `doze-aws data` shows them.
+both. The messages are under the data directory (`ses/ses.redb`) and survive a restart; `doze-cloud aws data` shows them.
 
 ## A real copy in a real inbox
 
@@ -136,7 +136,7 @@ Off by default. Name an SMTP server and the recipients it may send to, and each 
 those recipients and no one else:
 
 ```toml
-# doze-aws.toml
+# doze-cloud-aws.toml
 ses-relay-host = "smtp.gmail.com"
 ses-relay-port = 587
 ses-relay-tls = "starttls"          # starttls (required), tls (port 465), or none (a local catcher)
@@ -144,15 +144,15 @@ ses-relay-username = "me@gmail.com"
 ses-relay-allow = ["me+*@gmail.com", "*@my-team.example"]
 ```
 
-The password is read from `DOZE_AWS_SES_RELAY_PASSWORD` or from a file (`ses-relay-password-file`, its first line), and is
+The password is read from `DOZE_CLOUD_AWS_SES_RELAY_PASSWORD` or from a file (`ses-relay-password-file`, its first line), and is
 never written to a log or shown. A recipient the allowlist does not name is left out of the copy; when none is named, nothing
 is sent. The mailbox simulator's addresses are never relayed. What the relay did (sent, failed and why, skipped) is shown on the
 message.
 
-### When doze runs doze-aws
+### When doze runs doze-cloud
 
-Under doze, doze-aws is the `aws` module: doze starts it with flags made from the aws block, not from your `doze-aws.toml`. The
-relay (and the sandbox) are set in that block of `doze.hcl`, and doze passes them on when it starts doze-aws.
+Under doze, doze-cloud is the `aws` module: doze starts it with flags made from the aws block, not from your `doze-cloud-aws.toml`. The
+relay (and the sandbox) are set in that block of `doze.hcl`, and doze passes them on when it starts doze-cloud.
 
 ```hcl
 module aws "local" {
@@ -172,7 +172,7 @@ module aws "local" {
 
 The password is never written in doze.hcl: only the file that holds it is named. doze refuses the block before it starts anything
 when the file is missing, a username has no `password_file`, the host is empty or `tls` is not one of the three. The console's
-relay card says where its settings are: `doze-aws.toml` when doze-aws runs on its own, doze.hcl when doze runs it.
+relay card says where its settings are: `doze-cloud-aws.toml` when doze-cloud runs on its own, doze.hcl when doze runs it.
 
 ## What is not built
 

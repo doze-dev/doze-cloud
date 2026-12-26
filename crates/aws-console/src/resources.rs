@@ -6,7 +6,7 @@
 //! any descriptor; nothing here knows a service beyond its descriptor.
 //!
 //! Every call is made by [`bus::Bus`] as the caller `console` (an access key no one issued, so IAM takes it for the account
-//! root: under `--iam enforce` the console is allowed what the person running doze-aws is). Each one goes through the target's
+//! root: under `--iam enforce` the console is allowed what the person running doze-cloud is). Each one goes through the target's
 //! own model and authorizer, and the Live record shows it with `console` as its caller. Nothing runs unless a page asks:
 //! there is no timer and no cache.
 //!

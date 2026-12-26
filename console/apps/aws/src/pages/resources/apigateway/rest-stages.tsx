@@ -1,5 +1,5 @@
 // A REST API's Stages (apigateway__rest-stage, rest-stages-none): the stage chosen as its details, its logs and tracing, its variables and
-// the deployment history, each with what doze-aws does with it; the stages as chips with Create stage; and Recent calls of the stages.
+// the deployment history, each with what doze-cloud does with it; the stages as chips with Create stage; and Recent calls of the stages.
 import { useNavigate } from "@tanstack/react-router";
 import { PencilIcon, PlusIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import { useMemo, useState } from "react";

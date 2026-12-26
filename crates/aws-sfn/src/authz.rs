@@ -103,7 +103,7 @@ mod tests {
 
     fn call(op: &str, body: &Value) -> Call {
         let ctx = Ctx {
-            dir: std::env::temp_dir().join("doze-aws-sfn-authz-unused"),
+            dir: std::env::temp_dir().join("doze-cloud-sfn-authz-unused"),
             idle: std::time::Duration::from_secs(60),
             tasks: Tasks::new(),
             clock: Arc::new(SystemClock),

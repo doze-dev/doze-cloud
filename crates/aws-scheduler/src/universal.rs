@@ -1,4 +1,4 @@
-//! Universal targets: `arn:aws:scheduler:::aws-sdk:<service>:<action>` with `Input` as the request, for the services doze-aws runs.
+//! Universal targets: `arn:aws:scheduler:::aws-sdk:<service>:<action>` with `Input` as the request, for the services doze-cloud runs.
 //! The action is the operation (`sendMessage` is `SendMessage`). Step Functions' members are lowercase-initial on its wire and
 //! PascalCase in an SDK request, so its keys are turned on the way in. Lambda `Invoke` sends `Payload` (text or JSON) as the bytes of
 //! its text. S3 operations with a body (`PutObject`) send `Body` as the object.

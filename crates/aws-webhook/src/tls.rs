@@ -6,7 +6,7 @@
 //! there, is trusted. `--ca-file` adds roots (a local CA,
 //! mkcert's, a self-signed server's own certificate); `--insecure-outbound-tls` verifies nothing (local development only, said
 //! loudly at start). The OS store is read rather than handed to the platform's verifier (`rustls-platform-verifier`) because that
-//! verifier may fetch revocation data inside the handshake, which would stall doze-aws's one thread.
+//! verifier may fetch revocation data inside the handshake, which would stall doze-cloud's one thread.
 //!
 //! API Gateway's `tlsConfig.insecureSkipVerification` is the lenient mode: a certificate no trusted authority signed is accepted,
 //! and its name is still checked (AWS also checks the expiry date; that is not checked here, see the stage note).
@@ -27,7 +27,7 @@ use tokio_rustls::TlsConnector;
 /// Whom the client trusts.
 #[derive(Clone, Debug, Default)]
 pub struct Trust {
-    /// Read the operating system's trust store (doze-aws always does; tests leave it out to be independent of the machine).
+    /// Read the operating system's trust store (doze-cloud always does; tests leave it out to be independent of the machine).
     pub os_store: bool,
     /// Roots added to it (`--ca-file`).
     pub extra: Vec<CertificateDer<'static>>,
@@ -36,7 +36,7 @@ pub struct Trust {
 }
 
 impl Trust {
-    /// What doze-aws runs with: the OS store, the certificates of `ca_file`, and the insecure switch.
+    /// What doze-cloud runs with: the OS store, the certificates of `ca_file`, and the insecure switch.
     ///
     /// # Errors
     /// The file cannot be read, or holds no PEM certificate.
@@ -127,7 +127,7 @@ fn roots(trust: &Trust) -> Result<RootCertStore, String> {
         (from_os, _) = roots.add_parsable_certificates(certs);
         if from_os == 0 && trust.extra.is_empty() {
             return Err(format!(
-                "the OS trust store could not be read ({}); start doze-aws with --ca-file <PEM> to name the authorities to trust",
+                "the OS trust store could not be read ({}); start doze-cloud aws with --ca-file <PEM> to name the authorities to trust",
                 errors.join("; ")
             ));
         }
@@ -152,20 +152,20 @@ pub(crate) fn explain(host: &str, port: u16, e: &std::io::Error) -> String {
     let Some(rustls::Error::InvalidCertificate(cert)) = tls else {
         return format!("the TLS handshake with {at} failed: {e}");
     };
-    let flags = "start doze-aws with --ca-file <the CA certificate, PEM> to trust the authority that signed it, or with --insecure-outbound-tls to skip verification of outbound https calls (local development only)";
+    let flags = "start doze-cloud aws with --ca-file <the CA certificate, PEM> to trust the authority that signed it, or with --insecure-outbound-tls to skip verification of outbound https calls (local development only)";
     match cert {
         CertificateError::UnknownIssuer => format!(
             "the certificate {at} presented is not signed by an authority this machine trusts (self-signed, or from a private CA). If it is your server, {flags}"
         ),
         CertificateError::Expired | CertificateError::ExpiredContext { .. } => format!(
-            "the certificate {at} presented has expired: renew it, or start doze-aws with --insecure-outbound-tls"
+            "the certificate {at} presented has expired: renew it, or start doze-cloud aws with --insecure-outbound-tls"
         ),
         CertificateError::NotValidYet | CertificateError::NotValidYetContext { .. } => format!(
-            "the certificate {at} presented is not valid yet (is the clock right?); or start doze-aws with --insecure-outbound-tls"
+            "the certificate {at} presented is not valid yet (is the clock right?); or start doze-cloud aws with --insecure-outbound-tls"
         ),
         CertificateError::NotValidForName | CertificateError::NotValidForNameContext { .. } => {
             format!(
-                "the certificate {at} presented is not for the name {host}: call the server by a name its certificate lists, or start doze-aws with --insecure-outbound-tls"
+                "the certificate {at} presented is not for the name {host}: call the server by a name its certificate lists, or start doze-cloud aws with --insecure-outbound-tls"
             )
         }
         other => format!("the certificate {at} presented was refused ({other:?}); {flags}"),

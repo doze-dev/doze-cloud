@@ -46,7 +46,7 @@ type Answer = { status: number; body: unknown } | "hang";
 function answer(method: string, path: string, body: unknown): Answer {
   if (path === "/api/v1/preview" && method === "POST") {
     const b = body as { service: string; operation: string; input: Record<string, unknown> };
-    if (b.operation === "Unbuilt") return { status: 404, body: { code: "NOT_BUILT", message: "doze-aws has not built Unbuilt, so there is no call to show.", status: 404 } };
+    if (b.operation === "Unbuilt") return { status: 404, body: { code: "NOT_BUILT", message: "doze-cloud has not built Unbuilt, so there is no call to show.", status: 404 } };
     if (b.operation === "Hang") return "hang";
     return { status: 200, body: preview(b) };
   }

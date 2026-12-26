@@ -1,6 +1,6 @@
 // A table's Exports and streams tab (dynamodb__table-exports, exports-none): its DynamoDB stream (turned on and off with UpdateTable),
 // its exports to S3 (ExportTableToPointInTime, ListExports) and its Kinesis data stream destination. The boards call all three "not
-// available in doze-aws"; the service builds each (crates/aws-dynamodb/src/{tables_update,export,kinesis}.rs), so the tab does them.
+// available in doze-cloud"; the service builds each (crates/aws-dynamodb/src/{tables_update,export,kinesis}.rs), so the tab does them.
 import { TableIcon, UploadIcon } from "lucide-react";
 import { useState } from "react";
 import { type DataColumn, DataTable } from "@doze/ui/components/app/data-table";

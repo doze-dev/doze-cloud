@@ -251,7 +251,7 @@ async fn roles_and_policies_land_in_iam() {
 }
 
 #[tokio::test]
-async fn types_of_services_doze_aws_does_not_run_are_skipped_and_the_deploy_goes_on() {
+async fn types_of_services_doze_cloud_does_not_run_are_skipped_and_the_deploy_goes_on() {
     let w = World::new();
     let t = json!({"Resources": {"V": {"Type": "AWS::EC2::VPC", "Properties": {"CidrBlock": "10.0.0.0/16"}},
         "S": {"Type": "AWS::EC2::Subnet", "Properties": {"VpcId": {"Ref": "V"}, "CidrBlock": "10.0.1.0/24"}},
@@ -288,7 +288,7 @@ async fn types_of_services_doze_aws_does_not_run_are_skipped_and_the_deploy_goes
             .starts_with("arn:aws:cognito:"),
         "{out:?}"
     );
-    // A family nobody has heard of is a service doze-aws does not run, too; a type with no family is not a type.
+    // A family nobody has heard of is a service doze-cloud does not run, too; a type with no family is not a type.
     let t = json!({"Resources": {"X": {"Type": "AWS::Nope::Thing"}}});
     assert_eq!(w.create("s7", t, &[]).await, "CREATE_COMPLETE");
     let unknown = w
@@ -302,7 +302,7 @@ async fn types_of_services_doze_aws_does_not_run_are_skipped_and_the_deploy_goes
 }
 
 #[tokio::test]
-async fn a_near_miss_of_a_type_doze_aws_makes_is_refused_as_aws_refuses_it_with_the_type_it_is_probably()
+async fn a_near_miss_of_a_type_doze_cloud_makes_is_refused_as_aws_refuses_it_with_the_type_it_is_probably()
  {
     let w = World::new();
     for (ty, meant) in [

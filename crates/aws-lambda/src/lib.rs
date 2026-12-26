@@ -80,7 +80,7 @@ pub use crate::rt::spec::Interpreters;
 pub struct Config {
     /// How the processes of functions are run.
     pub runtime: RuntimeConfig,
-    /// Keeps what functions print out of doze-aws's own log (it is always in CloudWatch Logs).
+    /// Keeps what functions print out of doze-cloud's own log (it is always in CloudWatch Logs).
     pub quiet: bool,
     /// What every durable execution wait and step retry delay is multiplied by (`None` is 1, AWS; `0.01` makes an hour 36 seconds).
     /// Not AWS behaviour: for local runs that should not wait in real time.
@@ -133,7 +133,7 @@ pub(crate) struct Inner {
     /// What code run in place looked like when last looked at, and when: it is looked at again after a second.
     pub(crate) pollers: poll::Pollers,
     patterns: Patterns,
-    /// How long code just unpacked is left alone by `doze-aws data`'s `unused` (milliseconds).
+    /// How long code just unpacked is left alone by `doze-cloud aws data`'s `unused` (milliseconds).
     pub(crate) code_grace_ms: std::sync::atomic::AtomicU64,
     /// One timer per region for durable executions, asleep until the soonest wait, retry or timeout, and none while nothing is due.
     pub(crate) timers: Arc<doze_runtime::Deadlines<Core>>,

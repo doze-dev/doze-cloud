@@ -1,6 +1,6 @@
-// The 35 IAM and STS boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "market" world with the
+// The 35 IAM and STS boards, each reached against a real doze-cloud (one per browser, with its own data, seeded as the boards' "market" world with the
 // real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR for a person to set beside the board. The flows run in the order the
-// boards tell them; the deletes come after the boards they would empty, and the three "none left" lists are read from a second, empty doze-aws.
+// boards tell them; the deletes come after the boards they would empty, and the three "none left" lists are read from a second, empty doze-cloud.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";

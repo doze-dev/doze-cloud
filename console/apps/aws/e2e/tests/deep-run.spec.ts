@@ -1,4 +1,4 @@
-// The deep pages against a real doze-aws, each set up with the real AWS CLI: a function tested (its answer, its error, its
+// The deep pages against a real doze-cloud, each set up with the real AWS CLI: a function tested (its answer, its error, its
 // log tail), configured in dialogs, its versions and its runs' log streams; a state machine's execution started from its page,
 // drawn as a graph with the path it took, its events opened, and a running one stopped; a log stream read and paged, a group
 // searched and tailed live; a stack's status sentence, events, template and change sets.
@@ -11,7 +11,7 @@ import { aws, type Running, start } from "../server";
 import { LISTEN_PORT } from "../global-setup";
 import { advance, calls as allCalls, expect, test as base, unique } from "./fixtures";
 
-// These tests run against a doze-aws of their own (the two ports after the shared one's): a function, a machine and a stack
+// These tests run against a doze-cloud of their own (the two ports after the shared one's): a function, a machine and a stack
 // make calls on their callers' behalf (Lambda, Step Functions, CloudFormation), callers that would crowd the shared Live map
 // and its filters other tests read.
 let own: Running | undefined;
@@ -27,7 +27,7 @@ test.afterAll(async () => {
   await own?.stop();
 });
 
-/** Opens a page of this file's doze-aws and waits for its title. */
+/** Opens a page of this file's doze-cloud and waits for its title. */
 async function open(page: Page, path: string, title: string) {
   await page.goto(`${own?.console}${path}`);
   await expect(page.locator("h1").first()).toHaveText(title);
@@ -51,7 +51,7 @@ done
 
 /** The function's code, zipped with the zip program as a person would. */
 function zipped(): { file: string; done: () => void } {
-  const dir = mkdtempSync(join(tmpdir(), "doze-aws-e2e-fn-"));
+  const dir = mkdtempSync(join(tmpdir(), "doze-cloud-e2e-fn-"));
   writeFileSync(join(dir, "bootstrap"), BOOTSTRAP, { mode: 0o755 });
   execFileSync("zip", ["-qj", join(dir, "f.zip"), join(dir, "bootstrap")]);
   return { file: join(dir, "f.zip"), done: () => rmSync(dir, { recursive: true, force: true }) };
@@ -188,7 +188,7 @@ test("a log stream is read and paged, its group searched, and tailed live", asyn
   expect(cli(["logs", "create-log-stream", "--log-group-name", group, "--log-stream-name", "web-1"]).code).toBe(0);
   const now = Date.now() - 60_000;
   const lines = Array.from({ length: 120 }, (_, i) => ({ timestamp: now + i, message: i === 7 ? 'ERROR {"order":7,"level":"error"}' : `line ${i}` }));
-  const file = join(mkdtempSync(join(tmpdir(), "doze-aws-e2e-logs-")), "events.json");
+  const file = join(mkdtempSync(join(tmpdir(), "doze-cloud-e2e-logs-")), "events.json");
   writeFileSync(file, JSON.stringify(lines));
   expect(cli(["logs", "put-log-events", "--log-group-name", group, "--log-stream-name", "web-1", "--log-events", `file://${file}`]).code).toBe(0);
   expect(readFileSync(file, "utf8").length).toBeGreaterThan(0);

@@ -17,7 +17,7 @@ function QueuePage() {
     { id: "sns", label: "SNS subscriptions", render: () => <EmptyTab icon={BellOffIcon} title="No topic is subscribed to this queue">Messages published to a topic reach pick-lists only through a subscription.</EmptyTab> },
     { id: "lambda", label: "Lambda triggers", count: 0, render: () => <EmptyTab icon={SendIcon} title="No function is triggered by this queue" action={<Button variant="outline" size="sm" className="bg-card">Create trigger</Button>}>Messages wait in the queue until something receives them.</EmptyTab> },
     { id: "tagging", label: "Tagging", render: () => <TagsTab target={TARGET} noun="cost allocation tag" /> },
-    { id: "encryption", label: "Encryption", render: () => <EmptyTab icon={KeyRoundIcon} title="Server-side encryption is stored, not applied">doze-aws keeps the setting and returns it; it encrypts no message.</EmptyTab> },
+    { id: "encryption", label: "Encryption", render: () => <EmptyTab icon={KeyRoundIcon} title="Server-side encryption is stored, not applied">doze-cloud keeps the setting and returns it; it encrypts no message.</EmptyTab> },
   ];
   const onVerb = (v: Verb) => setSaid(`${v.label} was chosen.`);
   return (

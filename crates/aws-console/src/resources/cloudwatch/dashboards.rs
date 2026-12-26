@@ -1,4 +1,4 @@
-//! CloudWatch dashboards: a name and a body of widgets that doze-aws keeps exactly as written (`crates/aws-cloudwatch/src/docs.rs`:
+//! CloudWatch dashboards: a name and a body of widgets that doze-cloud keeps exactly as written (`crates/aws-cloudwatch/src/docs.rs`:
 //! nothing reads the body but the pages that draw it).
 
 use super::super::Format::{Mono, Number, Text as Plain, Time};

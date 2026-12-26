@@ -1,6 +1,6 @@
 // Step 3 (cloudformation__stack-create-options, stack-update-options): tags, the IAM role, what to do when a resource fails, the topic that
 // receives the stack's events, the rollback configuration, the stack policy, and (a new stack only) the timeout and termination protection.
-// What doze-aws does with each is said where it is asked, from the crate: see the notes on `tab-info.tsx`.
+// What doze-cloud does with each is said where it is asked, from the crate: see the notes on `tab-info.tsx`.
 import { Callout } from "@doze/ui/components/app/callout";
 import { Checkbox } from "@doze/ui/components/ui/checkbox";
 import { Input } from "@doze/ui/components/ui/input";

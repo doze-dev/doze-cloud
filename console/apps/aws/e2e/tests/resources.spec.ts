@@ -1,4 +1,4 @@
-// Resources against a real doze-aws: the index counts what the services hold, a queue, a table, a bucket and a secret are
+// Resources against a real doze-cloud: the index counts what the services hold, a queue, a table, a bucket and a secret are
 // created and deleted through the console (dialogs over the page), each call is in Live as the caller `console`, a secret's
 // value is shown only on Reveal, Live's link to a resource lands on its page, and under `--iam enforce` the console still works.
 import type { Page } from "@playwright/test";
@@ -153,7 +153,7 @@ test("the palette jumps to a resource by name", async ({ page, cli, browserName 
 });
 
 test("under --iam enforce the console is allowed: it calls as the account root", async ({ page, browserName }) => {
-  const server = await start(Number(process.env.DOZE_AWS_E2E_PORT ?? 20002) + 2, Number(process.env.DOZE_AWS_E2E_CONSOLE_PORT ?? 20003) + 2, { args: ["--iam", "enforce"] });
+  const server = await start(Number(process.env.DOZE_CLOUD_AWS_E2E_PORT ?? 20002) + 2, Number(process.env.DOZE_CLOUD_AWS_E2E_CONSOLE_PORT ?? 20003) + 2, { args: ["--iam", "enforce"] });
   try {
     const q = unique("enforced", browserName);
     await createQueue(page, q, server.console);

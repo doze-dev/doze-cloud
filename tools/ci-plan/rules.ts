@@ -63,8 +63,8 @@ export const EXTRA: { path: RegExp; members: string[]; jobs: string[]; why: stri
   { path: /^\.githooks\//, members: ["xtask"], jobs: [], why: "xtask's test runs the hooks' shell test" },
   {
     path: /^docs\/aws\/compatibility-notes\.toml$/,
-    members: ["aws-gateway", "doze-aws"],
+    members: ["aws-gateway", "doze-cloud"],
     jobs: [],
-    why: "aws-gateway's build script embeds its refuse, held_as and held_key keys; doze-aws's tests check the refused names",
+    why: "aws-gateway's build script embeds its refuse, held_as and held_key keys; doze-cloud's tests check the refused names",
   },
 ];

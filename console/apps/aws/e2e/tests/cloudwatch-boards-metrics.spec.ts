@@ -1,5 +1,5 @@
 // The CloudWatch boards of the metrics and the dashboards (browse, graph, add to a dashboard, the dashboards, their widgets, the not-found
-// pages): each reached against a real doze-aws and, in Chromium, photographed light and dark into SHOTS_DIR. No test may log a console
+// pages): each reached against a real doze-cloud and, in Chromium, photographed light and dark into SHOTS_DIR. No test may log a console
 // error; a not-found page is the one refusal, and says so.
 import { expect, expectNoErrorAnswers, test } from "./fixtures";
 import { alarm, cli, dash, go, shot, serveWorld, world } from "./cloudwatch-kit";
@@ -141,7 +141,7 @@ test("cloudwatch__dashboards-list, dashboard-create and dashboard-delete", async
   const del = page.getByTestId("delete-dialog");
   await expect(del).toContainText("Delete dashboards?");
   await expect(del).toContainText("Delete scratch-board. The dashboard and its widgets are removed.");
-  // The limit is AWS's: the page says so and does not claim doze-aws counts them.
+  // The limit is AWS's: the page says so and does not claim doze-cloud counts them.
   await expect(del).toContainText("DeleteDashboards takes up to 100 dashboards on AWS. doze-cloud does not count them");
   await shot(page, "cloudwatch__dashboard-delete");
   await page.getByTestId("delete-dialog-submit").click();

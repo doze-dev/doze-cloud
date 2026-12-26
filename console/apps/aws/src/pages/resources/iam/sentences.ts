@@ -78,7 +78,7 @@ export function policiesSentence(policies: readonly PolicyFacts[], scope: "Local
   return `${parts.join("; ")}.${scope === "Local" ? " AWS managed policies are not counted here." : ""}`;
 }
 
-/** What an AWS managed policy allows, in a few words, for the policies doze-aws makes a document for (crates/aws-iam/src/awsmanaged.rs). */
+/** What an AWS managed policy allows, in a few words, for the policies doze-cloud makes a document for (crates/aws-iam/src/awsmanaged.rs). */
 export const POLICY_WORDS: Record<string, string> = {
   AdministratorAccess: "everything",
   PowerUserAccess: "every service except IAM, Organizations and Account",
@@ -114,7 +114,7 @@ export function groupSentence(name: string, members: readonly string[], policies
 }
 
 /** `dev-intern inherits PowerUserAccess through developers: every service except IAM, Organizations and Account.` The words follow a policy only
- * when one policy is inherited and doze-aws knows what it allows. */
+ * when one policy is inherited and doze-cloud knows what it allows. */
 export function inheritsSentence(user: string, policies: readonly string[], groups: readonly string[]): string {
   const once = [...new Set(policies)];
   const words = once.length === 1 ? POLICY_WORDS[once[0]!] : undefined;

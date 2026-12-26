@@ -1,5 +1,5 @@
-// The map's flows: `/api/v1/flows` once (the server's counts since doze-aws started), then the calls the stream brings added to
-// them here, so the map needs no polling. Asked again when doze-aws restarted (the tape's cursor names another run).
+// The map's flows: `/api/v1/flows` once (the server's counts since doze-cloud started), then the calls the stream brings added to
+// them here, so the map needs no polling. Asked again when doze-cloud restarted (the tape's cursor names another run).
 import { useEffect, useMemo, useState } from "react";
 import { client, PATHS } from "../../api/client";
 import type { CallRecord } from "../../api/types/CallRecord";

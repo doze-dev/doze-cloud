@@ -29,7 +29,7 @@ impl std::fmt::Debug for ServiceFacts {
     }
 }
 
-/// This doze-aws, as it describes itself.
+/// This doze-cloud, as it describes itself.
 #[derive(Debug, Clone, Default)]
 pub struct Facts {
     /// The build's version.
@@ -55,9 +55,9 @@ pub struct Facts {
     /// The bus the services call each other on: the Resources space reads and changes them through it, as the caller
     /// `console`. `None` leaves the space without data (it says so).
     pub peers: Option<Arc<aws_peers::Peers>>,
-    /// Every setting it was started with, in the order `doze-aws config print` lists them (Settings shows them).
+    /// Every setting it was started with, in the order `doze-cloud aws config print` lists them (Settings shows them).
     pub flags: Vec<Flag>,
-    /// The data directory, as `doze-aws data` reads and resets it; `None` when the binary did not hand it over.
+    /// The data directory, as `doze-cloud aws data` reads and resets it; `None` when the binary did not hand it over.
     pub data: Option<Arc<dyn LocalData>>,
     /// The Lab's fault rules: the table the gateway asks, or why there is none.
     pub lab: LabFacts,
@@ -86,13 +86,13 @@ pub struct Flag {
     pub name: String,
     /// The value; a list's items joined with commas. A secret (`secret-key`) is never here: it is `None`.
     pub value: Option<String>,
-    /// Where it came from, as a person looks for it (`--iam`, `DOZE_AWS_IAM`, `doze-aws.toml, line 4`, `the default`).
+    /// Where it came from, as a person looks for it (`--iam`, `DOZE_CLOUD_AWS_IAM`, `doze-cloud-aws.toml, line 4`, `the default`).
     pub source: String,
     /// Whether it is the default (nobody set it).
     pub default: bool,
 }
 
-/// The data directory as the binary's data engine sees it (`doze-aws data`): what each service keeps, and a reset.
+/// The data directory as the binary's data engine sees it (`doze-cloud aws data`): what each service keeps, and a reset.
 pub trait LocalData: Send + Sync + std::fmt::Debug {
     /// `GET /_doze/data`'s answer: `{data_dir, bytes, services: [{name, title, bytes, ...}]}`.
     fn report(&self) -> aws_wire::service::BoxFuture<'_, Result<serde_json::Value, String>>;
@@ -105,7 +105,7 @@ pub trait LocalData: Send + Sync + std::fmt::Debug {
 }
 
 impl Facts {
-    /// The doze.hcl whose aws block holds the settings (`--doze-hcl`), when doze runs doze-aws as its module.
+    /// The doze.hcl whose aws block holds the settings (`--doze-hcl`), when doze runs doze-cloud as its module.
     #[must_use]
     pub fn set_in(&self) -> Option<&str> {
         self.flags

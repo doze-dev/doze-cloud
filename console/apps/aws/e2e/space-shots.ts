@@ -1,4 +1,4 @@
-// Screenshots of Home, Connect, Access, Lab and Settings for a person to look at: a real doze-aws of its own (soft IAM; ports
+// Screenshots of Home, Connect, Access, Lab and Settings for a person to look at: a real doze-cloud of its own (soft IAM; ports
 // from the environment, else 42410 and 42411) and one enforcing (the next two ports), called with the real AWS CLI as an app
 // and as an IAM user with no policy; then each page, dialog and state, light and dark, in each browser.
 //   bun e2e/space-shots.ts <out dir> [firefox,webkit,chromium]
@@ -7,7 +7,7 @@ import { chromium, firefox, type Page, webkit } from "@playwright/test";
 import { aws, type Running, start } from "./server";
 
 const [out = "space-shots", only = "firefox,webkit,chromium"] = process.argv.slice(2);
-const listen = Number(process.env.DOZE_AWS_SHOTS_PORT ?? 42410);
+const listen = Number(process.env.DOZE_CLOUD_AWS_SHOTS_PORT ?? 42410);
 const engines = { firefox, webkit, chromium };
 const APP = "AKIAMARKETAPP0000001";
 

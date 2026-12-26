@@ -7,7 +7,7 @@ const MODES = [
   { mode: "enforce", title: "Enforce", words: "A request the caller's policies do not allow is refused with AccessDenied, in AWS's words, as AWS would." },
 ] as const;
 
-/** The IAM mode: the three, the one this doze-aws runs, and how to change it where it is set (`setIn`: the doze.hcl of a doze-aws
+/** The IAM mode: the three, the one this doze-cloud runs, and how to change it where it is set (`setIn`: the doze.hcl of a doze-cloud
  * that doze runs). It is read at start. */
 export function Modes({ mode, setIn }: { mode: string; setIn: string | null }) {
   const other = mode === "enforce" ? "soft" : "enforce";
@@ -36,8 +36,8 @@ export function Modes({ mode, setIn }: { mode: string; setIn: string | null }) {
           </>
         ) : (
           <>
-            <p className="text-[13.5px] text-foreground">The mode is read at start. To change it, start doze-cloud again with the flag, its variable, or the line in doze-aws.toml:</p>
-            <CodeBlock code={`doze-aws --iam ${other}\n# or\nDOZE_AWS_IAM=${other} doze-aws\n# or, in doze-aws.toml\niam = "${other}"`} what="Command copied" testId="iam-change" />
+            <p className="text-[13.5px] text-foreground">The mode is read at start. To change it, start doze-cloud again with the flag, its variable, or the line in doze-cloud-aws.toml:</p>
+            <CodeBlock code={`doze-cloud aws --iam ${other}\n# or\nDOZE_CLOUD_AWS_IAM=${other} doze-cloud aws\n# or, in doze-cloud-aws.toml\niam = "${other}"`} what="Command copied" testId="iam-change" />
           </>
         )}
       </div>

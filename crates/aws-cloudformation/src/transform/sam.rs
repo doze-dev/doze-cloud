@@ -1,7 +1,7 @@
 //! `AWS::Serverless-2016-10-31` (SAM): `Globals` folded in, then each serverless resource expanded into the CloudFormation resources
 //! SAM's translator makes (functions with their roles, versions, aliases, URLs and events; APIs with their deployment and stage;
 //! simple tables, layers and state machines), with the logical ids SAM gives them so `!GetAtt FnRole.Arn` and `!Ref ServerlessRestApi`
-//! keep working. What SAM can make that doze-aws does not serve (applications from the Serverless Application Repository, GraphQL
+//! keep working. What SAM can make that doze-cloud does not serve (applications from the Serverless Application Repository, GraphQL
 //! APIs, connectors, event sources such as IoT or MSK) is refused by name.
 
 use serde_json::{Map, Value, json};
@@ -17,7 +17,7 @@ use crate::tmpl::eval::Pseudo;
 /// Expands the SAM resources of `t` into plain CloudFormation.
 ///
 /// # Errors
-/// What SAM refuses, and what doze-aws does not serve.
+/// What SAM refuses, and what doze-cloud does not serve.
 pub(crate) fn apply(t: &mut Value, pseudo: &Pseudo) -> Result<(), ApiError> {
     let globals = t
         .as_object_mut()
@@ -46,7 +46,7 @@ pub(crate) fn apply(t: &mut Value, pseudo: &Pseudo) -> Result<(), ApiError> {
             "LayerVersion" => layer(name, &r, &mut out),
             "StateMachine" => super::sam_sfn::state_machine(name, &r, &mut out)?,
             other => {
-                // (memory) SAM's own wording differs; this names what doze-aws does not serve.
+                // (memory) SAM's own wording differs; this names what doze-cloud does not serve.
                 return Err(validation(format!(
                     "Transform AWS::Serverless-2016-10-31 failed with: Resource {name} of type AWS::Serverless::{other} is not served by doze-cloud"
                 )));
@@ -181,7 +181,7 @@ pub(crate) fn location(name: &str, uri: Option<&Value>, what: &str) -> Result<Va
             }
             Ok(out)
         }
-        // (memory) the SAM translator's words; the hint after them is doze-aws's.
+        // (memory) the SAM translator's words; the hint after them is doze-cloud's.
         _ => Err(validation(format!(
             "Transform AWS::Serverless-2016-10-31 failed with: Invalid Serverless Application Specification document. Number of errors found: 1. Resource with id [{name}] is invalid. '{what}' is not a valid S3 Uri of the form 's3://bucket/key' with optional versionId query parameter. (Upload local code first: sam deploy, sam package or aws cloudformation package against doze-cloud.)"
         ))),

@@ -1,5 +1,5 @@
 // The world the KMS, Secrets Manager and Parameter Store boards are drawn in ("market"), made with the real AWS CLI against a
-// doze-aws: IAM users and roles to put in key policies, five customer managed keys (one disabled, one pending deletion, two
+// doze-cloud: IAM users and roles to put in key policies, five customer managed keys (one disabled, one pending deletion, two
 // asymmetric, one with no alias and no tags), the queue that uses the first, two secrets (one rotated by a Lambda function, with a
 // resource policy and two versions) and eight parameters (one SecureString with three versions and labels, one Advanced).
 // `bun e2e/tests/kmsetc-seed.ts http://127.0.0.1:46290 [account]` seeds a running one by hand.
@@ -69,7 +69,7 @@ export const secretPolicy = (account: string) => JSON.stringify({ Version: "2012
 
 export const STRIPE = '{"secret_key":"sk_live_EXAMPLE_a8Fq2x","webhook_secret":"whsec_EXAMPLE_k3Lm9p"}';
 
-/** Makes the market world; the account is the one the doze-aws serves. */
+/** Makes the market world; the account is the one the doze-cloud serves. */
 export function seedKmsetc(endpoint: string, account: string): void {
   const cli = runner(endpoint);
   for (const r of ["lambda-exec", "market-admin", "report-job"]) cli(["iam", "create-role", "--role-name", r, "--assume-role-policy-document", TRUST]);

@@ -1,4 +1,4 @@
-// The EventBridge boards of making a rule and deleting it, against a real doze-aws seeded as the boards' "market" world: the five steps of Create rule (the
+// The EventBridge boards of making a rule and deleting it, against a real doze-cloud seeded as the boards' "market" world: the five steps of Create rule (the
 // definition, the pattern and its test, the target with its input transformer, retry policy and dead-letter queue, the tags, the review), the scheduled
 // rule, and Delete rule with the two calls it makes. In Chromium each board is photographed light and dark into SHOTS_DIR.
 import { mkdirSync } from "node:fs";

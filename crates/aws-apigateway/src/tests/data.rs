@@ -1,4 +1,4 @@
-//! `doze-aws data` on API Gateway: one Storage for both APIs (through v1), emptying refused, and a reset removes the REST and HTTP
+//! `doze-cloud aws data` on API Gateway: one Storage for both APIs (through v1), emptying refused, and a reset removes the REST and HTTP
 //! APIs alike and shrinks the file.
 
 use aws_wire::service::Service;

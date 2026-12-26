@@ -1,4 +1,4 @@
-//! The Runtime API clients doze-aws ships for the runtimes AWS provides as managed images (Python, Node and Ruby). A host has the
+//! The Runtime API clients doze-cloud ships for the runtimes AWS provides as managed images (Python, Node and Ruby). A host has the
 //! interpreter and not `awslambdaric`, so these small clients stand in for it: they poll the Runtime API, resolve the handler, build
 //! the context, and post the answer. They are embedded in the binary and written under `<data>/shims` the first time a function
 //! needs one; `LAMBDA_RUNTIME_DIR` points there.

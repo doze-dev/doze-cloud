@@ -75,7 +75,7 @@ duration_us: number,
  */
 request_id: string, 
 /**
- * `null` for a request from the wire. Set for a call one service made to another on doze-aws's internal bus (SNS delivering
+ * `null` for a request from the wire. Set for a call one service made to another on doze-cloud's internal bus (SNS delivering
  * to SQS, a rule invoking a function): no socket, no signature, and no request id of its own.
  */
 via: CallVia | null, 

@@ -20,6 +20,9 @@ pub enum Auth {
 pub struct Config {
     /// Where to listen. Port 0 picks one.
     pub listen: SocketAddr,
+    /// Whether to answer for `localhost`, which is `[::1]` too: beside 127.0.0.1 (or every IPv4 address) that is listened on as well.
+    /// Off by default.
+    pub on_localhost: bool,
     /// Who may call.
     pub auth: Auth,
     /// Where to look for a key the fixed credentials of [`Auth::Verify`] do not hold (IAM's access keys and role sessions).
@@ -72,6 +75,7 @@ impl Config {
     pub fn new(listen: SocketAddr) -> Self {
         Self {
             listen,
+            on_localhost: false,
             auth: Auth::Trust,
             credential_source: None,
             known_keys: Arc::default(),

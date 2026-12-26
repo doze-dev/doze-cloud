@@ -5,7 +5,7 @@ use aws_wire::storage::File;
 use doze_store::Db;
 use doze_store::records::Records;
 
-/// The file of `db` in `region`, as `doze-aws data` lists it; nothing for an actor that has written nothing yet.
+/// The file of `db` in `region`, as `doze-cloud aws data` lists it; nothing for an actor that has written nothing yet.
 #[must_use]
 pub fn file_of(db: Option<&Db>, region: &str) -> File {
     let space = db.and_then(|db| db.space().ok()).unwrap_or_default();

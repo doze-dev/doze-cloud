@@ -13,7 +13,7 @@ export function nameProblem(name: string, what: string): string | null {
   return /^[.\-_A-Za-z0-9]+$/.test(name) ? null : `A ${what} name takes letters, digits, dot, hyphen and underscore only.`;
 }
 
-/** AWS requires https; doze-aws also accepts http, so a server on localhost can be a destination. */
+/** AWS requires https; doze-cloud also accepts http, so a server on localhost can be a destination. */
 export function endpointProblem(endpoint: string): string | null {
   if (endpoint === "") return "Give the endpoint.";
   try {

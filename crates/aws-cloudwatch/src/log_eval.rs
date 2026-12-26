@@ -227,7 +227,7 @@ impl Core {
     }
 
     /// Makes the run that is due: on the schedule's grid (a rate apart from when the alarm was put), the latest point not after now,
-    /// so a run missed while doze-aws was stopped is made once and not caught up on.
+    /// so a run missed while doze-cloud was stopped is made once and not caught up on.
     pub(crate) fn start_log_run(&mut self, name: &str, now: i64) {
         let Some((a, c)) = self
             .alarms

@@ -1,4 +1,4 @@
-// IAM's delegation requests and account settings, against a doze-aws of the test's own (outbound federation is the account's, so a
+// IAM's delegation requests and account settings, against a doze-cloud of the test's own (outbound federation is the account's, so a
 // browser's run must not see another's): a request made with the real AWS CLI is opened from its ConsoleDeepLink, taken, sent for
 // approval, accepted and finalized through its page's dialogs, then listed and counted; the dashboard enables outbound federation,
 // gets a token and reads its claims, disables it, and saves account properties.

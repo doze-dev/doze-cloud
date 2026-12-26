@@ -116,7 +116,7 @@ function Chips() {
         <TooltipContent>The address AWS SDKs and the AWS CLI reach doze-cloud at. Click to copy it.</TooltipContent>
       </Tooltip>
       <IdentityChip />
-      {/* What this doze-aws is set to, in one pill: its region and what IAM does (each with its own tooltip). */}
+      {/* What this doze-cloud is set to, in one pill: its region and what IAM does (each with its own tooltip). */}
       <span className={cn(topBarChip, "hidden gap-0 divide-x px-0 lg:inline-flex")} data-testid="chip-settings">
         <RegionMenu />
         <Tooltip>

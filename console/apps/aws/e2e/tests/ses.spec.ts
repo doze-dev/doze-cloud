@@ -1,4 +1,4 @@
-// The SES pages against a real doze-aws per browser, seeded as the "shop" world with the real AWS CLI: the reader (who the mail
+// The SES pages against a real doze-cloud per browser, seeded as the "shop" world with the real AWS CLI: the reader (who the mail
 // went to, Cc and Bcc included), one message (its HTML in a sandboxed frame with remote images blocked until asked for, its attachment, a bounce made
 // to happen), the account, a template's preview, and the generic pages of identities, configuration sets and the suppression list.
 import { expect, test } from "./fixtures";
@@ -133,7 +133,7 @@ test("identities and configuration sets have their pages", async ({ page }) => {
 test("with the relay off the card says how to set it, and a test is kept here only", async ({ page }) => {
   await page.goto(`${server.console}/resources/ses?tab=account`);
   await expect(page.getByTestId("relay-state")).toHaveText("Off");
-  await expect(page.getByTestId("relay-how")).toContainText("doze-aws.toml");
+  await expect(page.getByTestId("relay-how")).toContainText("doze-cloud-aws.toml");
   await page.getByTestId("send-test").click();
   await expect(page.getByTestId("test-from")).toContainText("hello@shop.example");
   await page.getByTestId("test-to").fill("ann@example.com");

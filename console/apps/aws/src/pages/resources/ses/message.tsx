@@ -1,4 +1,4 @@
-// One sent message (`/resources/ses/sent/<id>`, the address doze-aws logs for each send): who it went to, what became of it
+// One sent message (`/resources/ses/sent/<id>`, the address doze-cloud logs for each send): who it went to, what became of it
 // (its events, and the relay's copy), the message itself (HTML in a sandboxed frame, text, headers, raw) and its attachments,
 // and the bounce or complaint a real mailbox could have answered with.
 import { InboxIcon } from "lucide-react";

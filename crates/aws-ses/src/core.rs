@@ -72,9 +72,9 @@ pub(crate) struct Core {
 pub(crate) enum Ask {
     /// A call from the wire (or the peer bus), through one API or the other.
     Call(Box<Call>, Api),
-    /// From the test endpoint, the console or `doze-aws data`.
+    /// From the test endpoint, the console or `doze-cloud aws data`.
     Local(Box<crate::local::LocalCall>),
-    /// From `doze-aws data`.
+    /// From `doze-cloud aws data`.
     Data(Box<aws_actor::DataCall>),
 }
 
