@@ -53,6 +53,10 @@ fn of_services_signed_alike_the_target_or_the_host_says_which() {
     );
     let v2 = parts(http::Request::post("/").header("x-amz-target", "AWSEventsV2.PutEvents"));
     assert_eq!(which("events", &v2).unwrap().id, "EventBridgeV2");
+    // RDS, Neptune and DocumentDB share one name and one address, which are RDS's own.
+    assert_eq!(which("rds", &plain).unwrap().id, "RDS");
+    let rds = parts(http::Request::post("/").header("host", "rds.us-east-1.amazonaws.com"));
+    assert_eq!(which("rds", &rds).unwrap().id, "RDS");
     assert!(which("no-such-service", &plain).is_none());
 }
 
