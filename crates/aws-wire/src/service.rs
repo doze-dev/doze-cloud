@@ -251,7 +251,7 @@ pub trait Web: Send + Sync {
     }
 
     /// Whether `path`, one of doze's own under `/_doze/`, is answered to anybody. The default is no: the gateway answers such a
-    /// request only if it passes [`crate::local::guard`] (no page from another origin, a `POST` only as JSON, and under
+    /// request only if it passes [`crate::local::guard`] (no page from another origin, what a `POST` sends only as JSON, and under
     /// `--auth verify` the secret key). Yes is for what is public on AWS too and shows and changes nothing of the person's.
     fn open(&self, _path: &str) -> bool {
         false

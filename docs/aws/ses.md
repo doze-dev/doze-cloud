@@ -73,7 +73,7 @@ The addresses, all under `/_doze/ses`:
 | `POST /messages/<id>/complaint` | makes one recipient complain: `{"recipient": "ann@example.net"}` |
 | `GET /settings` | the sandbox, the limits and the relay, without its password |
 
-A `POST` needs the header `content-type: application/json`. With `--auth verify`, all of them need your secret key in
+A `POST` with a body needs the header `content-type: application/json`. With `--auth verify`, all of them need your secret key in
 `X-Doze-Key`.
 
 ## Bounces and complaints

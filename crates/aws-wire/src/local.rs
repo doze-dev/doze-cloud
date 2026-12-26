@@ -61,8 +61,13 @@ pub fn guard(req: &WebRequest, key: Option<&str>) -> Option<WebReply> {
             ));
         }
     }
-    let json_body = header(req, "content-type").is_some_and(|t| t.starts_with("application/json"));
-    (req.method == "POST" && !json_body).then(|| error(415, "send the request as application/json"))
+    // A form on another page can send a `POST` too, and then it says so by its type. `curl -X POST` with nothing to send says no
+    // type, and a page that does the same has its origin on the request, which was looked at above.
+    let as_json = match header(req, "content-type") {
+        Some(t) => t.starts_with("application/json"),
+        None => req.body.is_empty(),
+    };
+    (req.method == "POST" && !as_json).then(|| error(415, "send the request as application/json"))
 }
 
 #[cfg(test)]
@@ -112,5 +117,22 @@ mod tests {
         assert_eq!(status(guard(&form, None)), Some(415));
         let json = request("POST", &[("content-type", "application/json")]);
         assert_eq!(status(guard(&json, None)), None);
+    }
+
+    /// `curl -X POST` at an address that needs no more, such as the one that fires a schedule.
+    #[test]
+    fn a_post_with_nothing_in_it_needs_no_type() {
+        let bare = request("POST", &[]);
+        assert_eq!(status(guard(&bare, None)), None);
+        assert_eq!(status(guard(&bare, Some("s"))), Some(403));
+        for origin in ["https://evil.example", "null"] {
+            let page = request("POST", &[("origin", origin)]);
+            assert_eq!(status(guard(&page, None)), Some(403), "{origin}");
+        }
+        let untyped = WebRequest {
+            body: "a=1".into(),
+            ..request("POST", &[])
+        };
+        assert_eq!(status(guard(&untyped, None)), Some(415));
     }
 }
