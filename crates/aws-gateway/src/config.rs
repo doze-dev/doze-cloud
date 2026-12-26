@@ -51,7 +51,7 @@ pub struct Config {
     /// Local hooks of the host's own (`/_doze/data`), asked before any service's addresses. Not AWS addresses: each owns a path
     /// under `/_doze/`, which no bucket name can start with.
     pub hooks: Hooks,
-    /// The secret key a request to a service's local address (`/_doze/iam/...`, [`aws_wire::service::Web::local`]) must carry in
+    /// The secret key a request to one of doze's own addresses (`/_doze/iam/...`, [`aws_wire::local::guard`]) must carry in
     /// `X-Doze-Key`: set under `--auth verify`, `None` when signatures are taken on trust.
     pub local_key: Option<String>,
     /// Told about every finished AWS API request (the console's Live ring). `None`, the default, costs a request nothing.
