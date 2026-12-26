@@ -8,7 +8,7 @@
 //!
 //! Not recorded: `PROVISIONING_ERROR` for a resource that failed (the model's value), what else the operation's events carry, and
 //! what `StartTime` and `EndTime` hold (here when the resource's work, or the operation, began, and when it ended, on the event
-//! that ends it). doze-aws runs no hooks and no early validations, so there are no hook or validation events.
+//! that ends it). doze-cloud runs no hooks and no early validations, so there are no hook or validation events.
 
 use std::collections::BTreeMap;
 

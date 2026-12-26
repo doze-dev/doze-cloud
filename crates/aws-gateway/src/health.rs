@@ -1,4 +1,4 @@
-//! `GET /_doze/health`: what this process is, for a script, a supervisor or `doze-aws doctor`. A local hook, not an AWS address
+//! `GET /_doze/health`: what this process is, for a script, a supervisor or `doze-cloud aws doctor`. A local hook, not an AWS address
 //! (no bucket name can start with `_`, so path-style S3 never reaches it). Unsigned, and cheap: it answers from facts the gateway
 //! was handed at start and wakes no service.
 

@@ -1,6 +1,6 @@
 // SES's Account tab: whether the account sends, whether it is held to the sandbox, its quota, and what it suppresses (GetAccount),
 // with the two switches the account has (PutAccountSendingAttributes, PutAccountSuppressionAttributes); what is kept here; and the
-// relay, read only (it is set where doze-aws's settings are: doze-aws.toml, or the aws block's ses block in doze.hcl when doze
+// relay, read only (it is set where doze-cloud's settings are: doze-cloud-aws.toml, or the aws block's ses block in doze.hcl when doze
 // runs it), with Send test email.
 import { CircleIcon, InfoIcon, SendIcon } from "lucide-react";
 import { useState } from "react";
@@ -81,12 +81,12 @@ export function AccountTab() {
 
 const TLS: Record<string, string> = { starttls: "STARTTLS, required", tls: "TLS from the first byte", none: "None (a local catcher)" };
 
-/** Where the relay is set, in the words of the mode doze-aws runs in. */
+/** Where the relay is set, in the words of the mode doze-cloud runs in. */
 function whereSet(s: Settings): React.ReactNode {
   return s.setIn ? (
-    <>Read only. Set in the aws block&apos;s <span className="font-mono">ses {"{ relay { … } }"}</span> in <span className="font-mono" title={s.setIn}>doze.hcl</span>, read when doze starts doze-aws.</>
+    <>Read only. Set in the aws block&apos;s <span className="font-mono">ses {"{ relay { … } }"}</span> in <span className="font-mono" title={s.setIn}>doze.hcl</span>, read when doze starts doze-cloud.</>
   ) : (
-    <>Read only. Set in <span className="font-mono whitespace-nowrap">doze-aws.toml</span>, read when <span className="whitespace-nowrap">doze-aws</span> starts.</>
+    <>Read only. Set in <span className="font-mono whitespace-nowrap">doze-cloud-aws.toml</span>, read when <span className="whitespace-nowrap">doze-cloud</span> starts.</>
   );
 }
 
@@ -193,13 +193,13 @@ function HowToSet({ s }: { s: Settings }) {
         <p>
           To send real copies to an inbox you name, add a <span className="font-mono">relay</span> block to the aws block&apos;s <span className="font-mono">ses</span> block in{" "}
           <span className="font-mono" title={s.setIn}>doze.hcl</span>: <span className="font-mono">host</span>, <span className="font-mono">port</span>, <span className="font-mono">tls</span>,{" "}
-          <span className="font-mono">username</span>, <span className="font-mono">allow</span>, and <span className="font-mono">password_file</span>, a file whose first line is the password (it is never written in doze.hcl). doze reads them when it starts doze-aws.
+          <span className="font-mono">username</span>, <span className="font-mono">allow</span>, and <span className="font-mono">password_file</span>, a file whose first line is the password (it is never written in doze.hcl). doze reads them when it starts doze-cloud.
         </p>
       ) : (
         <p>
           To send real copies to an inbox you name, set <span className="font-mono">ses-relay-host</span>, <span className="font-mono">ses-relay-port</span>, <span className="font-mono">ses-relay-tls</span>,{" "}
-          <span className="font-mono">ses-relay-username</span> and <span className="font-mono">ses-relay-allow</span> in <span className="font-mono">doze-aws.toml</span>, and the password in{" "}
-          <span className="font-mono">DOZE_AWS_SES_RELAY_PASSWORD</span>. doze-aws reads them when it starts.
+          <span className="font-mono">ses-relay-username</span> and <span className="font-mono">ses-relay-allow</span> in <span className="font-mono">doze-cloud-aws.toml</span>, and the password in{" "}
+          <span className="font-mono">DOZE_CLOUD_AWS_SES_RELAY_PASSWORD</span>. doze-cloud reads them when it starts.
         </p>
       )}
     </div>

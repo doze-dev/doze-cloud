@@ -1,4 +1,4 @@
-// Screenshots of the result summaries for a person to look at: a real doze-aws of its own (ports from the environment, else 42041
+// Screenshots of the result summaries for a person to look at: a real doze-cloud of its own (ports from the environment, else 42041
 // and 42042), traffic made with the real AWS CLI (an SQS send and receive, an SNS publish that delivers to two queues, S3 objects
 // and a listing, DynamoDB, Kinesis, EventBridge, Logs, an AssumeRole), then the wire, the drawer of a call, and the Recent calls of
 // a queue, a topic and an object, light and dark.
@@ -8,7 +8,7 @@ import { chromium, firefox, type Page, webkit } from "@playwright/test";
 import { aws, start } from "./server";
 
 const [out = "recorder-shots", only = "chromium"] = process.argv.slice(2);
-const listen = Number(process.env.DOZE_AWS_SHOTS_PORT ?? 42041);
+const listen = Number(process.env.DOZE_CLOUD_AWS_SHOTS_PORT ?? 42041);
 const server = await start(listen, listen + 1);
 const engines = { firefox, webkit, chromium };
 

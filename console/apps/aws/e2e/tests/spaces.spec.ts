@@ -1,4 +1,4 @@
-// Home, Access, Lab and Settings against real doze-aws processes, called with the real AWS CLI: the connected check turning
+// Home, Access, Lab and Settings against real doze-cloud processes, called with the real AWS CLI: the connected check turning
 // over when a call arrives, a call soft IAM would refuse grouped with IAM's reason and its drafted policy put on the user, an
 // enforced refusal, a call sent from the Lab found in Live, and the settings as /about says them.
 import { LISTEN_PORT } from "../global-setup";
@@ -42,7 +42,7 @@ test("Home turns to connected when an app's first call arrives, and names its cl
 
 test("how a setting is changed is said where it is set: the flag alone, the aws block when doze runs it", async ({ page }) => {
   await open(page, "/access", "Access");
-  await expect(page.getByTestId("iam-change")).toContainText("doze-aws --iam enforce");
+  await expect(page.getByTestId("iam-change")).toContainText("doze-cloud aws --iam enforce");
   await page.route("**/api/v1/about", async (route) => {
     const answer = await route.fetch();
     await route.fulfill({ response: answer, json: { ...(await answer.json()), set_in: "/work/market/doze.hcl" } });
@@ -133,7 +133,7 @@ test("Settings says what /about says, every setting with where it came from, and
   await expect(page.getByTestId("fact-console")).toContainText(a.console);
   await expect(page.getByTestId("fact-process")).toContainText(`pid ${a.pid}`);
   await expect(page.getByTestId("fact-data-dir")).toContainText(a.data_dir);
-  expect(a.data_dir).toBe(process.env.DOZE_AWS_E2E_DATA_DIR);
+  expect(a.data_dir).toBe(process.env.DOZE_CLOUD_AWS_E2E_DATA_DIR);
   const flags = page.getByRole("table", { name: "Settings" });
   await expect(flags.locator('tr[data-row="account"]')).toContainText("--account");
   await expect(flags.locator('tr[data-row="iam"]')).toContainText("the default iam");

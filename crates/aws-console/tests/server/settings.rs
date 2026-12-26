@@ -1,4 +1,4 @@
-//! Settings with the data engine doze-aws hands the console: the flags as given, the data by service, and a dry-run reset.
+//! Settings with the data engine doze-cloud hands the console: the flags as given, the data by service, and a dry-run reset.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -22,7 +22,7 @@ fn write(method: &str, path: &str, body: &Value) -> axum::http::Request<axum::bo
         .unwrap()
 }
 
-/// A data engine that answers as doze-aws's does, for what Settings makes of it.
+/// A data engine that answers as doze-cloud's does, for what Settings makes of it.
 #[derive(Debug)]
 struct Engine;
 

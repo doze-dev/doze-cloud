@@ -87,7 +87,7 @@ fn given_policies(p: &Value, arns: &mut Vec<Value>) -> Result<Vec<Value>, ApiErr
 /// The role SAM makes for a function or a state machine.
 ///
 /// # Errors
-/// A policy SAM refuses, or a policy template doze-aws does not write.
+/// A policy SAM refuses, or a policy template doze-cloud does not write.
 pub(crate) fn execution_role(p: &Value, r: &Value, service: &str) -> Result<Value, ApiError> {
     let mut arns = own_policies(p, service);
     let inline = given_policies(p, &mut arns)?;

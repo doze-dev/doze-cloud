@@ -12,7 +12,7 @@ export type Draft = {
   period: number;
   /** Metric math: an expression over `m1`, the metric above. */
   math: { label: string; expression: string } | null;
-  /** `anomaly`: compared with a band that doze-aws works out from the metric's own data (ANOMALY_DETECTION_BAND), not a threshold. */
+  /** `anomaly`: compared with a band that doze-cloud works out from the metric's own data (ANOMALY_DETECTION_BAND), not a threshold. */
   kind: "static" | "anomaly";
   /** The band's width, in standard deviations. */
   band: string;

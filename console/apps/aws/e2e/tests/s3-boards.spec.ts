@@ -1,4 +1,4 @@
-// The S3 boards, each reached in a real browser against a real doze-aws seeded with the AWS CLI: the list, creating, deleting and
+// The S3 boards, each reached in a real browser against a real doze-cloud seeded with the AWS CLI: the list, creating, deleting and
 // emptying a bucket, a bucket's four tabs and each setting's edit page, uploading, an object's page, copying, a presigned link and
 // deleting a version. With S3_SHOTS=<dir> the chromium run saves each board's state, light and dark, as <dir>/<board>.<mode>.png.
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import { expectCrumbsEnd } from "./crumbs-kit";
 import { advance, expect, expectNoErrorAnswers, settled, test } from "./fixtures";
 import { expectCopy, expectFullWidthCall } from "./callpanel-kit";
 
-/** Where the doze-aws with no bucket listens (two ports a browser); `E2E_BASE_PORT` moves it when another run holds these. */
+/** Where the doze-cloud with no bucket listens (two ports a browser); `E2E_BASE_PORT` moves it when another run holds these. */
 const S3_EMPTY = Number(process.env.E2E_BASE_PORT ?? 44690);
 
 const SHOTS = process.env.S3_SHOTS;
@@ -42,7 +42,7 @@ const bucketUrl = (b: string, q = "") => `/resources/s3/buckets/${b}${q}`;
 
 test("seed: three buckets with objects, versions, a delete marker, tags, a notification, a lifecycle rule, CORS and a policy", async ({ cli, browserName }) => {
   const n = names(browserName);
-  // The three browsers run one after another on one doze-aws: the buckets another browser left would come first in every list,
+  // The three browsers run one after another on one doze-cloud: the buckets another browser left would come first in every list,
   // sentence and hint of this one (they name the first few). Each browser starts from an account holding none of the others'.
   const mine = new RegExp(`-${browserName}$`);
   const left = (JSON.parse(cli(["s3api", "list-buckets"]).out || "{}") as { Buckets?: { Name: string }[] }).Buckets ?? [];
@@ -103,7 +103,7 @@ test("s3__buckets-list and s3__buckets-none: the list says how many and where; a
   await expect(page.getByTestId(`select-${n.rec}`)).toHaveAttribute("aria-checked", "false");
   await page.getByTestId(`select-${n.rec}`).click();
   await shot(page, "s3__buckets-list", browserName);
-  // A doze-aws with no bucket: the empty state.
+  // A doze-cloud with no bucket: the empty state.
   const other = await start(S3_EMPTY + (browserName === "firefox" ? 0 : browserName === "webkit" ? 2 : 4), S3_EMPTY + 1 + (browserName === "firefox" ? 0 : browserName === "webkit" ? 2 : 4));
   try {
     await page.goto(`${other.console}/resources/s3/buckets`);
@@ -496,7 +496,7 @@ test("s3__object-detail, -versions, -presign, -copy, -delete-version, -delete: o
   await expect(page.getByTestId("object-sentence")).toContainText("It has 3 versions");
   await expect(page.getByTestId("overview")).toContainText(`s3://${n.img}/sku-FV-TOM-V.jpg`);
   await expect(page.getByTestId("overview")).toContainText(`arn:aws:s3:::${n.img}/sku-FV-TOM-V.jpg`);
-  await expect(page.getByTestId("overview")).toContainText("http://127.0.0.1");
+  await expect(page.getByTestId("overview")).toContainText(/http:\/\/(localhost|127\.0\.0\.1):/);
   await expect(page.getByText("x-amz-meta-source")).toBeVisible();
   await expect(page.getByText("FV-TOM-V").first()).toBeVisible();
   // Its Recent calls are the object's own: each names the key, and a write or a read says how big the object was.

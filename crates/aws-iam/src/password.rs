@@ -156,7 +156,7 @@ impl Core {
         if u.password_set_ms.is_none() {
             return Err(crate::account::no_profile(&user));
         }
-        // A password set before doze-aws kept them cannot be checked: the new one is taken.
+        // A password set before doze-cloud kept them cannot be checked: the new one is taken.
         if let Some(p) = self.held.passwords.get(&user)
             && !same(&hash(&p.salt, r.s("OldPassword")), &p.hash)
         {

@@ -1,4 +1,4 @@
-//! `doze-aws data` on Step Functions: a machine's size is its executions and their history, emptying removes ended executions and
+//! `doze-cloud aws data` on Step Functions: a machine's size is its executions and their history, emptying removes ended executions and
 //! keeps the machine and the running ones, an older-than prune keeps what ended later, and the file shrinks.
 
 use aws_wire::storage::{Prune, Storage, StorageError};

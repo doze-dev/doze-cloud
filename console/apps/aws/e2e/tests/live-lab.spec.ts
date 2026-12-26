@@ -1,4 +1,4 @@
-// A Lab rule on the wire, seen on Live, against a real doze-aws and the real AWS CLI: a throttle rule makes `aws sqs send-message`
+// A Lab rule on the wire, seen on Live, against a real doze-cloud and the real AWS CLI: a throttle rule makes `aws sqs send-message`
 // fail with the SDK's own retries (three attempts, each a tagged row), a slow rule is served and says its time includes the wait,
 // and Stop all lets the call through. The rules name this browser's access key, so no other test's calls are bent.
 import type { APIRequestContext } from "@playwright/test";
@@ -57,7 +57,7 @@ test("a throttle rule fails the AWS CLI with its own retries, Live tags each try
     await tags.first().hover();
     await expect(page.getByRole("tooltip")).toContainText(`Lab rule ${id}`);
     await expect(page.getByRole("tooltip")).toContainText("never saw it");
-    await page.locator("table").last().screenshot({ path: process.env.DOZE_AWS_LAB_SHOTS ? `${process.env.DOZE_AWS_LAB_SHOTS}/live-lab-fail.png` : undefined });
+    await page.locator("table").last().screenshot({ path: process.env.DOZE_CLOUD_AWS_LAB_SHOTS ? `${process.env.DOZE_CLOUD_AWS_LAB_SHOTS}/live-lab-fail.png` : undefined });
 
     // The call's drawer says the same, and that the rule is why.
     await page.locator('[data-slot="result"]').filter({ has: tags.first() }).first().click();
@@ -97,7 +97,7 @@ test("a slow rule serves the call after its wait and the row says its time inclu
     const none = page.locator('[data-slot="result"]', { hasText: "No answer" });
     await expect(none.first()).toBeVisible();
     await expect(none.first().locator('[data-slot="lab-tag"]')).toHaveAttribute("data-effect", "dropped");
-    await page.locator("table").last().screenshot({ path: process.env.DOZE_AWS_LAB_SHOTS ? `${process.env.DOZE_AWS_LAB_SHOTS}/live-lab-slow-drop.png` : undefined });
+    await page.locator("table").last().screenshot({ path: process.env.DOZE_CLOUD_AWS_LAB_SHOTS ? `${process.env.DOZE_CLOUD_AWS_LAB_SHOTS}/live-lab-slow-drop.png` : undefined });
   } finally {
     await post<LabStopped>(request, "/api/v1/lab/stop-all", {});
   }

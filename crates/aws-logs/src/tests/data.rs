@@ -1,4 +1,4 @@
-//! `doze-aws data` on CloudWatch Logs: a group's size is its events in every stream; emptying keeps the group, its settings and
+//! `doze-cloud aws data` on CloudWatch Logs: a group's size is its events in every stream; emptying keeps the group, its settings and
 //! its streams; an older-than prune keeps the newer events; a group with no retention is pointed at; the file shrinks once done.
 
 use std::sync::Arc;

@@ -1,4 +1,4 @@
-//! What a service keeps on disk, and how a person gets it back: `doze-aws data` and the console's storage page ask every service
+//! What a service keeps on disk, and how a person gets it back: `doze-cloud aws data` and the console's storage page ask every service
 //! through this. Not an AWS API. A service that keeps nothing worth naming resource by resource (IAM's definitions are a few KB)
 //! still answers [`Storage::reset`], so that "start again" reaches it.
 //!

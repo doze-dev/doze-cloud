@@ -7,7 +7,7 @@
 //! the type (see [`put_props`]).
 //!
 //! The object is read first (HeadObject, as the caller `console`), so a link is made only to what is there. The signature is
-//! made with a key the console invents, which a doze-aws that trusts every key accepts (it judges the link's expiry); one that
+//! made with a key the console invents, which a doze-cloud that trusts every key accepts (it judges the link's expiry); one that
 //! verifies signatures (`--auth verify`) refuses it, and `verified` says so, so the page can tell the person before they copy it.
 
 use aws_auth::canonical::string_to_sign;
@@ -45,7 +45,7 @@ pub struct Presigned {
     /// When it stops working, in milliseconds since 1970.
     pub expires_at: u64,
     pub expires_in: u64,
-    /// Whether this doze-aws checks signatures: when it does, the link made here is refused (the console holds no issued key).
+    /// Whether this doze-cloud checks signatures: when it does, the link made here is refused (the console holds no issued key).
     pub verified: bool,
 }
 

@@ -8,7 +8,7 @@ import { arnName } from "./words";
 export const DEFAULT_PATTERN = '{\n  "source": ["market.orders"]\n}';
 export const MOST_TARGETS = 5;
 
-/** What kind of thing a target is: one of the services doze-aws delivers to, an API destination, or another event bus. */
+/** What kind of thing a target is: one of the services doze-cloud delivers to, an API destination, or another event bus. */
 export type TargetKind = "sqs" | "sns" | "lambda" | "logs" | "kinesis" | "states" | "api-destination" | "event-bus";
 export type InputMode = "event" | "path" | "constant" | "transformer";
 

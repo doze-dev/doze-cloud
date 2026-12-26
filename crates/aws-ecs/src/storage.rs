@@ -1,4 +1,4 @@
-//! ECS's data for a person to see and remove (`doze-aws data`): one resource per task definition family (its revisions are
+//! ECS's data for a person to see and remove (`doze-cloud aws data`): one resource per task definition family (its revisions are
 //! its items) and per cluster. Emptying a family removes its revisions and keeps its number, so a revision is never given
 //! twice; a reset removes everything.
 

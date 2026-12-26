@@ -1,4 +1,4 @@
-// Screenshots of Live for a person to look at: a real doze-aws of its own (ports from the environment, else 42031 and 42032),
+// Screenshots of Live for a person to look at: a real doze-cloud of its own (ports from the environment, else 42031 and 42032),
 // traffic made with the real AWS CLI (two keys; SNS delivering to SQS; an EventBridge rule; repeats; an error, a call that is
 // not built, a call soft IAM would deny), then the map, the wire, both, the filters and the drawer of a call with a cause
 // chain, light and dark, in each browser.
@@ -8,7 +8,7 @@ import { chromium, firefox, type Page, webkit } from "@playwright/test";
 import { aws, start } from "./server";
 
 const [out = "live-shots", only = "firefox,webkit,chromium"] = process.argv.slice(2);
-const listen = Number(process.env.DOZE_AWS_SHOTS_PORT ?? 42031);
+const listen = Number(process.env.DOZE_CLOUD_AWS_SHOTS_PORT ?? 42031);
 const server = await start(listen, listen + 1);
 const engines = { firefox, webkit, chromium };
 

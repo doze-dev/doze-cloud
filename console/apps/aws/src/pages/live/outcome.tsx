@@ -7,7 +7,7 @@ import { HELD, NOT_RUN, OUTCOMES, type OutcomeTone, WOULD_BE_DENIED, allowedBySe
 import { LabTag } from "./lab-tag";
 
 /** Each outcome its own look. Error and denied share the `--bad` hue; denied is told apart by its shield and an outlined word.
- * Not built is muted: doze-aws has not built it, nobody did anything wrong. */
+ * Not built is muted: doze-cloud has not built it, nobody did anything wrong. */
 const TONE: Record<OutcomeTone, { ink: string; icon: LucideIcon; word?: string }> = {
   good: { ink: "text-good", icon: CircleCheckIcon },
   bad: { ink: "text-bad", icon: CircleXIcon },

@@ -1,4 +1,4 @@
-// The Lab's forced events in the page, against a real doze-aws of the test's own and the real AWS CLI: each is a real step of the service,
+// The Lab's forced events in the page, against a real doze-cloud of the test's own and the real AWS CLI: each is a real step of the service,
 // and the CLI sees what it did. A refusal in words is shown as one. Every run is in the list of what was forced lately, with a link to the result.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

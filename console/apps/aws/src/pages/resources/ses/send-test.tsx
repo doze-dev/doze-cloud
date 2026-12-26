@@ -23,7 +23,7 @@ export function senders(names: readonly string[]): string[] {
 }
 
 type Form = { from: string; to: string; subject: string; text: string };
-const FRESH = { to: "", subject: "Test from doze-aws", text: "If you can read this, the relay works." };
+const FRESH = { to: "", subject: "Test from doze-cloud", text: "If you can read this, the relay works." };
 
 export function SendTestDialog({ open, onOpenChange, settings }: { open: boolean; onOpenChange: (o: boolean) => void; settings: Settings }) {
   const [sent, setSent] = useState<{ id: string; form: Form } | null>(null);

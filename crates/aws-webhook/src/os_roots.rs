@@ -3,7 +3,7 @@
 //! **Linux and Windows:** `rustls-native-certs` (the bundle `openssl-probe` finds or `SSL_CERT_FILE`; the Windows store).
 //!
 //! **macOS:** the keychains are listed with Apple's own `/usr/bin/security find-certificate -a -p`, rather than through
-//! Security.framework, because linking that framework (and CoreFoundation) cost doze-aws about 0.6 MB of its own memory and 3.8 MB
+//! Security.framework, because linking that framework (and CoreFoundation) cost doze-cloud about 0.6 MB of its own memory and 3.8 MB
 //! of resident pages at idle, whether or not it ever calls out (`xtask/weight-limits.txt`, tls2). Three keychains are read: the
 //! system roots (`/System/Library/Keychains/SystemRootCertificates.keychain`), the system keychain (`/Library/Keychains/System.keychain`,
 //! where MDM and corporate proxies install their CAs) and the user's login keychain (where `mkcert -install` and a hand-trusted local

@@ -1,4 +1,4 @@
-//! `doze-aws data` on IAM: its file is reported, emptying is refused with a sentence, and a reset leaves IAM as a fresh data
+//! `doze-cloud aws data` on IAM: its file is reported, emptying is refused with a sentence, and a reset leaves IAM as a fresh data
 //! directory has it: no identities, a new account signing key, and the file smaller.
 
 use std::sync::Arc;

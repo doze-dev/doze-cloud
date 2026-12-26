@@ -180,7 +180,7 @@ export function listRows(rows: readonly ResourceRow[]): TableRow[] {
   });
 }
 
-/** `3 tables in us-east-1 hold about 4,462 items. deliveries is ticked. On AWS an item count is refreshed about every six hours; doze-aws counts live.` */
+/** `3 tables in us-east-1 hold about 4,462 items. deliveries is ticked. On AWS an item count is refreshed about every six hours; doze-cloud counts live.` */
 export function listSentence(rows: readonly TableRow[], region: string, ticked: string | null): string {
   const items = rows.reduce((a, r) => a + r.items, 0);
   const head = `${plural(rows.length, "table")} in ${region} ${rows.length === 1 ? "holds" : "hold"} ${items === rows.length ? "" : "about "}${plural(items, "item")}.`.replace("about 1 item", "1 item");

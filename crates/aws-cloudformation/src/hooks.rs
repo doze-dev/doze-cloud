@@ -1,11 +1,11 @@
-//! Hooks and account limits: answers about what doze-aws does not run or enforce, given truthfully.
+//! Hooks and account limits: answers about what doze-cloud does not run or enforce, given truthfully.
 //!
-//! doze-aws activates no hooks (the extension registry is not planned), so no hook is ever invoked: a change set has none
+//! doze-cloud activates no hooks (the extension registry is not planned), so no hook is ever invoked: a change set has none
 //! (`DescribeChangeSetHooks`), there are no hook results to list (`ListHookResults`) or read (`GetHookResult`). Each still checks
 //! what it is asked about, so a wrong change set or target is refused as it would be.
 //!
 //! `DescribeAccountLimits` answers AWS's default quotas (memory, from the quotas page of the user guide: 2000 stacks, 200 outputs
-//! per template, 2500 concurrent resources). doze-aws enforces none of them.
+//! per template, 2500 concurrent resources). doze-cloud enforces none of them.
 
 use serde_json::{Value, json};
 
@@ -22,7 +22,7 @@ const LIMITS: &[(&str, u32)] = &[
     ("ConcurrentResourcesLimit", 2500),
 ];
 
-/// `HookResultNotFoundException`: (memory) the words; the reason is doze-aws's.
+/// `HookResultNotFoundException`: (memory) the words; the reason is doze-cloud's.
 fn no_results(what: &str) -> ApiError {
     ApiError::modeled(
         "HookResultNotFoundException",

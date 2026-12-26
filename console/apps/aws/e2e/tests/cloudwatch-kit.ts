@@ -1,4 +1,4 @@
-// What the CloudWatch boards' specs share: the real doze-aws each browser gets (seeded as the boards' "market" world), the photograph
+// What the CloudWatch boards' specs share: the real doze-cloud each browser gets (seeded as the boards' "market" world), the photograph
 // of a page light and dark, and the small moves every spec makes.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -13,7 +13,7 @@ const BASE = Number(process.env.E2E_BASE_PORT ?? 46100);
 export const world = { server: undefined as unknown as Running, browser: "" };
 export const url = (path: string) => `${world.server.console}${path}`;
 
-/** One doze-aws for the spec's tests, seeded as the boards' world; `slot` keeps two specs' servers on ports of their own. */
+/** One doze-cloud for the spec's tests, seeded as the boards' world; `slot` keeps two specs' servers on ports of their own. */
 export function serveWorld(slot: number) {
   test.describe.configure({ mode: "serial" });
   test.beforeAll(async ({ browserName }) => {

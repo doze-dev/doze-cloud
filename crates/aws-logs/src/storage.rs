@@ -1,4 +1,4 @@
-//! CloudWatch Logs' data for a person to see and remove (`doze-aws data`): each log group's events, in all its streams, emptied
+//! CloudWatch Logs' data for a person to see and remove (`doze-cloud aws data`): each log group's events, in all its streams, emptied
 //! whole or of the events stamped before a time, and the database compacted after, so the disk gets the space back.
 //!
 //! A group with events and no retention says so: nothing removes them, and the groups Lambda writes to are made without anyone

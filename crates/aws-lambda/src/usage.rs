@@ -1,5 +1,5 @@
 //! What each function and layer of a region holds on disk (its code packages and rows), the code nothing points at, and the
-//! runtime clients, for `doze-aws data`.
+//! runtime clients, for `doze-cloud aws data`.
 
 use std::collections::BTreeSet;
 use std::time::Duration;

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Alert } from "@doze/ui/components/app/alert";
 import { storedWhy } from "./protocols";
 
-/** `1 subscription was created but is not active locally`: what a script made that doze-aws keeps and delivers nothing to, and Why?
+/** `1 subscription was created but is not active locally`: what a script made that doze-cloud keeps and delivers nothing to, and Why?
  * (the reason for each protocol, which is the local support table's). */
 export function NotActiveBanner({ protocols }: { protocols: readonly string[] }) {
   const [why, setWhy] = useState(false);

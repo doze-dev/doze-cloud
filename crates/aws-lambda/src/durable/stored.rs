@@ -1,4 +1,4 @@
-//! A function's durable executions as `doze-aws data` sees them: their rows count with the function, a note says how many there
+//! A function's durable executions as `doze-cloud aws data` sees them: their rows count with the function, a note says how many there
 //! are, and `--before` removes the closed ones that ended before a time (retention removes them anyway, after
 //! `RetentionPeriodInDays`).
 

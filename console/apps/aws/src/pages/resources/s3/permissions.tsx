@@ -1,5 +1,5 @@
 // A bucket's Permissions tab: Block Public Access, the bucket policy, Object Ownership with the ACL, and CORS. Each section has
-// an Edit that opens its own page. What doze-aws applies (all four Block Public Access settings, ownership, the policy, CORS) is
+// an Edit that opens its own page. What doze-cloud applies (all four Block Public Access settings, ownership, the policy, CORS) is
 // said as it is; nothing here claims a setting is only stored.
 import { PencilIcon } from "lucide-react";
 import { CheckIcon, MinusIcon } from "lucide-react";

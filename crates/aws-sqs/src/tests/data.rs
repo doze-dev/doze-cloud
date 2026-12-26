@@ -1,4 +1,4 @@
-//! `doze-aws data` on SQS: a queue's size is its messages, emptying keeps the queue, an older-than prune keeps the newer messages,
+//! `doze-cloud aws data` on SQS: a queue's size is its messages, emptying keeps the queue, an older-than prune keeps the newer messages,
 //! and the file shrinks once it is done.
 
 use aws_wire::storage::{Emptied, Prune, StorageError};

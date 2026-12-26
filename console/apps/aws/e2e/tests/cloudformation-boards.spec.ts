@@ -1,4 +1,4 @@
-// The 31 CloudFormation boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "market" world
+// The 31 CloudFormation boards, each reached against a real doze-cloud (one per browser, with its own data, seeded as the boards' "market" world
 // with the real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR for a person to set beside the board. The flows run in the
 // order the boards tell them: the stacks and their tabs, the change set, the exports; the create wizard (a change set first, which leaves a stack
 // waiting for review, then its execution, which fails on a name that is taken and rolls back); the update wizard on market-core; a delete that

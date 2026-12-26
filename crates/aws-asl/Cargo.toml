@@ -25,6 +25,6 @@ sha2 = "0.11"
 
 [features]
 # JSONata (QueryLanguage JSONata) and the regular expressions of JSONPath filters. On by default; without it a definition that uses
-# either is refused when it is checked. Measured cost on x86_64 Linux: about 1.26 MB of doze-aws (the stage note has the numbers).
+# either is refused when it is checked. Measured cost on x86_64 Linux: about 1.26 MB of doze-cloud (the stage note has the numbers).
 default = ["jsonata"]
 jsonata = ["dep:jlens-core", "dep:regress"]

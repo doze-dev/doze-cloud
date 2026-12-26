@@ -1,4 +1,4 @@
-//! SES's data for a person to see and remove (`doze-aws data`): the sent mail of each region (its messages and their bytes),
+//! SES's data for a person to see and remove (`doze-cloud aws data`): the sent mail of each region (its messages and their bytes),
 //! which can be emptied (all of it, or what was sent before a time); identities, templates and the rest are a few KB of
 //! definitions that a reset removes with the rest.
 

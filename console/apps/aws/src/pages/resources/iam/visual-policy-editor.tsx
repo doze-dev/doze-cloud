@@ -1,6 +1,6 @@
 // The Visual policy editor of Create policy (iam__policy-create's Visual | JSON switch): the policy as permission blocks. Each block is an
 // effect, a service and its actions (all of them, or the ones ticked, or ones named), and the resources (all, or ARNs). The services and
-// actions are what doze-aws has built (`useLab`); any action may also be typed by name. What the blocks say is the JSON beside it.
+// actions are what doze-cloud has built (`useLab`); any action may also be typed by name. What the blocks say is the JSON beside it.
 import { PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "@doze/ui/components/ui/badge";

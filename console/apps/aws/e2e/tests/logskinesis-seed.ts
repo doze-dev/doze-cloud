@@ -1,4 +1,4 @@
-// The world the CloudWatch Logs and Kinesis boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: log groups with their
+// The world the CloudWatch Logs and Kinesis boards are drawn in ("market"), made with the real AWS CLI against a doze-cloud: log groups with their
 // retention, streams, events and metric filters, a Lambda function that is a subscription's destination, and Kinesis streams with tags, a consumer and
 // records. `bun e2e/tests/logskinesis-seed.ts http://127.0.0.1:45030 [account]` seeds a running one by hand.
 import { mkdtempSync, writeFileSync } from "node:fs";

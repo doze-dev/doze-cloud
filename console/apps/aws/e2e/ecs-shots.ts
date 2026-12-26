@@ -1,4 +1,4 @@
-// Screenshots of ECS's pages for a person to look at: a real doze-aws of its own (ports from the environment, else 42150 and
+// Screenshots of ECS's pages for a person to look at: a real doze-cloud of its own (ports from the environment, else 42150 and
 // 42151) on the container engine DOZE_E2E_CONTAINERS_SOCKET names (a throwaway one, never the one you
 // work with), a cluster with a service of two tasks and one of a task that ran and stopped; then each kind's list and page and a task's Logs tab, light and dark, in Chromium. Stopping the
 // server removes the containers and the network it made.
@@ -11,7 +11,7 @@ import { seedEcs } from "./tests/ecs-seed";
 const [out = "ecs-shots"] = process.argv.slice(2);
 const socket = process.env.DOZE_E2E_CONTAINERS_SOCKET;
 if (!socket) throw new Error("name a throwaway container engine's socket in DOZE_E2E_CONTAINERS_SOCKET");
-const listen = Number(process.env.DOZE_AWS_SHOTS_PORT ?? 42150);
+const listen = Number(process.env.DOZE_CLOUD_AWS_SHOTS_PORT ?? 42150);
 const server = await start(listen, listen + 1, { args: ["--containers-socket", socket, "--containers-instance", "ecs-shots"] });
 const cli = (args: string[]) => JSON.parse(aws(server.endpoint, [...args, "--output", "json"]).out || "{}");
 

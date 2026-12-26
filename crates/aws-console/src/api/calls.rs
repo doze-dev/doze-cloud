@@ -2,7 +2,7 @@
 //! `text/event-stream`).
 //!
 //! A cursor is `<run>.<number>`: the run is this process's (its start, in milliseconds), the number is a call's. A reader that
-//! comes back with a cursor is given exactly what came after it; one that comes back with the cursor of another run (doze-aws
+//! comes back with a cursor is given exactly what came after it; one that comes back with the cursor of another run (doze-cloud
 //! restarted) is told to drop what it holds (`reset`).
 //!
 //! The tail owns no clock while nothing happens: it sleeps on the record's own signal and is woken by a call. After it has sent

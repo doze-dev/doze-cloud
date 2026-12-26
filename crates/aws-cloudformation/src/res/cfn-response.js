@@ -1,4 +1,4 @@
-// The cfn-response module CloudFormation puts beside inline Node.js code (`Code.ZipFile`), written for doze-aws: the same send() with
+// The cfn-response module CloudFormation puts beside inline Node.js code (`Code.ZipFile`), written for doze-cloud: the same send() with
 // the same arguments, over http or https as the response URL says.
 exports.SUCCESS = "SUCCESS";
 exports.FAILED = "FAILED";

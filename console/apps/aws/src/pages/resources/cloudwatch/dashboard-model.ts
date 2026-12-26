@@ -1,4 +1,4 @@
-// A dashboard body (`{"widgets": [...]}`, which doze-aws keeps exactly as written) read into what the page draws: the widgets on a
+// A dashboard body (`{"widgets": [...]}`, which doze-cloud keeps exactly as written) read into what the page draws: the widgets on a
 // 24-column grid, the queries of a metric widget, the alarms of an alarm widget; and written back with a widget added. Pure.
 import type { MetricQuery } from "../../../kit";
 
@@ -103,7 +103,7 @@ export const alarmArn = (region: string, account: string, name: string): string 
 export const textWidget = (markdown: string, background: "solid" | "transparent"): Record<string, unknown> => ({ type: "text", width: 6, height: 3, properties: { markdown, background } });
 export const alarmWidget = (arns: readonly string[], title = "Alarm status"): Record<string, unknown> => ({ type: "alarm", width: 6, height: 3, properties: { title, alarms: arns } });
 
-/** What the body breaks of CloudWatch's rules: a list of sentences (empty: nothing). doze-aws itself checks only that the body is a JSON object. */
+/** What the body breaks of CloudWatch's rules: a list of sentences (empty: nothing). doze-cloud itself checks only that the body is a JSON object. */
 export function rulesBroken(b: Body): string[] {
   const out: string[] = [];
   if (b.widgets.length > MAX_WIDGETS) out.push(`A dashboard holds 0 to ${MAX_WIDGETS} widgets; this one has ${b.widgets.length}.`);

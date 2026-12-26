@@ -69,7 +69,7 @@ const FUNCTION: LogStream<'static> = LogStream {
 
 #[tokio::test]
 async fn a_stream_is_made_once_and_no_write_is_refused_for_one_that_is_there() {
-    let dir = std::env::temp_dir().join(format!("doze-aws-log-streams-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("doze-cloud-log-streams-{}", std::process::id()));
     drop(std::fs::remove_dir_all(&dir));
     let us = caller("us-east-1");
     let (peers, told) = bus(&dir);
@@ -116,7 +116,7 @@ async fn a_stream_is_made_once_and_no_write_is_refused_for_one_that_is_there() {
 
 #[tokio::test]
 async fn a_group_deleted_under_a_writer_is_made_again_and_a_users_missing_group_is_an_error() {
-    let dir = std::env::temp_dir().join(format!("doze-aws-log-gone-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("doze-cloud-log-gone-{}", std::process::id()));
     drop(std::fs::remove_dir_all(&dir));
     let us = caller("us-east-1");
     let (peers, told) = bus(&dir);

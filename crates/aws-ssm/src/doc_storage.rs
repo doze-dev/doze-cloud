@@ -1,4 +1,4 @@
-//! The documents' and settings' part of `doze-aws data`. A document grows by its versions (`UpdateDocument` keeps every one, up to
+//! The documents' and settings' part of `doze-cloud aws data`. A document grows by its versions (`UpdateDocument` keeps every one, up to
 //! 1,000): one with more than one version is listed as `document/<name>`, and `--old-versions` removes the versions that are
 //! neither its default nor its latest (the two a caller resolves without naming a number). A reset removes every document and
 //! every changed service setting (a setting then reads as its default).
@@ -9,7 +9,7 @@ use doze_store::record;
 use crate::core::{Core, VERSION};
 use crate::document::{DocVersion, Document};
 
-/// How a document is named in `doze-aws data`, so it is not taken for a parameter.
+/// How a document is named in `doze-cloud aws data`, so it is not taken for a parameter.
 pub(crate) const PREFIX: &str = "document/";
 
 fn doc_bytes(name: &str, d: &Document) -> u64 {

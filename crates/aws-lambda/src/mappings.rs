@@ -408,7 +408,7 @@ fn account_of(cfg: &Map<String, Value>) -> &str {
         .unwrap_or(aws_core::account::DEFAULT)
 }
 
-/// A source Lambda has and doze-aws does not poll (Kafka, MQ, DocumentDB, self-managed): refused by name, never faked. A
+/// A source Lambda has and doze-cloud does not poll (Kafka, MQ, DocumentDB, self-managed): refused by name, never faked. A
 /// self-managed Kafka cluster is named by `SelfManagedEventSource` and has no ARN.
 fn unsupported_source(arn: &str, self_managed: bool) -> ApiError {
     if arn.is_empty() && self_managed {

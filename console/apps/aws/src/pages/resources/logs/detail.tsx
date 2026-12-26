@@ -79,7 +79,7 @@ function GroupView({ d, updatedAt, fetching, refresh }: { d: ResourceDetail; upd
     : search.done === "filter-deleted" ? <ResultBanner title={search.name?.includes(", ") ? "Metric filters deleted." : "Metric filter deleted."} returned={<>DeleteMetricFilter returned 200. <b className="font-mono font-semibold text-bright">{search.name}</b> no longer turns events into {search.name?.includes(", ") ? "metrics" : "a metric"}.</>} onDismiss={() => go({ tab: "metric-filters" })} testId="filter-deleted-banner" />
     : search.done === "subscription-created" ? <ResultBanner title="Subscription filter created." returned={<>PutSubscriptionFilter returned 200. <b className="font-mono font-semibold text-bright">{search.name}</b> sends matching events to its function as they arrive.</>} onDismiss={() => go({ tab: "subscription-filters" })} testId="subscription-created-banner" />
     : undefined;
-  const meta = <>{created ? "Created just now." : g.created ? `Created ${timeMs(g.created) ? dateTimeUtc(timeMs(g.created) ?? 0) : g.created}.` : ""} {g.retention === null ? "No retention policy: events are kept until doze-aws's --logs-retention-days (7 by default)." : `Events are kept ${retentionWords(g.retention)}.`}</>;
+  const meta = <>{created ? "Created just now." : g.created ? `Created ${timeMs(g.created) ? dateTimeUtc(timeMs(g.created) ?? 0) : g.created}.` : ""} {g.retention === null ? "No retention policy: events are kept until doze-cloud's --logs-retention-days (7 by default)." : `Events are kept ${retentionWords(g.retention)}.`}</>;
   const strip: { label?: string; chips: FlowChip[] }[] = [
     { label: "Wired to", chips: feeders.map((label) => ({ label })) },
     { chips: [{ label: d.name, self: true }] },

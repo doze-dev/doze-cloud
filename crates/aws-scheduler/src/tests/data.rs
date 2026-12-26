@@ -1,4 +1,4 @@
-//! `doze-aws data` on Scheduler: nothing grows, so emptying is refused; a reset removes every group and schedule, the file shrinks,
+//! `doze-cloud aws data` on Scheduler: nothing grows, so emptying is refused; a reset removes every group and schedule, the file shrinks,
 //! and the `default` group is back on the next call, as on a fresh start.
 
 use aws_testkit::TempDir;

@@ -1,5 +1,5 @@
 // Sent mail with nothing kept: what to do to see some, from a shell and from a test (docs/aws/ses.md's own lines), with this
-// doze-aws's address in them.
+// doze-cloud's address in them.
 import { InboxIcon } from "lucide-react";
 import { Callout } from "@doze/ui/components/app/callout";
 import { CodeBlock } from "@doze/ui/components/app/code-block";
@@ -7,12 +7,12 @@ import { CopyButton } from "@doze/ui/components/app/copy-button";
 import { EmptyState } from "@doze/ui/components/app/empty-state";
 import { useAbout } from "../../../api/queries";
 
-/** The two snippets, with `endpoint` the address SDKs reach doze-aws at. */
+/** The two snippets, with `endpoint` the address SDKs reach doze-cloud at. */
 export function snippets(endpoint: string): { shell: string; test: string } {
   return {
     shell: [
-      "# point the AWS CLI at doze-aws, make a sender, send one message",
-      'eval "$(doze-aws env)"',
+      "# point the AWS CLI at doze-cloud, make a sender, send one message",
+      'eval "$(doze-cloud aws env)"',
       "aws sesv2 create-email-identity --email-identity market.example",
       "aws sesv2 send-email --from-email-address hello@market.example \\",
       "  --destination ToAddresses=ann@example.net \\",

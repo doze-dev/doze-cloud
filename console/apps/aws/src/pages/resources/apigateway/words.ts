@@ -123,7 +123,7 @@ export function routesSentence(name: string, routes: readonly { routeKey: string
   return tail ? `${head} ${tail}.` : head;
 }
 
-/** The two addresses a stage answers at: AWS's, and this doze-aws's. A WebSocket API's is `wss://` (here `ws://`) and always has the stage in its path
+/** The two addresses a stage answers at: AWS's, and this doze-cloud's. A WebSocket API's is `wss://` (here `ws://`) and always has the stage in its path
  * (`$default` too); an HTTP API's `$default` stage is the base of the address. */
 export function invokeUrls(o: { id: string; region: string; endpoint: string; stage: string; http: boolean; websocket?: boolean }): { aws: string; local: string } {
   const root = o.http && !o.websocket && o.stage === "$default";

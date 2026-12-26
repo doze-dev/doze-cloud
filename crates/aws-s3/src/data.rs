@@ -1,4 +1,4 @@
-//! A region's buckets as data (`doze-aws data`): what each bucket's objects, old versions, delete markers and unfinished uploads
+//! A region's buckets as data (`doze-cloud aws data`): what each bucket's objects, old versions, delete markers and unfinished uploads
 //! hold, on disk; and removing some or all of it while the bucket and every configuration it has stay.
 //!
 //! Removal goes as the S3 API's does: the rows are committed first, then the blobs they pointed at are removed, then the file is

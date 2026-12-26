@@ -1,4 +1,4 @@
-// Screenshots of ECR's pages for a person to look at: a real doze-aws of its own (ports from the environment, else 42140 and
+// Screenshots of ECR's pages for a person to look at: a real doze-cloud of its own (ports from the environment, else 42140 and
 // 42141), two repositories with images pushed over the registry API, one with a lifecycle policy; then the list, a repository's
 // page (push commands, details, images) and the create dialog, light and dark, in Chromium.
 //   bun e2e/ecr-shots.ts <out dir>
@@ -8,7 +8,7 @@ import { aws, start } from "./server";
 import { seedEcr } from "./tests/ecr-seed";
 
 const [out = "ecr-shots"] = process.argv.slice(2);
-const listen = Number(process.env.DOZE_AWS_SHOTS_PORT ?? 42140);
+const listen = Number(process.env.DOZE_CLOUD_AWS_SHOTS_PORT ?? 42140);
 const server = await start(listen, listen + 1);
 
 try {

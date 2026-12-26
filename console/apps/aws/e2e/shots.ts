@@ -1,4 +1,4 @@
-// Screenshots of every space of the console, light and dark, for a person to look at. Against a doze-aws that is running
+// Screenshots of every space of the console, light and dark, for a person to look at. Against a doze-cloud that is running
 // (start one, make some calls so Live has rows, then):
 //   bun run shots <out dir> <console url> [browser,browser]
 // Files: <out>/<browser>/<page>.<mode>.png at 1440 x 900 (the whole page for Home), plus Live with the drawer of its first

@@ -1,4 +1,4 @@
-// The 32 Step Functions boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "market"
+// The 32 Step Functions boards, each reached against a real doze-cloud (one per browser, with its own data, seeded as the boards' "market"
 // world with the real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR for a person to set beside the board.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";

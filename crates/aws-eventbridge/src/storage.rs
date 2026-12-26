@@ -1,4 +1,4 @@
-//! EventBridge's data for a person to see and remove (`doze-aws data`). A resource is an archive; its bytes are its archived
+//! EventBridge's data for a person to see and remove (`doze-cloud aws data`). A resource is an archive; its bytes are its archived
 //! events' rows. Emptying removes the events, whole or those before a time, and keeps the archive with its pattern and retention
 //! (its `EventCount` and `SizeBytes` drop to match). Buses, rules, targets, connections, API destinations and replays are
 //! definitions: emptying never touches them; a reset removes them, and the default bus comes back on the next call, as on a fresh

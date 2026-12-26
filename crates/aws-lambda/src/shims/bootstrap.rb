@@ -1,4 +1,4 @@
-# doze-aws's Ruby runtime client: the Lambda Runtime API loop, in one file.
+# doze-cloud's Ruby runtime client: the Lambda Runtime API loop, in one file.
 #
 # It stands in for the aws_lambda_ric gem so a ruby3.x function runs with
 # nothing installed but ruby. Handler resolution follows the gem:
@@ -68,7 +68,7 @@ def post(path, body, error_type = nil)
   api_request(req)
 end
 
-# A trace line as Lambda shows it: the function's code is at /var/task there, not in the directory doze-aws unpacked it to.
+# A trace line as Lambda shows it: the function's code is at /var/task there, not in the directory doze-cloud unpacked it to.
 def shown(line)
   root = ENV["LAMBDA_TASK_ROOT"]
   root ? line.gsub(root.chomp("/") + "/", "/var/task/") : line

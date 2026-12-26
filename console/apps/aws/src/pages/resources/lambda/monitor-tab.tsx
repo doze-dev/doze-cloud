@@ -1,4 +1,4 @@
-// A function's Monitor tab (lambda__function-monitor): the four metrics doze-aws publishes to AWS/Lambda for it (Invocations,
+// A function's Monitor tab (lambda__function-monitor): the four metrics doze-cloud publishes to AWS/Lambda for it (Invocations,
 // Duration, Errors, Throttles), each as a figure and a line over the last three hours, and where its logs are.
 import { ScrollTextIcon } from "lucide-react";
 import { Link } from "@tanstack/react-router";

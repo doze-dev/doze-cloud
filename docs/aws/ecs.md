@@ -1,12 +1,12 @@
 # ECS in doze-cloud
 
-doze-cloud runs ECS inside `doze-aws`: clusters, task definitions, and tasks that run as containers on a container engine
+doze-cloud runs ECS: clusters, task definitions, and tasks that run as containers on a container engine
 (Colima, Docker Desktop, OrbStack, Podman, doze-containers), and services that keep them running.
 
 ## What works
 
 ```sh
-eval "$(doze-aws env)"
+eval "$(doze-cloud aws env)"
 aws ecs create-cluster --cluster-name orders
 aws ecs register-task-definition --family web \
   --container-definitions '[{"name":"app","image":"nginx:1.27","memory":256,"portMappings":[{"containerPort":80}]}]'
@@ -32,7 +32,7 @@ aws ecs describe-task-definition --task-definition web
 - Tags on clusters, task definitions, tasks, services and capacity providers.
 - Tasks: `RunTask` (count 1 to 10, overrides, tags, `group`, `startedBy`), `StartTask` (the container instances are
   ignored), `StopTask`, `DescribeTasks`, `ListTasks`. See "Tasks" below.
-- `doze-aws data` lists each task definition family (its revisions) and each cluster. A reset removes everything ECS keeps
+- `doze-cloud aws data` lists each task definition family (its revisions) and each cluster. A reset removes everything ECS keeps
   (definitions, clusters, tasks and services), stops every running task and waits until its containers are removed, then
   removes the clusters' networks; its count includes the tasks and services.
 
@@ -100,7 +100,7 @@ removed with its last one, unless a container of your own is on it. An idle clus
 ### Reaching doze-cloud and the stack from a task
 
 - **Standalone.** `AWS_ENDPOINT_URL` is `http://host.docker.internal:<port>`: Docker Desktop, OrbStack, Colima and Podman carry
-  that name to this machine. On Linux with Docker Engine the name is added to the container (`host-gateway`); doze-aws must then
+  that name to this machine. On Linux with Docker Engine the name is added to the container (`host-gateway`); doze-cloud must then
   listen where the containers' bridge can reach it (`--listen 0.0.0.0:4566`), as a bridge network cannot reach this machine's
   127.0.0.1. Rootless Docker on Linux cannot reach this machine and is not supported.
 - **Inside doze.** The engine doze hands the instance is used, and tasks reach doze-cloud by its `.doze` name (as functions do)

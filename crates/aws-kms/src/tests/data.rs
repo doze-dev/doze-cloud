@@ -1,4 +1,4 @@
-//! `doze-aws data` on KMS: its file is reported, emptying is refused, and a reset leaves KMS as a fresh data directory has it: no
+//! `doze-cloud aws data` on KMS: its file is reported, emptying is refused, and a reset leaves KMS as a fresh data directory has it: no
 //! keys, no aliases (the AWS-managed `alias/aws/ssm` included, made again when SSM next asks), and a new sealing key.
 
 use std::sync::Arc;
@@ -20,7 +20,7 @@ fn reopen(w: &mut World, dir: &std::path::Path) {
 /// SSM's first use of its AWS-managed key.
 fn ssm_encrypts(w: &mut World) {
     let h = Harness::new(Kms::new(Arc::new(Ctx {
-        dir: std::env::temp_dir().join("doze-aws-kms-unused"),
+        dir: std::env::temp_dir().join("doze-cloud-kms-unused"),
         idle: std::time::Duration::from_secs(300),
         tasks: Tasks::new(),
         clock: Arc::new(SystemClock),

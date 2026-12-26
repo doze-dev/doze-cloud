@@ -1,5 +1,5 @@
 //! What a v2 call names that SES does not keep itself, looked up before the call runs: the SNS topic of an event destination
-//! (SNS is asked over the bus) and the dedicated IP pool of a configuration set (doze-aws is asked, `Settings::pools`).
+//! (SNS is asked over the bus) and the dedicated IP pool of a configuration set (doze-cloud is asked, `Settings::pools`).
 
 use aws_model_sesv2::Operation;
 use aws_wire::ApiError;

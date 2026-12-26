@@ -350,7 +350,7 @@ impl Core {
     }
 
     fn get_access_key_info(&self, r: &In<'_>) -> Result<Value, ApiError> {
-        // Every key in this account belongs to it; a key doze-aws did not make is told the same.
+        // Every key in this account belongs to it; a key doze-cloud did not make is told the same.
         Ok(json!({"Account": r.account()}))
     }
 }

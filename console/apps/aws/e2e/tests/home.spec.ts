@@ -1,4 +1,4 @@
-// Home against the real doze-aws: its values are what `/api/v1/about`, `/api/v1/services` and `/api/v1/home` answer (the
+// Home against the real doze-cloud: its values are what `/api/v1/about`, `/api/v1/services` and `/api/v1/home` answer (the
 // facts of the instance are on Settings now; the refresh test reads them there).
 import { about, CUT, expect, open, services, test } from "./fixtures";
 
@@ -39,7 +39,7 @@ test("Settings lists every service of the build, with its state and how much of 
 });
 
 test("Refresh fetches again: a region first called after the page was drawn appears", async ({ page, cli, browserName }) => {
-  // A region no other browser's run of this test uses, so it is new to this doze-aws now.
+  // A region no other browser's run of this test uses, so it is new to this doze-cloud now.
   const region = { firefox: "ap-south-1", webkit: "ca-central-1", chromium: "sa-east-1" }[browserName] ?? "eu-north-1";
   await open(page, "/settings", "Settings");
   await expect(page.getByTestId("fact-region")).not.toContainText(region);

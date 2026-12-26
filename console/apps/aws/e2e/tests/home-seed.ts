@@ -1,6 +1,6 @@
 // The world the Home, Connect, Live and direction boards are drawn in ("market"): the apps are IAM users with an access key of
 // their own (payments, fulfilment, catalog, report-job, admin-cli), each calling as its own SDK (Go, Python, the AWS CLI), so a
-// row says who made it. `bun e2e/tests/home-seed.ts http://127.0.0.1:45860 [account]` seeds a running doze-aws by hand.
+// row says who made it. `bun e2e/tests/home-seed.ts http://127.0.0.1:45860 [account]` seeds a running doze-cloud by hand.
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +15,7 @@ export const APP_NAMES: Record<keyof Apps, string> = { payments: "payments", ful
 const arn = (service: string, account: string, name: string) => `arn:aws:${service}:us-east-1:${account}:${name}`;
 const stamp = () => new Date().toISOString().replace(/[-:]|\.\d+/g, "");
 
-/** One request as an SDK sends it (a JSON protocol call, signed for `scope` with `key`; doze-aws trusts the signature), with the
+/** One request as an SDK sends it (a JSON protocol call, signed for `scope` with `key`; doze-cloud trusts the signature), with the
  * User-Agent of the client it stands for. Returns the status. */
 export async function rawJson(endpoint: string, key: string, scope: string, target: string, body: unknown, ua: string, version = "1.0"): Promise<number> {
   const date = stamp();
@@ -41,7 +41,7 @@ export function as(endpoint: string, key: string, args: string[]): { code: numbe
   return aws(endpoint, args, { accessKey: key });
 }
 
-/** Makes the world; the account is the one the doze-aws serves. */
+/** Makes the world; the account is the one the doze-cloud serves. */
 export function seedHome(endpoint: string, account: string): Apps {
   const cli = (args: string[]) => {
     const r = aws(endpoint, args);
@@ -128,12 +128,12 @@ export async function trafficHome(endpoint: string, account: string, k: Apps): P
   as(endpoint, k.catalog, ["apigateway", "get-rest-apis"]);
   // report-job reads a bucket its policy does not cover: soft IAM lets it through and records that AWS would not.
   as(endpoint, k.reportJob, ["s3api", "get-object", "--bucket", "receipts", "--key", "r-8841.pdf", join(tmpdir(), "home-seed-out")]);
-  // admin-cli asks for S3 Select, which doze-aws does not build: 501.
+  // admin-cli asks for S3 Select, which doze-cloud does not build: 501.
   as(endpoint, k.adminCli, ["s3api", "select-object-content", "--bucket", "reports", "--key", "2026-11.csv", "--expression", "select * from s3object", "--expression-type", "SQL", "--input-serialization", '{"CSV":{}}', "--output-serialization", '{"CSV":{}}', join(tmpdir(), "home-seed-sel")]);
 }
 
 if (import.meta.main) {
-  // `setup` makes the world and keeps the apps' keys in a file; `traffic` has the apps call (after doze-aws started again, so the
+  // `setup` makes the world and keeps the apps' keys in a file; `traffic` has the apps call (after doze-cloud started again, so the
   // Live record holds only that); no mode does both.
   const [endpoint = "http://127.0.0.1:45860", mode = "both", file = join(tmpdir(), "home-seed-keys.json")] = process.argv.slice(2);
   const account = "123456789012";

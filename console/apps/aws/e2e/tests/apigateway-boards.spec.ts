@@ -1,5 +1,5 @@
 // The REST boards of API Gateway (the list, the type chooser, create, resources, methods, deploy, stages, authorizers), each reached against a real
-// doze-aws (one per browser, seeded as the boards' "market" world with the real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR to
+// doze-cloud (one per browser, seeded as the boards' "market" world with the real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR to
 // be set beside the board. The HTTP boards and the usage plans are apigateway-boards-http.spec.ts and apigateway-boards-plans.spec.ts.
 import { advance, expect, expectNoErrorAnswers, test } from "./fixtures";
 import { apiPath, begin, choose, cli, ctx, end, go, json, pick, shot } from "./apigateway-kit";

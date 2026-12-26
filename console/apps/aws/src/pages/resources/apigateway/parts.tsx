@@ -8,7 +8,7 @@ import { Badge } from "@doze/ui/components/ui/badge";
 import { cn } from "@doze/ui/lib/utils";
 import { useAbout } from "../../../api/queries";
 
-/** The Region and account the console is for, and where SDKs reach doze-aws (what an ARN and a local URL are made of). */
+/** The Region and account the console is for, and where SDKs reach doze-cloud (what an ARN and a local URL are made of). */
 export function useWhere(): { region: string; account: string; endpoint: string } {
   const about = useAbout().data;
   return { region: about?.region ?? "us-east-1", account: about?.account ?? "000000000000", endpoint: about?.endpoint ?? "http://127.0.0.1:4566" };

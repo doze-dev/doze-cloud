@@ -1,4 +1,4 @@
-"""doze-aws's Python runtime client: the Lambda Runtime API loop, in one file.
+"""doze-cloud's Python runtime client: the Lambda Runtime API loop, in one file.
 
 It stands in for awslambdaric so a python3.x function runs with nothing
 installed but the interpreter. The protocol is the four routes every Lambda
@@ -64,7 +64,7 @@ def _trace(exc):
 
 
 def _shown(line):
-    """A trace line as Lambda shows it: the function's code is at /var/task there, not in the directory doze-aws unpacked it to."""
+    """A trace line as Lambda shows it: the function's code is at /var/task there, not in the directory doze-cloud unpacked it to."""
     root = os.environ.get("LAMBDA_TASK_ROOT")
     return line.replace(root.rstrip("/") + "/", "/var/task/") if root else line
 

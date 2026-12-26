@@ -7,7 +7,7 @@ import type { About } from "./types/About";
 import type { HeldResources } from "./types/HeldResources";
 import type { ServicesResponse } from "./types/ServicesResponse";
 
-/** `GET /api/v1/about`: this doze-aws. The frame's chips and Home read it; it is one query. */
+/** `GET /api/v1/about`: this doze-cloud. The frame's chips and Home read it; it is one query. */
 export function useAbout() {
   const refetchInterval = usePollInterval();
   // `region` is the region the console is looking at (the default one until another is chosen): every page that words or builds an

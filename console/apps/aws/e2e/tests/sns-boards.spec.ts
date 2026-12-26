@@ -1,4 +1,4 @@
-// The 32 SNS boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "market" world with the real
+// The 32 SNS boards, each reached against a real doze-cloud (one per browser, with its own data, seeded as the boards' "market" world with the real
 // AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR for a person to set beside the board. The flows run in the order the boards
 // tell them: a FIFO topic is made, subscribed, published to; the webhook is a real local server whose SubscribeURL is pasted to confirm; the topics are
 // deleted last, which leaves the empty lists.
@@ -161,7 +161,7 @@ test("an invalid name is marked on its field and brought into view, and a missin
   await advance(page);
   await expect(page.getByTestId("topic-name")).toBeFocused();
   await expect(page.getByTestId("disabled-why")).toContainText("1 to 256 characters");
-  // A topic that is not there: the service's own words and code, and no advice to check that doze-aws runs (it answered).
+  // A topic that is not there: the service's own words and code, and no advice to check that doze-cloud runs (it answered).
   await page.goto(`${server.console}${topicPath("no-such-topic")}`);
   const err = page.getByTestId("detail-error");
   await expect(err).toContainText("Topic does not exist");

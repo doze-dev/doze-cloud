@@ -99,7 +99,7 @@ impl Answer {
 pub(crate) enum Ask {
     Call(Box<Call>),
     Tick,
-    /// From `doze-aws data`: what the queues hold, or remove some of it.
+    /// From `doze-cloud aws data`: what the queues hold, or remove some of it.
     Data(Box<aws_actor::DataCall>),
     /// From the local look (`/_doze/sqs/<region>/<queue>/peek`): a queue's visible messages, read without receiving them.
     Peek {

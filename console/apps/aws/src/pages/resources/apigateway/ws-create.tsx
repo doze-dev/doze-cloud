@@ -1,4 +1,4 @@
-// Create WebSocket API: a name and the route selection expression that picks a route for each message. doze-aws serves WebSocket APIs
+// Create WebSocket API: a name and the route selection expression that picks a route for each message. doze-cloud serves WebSocket APIs
 // (plane/ws): `$connect` runs first and may refuse, a message goes to the route its expression names or `$default`, and a backend answers
 // through the @connections management API.
 import { useNavigate } from "@tanstack/react-router";

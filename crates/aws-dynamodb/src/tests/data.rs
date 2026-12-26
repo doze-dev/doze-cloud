@@ -1,4 +1,4 @@
-//! `doze-aws data` on DynamoDB: a table's size is its items, index entries and stream records; emptying keeps the table, its
+//! `doze-cloud aws data` on DynamoDB: a table's size is its items, index entries and stream records; emptying keeps the table, its
 //! indexes, time to live, stream and tags, and the stream's numbering; the file shrinks once it is done.
 
 use aws_wire::storage::{Emptied, Prune, StorageError};

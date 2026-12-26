@@ -66,7 +66,7 @@ describe("the reader's words", () => {
     expect(senders(["market.example", "orders@shop.example"])).toEqual(["hello@market.example", "orders@shop.example"]);
   });
 
-  test("the empty state's snippets carry this doze-aws's address", () => {
+  test("the empty state's snippets carry this doze-cloud's address", () => {
     expect(snippets("http://127.0.0.1:14590").test).toContain('fetch("http://127.0.0.1:14590/_doze/ses/messages?to=ann@example.net&limit=1")');
     expect(snippets("http://x").shell).toContain("aws sesv2 send-email");
   });

@@ -1,4 +1,4 @@
-//! `doze-aws data` on Secrets Manager: a secret with versions is listed with a note, `--old-versions` removes the versions with no
+//! `doze-cloud aws data` on Secrets Manager: a secret with versions is listed with a note, `--old-versions` removes the versions with no
 //! staging label and keeps the current and previous values, other prunes are refused, and a reset removes every secret.
 
 use aws_wire::storage::{Emptied, Prune, StorageError};

@@ -54,7 +54,7 @@ impl Core {
                 sub.protocol,
                 why.message
             );
-            // A client-side error is not retried by AWS: the message goes to the dead-letter queue at once. What doze-aws does
+            // A client-side error is not retried by AWS: the message goes to the dead-letter queue at once. What doze-cloud does
             // not build (https) is not a failed delivery.
             let (body, attrs) = self.delivered_body(p, sub);
             if why.code != "NotBuilt"

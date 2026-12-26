@@ -33,7 +33,7 @@ const VERSION: u8 = 1;
 pub(crate) enum Request {
     /// A call from the wire (or the peer bus).
     Call(Box<Call>),
-    /// From `doze-aws data`.
+    /// From `doze-cloud aws data`.
     Data(Box<aws_actor::DataCall>),
     /// A task's supervisor reporting: region, task key, what changed.
     Update(String, String, Box<Change>),

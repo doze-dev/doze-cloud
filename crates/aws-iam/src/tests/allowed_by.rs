@@ -214,7 +214,7 @@ fn told_bus() -> (crate::Iam, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
             .push(format!("{} {action} {policy} {kind}", c.access_key_id));
     });
     let ctx = Ctx {
-        dir: std::env::temp_dir().join("doze-aws-iam-unused"),
+        dir: std::env::temp_dir().join("doze-cloud-iam-unused"),
         idle: std::time::Duration::from_secs(300),
         tasks: Tasks::new(),
         clock: Arc::new(SystemClock),

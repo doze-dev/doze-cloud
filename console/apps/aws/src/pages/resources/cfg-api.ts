@@ -32,7 +32,7 @@ export function useAllRows(service: string, kind: string, { all = false, params 
 export type KeyUse = { service: "sqs" | "secretsmanager" | "ssm"; kind: "queues" | "secrets" | "parameters"; name: string; noun: string; key: string | null };
 
 /** What is encrypted with a key of this account: the queues' KMS key, the secrets' encryption key and the SecureString parameters'
- * key, as the other services' own lists give them. Only the services this doze-aws serves are read. */
+ * key, as the other services' own lists give them. Only the services this doze-cloud serves are read. */
 export function useKeyUses(enabled = true): { uses: KeyUse[]; loading: boolean } {
   const about = useAbout().data;
   const has = (s: string) => about?.services.some((x) => x.name === s && x.served) ?? false;

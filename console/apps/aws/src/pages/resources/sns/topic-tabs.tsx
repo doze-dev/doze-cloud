@@ -1,5 +1,5 @@
 // The tabs of a topic's page after Subscriptions: Access policy, Delivery retry policy (HTTP/S), Delivery status logging, Encryption and Archive policy
-// (sns__topic-access, topic-delivery-policy, topic-logging, topic-encryption, topic-archive). Each says what is set, what doze-aws does with it,
+// (sns__topic-access, topic-delivery-policy, topic-logging, topic-encryption, topic-archive). Each says what is set, what doze-cloud does with it,
 // and where to change it. Tags are the kit's.
 import { PencilIcon } from "lucide-react";
 import { CodeBlock, pretty } from "@doze/ui/components/app/code-block";
@@ -35,7 +35,7 @@ export function AccessTab({ t, edit }: TabProps) {
   );
 }
 
-/** What AWS does on its own for an endpoint SNS manages: the schedule of the SQS and Lambda deliveries, which doze-aws does not follow. */
+/** What AWS does on its own for an endpoint SNS manages: the schedule of the SQS and Lambda deliveries, which doze-cloud does not follow. */
 const AWS_SCHEDULE: [string, string, string][] = [
   ["Immediate retry", "3 times", "No delay"],
   ["Pre-backoff", "2 times", "1 second apart"],

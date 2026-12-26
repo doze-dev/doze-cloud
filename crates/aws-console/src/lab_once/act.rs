@@ -1,5 +1,5 @@
 //! Carrying a forced event out: the service's own function behind the check its own call meets, asked as the console (the account's
-//! root, which IAM lets do what the person running doze-aws can), and the answer in a sentence. A refusal in words is an answer too:
+//! root, which IAM lets do what the person running doze-cloud can), and the answer in a sentence. A refusal in words is an answer too:
 //! nothing to do, a right missing, a resource that is not there.
 
 use aws_wire::forced::Step;

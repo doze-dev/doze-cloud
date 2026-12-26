@@ -1,7 +1,7 @@
 //! Destinations: a named Kinesis stream (or Firehose stream) that subscription filters of other accounts deliver to, behind an
 //! access policy. One account runs locally, so the access policy is kept and shown and not evaluated; a subscription filter whose
 //! `destinationArn` is a destination of this region delivers to the destination's Kinesis stream through the delivery that
-//! subscription filters already make (`forward`). A Firehose target is kept and not delivered (doze-aws does not run Firehose).
+//! subscription filters already make (`forward`). A Firehose target is kept and not delivered (doze-cloud does not run Firehose).
 
 use aws_wire::ApiError;
 use aws_wire::input::In;

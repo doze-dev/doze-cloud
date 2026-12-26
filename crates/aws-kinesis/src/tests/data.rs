@@ -1,4 +1,4 @@
-//! `doze-aws data` on Kinesis: a stream's size is its records; emptying keeps the stream, its shards and their numbering; an
+//! `doze-cloud aws data` on Kinesis: a stream's size is its records; emptying keeps the stream, its shards and their numbering; an
 //! older-than prune keeps the newer records; a raised retention is pointed at; the file shrinks once it is done.
 
 use std::sync::Arc;

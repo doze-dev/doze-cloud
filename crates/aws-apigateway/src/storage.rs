@@ -1,4 +1,4 @@
-//! API Gateway's data for a person to see and remove (`doze-aws data`). The REST (v1) and HTTP/WebSocket (v2) APIs share one
+//! API Gateway's data for a person to see and remove (`doze-cloud aws data`). The REST (v1) and HTTP/WebSocket (v2) APIs share one
 //! directory, so one [`Storage`] answers for both, through the v1 service. API Gateway keeps definitions only (APIs with their
 //! resources, routes, stages and deployments, API keys, usage plans, domain names), nothing that grows: usage reports its files,
 //! emptying is refused with a sentence, and a reset removes them all (and the authorizers' cached answers), as on a fresh data

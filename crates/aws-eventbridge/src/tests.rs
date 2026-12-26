@@ -80,7 +80,7 @@ impl World {
             .build()
             .unwrap();
         let h = Harness::new(Eventbridge::new(ctx(
-            &std::env::temp_dir().join("doze-aws-eventbridge-unused"),
+            &std::env::temp_dir().join("doze-cloud-eventbridge-unused"),
             None,
         )));
         Self {

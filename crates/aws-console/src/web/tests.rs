@@ -12,7 +12,7 @@ fn dist() -> PathBuf {
 }
 
 /// The hash the bundle's build script must write into `web-dist/source-hash.txt`: FNV-1a 64 over path, 0, content, 0 of every
-/// source the doze-aws bundle is made from, sorted by path (bytewise), paths relative to `console/` with `/` between parts.
+/// source the doze-cloud bundle is made from, sorted by path (bytewise), paths relative to `console/` with `/` between parts.
 ///
 /// The sources are everything under `console/` except: the directories below, the files `skip_file` names, and every app
 /// under `console/apps/` but `aws` (the gallery and doze-kafka's app do not go into this bundle). The same walk and hash as

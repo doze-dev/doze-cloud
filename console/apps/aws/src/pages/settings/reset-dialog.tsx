@@ -9,11 +9,11 @@ import { bytes, number } from "@doze/ui/lib/format";
 import { useReset } from "../../api/spaces";
 import type { ResetDone } from "../../api/types/ResetDone";
 
-/** The word typed to confirm, as `doze-aws data reset` asks. */
+/** The word typed to confirm, as `doze-cloud aws data reset` asks. */
 export const RESET_WORD = "reset";
 
 /** Reset local data: a dry run first (what each service would lose), then the word typed, then the reset the data engine does
- * for `doze-aws data reset`. */
+ * for `doze-cloud aws data reset`. */
 export function ResetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const look = useReset();
   const reset = useReset();

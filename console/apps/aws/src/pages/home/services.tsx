@@ -55,7 +55,7 @@ function columns(now: number): DataColumn<Row>[] {
   ];
 }
 
-/** The services of the build: served or not, when apps last called each (from Live), and how much of each is built. doze-aws
+/** The services of the build: served or not, when apps last called each (from Live), and how much of each is built. doze-cloud
  * does not report whether a service's actor is asleep, so this says when it was called, not whether it is awake. */
 export function BuildServices({ called, now }: { called: ServiceSeen[]; now: number }) {
   const services = useServices();

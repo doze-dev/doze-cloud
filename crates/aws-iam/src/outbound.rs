@@ -3,9 +3,9 @@
 //! is, for a service outside AWS to verify.
 //!
 //! AWS gives each account a unique issuer URL "that hosts the OpenID Connect (OIDC) discovery endpoints at
-//! /.well-known/openid-configuration and /.well-known/jwks.json" (IAM model). Here the issuer is on doze-aws's own endpoint,
+//! /.well-known/openid-configuration and /.well-known/jwks.json" (IAM model). Here the issuer is on doze-cloud's own endpoint,
 //! `<endpoint>/_doze/sts/issuer/<id>`, served without a signature or the local guard (a verifier fetches it as it would AWS's; see
-//! `issuer`): so a token doze-aws signs verifies against doze-aws itself, by STS's `AssumeRoleWithWebIdentity` once an OpenID
+//! `issuer`): so a token doze-cloud signs verifies against doze-cloud itself, by STS's `AssumeRoleWithWebIdentity` once an OpenID
 //! Connect provider is registered for the issuer, by API Gateway's JWT authorizer, or by any OIDC library on the machine.
 //!
 //! The keys (one ES384 and one RS256, the two algorithms the STS model allows) are made when the feature is first enabled and kept
@@ -33,7 +33,7 @@ use crate::session::Session;
 
 /// The preference the feature is kept under.
 const PREF: &str = "outbound-federation";
-/// Where an issuer lives on doze-aws's endpoint.
+/// Where an issuer lives on doze-cloud's endpoint.
 pub(crate) const ISSUER_PATH: &str = "/_doze/sts/issuer/";
 /// The user guide: "TIP and Scope claims count toward the 20,000-byte JWT payload limit."
 const MAX_PAYLOAD: usize = 20_000;

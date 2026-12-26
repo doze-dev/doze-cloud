@@ -1,7 +1,7 @@
-// ECS's pages. Against the shared doze-aws (no container engine, whatever this machine runs: e2e/server.ts): a cluster, a task
+// ECS's pages. Against the shared doze-cloud (no container engine, whatever this machine runs: e2e/server.ts): a cluster, a task
 // definition and a service made with the AWS CLI are listed and open, linked to each other; a service's list is a cluster at a time, and the `default` cluster that no one
 // made lists none rather than failing; a cluster made in the console's dialog is empty. With an engine named by
-// DOZE_E2E_CONTAINERS_SOCKET (a throwaway engine's, never the one you work with), a doze-aws of the test's own runs
+// DOZE_E2E_CONTAINERS_SOCKET (a throwaway engine's, never the one you work with), a doze-cloud of the test's own runs
 // the service's task: its containers are on its page and the Logs tab shows what the web container wrote.
 import { ENDPOINT, expect, open, test, unique } from "./fixtures";
 import { seedEcs } from "./ecs-seed";

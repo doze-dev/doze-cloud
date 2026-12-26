@@ -2,7 +2,7 @@
 //!
 //! Its calls are made as the caller itself ([`aws_peers::Peers::call_as`]), with the access key [`CONSOLE`]: the target asks the
 //! authorizer about it as about a request from the wire. IAM resolves a key it did not issue to the account root, which is
-//! allowed everything, so `--iam enforce` lets the console do what the person running doze-aws can (the console is served on
+//! allowed everything, so `--iam enforce` lets the console do what the person running doze-cloud can (the console is served on
 //! loopback only, with no login: it is that person). IAM's access log says so for each of its calls.
 //!
 //! Each call runs as [`aws_peers::seen::asked`]: the Live record shows it, the console's reads of a queue's attributes

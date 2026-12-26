@@ -2,7 +2,7 @@
 //! ECR's is; the password names the account, when it expires (12 hours on, as ECR's) and a random nonce (no two tokens are the
 //! same, as no two of ECR's are), with an HMAC-SHA256 over them under a
 //! key of 32 random bytes kept in the data directory (`token.key`, made on the first login), so a `docker login` outlives a
-//! restart of doze-aws and a password cannot be made up. The key is read once and kept.
+//! restart of doze-cloud and a password cannot be made up. The key is read once and kept.
 
 use std::path::PathBuf;
 use std::sync::Mutex;

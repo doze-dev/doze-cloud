@@ -25,7 +25,7 @@ fn statement(actions: &[&str], resource: Value) -> Value {
 /// The policy document of template `name` with `args`.
 ///
 /// # Errors
-/// A template doze-aws does not write.
+/// A template doze-cloud does not write.
 pub(crate) fn template(name: &str, args: &Value) -> Result<Value, ApiError> {
     let queue = || {
         arn(

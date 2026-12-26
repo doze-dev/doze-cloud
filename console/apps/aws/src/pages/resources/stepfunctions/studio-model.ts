@@ -53,7 +53,7 @@ export function loggingOf(name: string, c: Config, w: Where): object {
   return { level: c.level, includeExecutionData: c.data, destinations: [{ cloudWatchLogsLogGroup: { logGroupArn: logGroupArn(name, w) } }] };
 }
 
-/** The `encryptionConfiguration` of a customer managed key, or nothing: Step Functions keeps it (doze-aws returns it and encrypts nothing). */
+/** The `encryptionConfiguration` of a customer managed key, or nothing: Step Functions keeps it (doze-cloud returns it and encrypts nothing). */
 export const encryptionOf = (c: Pick<Config, "kms" | "kmsKey" | "kmsPeriod">) => (c.kms ? { encryptionConfiguration: { type: "CUSTOMER_MANAGED_KMS_KEY", kmsKeyId: c.kmsKey ?? "<KMS key>", kmsDataKeyReusePeriodSeconds: Number(c.kmsPeriod) } } : {});
 
 /** Why a key chosen for encryption is not enough yet; `null` when it is. */

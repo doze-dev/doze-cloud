@@ -56,9 +56,9 @@ ci-check:
 ci-modules target=`rustc -vV | sed -n 's/^host: //p'`:
     .github/ci/modules.sh {{ target }}
 
-# The release size, package count and idle memory of doze-aws and the standalone download, against xtask/weight-limits.txt.
+# The release size, package count and idle memory of doze-cloud and the standalone download, against xtask/weight-limits.txt.
 weight:
-    cargo xtask weight doze-aws doze-aws-alone
+    cargo xtask weight doze-cloud doze-cloud-alone
 
 # Regenerate the aws-model crates from the models.
 generate:
@@ -68,7 +68,7 @@ generate:
 generate-check:
     cargo xtask codegen --check
 
-# Score a server against the AWS recordings (`just conformance --cmd 'target/debug/doze-aws'`).
+# Score a server against the AWS recordings (`just conformance --cmd 'target/debug/doze-cloud aws --listen {addr} --data-dir {data}'`).
 conformance *args:
     cargo xtask conformance {{ args }}
 
@@ -90,13 +90,13 @@ fuzz-check:
 
 # ── Release build ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-# doze-aws as the registry ships it (its own size profile; the version it prints comes from DOZE_AWS_VERSION).
+# doze-cloud as the registry ships it (its own size profile; the version it prints comes from DOZE_CLOUD_VERSION).
 build-aws version="":
-    DOZE_AWS_VERSION="{{ version }}" cargo build --locked --profile release-aws -p doze-aws
+    DOZE_CLOUD_VERSION="{{ version }}" cargo build --locked --profile release-aws -p doze-cloud
 
 # The standalone download's program: the same without the doze module face.
 build-alone version="":
-    DOZE_AWS_VERSION="{{ version }}" cargo build --locked --profile release-aws -p doze-aws --no-default-features
+    DOZE_CLOUD_VERSION="{{ version }}" cargo build --locked --profile release-aws -p doze-cloud --no-default-features
 
 # ── The console (bun) ───────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -108,9 +108,9 @@ web-install:
 aws-web:
     cd console && bun run build && bun run lint && bun run test
 
-# The aws console's browser tests (Firefox, WebKit, Chromium) against a debug doze-aws.
+# The aws console's browser tests (Firefox, WebKit, Chromium) against a debug doze-cloud.
 aws-e2e:
-    cargo build -p doze-aws
+    cargo build -p doze-cloud
     cd console && bun run e2e
 
 # The aws console's dev server with hot reload.

@@ -1,6 +1,6 @@
 // The table of policies a wizard chooses from (the permissions of a role, a group or a user): the customer managed policies IAM lists
 // and the AWS managed ones, with their type and, when the board shows it, what each is attached to. One or more are chosen with their
-// checkboxes. IAM lists an AWS managed policy once something has it attached; the well-known names beyond those are ones doze-aws makes a
+// checkboxes. IAM lists an AWS managed policy once something has it attached; the well-known names beyond those are ones doze-cloud makes a
 // document for when they are attached by ARN, so they are offered here as the board offers them.
 import { useMemo, useState } from "react";
 import { type DataColumn } from "@doze/ui/components/app/data-table";

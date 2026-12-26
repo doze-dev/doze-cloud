@@ -1,10 +1,10 @@
-// Writes docs/aws/COMPATIBILITY.md: what doze-aws does of each AWS API, from three sources that cannot drift apart:
-//   - the binary itself (`doze-aws compat`): every operation in AWS's model, and whether this build serves it, holds it
+// Writes docs/aws/COMPATIBILITY.md: what doze-cloud does of each AWS API, from three sources that cannot drift apart:
+//   - the binary itself (`doze-cloud aws compat`): every operation in AWS's model, and whether this build serves it, holds it
 //     (accepted and stored, not active) or refuses it by name;
 //   - the last conformance scores (`conformance/results.tsv`): how many recorded checks match real AWS exactly;
 //   - docs/aws/compatibility-notes.toml: deliberate differences, and why an operation is not planned.
 //
-//   bun tools/compat/generate.ts [--bin target/release-aws/doze-aws] [--check]
+//   bun tools/compat/generate.ts [--bin target/release-aws/doze-cloud] [--check]
 //
 // --check exits 1 when the page on disk differs from what would be written.
 
@@ -18,7 +18,7 @@ const flag = (name: string) => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;
 };
-const bin = flag("--bin") ?? join(root, "target/debug/doze-aws");
+const bin = flag("--bin") ?? join(root, "target/debug/doze-cloud");
 const check = args.includes("--check");
 
 type Op = { name: string; built: boolean; held: boolean };
@@ -30,10 +30,10 @@ type Notes = {
 };
 
 if (!existsSync(bin)) {
-  console.error(`no binary at ${bin}: build it (cargo build -p doze-aws) or pass --bin`);
+  console.error(`no binary at ${bin}: build it (cargo build -p doze-cloud) or pass --bin`);
   process.exit(2);
 }
-const compat = JSON.parse(await $`${bin} compat`.quiet().text()) as { version: string; apis: Api[] };
+const compat = JSON.parse(await $`${bin} aws compat`.quiet().text()) as { version: string; apis: Api[] };
 const notes = Bun.TOML.parse(readFileSync(join(root, "docs/aws/compatibility-notes.toml"), "utf8")) as Notes;
 
 // Conformance modules by the API they score (an API's checks can span several modules; their scores are added).
@@ -105,7 +105,7 @@ let md = `# doze-cloud compatibility
 What doze-cloud does of each AWS API it answers, measured, not claimed:
 
 - **Built** counts the operations in AWS's own model of the API that this build serves.
-- **Accepted, not active** counts the operations it does not build but accepts: the request is checked against AWS's model, answered 200 with an answer the model allows, and what it was given is kept under \`--data-dir\`, so a later Get, Describe or List finds it and a Delete removes it (a Terraform apply and refresh see no drift). The service's own tag operations keep the tags of a held resource, named by its ARN or id. Nothing acts on it: a held maintenance window never runs. The answer carries the header \`X-Doze-Held: stored, not active\`, and doze-aws logs a warning once per operation. IAM does not judge a held call (under \`--iam enforce\` too), and \`doze-aws data\` does not list what is held.
+- **Accepted, not active** counts the operations it does not build but accepts: the request is checked against AWS's model, answered 200 with an answer the model allows, and what it was given is kept under \`--data-dir\`, so a later Get, Describe or List finds it and a Delete removes it (a Terraform apply and refresh see no drift). The service's own tag operations keep the tags of a held resource, named by its ARN or id. Nothing acts on it: a held maintenance window never runs. The answer carries the header \`X-Doze-Held: stored, not active\`, and doze-cloud logs a warning once per operation. IAM does not judge a held call (under \`--iam enforce\` too), and \`doze-cloud data\` does not list what is held.
 - **Refused** counts the operations refused by name (HTTP 501, header \`X-Doze-Not-Built\`): those whose answer is data an app acts on, where an empty answer would mislead (\`refuse\` in \`docs/aws/compatibility-notes.toml\`), and those whose input or output is a stream.
 - **Matches AWS** is how many recorded checks give exactly the answer real AWS gave when the same calls were made against an AWS account (status, error code, message and response shape, after removing ids and times). *Not yet recorded* checks exist in the test suite but have not been run against AWS yet.
 - Every operation not built is listed below as accepted or refused, and as *planned* or *not planned*, with the reason.

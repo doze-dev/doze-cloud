@@ -56,11 +56,11 @@ pub struct ServiceName {
     pub served: bool,
 }
 
-/// `GET /api/v1/about`: this doze-aws.
+/// `GET /api/v1/about`: this doze-cloud.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct About {
-    /// `doze-aws`.
+    /// `doze-cloud`.
     pub name: String,
     pub version: String,
     /// The twelve-digit account every request is for.
@@ -69,7 +69,7 @@ pub struct About {
     pub region: String,
     /// The default region and every region a call in the Live record was signed for, sorted.
     pub regions: Vec<String>,
-    /// The URL AWS SDKs and the AWS CLI reach doze-aws at.
+    /// The URL AWS SDKs and the AWS CLI reach doze-cloud at.
     pub endpoint: String,
     /// The URL of this console.
     pub console: String,
@@ -77,7 +77,7 @@ pub struct About {
     pub auth: String,
     /// What IAM does with a request its policies refuse: `off`, `soft` (logged, let through) or `enforce`.
     pub iam: String,
-    /// The doze.hcl whose aws block holds the settings, when doze runs doze-aws as its module; null when it runs on its own.
+    /// The doze.hcl whose aws block holds the settings, when doze runs doze-cloud as its module; null when it runs on its own.
     pub set_in: Option<String>,
     pub data_dir: String,
     pub pid: u32,
@@ -99,7 +99,7 @@ pub enum Outcome {
     Error,
     /// IAM refused it (an `AccessDenied...` error, under `--iam enforce`): the caller may not do this.
     Denied,
-    /// doze-aws does not do this: the operation is not built (501 `NotImplemented`), or the service is not served in this run
+    /// doze-cloud does not do this: the operation is not built (501 `NotImplemented`), or the service is not served in this run
     /// (`OptInRequired`, the answer to a service left out of `--services`).
     NotBuilt,
 }
@@ -164,7 +164,7 @@ pub struct CallRecord {
     pub duration_us: u32,
     /// The id the answer carried (`x-amzn-RequestId`); empty for a call between services, which has no answer on the wire.
     pub request_id: String,
-    /// `null` for a request from the wire. Set for a call one service made to another on doze-aws's internal bus (SNS delivering
+    /// `null` for a request from the wire. Set for a call one service made to another on doze-cloud's internal bus (SNS delivering
     /// to SQS, a rule invoking a function): no socket, no signature, and no request id of its own.
     pub via: Option<CallVia>,
     /// The client that sent it, as its `User-Agent` names it (`boto3 1.34.69`, `AWS CLI 2.15.30`, `JS v3 3.540.0`); `null` for a
@@ -293,7 +293,7 @@ impl CallRecord {
     }
 }
 
-/// The calls of one caller to one service since doze-aws started: a line of the Live map.
+/// The calls of one caller to one service since doze-cloud started: a line of the Live map.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct FlowRow {
@@ -361,7 +361,7 @@ pub struct FlowsResponse {
     pub flows: Vec<FlowRow>,
     /// The most flows kept: past it, the one quiet the longest is let go.
     pub capacity: u32,
-    /// Flows let go since doze-aws started.
+    /// Flows let go since doze-cloud started.
     pub dropped: u64,
     /// The number of the newest call counted: a call on the stream numbered above it is not in these counts yet.
     pub through_seq: u64,
@@ -404,7 +404,7 @@ pub struct CallsPage {
     pub calls: Vec<CallRecord>,
     /// What to pass as `since` to be given what comes after these.
     pub cursor: String,
-    /// The `since` asked with was of another run of doze-aws (or ahead of this one): drop what you hold, these are the newest.
+    /// The `since` asked with was of another run of doze-cloud (or ahead of this one): drop what you hold, these are the newest.
     pub reset: bool,
     /// Calls after `since` that the record no longer holds (it keeps the newest `ring.capacity`).
     pub missed: u64,

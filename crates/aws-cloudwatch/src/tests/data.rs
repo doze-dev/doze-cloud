@@ -1,4 +1,4 @@
-//! `doze-aws data` on CloudWatch: a namespace's size is its data points, emptying keeps the alarms and dashboards, an older-than
+//! `doze-cloud aws data` on CloudWatch: a namespace's size is its data points, emptying keeps the alarms and dashboards, an older-than
 //! prune keeps the newer data, alarm history is its own resource, and the file shrinks.
 
 use std::sync::Arc;

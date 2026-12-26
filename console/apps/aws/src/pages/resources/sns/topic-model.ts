@@ -2,7 +2,7 @@
 import type { ResourceDetail } from "../../../api/types/ResourceDetail";
 
 export type Feedback = { success: string | null; rate: number | null; failure: string | null };
-/** The protocols whose delivery status a topic logs (doze-aws keeps these three; Firehose and mobile push are not here). */
+/** The protocols whose delivery status a topic logs (doze-cloud keeps these three; Firehose and mobile push are not here). */
 export const LOGGED = ["HTTP", "Lambda", "SQS"] as const;
 export type Logged = (typeof LOGGED)[number];
 

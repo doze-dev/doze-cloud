@@ -1,4 +1,4 @@
-//! `doze-aws data` on EventBridge: an archive's size is its events, emptying keeps the archive and its counts agree, an older-than
+//! `doze-cloud aws data` on EventBridge: an archive's size is its events, emptying keeps the archive and its counts agree, an older-than
 //! prune keeps the newer events, a reset removes the definitions and the default bus comes back as on a fresh start.
 
 use std::sync::Arc;

@@ -1,6 +1,6 @@
 // The Lab's rule dialog and Send a call, three things that were not there: an error of one's own choosing, picked from what the operation's AWS
 // model lists (the code a free-typed word would be is refused in words); a picker for callers (the account's access keys and the callers Live
-// has seen); and a text body for S3 PutObject. Each against a doze-aws of the test's own and the real AWS CLI.
+// has seen); and a text body for S3 PutObject. Each against a doze-cloud of the test's own and the real AWS CLI.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

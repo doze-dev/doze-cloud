@@ -1,4 +1,4 @@
-// The map's model: who called which service, from `/api/v1/flows` (counted by the server since doze-aws started) plus the
+// The map's model: who called which service, from `/api/v1/flows` (counted by the server since doze-cloud started) plus the
 // calls the stream brought since, and where each station and line goes. Pure: the map draws what this returns.
 import type { CallRecord } from "../../api/types/CallRecord";
 import type { FlowsResponse } from "../../api/types/FlowsResponse";

@@ -3,7 +3,7 @@
 //! `DescribeTable` shows a table's and each index's item count and size. AWS refreshes them about every six hours; here they are
 //! exact, which takes a read of every item: 77 ms at 100,000 items, on the one thread that serves every service. So the count runs
 //! before the call, in one job on the blocking pool ([`Disk::count_off_loop`]), and is kept with the number of writes it was made
-//! at: while no write follows, a waiter that asks every few seconds costs a lookup. `doze-aws data`'s usage counts the same way.
+//! at: while no write follows, a waiter that asks every few seconds costs a lookup. `doze-cloud aws data`'s usage counts the same way.
 
 use doze_store::StoreError;
 
@@ -79,7 +79,7 @@ pub(crate) fn shown(t: &Table) -> Vec<(Space, Vec<u8>)> {
 }
 
 impl Core {
-    /// What `doze-aws data`'s usage measures, to be counted off the serving thread first: each table's items, index entries,
+    /// What `doze-cloud aws data`'s usage measures, to be counted off the serving thread first: each table's items, index entries,
     /// stream records and recovery log, and each backup's items.
     pub(crate) fn counted_in_usage(&self) -> Vec<(Space, Vec<u8>)> {
         let mut out = Vec::new();

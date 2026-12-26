@@ -1,5 +1,5 @@
 // The Lab's memory of this browser: the calls it sent (replayed, sent again, cleared) and the inputs saved under a name. Both are kept in the
-// browser for the region chosen; doze-aws does not know them. The calls are real (CreateQueue), and the AWS CLI sees their effect.
+// browser for the region chosen; doze-cloud does not know them. The calls are real (CreateQueue), and the AWS CLI sees their effect.
 import { ACCOUNT } from "../server";
 import { ENDPOINT, expect, open, overflowX, test, unique } from "./fixtures";
 

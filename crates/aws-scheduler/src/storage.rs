@@ -1,4 +1,4 @@
-//! EventBridge Scheduler's data for a person to see and remove (`doze-aws data`). Scheduler keeps definitions only (schedule groups
+//! EventBridge Scheduler's data for a person to see and remove (`doze-cloud aws data`). Scheduler keeps definitions only (schedule groups
 //! and schedules, a few KB); what a schedule fires goes to its target and is not kept. Usage reports its files, emptying is refused
 //! with a sentence, and a reset removes every group and schedule; the `default` group comes back on the next call, as on a fresh
 //! data directory.

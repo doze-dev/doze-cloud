@@ -64,7 +64,7 @@ pub(crate) enum Ask {
     Again(Box<Call>, crate::offload::Made),
     /// A key's last use, noted once an answer made off the loop succeeded.
     Used(String, Used),
-    /// From `doze-aws data`: what KMS holds, or remove it all.
+    /// From `doze-cloud aws data`: what KMS holds, or remove it all.
     Data(Box<aws_actor::DataCall>),
     /// From the region of a multi-Region primary: make this replica.
     Replica(Box<Seed>),

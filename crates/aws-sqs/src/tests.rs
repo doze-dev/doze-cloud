@@ -434,7 +434,7 @@ impl TempDir {
     fn new() -> Self {
         static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("doze-aws-sqs-{}-{n}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("doze-cloud-sqs-{}-{n}", std::process::id()));
         std::fs::create_dir_all(&path).unwrap();
         Self(path)
     }

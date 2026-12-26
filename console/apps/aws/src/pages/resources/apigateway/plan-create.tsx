@@ -1,5 +1,5 @@
 // Create usage plan (apigateway__rest-usage-plan-create): a name, a throttle (a rate and a burst) and a quota (a limit per day, week or month).
-// Stages and keys are added to the plan after it is made. doze-aws enforces both limits.
+// Stages and keys are added to the plan after it is made. doze-cloud enforces both limits.
 import { useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Alert } from "@doze/ui/components/app/alert";

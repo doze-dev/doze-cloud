@@ -1,6 +1,6 @@
 // The sentence under a topic's name, which says something different on each tab (sns__topic-detail, topic-alerts, topic-access,
 // topic-delivery-policy, topic-logging, topic-encryption, topic-tags, topic-archive, topic-created). Built from what the page has read;
-// what doze-aws stores and does not act on is said so. Pure.
+// what doze-cloud stores and does not act on is said so. Pure.
 import { b, type Part } from "./sentences";
 import { endpointName, orderSubs, type SubRow } from "./sub-model";
 import { archiveOf, daysWords, hasOwnDelivery, LOGGED, type Logged, roleName, type Topic } from "./topic-model";

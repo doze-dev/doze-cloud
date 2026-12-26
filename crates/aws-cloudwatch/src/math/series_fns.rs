@@ -11,7 +11,7 @@ use super::eval::Env;
 use super::funcs::{of, one, seconds};
 use super::value::{Ts, Val};
 
-/// Functions that need a service doze-aws does not consult for metric math.
+/// Functions that need a service doze-cloud does not consult for metric math.
 const ELSEWHERE: &[&str] = &[
     "INSIGHT_RULE_METRIC",
     "SERVICE_QUOTA",

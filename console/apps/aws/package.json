@@ -1,9 +1,9 @@
 {
-  "name": "doze-aws-console",
+  "name": "doze-cloud-console",
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "The doze-aws web console: built into crates/aws-console/web-dist and embedded in the doze-aws binary.",
+  "description": "The doze-cloud web console: built into crates/aws-console/web-dist and embedded in the doze-cloud binary.",
   "scripts": {
     "dev": "bunx --bun vite",
     "build": "bun run typecheck && bun scripts/embed.ts",

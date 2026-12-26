@@ -1,4 +1,4 @@
-# Resources whose operations doze-cloud holds (accepts and stores, not active), applied and refreshed against a local doze-aws by
+# Resources whose operations doze-cloud holds (accepts and stores, not active), applied and refreshed against a local doze-cloud by
 # tools/compat/held-terraform.ts: the refresh after the apply must plan no change. Resources of built operations appear only as
 # what the held ones point at (a log group, a bucket, an HTTP API).
 

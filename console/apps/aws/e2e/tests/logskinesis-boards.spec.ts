@@ -1,4 +1,4 @@
-// The 39 CloudWatch Logs and Kinesis boards, each reached against a real doze-aws (one per browser, with its own data, seeded as the boards' "market"
+// The 39 CloudWatch Logs and Kinesis boards, each reached against a real doze-cloud (one per browser, with its own data, seeded as the boards' "market"
 // world with the real AWS CLI) and, in Chromium, photographed light and dark into SHOTS_DIR for a person to set beside the board. The flows run in the
 // order the boards tell them: a group is made, searched, given a metric filter and a subscription, and deleted; a stream is made, edited, read and deleted.
 // The groups and the streams are deleted last, which leaves the empty lists.
@@ -362,7 +362,7 @@ test("kinesis__stream-detail and the edits: capacity, retention, encryption, sha
   await page.getByTestId("retention-hours").fill("72");
   await expect(page.getByTestId("retention-dialog")).toContainText("That is 3 days. The API takes hours (RetentionPeriodHours).");
   await expect(page.getByTestId("retention-dialog-call")).toContainText("IncreaseStreamRetentionPeriod");
-  // doze-aws has no background sweep: records past the window go when the stream is next written to or read.
+  // doze-cloud has no background sweep: records past the window go when the stream is next written to or read.
   await expect(page.getByTestId("retention-dialog")).not.toContainText("background sweep");
   await expect(page.getByTestId("retention-dialog")).toContainText("when the stream is next written to or read");
   await shot(page, "kinesis__stream-retention-edit");
@@ -375,7 +375,7 @@ test("kinesis__stream-detail and the edits: capacity, retention, encryption, sha
   await page.getByTestId("sse-key").click();
   await page.getByRole("option", { name: "alias/market-app" }).click();
   await expect(page.getByTestId("encryption-dialog-call")).toContainText("StartStreamEncryption");
-  // doze-aws does not look the key up, so the dialog must not say that a missing key is refused.
+  // doze-cloud does not look the key up, so the dialog must not say that a missing key is refused.
   await expect(page.getByTestId("encryption-dialog")).not.toContainText("must exist and be enabled");
   await expect(page.getByTestId("encryption-dialog")).toContainText("does not look the key up");
   await shot(page, "kinesis__stream-encryption-edit");
@@ -440,7 +440,7 @@ test("kinesis__stream-data-viewer, data-viewer-none, record-detail: a shard from
 test("kinesis__stream-sharing, sharing-none, sharing-create: no policy, the visual editor, the policy kept", async ({ page }) => {
   await go(page, kstream("orders-feed", "?tab=sharing"), "orders-feed");
   await expect(page.getByTestId("sharing-empty")).toContainText("No resource policy is attached, so no other account or principal has been given access to this stream.");
-  // The Summary stays above the tabs, the policy is a field, and the note says what doze-aws does with a policy (stores it, evaluates nothing).
+  // The Summary stays above the tabs, the policy is a field, and the note says what doze-cloud does with a policy (stores it, evaluates nothing).
   await expect(page.getByTestId("details")).toContainText("Stream ARN");
   await expect(page.getByTestId("field-Resource-based policy")).toHaveText("None attached to orders-feed.");
   await expect(page.getByTestId("sharing-empty")).toContainText("does not evaluate a stream's resource policy");

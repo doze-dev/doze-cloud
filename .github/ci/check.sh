@@ -38,10 +38,10 @@ elif [ "$scope" = crates ]; then
   step cargo test "${crates[@]}"
 fi
 
-# The runs above build doze-aws with the doze module face. The standalone download is the same without it.
-if has doze-aws; then
-  step cargo clippy -p doze-aws --no-default-features --all-targets -- -D warnings
-  step cargo test -p doze-aws --no-default-features --bins --test first_run
+# The runs above build doze-cloud with the doze module face. The standalone download is the same without it.
+if has doze-cloud; then
+  step cargo clippy -p doze-cloud --no-default-features --all-targets -- -D warnings
+  step cargo test -p doze-cloud --no-default-features --bins --test first_run
 fi
 
 if [ "$platform_only" != true ]; then

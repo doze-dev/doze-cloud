@@ -1,4 +1,4 @@
-//! CloudWatch's data for a person to see and remove (`doze-aws data`). A resource is a metric namespace; its bytes are its metrics'
+//! CloudWatch's data for a person to see and remove (`doze-cloud aws data`). A resource is a metric namespace; its bytes are its metrics'
 //! stored data points (one row per metric, minute or second, and unit) and the metrics' own rows. Emptying removes the data points,
 //! whole or those before a time; a metric left with no data is removed with them, as on AWS a metric with no data stops being
 //! listed. Alarms and dashboards are definitions: they stay.

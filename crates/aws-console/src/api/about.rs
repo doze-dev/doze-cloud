@@ -1,4 +1,4 @@
-//! `GET /api/v1/about` and `GET /api/v1/services`: what this doze-aws is, and how much of each service is built.
+//! `GET /api/v1/about` and `GET /api/v1/services`: what this doze-cloud is, and how much of each service is built.
 
 use std::collections::BTreeSet;
 
@@ -29,7 +29,7 @@ pub async fn about(State(s): State<Shared>) -> Response {
     json(
         StatusCode::OK,
         &About {
-            name: "doze-aws".to_owned(),
+            name: "doze-cloud".to_owned(),
             version: f.version.clone(),
             account: f.account.clone(),
             region: f.region.clone(),
@@ -59,7 +59,7 @@ pub async fn about(State(s): State<Shared>) -> Response {
     )
 }
 
-/// One service's row: its operations counted on the services themselves, as `doze-aws compat` counts them.
+/// One service's row: its operations counted on the services themselves, as `doze-cloud aws compat` counts them.
 #[must_use]
 pub fn row(service: &ServiceFacts) -> ServiceRow {
     let apis: Vec<ApiCoverage> = service

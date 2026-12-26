@@ -1,5 +1,5 @@
-// Live against the real doze-aws: calls made with the real AWS CLI arrive on the page without a reload, Pause holds them,
-// a row opens its drawer, and a doze-aws that stops is said and survived.
+// Live against the real doze-cloud: calls made with the real AWS CLI arrive on the page without a reload, Pause holds them,
+// a row opens its drawer, and a doze-cloud that stops is said and survived.
 import { aws, start } from "../server";
 import { lines } from "../../src/pages/live/repeats";
 import { LISTEN_PORT } from "../global-setup";
@@ -76,7 +76,7 @@ test("Pause holds new calls aside and counts them; Resume shows them", async ({ 
   await expect(page.getByTestId("live-status")).toHaveText("Live");
   await expect(page.getByTestId("held-pill")).toHaveCount(0);
   // The two held calls are on top of the row that was. Read by place, not by counting rows: the record holds the last 1,024
-  // calls, so on a shared doze-aws that is full (the third browser's run) each new call pushes the oldest out.
+  // calls, so on a shared doze-cloud that is full (the third browser's run) each new call pushes the oldest out.
   await expect(rows(page).nth(0).locator("td").nth(2)).toHaveText("ListTables");
   await expect(rows(page).nth(1).locator("td").nth(2)).toHaveText("ListTopics");
   await expect(rows(page).nth(2)).toHaveAttribute("data-row", top!);
@@ -175,7 +175,7 @@ test.describe("when requests fail", () => {
   });
 
   test("a doze-cloud that stops is said on the page, and the page comes back by itself when it starts again", async ({ page, browserName }) => {
-    // A doze-aws of this test's own (it is stopped in the middle), on ports of its own per browser.
+    // A doze-cloud of this test's own (it is stopped in the middle), on ports of its own per browser.
     const at = { firefox: 0, webkit: 2, chromium: 4 }[browserName] ?? 6;
     let server = await start(LISTEN_PORT + 10 + at, LISTEN_PORT + 11 + at);
     const { endpoint, console: consoleUrl } = server;

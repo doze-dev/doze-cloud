@@ -1,4 +1,4 @@
-//! `doze-aws data` on S3, over a real socket and a real directory: a bucket is measured by kind (current objects, old versions,
+//! `doze-cloud aws data` on S3, over a real socket and a real directory: a bucket is measured by kind (current objects, old versions,
 //! delete markers, unfinished uploads), pruned by each way it can be, emptied whole with every setting kept, and the blobs and the
 //! file give the space back; a restart finds what the live service held; a reset leaves nothing and frees every name.
 

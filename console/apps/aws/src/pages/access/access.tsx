@@ -148,7 +148,7 @@ export function AccessPage() {
           >
             {v.groups.length === 0 ? (
               <EmptyState icon={ShieldCheckIcon} title={v.iam === "off" ? "IAM is off" : "Nothing refused"}>
-                {v.iam === "off" ? "No call is checked against a policy, so none is refused. Start doze-aws with --iam soft to see what your policies would refuse." : `No call in the Live record was ${soft ? "let through that IAM would refuse" : "refused by IAM"}.`}
+                {v.iam === "off" ? "No call is checked against a policy, so none is refused. Start doze-cloud aws with --iam soft to see what your policies would refuse." : `No call in the Live record was ${soft ? "let through that IAM would refuse" : "refused by IAM"}.`}
               </EmptyState>
             ) : (
               <ul className="rounded-[var(--radius-card)] border bg-card" data-testid="denial-groups">

@@ -1,4 +1,4 @@
-//! `doze-aws data` on CloudFormation: a stack name's size is its stacks, events and change sets; deleted stacks are noted and
+//! `doze-cloud aws data` on CloudFormation: a stack name's size is its stacks, events and change sets; deleted stacks are noted and
 //! emptied, the live stack stays untouched, and a reset removes every stack record.
 
 use aws_wire::storage::{Prune, Storage, StorageError};

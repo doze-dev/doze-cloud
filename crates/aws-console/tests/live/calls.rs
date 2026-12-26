@@ -135,7 +135,7 @@ async fn a_reader_is_told_what_it_missed_and_when_to_start_over() {
         (&6.into(), &false.into())
     );
     assert_eq!(page["ring"]["recorded"], 10);
-    // A cursor of another run of doze-aws, one ahead of this run, and text that is no cursor: start over with the newest.
+    // A cursor of another run of doze-cloud, one ahead of this run, and text that is no cursor: start over with the newest.
     for since in ["1.3", &format!("{}.999", s.epoch), "nonsense", ""] {
         let (status, page) = json(&app, get(&format!("/api/v1/calls?since={since}&limit=2"))).await;
         assert_eq!(status, 200, "{since}");

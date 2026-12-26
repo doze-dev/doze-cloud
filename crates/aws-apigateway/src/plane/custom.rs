@@ -99,7 +99,7 @@ pub(crate) fn request(
     }
 }
 
-/// An integration that cannot run as configured: 500 `Internal server error`, the reason in doze-aws's log.
+/// An integration that cannot run as configured: 500 `Internal server error`, the reason in doze-cloud's log.
 pub(crate) fn config_error(found: &Found, req: &Incoming, context: &Value, why: &str) -> WebReply {
     tracing::warn!(
         "execute-api {}: Execution failed due to configuration error: {why}",

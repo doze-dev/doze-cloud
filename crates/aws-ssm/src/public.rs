@@ -100,7 +100,7 @@ const WINDOWS: &[&str] = &[
 ];
 
 pub(crate) const INFRA: &str = "/aws/service/global-infrastructure/";
-/// Service codes and their long names (memory): the services doze-aws runs, and the compute ones a template names beside them.
+/// Service codes and their long names (memory): the services doze-cloud runs, and the compute ones a template names beside them.
 const SERVICES: &[(&str, &str)] = &[
     ("apigateway", "Amazon API Gateway"),
     ("cloudformation", "AWS CloudFormation"),

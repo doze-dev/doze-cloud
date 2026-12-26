@@ -3,11 +3,11 @@
 //! kept connections before, and none of these callers sends often enough to the same place for a pool to pay for its idle sockets),
 //! over plain TCP for `http://` and TLS (rustls) for `https://`.
 //!
-//! **Trust** ([`Trust`], `tls.rs`) is set once at start ([`configure`]) from doze-aws's flags; the TLS configuration is built on the
+//! **Trust** ([`Trust`], `tls.rs`) is set once at start ([`configure`]) from doze-cloud's flags; the TLS configuration is built on the
 //! first `https://` call, so a process that never calls out never reads the OS trust store. A refused certificate is explained with
 //! the flag that fixes it. A configuration that cannot be built (no trusted root: the OS store could not be read and no `--ca-file`)
 //! is kept as built: every later `https://` call fails the same way until the process starts again. [`tls_built`] says which it
-//! was, to the one place that tells doze (doze-aws's `health.rs`).
+//! was, to the one place that tells doze (doze-cloud's `health.rs`).
 //!
 //! **Timeouts** are the caller's (each service's own, as AWS documents them): the whole exchange, connecting included, must finish in
 //! [`Request::timeout`]. Callers run requests off their actor, so nothing waits on one but the delivery itself.
@@ -238,7 +238,7 @@ async fn connect(host: &str, port: u16) -> std::io::Result<TcpStream> {
 
 static CLIENT: OnceLock<Client> = OnceLock::new();
 
-/// Sets the trust every service's requests use. The first call wins (doze-aws makes it once, at start, before any service runs);
+/// Sets the trust every service's requests use. The first call wins (doze-cloud makes it once, at start, before any service runs);
 /// without it, the OS trust store alone is used.
 pub fn configure(trust: Trust) -> bool {
     CLIENT.set(Client::new(trust)).is_ok()

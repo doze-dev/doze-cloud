@@ -3,7 +3,7 @@
 import type { ResourceDetail } from "../../../api/types/ResourceDetail";
 import type { Wired } from "../../../api/types/Wired";
 
-/** The runtimes a function can be made with here (the ones doze-aws runs: a Python, a Node.js and a Ruby on this machine). */
+/** The runtimes a function can be made with here (the ones doze-cloud runs: a Python, a Node.js and a Ruby on this machine). */
 export const RUNTIMES: { id: string; label: string; family: Family }[] = [
   { id: "python3.13", label: "Python 3.13", family: "python" },
   { id: "python3.12", label: "Python 3.12", family: "python" },
@@ -212,7 +212,7 @@ export function chipWords(w: Pick<Wired, "label" | "to">, triggers: readonly Tri
   return triggers.find((t) => t.to?.service === w.to.service && t.to.name === w.to.name)?.words ?? w.to.name;
 }
 
-/** What the URL's auth type means in doze-aws, in a sentence (true to `crates/aws-lambda/src/web.rs`): an `AWS_IAM` URL wants a SigV4
+/** What the URL's auth type means in doze-cloud, in a sentence (true to `crates/aws-lambda/src/web.rs`): an `AWS_IAM` URL wants a SigV4
  * signature for `lambda` and answers an unsigned request `403 Forbidden`; a `NONE` one is open when the function's policy allows it. */
 export function urlAuthNote(auth: string | null): string {
   return auth === "NONE"

@@ -86,7 +86,7 @@ export function SubCreate() {
   );
 }
 
-/** What each protocol changes: what Endpoint is, who confirms, whether raw delivery is offered; the ones doze-aws does not deliver to say why. */
+/** What each protocol changes: what Endpoint is, who confirms, whether raw delivery is offered; the ones doze-cloud does not deliver to say why. */
 export function ProtocolTable({ open }: { open: (p: Protocol) => void }) {
   const off: { names: string; about: string }[] = [
     { names: "Email, Email-JSON", about: PROTOCOLS.find((x) => x.id === "email")!.about },

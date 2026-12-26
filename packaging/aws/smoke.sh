@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# smoke.sh PROGRAM VERSION: the standalone doze-aws as somebody who just downloaded it uses it: it says its version, starts
+# smoke.sh PROGRAM VERSION: the standalone doze-cloud as somebody who just downloaded it uses it: it says its version, starts
 # in an empty folder, answers the real aws CLI with the test keys, serves its console, stops when asked, and has the data
 # at the next start. modules-release.yml runs it on each Linux target, tools/release-mac/recipe.ts on the owner's Mac.
 # Needs aws and curl. Free ports and a folder of its own; nothing it calls can reach a real AWS account.
@@ -17,25 +17,28 @@ trap cleanup EXIT
 fail() { echo "smoke: $1" >&2; cat "$home"/*.log >&2 2>/dev/null || true; exit 1; }
 
 # No profile, no session and no setting of this machine's reaches the CLI or the program.
-for v in $(env | cut -d= -f1 | grep -E '^(DOZE_)?AWS_' || true); do unset "$v"; done
+for v in $(env | cut -d= -f1 | grep -E '^(DOZE_|DOZE_CLOUD_)?AWS_' || true); do unset "$v"; done
 : > "$home/none"
 export AWS_CONFIG_FILE="$home/none" AWS_SHARED_CREDENTIALS_FILE="$home/none" AWS_EC2_METADATA_DISABLED=true AWS_PAGER=
 export NO_COLOR=1 SHELL=/bin/sh
 
 # A name of its own, as in the archive.
 mkdir "$home/doze-cloud"
-cp "$program" "$home/doze-cloud/doze-aws"
+cp "$program" "$home/doze-cloud/doze-cloud"
 cd "$home/doze-cloud"
 
-./doze-aws --version > "$home/version"
+./doze-cloud > "$home/clouds" || fail "without a cloud it does not exit 0"
+grep -q 'doze-cloud aws ' "$home/clouds" || fail "without a cloud it does not say how to start one"
+[ ! -e doze-cloud-aws-data ] || fail "without a cloud it started one"
+./doze-cloud --version > "$home/version"
 said=$(head -1 "$home/version")
-[ "$said" = "doze-aws $version" ] || fail "--version says '$said', not 'doze-aws $version'"
-./doze-aws --help > "$home/help"
-grep -q 'http://127.0.0.1:4566' "$home/help" || fail "--help does not say the address"
-if ./doze-aws module >/dev/null 2>&1 </dev/null; then fail "the standalone build has the doze module face"; fi
+[ "$said" = "doze-cloud $version" ] || fail "--version says '$said', not 'doze-cloud $version'"
+./doze-cloud aws --help > "$home/help"
+grep -q 'http://localhost:4566' "$home/help" || fail "--help does not say the address"
+if ./doze-cloud aws module >/dev/null 2>&1 </dev/null; then fail "the standalone build has the doze module face"; fi
 
 start() {
-  ./doze-aws --listen 127.0.0.1:0 > "$home/out.log" 2> "$home/err.log" &
+  ./doze-cloud aws --listen 127.0.0.1:0 > "$home/out.log" 2> "$home/err.log" &
   pid=$!
   for _ in $(seq 1 100); do
     if grep -q '^ *check it ' "$home/out.log"; then break; fi

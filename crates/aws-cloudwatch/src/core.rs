@@ -35,7 +35,7 @@ pub(crate) enum Request {
     Call(Call),
     /// Evaluate the alarms that are due. The caller is whoever armed the timer: it says the account and region the alarms are in.
     Tick(Caller),
-    /// From `doze-aws data`: what the namespaces hold, or remove some of it.
+    /// From `doze-cloud aws data`: what the namespaces hold, or remove some of it.
     Data(Box<aws_actor::DataCall>),
     /// What a log alarm's scheduled query found, from the task that ran it.
     LogResult(Caller, Box<crate::log_eval::LogOutcome>),

@@ -1,5 +1,5 @@
 //! A user's SSH public keys (for CodeCommit) and service-specific credentials (CodeCommit Git passwords, Keyspaces passwords, Bedrock
-//! and CloudWatch Logs API keys). doze-aws runs none of the services that take them, so they are kept, listed and returned as AWS
+//! and CloudWatch Logs API keys). doze-cloud runs none of the services that take them, so they are kept, listed and returned as AWS
 //! does, and nothing accepts them. They stop a user from being deleted, as on AWS.
 //!
 //! Wording marked (memory) was not seen recorded.

@@ -44,7 +44,7 @@ pub(crate) enum Request {
         group: String,
         name: String,
     },
-    /// From `doze-aws data`: what Scheduler holds, or remove it all.
+    /// From `doze-cloud aws data`: what Scheduler holds, or remove it all.
     Data(Box<aws_actor::DataCall>),
 }
 

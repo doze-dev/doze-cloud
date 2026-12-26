@@ -33,7 +33,7 @@ export function FieldsPage() {
   const [q, setQ] = useState<string | null>(null);
   return (
     <>
-      <PageHeader title="Fields" sub="The pieces a form is made of that are particular to doze-aws: fields with the service's rules and a refusal marker, sections that stay readable when shut, key-value rows, policies, and the pickers of other resources." />
+      <PageHeader title="Fields" sub="The pieces a form is made of that are particular to doze-cloud: fields with the service's rules and a refusal marker, sections that stay readable when shut, key-value rows, policies, and the pickers of other resources." />
 
       <Section id="field" title="Field, RuleHelp and FieldRefusal" source="apps/aws/src/kit/form-parts.tsx" note="The rule is the service's own numbers; the hint is drawn from what is really there; a refusal is the service's own words on the field, with what would work.">
         <Specimen label="Rule and hint" className="max-w-xl">
@@ -56,7 +56,7 @@ export function FieldsPage() {
         </Specimen>
       </Section>
 
-      <Section id="section" title="FormSection and LocalStatus" source="apps/aws/src/kit/form-parts.tsx" note="A section that is shut says what it holds. LocalStatus uses the same two phrases wherever doze-aws keeps a setting it does not act on.">
+      <Section id="section" title="FormSection and LocalStatus" source="apps/aws/src/kit/form-parts.tsx" note="A section that is shut says what it holds. LocalStatus uses the same two phrases wherever doze-cloud keeps a setting it does not act on.">
         <Specimen label="Open" stack>
           <FormSection title="Dead-letter queue" optional collapsible description="Receives messages that could not be processed from this queue." className="w-full" testId="sec-open">
             <Field label="Queue">{() => <span className="text-[13.5px] text-muted-foreground">pick-lists-dlq</span>}</Field>
@@ -64,11 +64,11 @@ export function FieldsPage() {
         </Specimen>
         <Specimen label="Shut, with a summary" stack>
           <FormSection title="Encryption" collapsible defaultOpen={false} summary="Enabled with an Amazon SQS key (SSE-SQS)." className="w-full" testId="sec-shut">
-            <LocalStatus state="stored" reason="doze-aws keeps the encryption settings and returns them; it encrypts no message." />
+            <LocalStatus state="stored" reason="doze-cloud keeps the encryption settings and returns them; it encrypts no message." />
           </FormSection>
         </Specimen>
         <Specimen label="LocalStatus, stored">
-          <LocalStatus state="stored" reason="doze-aws keeps the encryption settings and returns them; it encrypts no message." className="max-w-xl" />
+          <LocalStatus state="stored" reason="doze-cloud keeps the encryption settings and returns them; it encrypts no message." className="max-w-xl" />
         </Specimen>
         <Specimen label="LocalStatus, not active">
           <LocalStatus state="inactive" reason="A trigger is stored; nothing invokes the function." className="max-w-xl" />

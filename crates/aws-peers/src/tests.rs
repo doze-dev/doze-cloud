@@ -31,7 +31,7 @@ fn bus(dir: &std::path::Path) -> Arc<Peers> {
 
 #[tokio::test]
 async fn a_call_goes_through_the_target_model_and_back() {
-    let dir = std::env::temp_dir().join(format!("doze-aws-peers-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("doze-cloud-peers-{}", std::process::id()));
     let peers = bus(&dir);
     let made = peers
         .call("test", &caller(), "kms", "CreateKey", &json!({}))
@@ -83,7 +83,7 @@ async fn a_call_goes_through_the_target_model_and_back() {
 
 #[tokio::test]
 async fn state_is_kept_apart_by_the_region_a_call_was_signed_for() {
-    let dir = std::env::temp_dir().join(format!("doze-aws-regions-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("doze-cloud-regions-{}", std::process::id()));
     let peers = bus(&dir);
     let in_region = |region: &str| Caller {
         region: region.into(),
@@ -150,7 +150,7 @@ impl CallWatcher for Seen {
 
 #[tokio::test]
 async fn a_watcher_is_told_each_bus_call_with_what_it_acted_on_and_what_caused_it() {
-    let dir = std::env::temp_dir().join(format!("doze-aws-watched-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("doze-cloud-watched-{}", std::process::id()));
     let peers = bus(&dir);
     // Nobody watching: nothing to tell, nothing kept.
     let made = peers
@@ -206,7 +206,7 @@ async fn work_a_person_asked_for_is_known_as_asked() {
 
 #[tokio::test]
 async fn an_operation_that_does_not_stream_is_not_called_as_a_stream() {
-    let dir = std::env::temp_dir().join(format!("doze-aws-peers-stream-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("doze-cloud-peers-stream-{}", std::process::id()));
     let peers = bus(&dir);
     // (`err().unwrap()`: a stream is not `Debug`.)
     let e = peers
@@ -220,7 +220,7 @@ async fn an_operation_that_does_not_stream_is_not_called_as_a_stream() {
 
 #[test]
 fn every_target_is_listed_by_its_name_on_the_bus() {
-    let dir = std::env::temp_dir().join(format!("doze-aws-peers-targets-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("doze-cloud-peers-targets-{}", std::process::id()));
     let peers = bus(&dir);
     let names: Vec<&str> = peers.targets().iter().map(|(n, _)| *n).collect();
     assert_eq!(names, ["kms"]);

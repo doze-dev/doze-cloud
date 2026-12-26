@@ -20,7 +20,7 @@ import { SentList } from "./sent-list";
 import { type LabSearch, readInput } from "./search";
 import type { Saved } from "./saved";
 
-/** Send a call: any operation doze-aws has built, an input started from AWS's model, sent as this console; the answer here and in Live. */
+/** Send a call: any operation doze-cloud has built, an input started from AWS's model, sent as this console; the answer here and in Live. */
 export function SendTab({ api, op, pick }: { api: string; op: string; pick: (next: LabSearch) => void }) {
   const lab = useLab();
   const operation = useLabOperation(api, op);

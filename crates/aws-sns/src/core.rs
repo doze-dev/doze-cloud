@@ -60,7 +60,7 @@ pub(crate) struct Core {
 pub(crate) enum Ask {
     /// A call from the wire (or the peer bus).
     Call(Box<Call>),
-    /// From `doze-aws data`: what SNS holds, or remove it all.
+    /// From `doze-cloud aws data`: what SNS holds, or remove it all.
     Data(Box<aws_actor::DataCall>),
     /// From `/_doze/sns/DozeSmsSandbox`: the sandbox's numbers with their passwords.
     Sandbox(tokio::sync::oneshot::Sender<Value>),

@@ -1,5 +1,5 @@
 //! SSM documents: what each operation answers, what it refuses, what survives a restart,
-//! and what `doze-aws data` sees of them.
+//! and what `doze-cloud aws data` sees of them.
 
 use aws_wire::storage::{Emptied, Prune};
 use serde_json::{Value, json};

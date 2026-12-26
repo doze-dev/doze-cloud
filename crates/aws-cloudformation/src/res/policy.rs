@@ -2,16 +2,16 @@
 //! `CREATE_COMPLETE` with a status reason that says so, `Ref` and `Fn::GetAtt` give stable placeholders, and the deploy logs one
 //! warning per type), or **refused** before anything is made.
 //!
-//! A deploy never fails for a type of a service doze-aws does not run: an EC2 instance, an RDS database, a Cognito pool
+//! A deploy never fails for a type of a service doze-cloud does not run: an EC2 instance, an RDS database, a Cognito pool
 //! are skipped, whatever they are, because some of those services will never run here and a template that has them must
-//! still deploy what doze-aws does run. Strict mode (`--cfn-unsupported fail`) refuses every type that would be skipped, for
+//! still deploy what doze-cloud does run. Strict mode (`--cfn-unsupported fail`) refuses every type that would be skipped, for
 //! people who want to know a template is not wholly local.
 //!
 //! Refused whatever the mode, as AWS refuses them: a type CloudFormation does not have (`Unrecognized resource types`, recorded as
-//! a `ValidationError` of template format), which here includes a type that is one or two letters from a type doze-aws makes
+//! a `ValidationError` of template format), which here includes a type that is one or two letters from a type doze-cloud makes
 //! (`AWS::Lambda::Funtion`, `AWS::Lamda::Function`); and a `AWS::Serverless::*` type without the transform. A near miss is refused
 //! rather than skipped because skipping it would deploy a stack without the function or queue the developer meant, and the failure
-//! would show later, far from its cause; the refusal names the type it is probably meant to be. A type of a family doze-aws runs that
+//! would show later, far from its cause; the refusal names the type it is probably meant to be. A type of a family doze-cloud runs that
 //! is not near one it makes is a real type not built yet (`AWS::ECS::Service`, `AWS::SES::EmailIdentity`): it is skipped like any other.
 
 use serde_json::Value;
@@ -26,7 +26,7 @@ use crate::{Config, Unsupported};
 pub(crate) enum Class {
     /// Made locally through its service.
     Map,
-    /// Accepted unmade, for this cause (`doze-aws does not run EC2`); [`reason`] is what goes on the resource.
+    /// Accepted unmade, for this cause (`doze-cloud does not run EC2`); [`reason`] is what goes on the resource.
     Skip(String),
     /// Refused before anything is made.
     Fail(String),
@@ -59,7 +59,7 @@ const SERVED: &[&str] = &[
     "SES",
 ];
 
-/// Types of a served family that are skipped (stored nowhere, reported on the resource), with what doze-aws does not run of it.
+/// Types of a served family that are skipped (stored nowhere, reported on the resource), with what doze-cloud does not run of it.
 const SKIPPED: &[(&str, &str)] = &[
     ("AWS::SSM::Association", "SSM associations"),
     ("AWS::SSM::MaintenanceWindow", "SSM maintenance windows"),
@@ -223,7 +223,7 @@ pub(crate) fn check(t: &Value, config: &Config) -> Result<(), ApiError> {
         unknown.dedup();
         hints.sort();
         hints.dedup();
-        // (memory) AWS's words; what follows them is doze-aws's.
+        // (memory) AWS's words; what follows them is doze-cloud's.
         let mut message = format!("Unrecognized resource types: [{}]", unknown.join(", "));
         if !hints.is_empty() {
             message.push_str(&format!(" ({})", hints.join("; ")));
@@ -236,7 +236,7 @@ pub(crate) fn check(t: &Value, config: &Config) -> Result<(), ApiError> {
             "doze-cloud refuses {}.{}",
             refused.join("; "),
             if strict {
-                " Strict mode (--cfn-unsupported fail) is on: start doze-aws without it, or with --cfn-skip <type>, to accept them unmade"
+                " Strict mode (--cfn-unsupported fail) is on: start doze-cloud aws without it, or with --cfn-skip <type>, to accept them unmade"
             } else {
                 ""
             }

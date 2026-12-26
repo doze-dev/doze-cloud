@@ -1,4 +1,4 @@
-// The protocols a subscription can have, as SNS names them and as doze-aws treats each (crates/aws-sns/src/deliver.rs: SQS, Lambda,
+// The protocols a subscription can have, as SNS names them and as doze-cloud treats each (crates/aws-sns/src/deliver.rs: SQS, Lambda,
 // http and https are delivered to; email and email-json wait for a confirmation nobody is sent; sms, application and firehose are
 // kept and sent nowhere). Pure: the forms, the tables and the sentences read one table.
 
@@ -51,7 +51,7 @@ export const disabledCount = (): number => PROTOCOLS.filter((p) => !p.active).le
 const WORDS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 export const countWord = (n: number): string => WORDS[n] ?? String(n);
 
-/** Whether a subscription of this protocol is delivered to by doze-aws. */
+/** Whether a subscription of this protocol is delivered to by doze-cloud. */
 export const delivers = (id: string): boolean => BY.get(id)?.active ?? false;
 
 const STORED_WHY: Record<string, string> = {

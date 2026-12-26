@@ -64,7 +64,7 @@ fn rule(n: usize) -> Spec {
 
 /// Nanoseconds per request: the median and the best of the rounds.
 async fn measure(observed: bool, table: Option<Arc<LabTable>>) -> (f64, f64) {
-    let dir = std::env::temp_dir().join(format!("doze-aws-lab-bench-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("doze-cloud-lab-bench-{}", std::process::id()));
     let ctx = Arc::new(Ctx {
         dir,
         idle: Duration::from_secs(300),

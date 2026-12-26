@@ -60,7 +60,7 @@ fn malformed(e: &insights::QueryError, query: &str, prefix: usize) -> ApiError {
 
 impl Core {
     /// The groups a `StartQuery` names, as named and as names: one of `logGroupName`, `logGroupNames` and
-    /// `logGroupIdentifiers`, or none when the query names them itself (`SOURCE`, which doze-aws does not run).
+    /// `logGroupIdentifiers`, or none when the query names them itself (`SOURCE`, which doze-cloud does not run).
     fn query_groups(&self, r: &In<'_>) -> Result<(Vec<String>, Vec<String>), ApiError> {
         let given = [
             (

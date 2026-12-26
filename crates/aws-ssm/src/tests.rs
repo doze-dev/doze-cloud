@@ -73,7 +73,7 @@ impl World {
 
     pub(crate) fn with(core: Core, clock: Arc<ManualClock>, bus: Bus) -> Self {
         let ctx = Ctx {
-            dir: std::env::temp_dir().join("doze-aws-ssm-unused"),
+            dir: std::env::temp_dir().join("doze-cloud-ssm-unused"),
             idle: std::time::Duration::from_secs(300),
             tasks: Tasks::new(),
             clock: Arc::new(SystemClock),

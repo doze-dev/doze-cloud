@@ -83,7 +83,7 @@ impl World {
             peers,
             rt,
             h: Harness::new(Sns::new(ctx(
-                &std::env::temp_dir().join("doze-aws-sns-unused"),
+                &std::env::temp_dir().join("doze-cloud-sns-unused"),
                 None,
             ))),
             _dir: dir,

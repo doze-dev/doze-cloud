@@ -1,8 +1,8 @@
-//! KMS's data for a person to see and remove (`doze-aws data`). KMS keeps definitions only: keys (with their material, sealed),
+//! KMS's data for a person to see and remove (`doze-cloud aws data`). KMS keeps definitions only: keys (with their material, sealed),
 //! aliases and grants, a few KB, nothing that grows; usage reports its files, emptying is refused with a sentence, and a reset
 //! removes every key and alias, the AWS-managed `alias/aws/*` keys too (they are made again when their service first asks, as in a
 //! fresh account), and makes the file's sealing key afresh. A reset of KMS alone leaves what other services sealed with its keys
-//! (SSM `SecureString`s, secrets) unreadable: `doze-aws data reset` of everything is the way to start again.
+//! (SSM `SecureString`s, secrets) unreadable: `doze-cloud aws data reset` of everything is the way to start again.
 
 use aws_actor::{DataAsk, DataReply};
 use aws_wire::service::BoxFuture;

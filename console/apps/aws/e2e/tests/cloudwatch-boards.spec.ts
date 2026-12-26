@@ -1,4 +1,4 @@
-// The CloudWatch boards of the alarms (overview, list, delete, detail, history, tags, the four steps of the wizard, and none left): each reached against a real doze-aws and, in Chromium, photographed light and dark into SHOTS_DIR.
+// The CloudWatch boards of the alarms (overview, list, delete, detail, history, tags, the four steps of the wizard, and none left): each reached against a real doze-cloud and, in Chromium, photographed light and dark into SHOTS_DIR.
 // No test may log a console error.
 import { advance, press, expect, expectNoErrorAnswers, test } from "./fixtures";
 import { alarm, choose, cli, code, go, pick, shot, serveWorld, world } from "./cloudwatch-kit";

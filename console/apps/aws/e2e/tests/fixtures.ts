@@ -6,13 +6,13 @@ import type { CallsPage } from "../../src/api/types/CallsPage";
 import type { ServicesResponse } from "../../src/api/types/ServicesResponse";
 import { aws } from "../server";
 
-/** The real doze-aws every test shares (e2e/global-setup.ts started it). */
-export const ENDPOINT = process.env.DOZE_AWS_E2E_ENDPOINT ?? "";
-export const CONSOLE = process.env.DOZE_AWS_E2E_CONSOLE ?? "";
+/** The real doze-cloud every test shares (e2e/global-setup.ts started it). */
+export const ENDPOINT = process.env.DOZE_CLOUD_AWS_E2E_ENDPOINT ?? "";
+export const CONSOLE = process.env.DOZE_CLOUD_AWS_E2E_CONSOLE ?? "";
 
 const THEME = readFileSync(join(import.meta.dirname, "../../../../packages/ui/themes/aws.css"), "utf8");
 
-/** A colour role of the doze-aws theme file, as the browser reports a colour (`rgb(r, g, b)`): read from the file, so the
+/** A colour role of the doze-cloud theme file, as the browser reports a colour (`rgb(r, g, b)`): read from the file, so the
  * tests hold whatever the theme's values are. `mode`: the `:root` block, or `:root.dark`. */
 export function themeColour(mode: "light" | "dark", role: string): string {
   const block = (mode === "light" ? /^:root \{([\s\S]*?)^\}/m : /^:root\.dark \{([\s\S]*?)^\}/m).exec(THEME)?.[1] ?? "";
@@ -43,7 +43,7 @@ type Fixtures = {
   allowErrors: RegExp | null;
   errors: string[];
   netlog: void;
-  /** One call with the real AWS CLI against the shared doze-aws, signed with this browser's own access key. */
+  /** One call with the real AWS CLI against the shared doze-cloud, signed with this browser's own access key. */
   cli: (args: string[], options?: { region?: string }) => { code: number; out: string };
   /** The access key this browser's calls are signed with (so a row is known to be this test's). */
   accessKey: string;

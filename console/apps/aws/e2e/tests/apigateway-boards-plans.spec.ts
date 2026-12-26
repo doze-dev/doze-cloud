@@ -1,4 +1,4 @@
-// The usage plan boards of API Gateway (the list, create, a plan with its stages and API keys, and the empty states), each reached against a real doze-aws
+// The usage plan boards of API Gateway (the list, create, a plan with its stages and API keys, and the empty states), each reached against a real doze-cloud
 // (one per browser, seeded as the boards' "market" world) and, in Chromium, photographed light and dark. The REST boards are apigateway-boards.spec.ts, the
 // HTTP boards apigateway-boards-http.spec.ts.
 import { advance, expect, expectNoErrorAnswers, test } from "./fixtures";

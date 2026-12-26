@@ -1,4 +1,4 @@
-// A real doze-aws for the browser tests: started on ports of its own with an empty data directory, called with the real AWS
+// A real doze-cloud for the browser tests: started on ports of its own with an empty data directory, called with the real AWS
 // CLI, and stopped by its pid. Nothing here is a fixture: the pages under test read what this process answers.
 //
 // Nothing outlives a run. A server uses no container engine unless its test names one (NO_ENGINE), so a service a test makes
@@ -14,10 +14,10 @@ import { join } from "node:path";
 
 const repo = join(import.meta.dirname, "../../../..");
 
-/** The binary under test: `DOZE_AWS_BIN`, else the debug build in `CARGO_TARGET_DIR` (or the repo's `target/`). */
+/** The binary under test: `DOZE_CLOUD_AWS_BIN`, else the debug build in `CARGO_TARGET_DIR` (or the repo's `target/`). */
 export function binary(): string {
-  const bin = process.env.DOZE_AWS_BIN ?? join(process.env.CARGO_TARGET_DIR ?? join(repo, "target"), "debug", process.platform === "win32" ? "doze-aws.exe" : "doze-aws");
-  if (!existsSync(bin)) throw new Error(`no doze-aws at ${bin}: run \`bun run build\` in console/apps/aws, then \`cargo build -p doze-aws\` (or set DOZE_AWS_BIN)`);
+  const bin = process.env.DOZE_CLOUD_AWS_BIN ?? join(process.env.CARGO_TARGET_DIR ?? join(repo, "target"), "debug", process.platform === "win32" ? "doze-cloud.exe" : "doze-cloud");
+  if (!existsSync(bin)) throw new Error(`no doze-cloud at ${bin}: run \`bun run build\` in console/apps/aws, then \`cargo build -p doze-cloud\` (or set DOZE_CLOUD_AWS_BIN)`);
   return bin;
 }
 
@@ -124,17 +124,17 @@ async function freePair(not: readonly number[]): Promise<[number, number]> {
   throw new Error("no free pair of ports between 20000 and 28999");
 }
 
-/** Starts doze-aws with its console on the two ports and waits until both answer. `dataDir`: start again over the same
+/** Starts doze-cloud with its console on the two ports and waits until both answer. `dataDir`: start again over the same
  * state (a restart); otherwise a new, empty directory that `stop` removes. A start that never answers is killed by its pid and
  * tried once more; when the last try fails the error carries what the process printed. Neither a new state nor a restart over one needs
  * these exact ports: they are tried first, and when they are taken, or a try failed, the next try is on another free pair (so read
  * `endpoint` and `console` from what is returned, never the ports asked for). */
 export async function start(listenPort: number, consolePort: number, options: { dataDir?: string; args?: string[] } = {}): Promise<Running> {
   const own = options.dataDir === undefined;
-  const dataDir = options.dataDir ?? mkdtempSync(join(tmpdir(), "doze-aws-e2e-"));
+  const dataDir = options.dataDir ?? mkdtempSync(join(tmpdir(), "doze-cloud-e2e-"));
   let endpoint = `http://127.0.0.1:${listenPort}`;
   let consoleUrl = `http://127.0.0.1:${consolePort}`;
-  const argvFor = (l: number, c: number) => ["--listen", `127.0.0.1:${l}`, "--console", `127.0.0.1:${c}`, "--data-dir", dataDir, "--account", ACCOUNT, ...(options.args ?? [])];
+  const argvFor = (l: number, c: number) => ["aws", "--listen", `127.0.0.1:${l}`, "--console", `127.0.0.1:${c}`, "--data-dir", dataDir, "--account", ACCOUNT, ...(options.args ?? [])];
   let argv = argvFor(listenPort, consolePort);
   const notes: string[] = [];
   for (let attempt = 1; attempt <= START_TRIES; attempt++) {
@@ -144,7 +144,7 @@ export async function start(listenPort: number, consolePort: number, options: { 
       consoleUrl = `http://127.0.0.1:${c}`;
       argv = argvFor(l, c);
     }
-    const logDir = mkdtempSync(join(tmpdir(), "doze-aws-e2e-log-"));
+    const logDir = mkdtempSync(join(tmpdir(), "doze-cloud-e2e-log-"));
     const logPath = join(logDir, "out.log");
     const child = launch(argv, logPath);
     const { pid, exited } = child;
@@ -161,12 +161,12 @@ export async function start(listenPort: number, consolePort: number, options: { 
     }
     return {
       pid,
-      endpoint,
+      endpoint: said(logPath) ?? endpoint,
       console: consoleUrl,
       dataDir,
       account: ACCOUNT,
       async stop() {
-        // By its pid, never by its name: other doze-aws processes on this machine are not this test's.
+        // By its pid, never by its name: other doze-cloud processes on this machine are not this test's.
         await end(child);
         if (own) {
           if (!child.clean()) await clearEngine(argv, dataDir, logPath);
@@ -177,7 +177,7 @@ export async function start(listenPort: number, consolePort: number, options: { 
     };
   }
   if (own) rmSync(dataDir, { recursive: true, force: true });
-  throw new Error(`doze-aws on ${consoleUrl} did not start in ${START_TRIES} tries:\n${notes.join("\n")}`);
+  throw new Error(`doze-cloud on ${consoleUrl} did not start in ${START_TRIES} tries:\n${notes.join("\n")}`);
 }
 
 /** Polls the console's /healthz until it answers; a probe that fails is only "not yet", but `gone` (the process is dead) ends the wait at once. */
@@ -190,6 +190,11 @@ async function ready(consoleUrl: string, ms: number, gone: () => string | undefi
     if (Date.now() > end) throw new Error(`no answer from ${consoleUrl}/healthz in ${ms} ms`);
     await new Promise((r) => setTimeout(r, 100));
   }
+}
+
+/** The address it tells people (its ready block's `endpoint`), which its console shows: by the name `localhost` where that is found. */
+function said(path: string): string | undefined {
+  return /^ *endpoint +(http\S+)/m.exec(readFileSync(path, "utf8"))?.[1];
 }
 
 /** The last 1,500 bytes of what the process printed (its log is the only evidence a hung start leaves). */
@@ -206,13 +211,13 @@ function tail(path: string): string {
  * or the placeholder: the tests would be looking at old pages. */
 export async function assertCurrentBundle(consoleUrl: string): Promise<void> {
   const served = await (await fetch(`${consoleUrl}/`)).text();
-  if (served.includes("is not built yet")) throw new Error("this doze-cloud serves the placeholder page: run `bun run build` in console/apps/aws, then `cargo build -p doze-aws`");
+  if (served.includes("is not built yet")) throw new Error("this doze-cloud serves the placeholder page: run `bun run build` in console/apps/aws, then `cargo build -p doze-cloud`");
   const built = readFileSync(join(repo, "crates/aws-console/web-dist/index.html"), "utf8");
   const scripts = (html: string) => [...html.matchAll(/assets\/[\w.-]+\.(?:js|css)/g)].map((m) => m[0]).sort();
-  if (scripts(served).join() !== scripts(built).join()) throw new Error(`this doze-cloud was built before the bundle in web-dist (it serves ${scripts(served).join(", ")}): run \`cargo build -p doze-aws\``);
+  if (scripts(served).join() !== scripts(built).join()) throw new Error(`this doze-cloud was built before the bundle in web-dist (it serves ${scripts(served).join(", ")}): run \`cargo build -p doze-cloud\``);
 }
 
-/** One call with the real AWS CLI against `endpoint`, signed with dummy credentials (doze-aws trusts any key by default).
+/** One call with the real AWS CLI against `endpoint`, signed with dummy credentials (doze-cloud trusts any key by default).
  * Returns its exit code and what it printed; a call that fails is not thrown, it is a result. */
 export function aws(endpoint: string, args: string[], options: { accessKey?: string; region?: string; /** Total attempts the CLI makes (retries included); 1 by default, so a test sees each call once. */ attempts?: number } = {}): { code: number; out: string } {
   const env = { ...process.env, AWS_ENDPOINT_URL: endpoint, AWS_ACCESS_KEY_ID: options.accessKey ?? "AKIADOZEE2E00000001", AWS_SECRET_ACCESS_KEY: "dummy", AWS_DEFAULT_REGION: options.region ?? "us-east-1", AWS_PAGER: "", AWS_EC2_METADATA_DISABLED: "true", AWS_MAX_ATTEMPTS: String(options.attempts ?? 1) };

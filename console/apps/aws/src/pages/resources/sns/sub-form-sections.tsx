@@ -1,5 +1,5 @@
 // The sections of Create subscription and Edit subscription: details (topic, protocol, endpoint, raw delivery), the filter policy and the
-// redrive policy. Redrive and payload-based filtering are applied by doze-aws, which the boards say they are not (board-deviations.md).
+// redrive policy. Redrive and payload-based filtering are applied by doze-cloud, which the boards say they are not (board-deviations.md).
 import { ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 import { Combobox } from "@doze/ui/components/app/combobox";
@@ -25,7 +25,7 @@ export function useRows(service: string, kind: string) {
   return { rows: q.data?.pages.flatMap((pg) => pg.rows) ?? [], pending: q.isPending };
 }
 
-/** Protocol: a radio for each, with what it is under it and, for the ones doze-aws does not deliver to, why it is off (greyed, not hidden:
+/** Protocol: a radio for each, with what it is under it and, for the ones doze-cloud does not deliver to, why it is off (greyed, not hidden:
  * someone following the AWS documentation looks for it). */
 function ProtocolSelect({ f, set }: Pick<SubFieldProps, "f" | "set">) {
   const info = protocolOf(f.protocol);
@@ -122,7 +122,7 @@ export function Details({ f, set, p, show, topicHint, locked, after }: SubFieldP
   );
 }
 
-/** The filter policy: deliver only the messages that match, by their attributes or by their body. Both scopes are applied by doze-aws
+/** The filter policy: deliver only the messages that match, by their attributes or by their body. Both scopes are applied by doze-cloud
  * (crates/aws-sns/src/filter.rs: the policy is parsed for the scope it has). */
 export function FilterPolicy({ f, set, p, collapsed }: SubFieldProps & { collapsed: boolean }) {
   return (
@@ -149,7 +149,7 @@ export function FilterPolicy({ f, set, p, collapsed }: SubFieldProps & { collaps
   );
 }
 
-/** The redrive policy: the queue that holds what SNS could not deliver (applied by doze-aws: crates/aws-sns/src/dead_letter.rs). */
+/** The redrive policy: the queue that holds what SNS could not deliver (applied by doze-cloud: crates/aws-sns/src/dead_letter.rs). */
 export function Redrive({ f, set, p, show, collapsed }: SubFieldProps & { collapsed: boolean }) {
   const about = useAbout().data;
   const queues = useRows("sqs", "queues");

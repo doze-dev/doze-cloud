@@ -36,12 +36,12 @@ impl Drop for Lab {
     }
 }
 
-/// A doze-aws's worth of the services a forced event is about, `served` of them served (all, when it is empty).
+/// A doze-cloud's worth of the services a forced event is about, `served` of them served (all, when it is empty).
 pub(crate) fn lab(name: &str, served: &[&'static str]) -> Lab {
     lab_in(name, served, Mode::Off)
 }
 
-/// The same with IAM deciding in `mode` (the console calls as the account's root, which it lets do what the person running doze-aws can).
+/// The same with IAM deciding in `mode` (the console calls as the account's root, which it lets do what the person running doze-cloud can).
 pub(crate) fn lab_in(name: &str, served: &[&'static str], mode: Mode) -> Lab {
     let dir = std::env::temp_dir().join(format!("aws-console-once-{name}-{}", std::process::id()));
     drop(std::fs::remove_dir_all(&dir));

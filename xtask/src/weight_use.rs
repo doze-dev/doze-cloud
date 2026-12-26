@@ -1,4 +1,4 @@
-//! doze-aws's weight after use: a small fixed workload over S3, SQS and DynamoDB (no Lambda, so no interpreter is needed), then
+//! doze-cloud's weight after use: a small fixed workload over S3, SQS and DynamoDB (no Lambda, so no interpreter is needed), then
 //! the wait for every service to be reaped as idle, then the resident set and the threads. What a server holds once its services
 //! have gone back to sleep: threads that outlive a burst, a writer per database, memory an allocator kept. Reported, not yet limited
 //! (docs/port/weight.md, "Workstream 2").

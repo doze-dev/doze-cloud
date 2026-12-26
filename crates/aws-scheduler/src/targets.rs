@@ -65,7 +65,7 @@ pub(crate) fn kind(arn: &str) -> Option<Kind<'_>> {
     (!service.is_empty()).then_some(Kind::Templated { service })
 }
 
-/// The service a universal target's SDK id runs as on the bus, for the services doze-aws runs.
+/// The service a universal target's SDK id runs as on the bus, for the services doze-cloud runs.
 pub(crate) fn bus_name(sdk: &str) -> Option<&'static str> {
     Some(match sdk {
         "sqs" => "sqs",
@@ -90,7 +90,7 @@ pub(crate) fn bus_name(sdk: &str) -> Option<&'static str> {
 }
 
 /// Refuses a target AWS would refuse when the schedule is made: an ARN of neither form, or a universal target naming a read-only
-/// action. A target on a service doze-aws does not run is kept (AWS accepts it) and said so in the log.
+/// action. A target on a service doze-cloud does not run is kept (AWS accepts it) and said so in the log.
 pub(crate) fn check(target: &Value) -> Result<(), ApiError> {
     let arn = target
         .get("Arn")

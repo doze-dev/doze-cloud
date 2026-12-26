@@ -81,7 +81,7 @@ export function ParametersCard({ set }: { set: ChangeSet }) {
   );
 }
 
-/** What executing the set does on doze-aws: from the crate (the work runs in the background; engine/run.rs), by the kind of the set. */
+/** What executing the set does on doze-cloud: from the crate (the work runs in the background; engine/run.rs), by the kind of the set. */
 export function ExecutesCard({ creating, rows }: { creating: boolean; rows: { Action: string }[] }) {
   const modifies = rows.some((r) => r.Action === "Modify");
   const imports = rows.filter((r) => r.Action === "Import").length;

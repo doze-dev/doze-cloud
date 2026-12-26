@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { POLICIES, useEach } from "./api";
 import { type Doc, docText, isAwsManaged } from "./model";
 
-/** The default version's document of each customer managed policy of `arns` (an AWS managed policy's is made by doze-aws from its name, and is not read). */
+/** The default version's document of each customer managed policy of `arns` (an AWS managed policy's is made by doze-cloud from its name, and is not read). */
 export function usePolicyDocs(arns: readonly string[]): Map<string, Doc> {
   const key = arns.join("\u0000");
   // eslint-disable-next-line react-hooks/exhaustive-deps

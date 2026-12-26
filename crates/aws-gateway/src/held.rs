@@ -218,7 +218,7 @@ impl Held {
         Ok(guard.as_ref().map(kept::all).unwrap_or_default())
     }
 
-    /// Removes every held resource (`doze-aws data reset`, the console's Reset), or on a dry run only counts them. Opens the
+    /// Removes every held resource (`doze-cloud aws data reset`, the console's Reset), or on a dry run only counts them. Opens the
     /// book only when it is on disk: a reset of nothing makes nothing.
     ///
     /// # Errors

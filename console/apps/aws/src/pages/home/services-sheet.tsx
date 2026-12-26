@@ -41,9 +41,9 @@ export function WhichServicesSheet({ open, onOpenChange, services }: { open: boo
               Left out in this run: <span className="font-medium text-bright">{left.map((s) => s.title).join(", ")}</span>. A call to one is answered 403 OptInRequired, in words that say how to turn it on.
             </p>
           )}
-          <Snippet label="In doze-aws.toml" code={`services = [${subset.map((n) => `"${n}"`).join(", ")}]`} what="the setting" testId="services-toml" />
-          <Snippet label="On the command line" code={`doze-aws --services ${list}`} what="the command" testId="services-flag" />
-          <Snippet label="Or in the environment" code={`DOZE_AWS_SERVICES=${list}`} what="the variable" testId="services-env" />
+          <Snippet label="In doze-cloud-aws.toml" code={`services = [${subset.map((n) => `"${n}"`).join(", ")}]`} what="the setting" testId="services-toml" />
+          <Snippet label="On the command line" code={`doze-cloud aws --services ${list}`} what="the command" testId="services-flag" />
+          <Snippet label="Or in the environment" code={`DOZE_CLOUD_AWS_SERVICES=${list}`} what="the variable" testId="services-env" />
           <div className="flex gap-3 rounded-xl border bg-card px-4 py-3.5 text-[13.5px]">
             <InfoIcon className="mt-0.5 size-4 shrink-0 text-cool" aria-hidden />
             <p>

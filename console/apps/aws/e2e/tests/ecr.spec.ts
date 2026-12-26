@@ -1,4 +1,4 @@
-// ECR's pages against the shared doze-aws: a repository with an image pushed over the registry API is listed with the address
+// ECR's pages against the shared doze-cloud: a repository with an image pushed over the registry API is listed with the address
 // that works here, its page opens with the push commands for that address and lists the image (tag, digest, size), and a
 // repository made in the console's create dialog is immutable when asked.
 import { ENDPOINT, expect, open, test, unique } from "./fixtures";

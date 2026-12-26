@@ -5,7 +5,7 @@
 //!
 //! The signature is checked outside the actor ([`verify`]), because fetching the keys is a network call; the actor ([`Core::claims`])
 //! checks the provider, the audience and the time from its own state, and makes the session. A token whose issuer has no provider is
-//! refused before anything is fetched, so a token cannot make doze-aws call an address it was not told to trust.
+//! refused before anything is fetched, so a token cannot make doze-cloud call an address it was not told to trust.
 //!
 //! **TLS and thumbprints.** AWS: "Amazon Web Services secures communication with OIDC identity providers (IdPs) using our library of
 //! trusted root certificate authorities (CAs) to verify the JSON Web Key Set (JWKS) endpoint's TLS certificate. If your OIDC IdP

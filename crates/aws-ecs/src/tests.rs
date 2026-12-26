@@ -59,7 +59,7 @@ pub(crate) struct World {
 }
 
 #[cfg(unix)]
-/// The server's marker sits beside ECS's directory, in the data directory, as doze-aws's wiring puts it.
+/// The server's marker sits beside ECS's directory, in the data directory, as doze-cloud's wiring puts it.
 fn engine_settings(fake: &FakeEngine, dir: &std::path::Path) -> Settings {
     Settings {
         marker: Some(dir.join("containers-used")),

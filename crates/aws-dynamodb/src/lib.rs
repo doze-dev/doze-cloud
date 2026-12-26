@@ -150,7 +150,7 @@ impl Dynamodb {
         }
     }
 
-    /// Registers DynamoDB with the transitional windows a host chose (the `doze-aws` flags), rather than the environment's.
+    /// Registers DynamoDB with the transitional windows a host chose (the `doze-cloud` flags), rather than the environment's.
     #[must_use]
     pub fn with_windows(ctx: Arc<Ctx>, windows: Windows) -> Self {
         let ext = core::Ext {

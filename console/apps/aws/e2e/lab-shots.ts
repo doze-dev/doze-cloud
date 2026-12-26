@@ -1,4 +1,4 @@
-// Screenshots of the Lab's two tabs, light and dark, at 1440 x 900 (the whole page), for a person to look at. Against a doze-aws that is
+// Screenshots of the Lab's two tabs, light and dark, at 1440 x 900 (the whole page), for a person to look at. Against a doze-cloud that is
 // running with some resources made (a queue, a table, a topic, a bucket, a secret):
 //   bun --bun e2e/lab-shots.ts <out dir> <console url> [browser,browser]
 // It sends two calls from the page, so the history and the answer are drawn, and saves one input.

@@ -14,7 +14,7 @@ flows: Array<FlowRow>,
  */
 capacity: number, 
 /**
- * Flows let go since doze-aws started.
+ * Flows let go since doze-cloud started.
  */
 dropped: number, 
 /**

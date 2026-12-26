@@ -1,5 +1,5 @@
 // A method's integration response page (apigateway__rest-integration-response): each response with the method response it maps to, the regex
-// that picks it and its mappings, and Create response. doze-aws applies the regex, the header mappings and the templates.
+// that picks it and its mappings, and Create response. doze-cloud applies the regex, the header mappings and the templates.
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { CodeBlock } from "@doze/ui/components/app/code-block";

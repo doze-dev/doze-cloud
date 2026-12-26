@@ -85,7 +85,7 @@ impl Gateway {
         self
     }
 
-    /// The services added, in order (what `doze-aws compat` lists).
+    /// The services added, in order (what `doze-cloud aws compat` lists).
     #[must_use]
     pub fn services(&self) -> &[Arc<dyn Service>] {
         &self.services
@@ -96,13 +96,21 @@ impl Gateway {
     /// # Errors
     /// The address cannot be bound.
     pub async fn bind(self) -> io::Result<Running> {
-        let listener = TcpListener::bind(self.config.listen).await?;
-        let addr = listener.local_addr()?;
+        let doors = crate::listening::bind(self.config.listen, self.config.on_localhost).await?;
         let entries = self.services.into_iter().map(Entry::new).collect();
         let tasks = Tasks::new();
         let shared = Arc::new(Shared::new(entries, self.config, tasks.clone()));
-        tasks.spawn(accept(listener, shared, tasks.clone(), self.limits));
-        Ok(Running { addr, tasks })
+        // One count of connections, whichever of the addresses they come by.
+        let slots = Arc::new(Semaphore::new(self.limits.max_connections));
+        for listener in doors.listeners {
+            let door = (Arc::clone(&shared), Arc::clone(&slots));
+            tasks.spawn(accept(listener, door, tasks.clone(), self.limits));
+        }
+        Ok(Running {
+            addr: doors.addr,
+            on_localhost: doors.on_localhost,
+            tasks,
+        })
     }
 }
 
@@ -110,6 +118,7 @@ impl Gateway {
 #[derive(Debug)]
 pub struct Running {
     addr: SocketAddr,
+    on_localhost: bool,
     tasks: Tasks,
 }
 
@@ -120,15 +129,25 @@ impl Running {
         self.addr
     }
 
+    /// Whether `localhost` at this port leads to this gateway and to no other program ([`Config::on_localhost`] was asked for).
+    #[must_use]
+    pub const fn on_localhost(&self) -> bool {
+        self.on_localhost
+    }
+
     /// Stops accepting, ends every connection, and waits until they are gone.
     pub async fn shutdown(self) {
         self.tasks.shutdown().await;
     }
 }
 
-async fn accept(listener: TcpListener, shared: Arc<Shared>, tasks: Tasks, limits: Limits) {
+async fn accept(
+    listener: TcpListener,
+    (shared, slots): (Arc<Shared>, Arc<Semaphore>),
+    tasks: Tasks,
+    limits: Limits,
+) {
     let stopping = tasks.stopping();
-    let slots = Arc::new(Semaphore::new(limits.max_connections));
     // Said once until an accept succeeds again: a machine out of descriptors would otherwise log twenty lines a second.
     let mut told = false;
     loop {

@@ -1,5 +1,5 @@
 // The two full-page edits of a table's Additional settings: Edit read/write capacity (dynamodb__capacity-edit, UpdateTable) and Turn on
-// Time to Live (dynamodb__ttl-edit, UpdateTimeToLive). Each shows the call it will make and says what AWS and doze-aws do with it.
+// Time to Live (dynamodb__ttl-edit, UpdateTimeToLive). Each shows the call it will make and says what AWS and doze-cloud do with it.
 import { useState } from "react";
 import { Alert, errorWords } from "@doze/ui/components/app/alert";
 import { Callout } from "@doze/ui/components/app/callout";

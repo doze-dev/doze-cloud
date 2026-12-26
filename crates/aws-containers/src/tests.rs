@@ -93,7 +93,7 @@ async fn a_container_runs_its_output_is_followed_and_it_is_removed() {
     let labels = BTreeMap::from([(OWNER_LABEL.to_owned(), "aws/local".to_owned())]);
     let id = e
         .create(&Create {
-            name: Some("doze-aws-echo".into()),
+            name: Some("doze-cloud-echo".into()),
             image: "local/echo:1".into(),
             env: vec!["GREETING=hi".into()],
             labels: labels.clone(),

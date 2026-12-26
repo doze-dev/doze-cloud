@@ -1,8 +1,8 @@
-//! Settings: this doze-aws's own facts and the one thing it can change from here.
+//! Settings: this doze-cloud's own facts and the one thing it can change from here.
 //!
 //! - `GET /api/v1/settings`: every setting it was started with and where each came from, the data directory and what each
-//!   service keeps there (`doze-aws data`'s report, read when asked), the Live record's size.
-//! - `POST /api/v1/settings/reset` `{"dry_run": bool}`: removes everything every service keeps, as `doze-aws data reset` does
+//!   service keeps there (`doze-cloud aws data`'s report, read when asked), the Live record's size.
+//! - `POST /api/v1/settings/reset` `{"dry_run": bool}`: removes everything every service keeps, as `doze-cloud aws data reset` does
 //!   (the same engine); with `dry_run`, says what it would remove and removes nothing. Behind the same-origin proof.
 
 use axum::body::Bytes;
@@ -99,7 +99,7 @@ pub async fn reset(State(s): State<Shared>, body: Bytes) -> Response {
         return error(
             StatusCode::SERVICE_UNAVAILABLE,
             "NO_DATA",
-            "This console was started without the data engine: run doze-aws data reset.",
+            "This console was started without the data engine: run doze-cloud aws data reset.",
         );
     };
     match data.reset(dry_run).await {

@@ -71,7 +71,7 @@ that the standalone program starts, answers the `aws` CLI, serves its console an
 (`packaging/aws/smoke.sh`, which the workflow runs on Linux too). Two checks are new: no program asks for a newer macOS than before (11.0), and none
 holds a path under the owner's home.
 
-It leaves `doze-module-aws-aarch64-apple-darwin`, `doze-aws-aarch64-apple-darwin` (the standalone program) and `mac-build.json` in
+It leaves `doze-module-aws-aarch64-apple-darwin`, `doze-cloud-aarch64-apple-darwin` (the standalone program) and `mac-build.json` in
 `target/release-mac/<tag>/`: the tag, the commit, the versions of the tools, the checks that passed, and each file's
 size and sha256. `--upload` signs that manifest and puts everything on a draft release of the tag. It never publishes.
 

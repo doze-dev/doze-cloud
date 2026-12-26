@@ -68,7 +68,7 @@ fn rest() -> Lesson {
         "Do not depend on the first call being as fast as the rest: give calls a timeout that allows for a slow first call, and retry a call that times out. Do not keep state in a service that you cannot read back after it has been closed.",
         vec![set(
             "--idle-secs",
-            "doze-aws",
+            "doze-cloud",
             "300",
             "How long a service may go without a call before it rests.",
         )],

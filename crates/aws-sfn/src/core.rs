@@ -55,7 +55,7 @@ pub(crate) enum Request {
     },
     /// After a restart: call again what was being called, and say when the next thing is due.
     Resume(Caller),
-    /// From `doze-aws data`: what the machines hold, or remove some of it.
+    /// From `doze-cloud aws data`: what the machines hold, or remove some of it.
     Data(Box<aws_actor::DataCall>),
 }
 

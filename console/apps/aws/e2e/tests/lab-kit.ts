@@ -1,4 +1,4 @@
-// What the Lab's specs share: a doze-aws of the test's own (so a rule bends no other test's calls and nothing else's rules are in the
+// What the Lab's specs share: a doze-cloud of the test's own (so a rule bends no other test's calls and nothing else's rules are in the
 // table), and the way the form's lists are filled.
 import type { Page } from "@playwright/test";
 import { aws, type Running, start } from "../server";
@@ -6,7 +6,7 @@ import { expect } from "./fixtures";
 
 export type Cli = (args: string[], options?: { attempts?: number }) => { code: number; out: string };
 
-/** A doze-aws of this test's own, stopped by its pid at the end; `args` are extra flags. */
+/** A doze-cloud of this test's own, stopped by its pid at the end; `args` are extra flags. */
 export async function own(page: Page, run: (server: Running, cli: Cli) => Promise<void>, args: string[] = []): Promise<void> {
   const base = 24_000 + 2 * Math.floor(Math.random() * 1_000);
   const server = await start(base, base + 1, { args });

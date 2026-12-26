@@ -1,4 +1,4 @@
-// The resource pages of their own against a real doze-aws: a table's items created, scanned, queried, edited and deleted. Each
+// The resource pages of their own against a real doze-cloud: a table's items created, scanned, queried, edited and deleted. Each
 // call is the console's, and Live has it. (A queue's pages are in sqs-boards.spec.ts, a bucket's in s3-boards.spec.ts.)
 import { advance, calls, CONSOLE, expect, expectNoErrorAnswers, open, test, unique } from "./fixtures";
 

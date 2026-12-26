@@ -60,7 +60,7 @@ where
 pub(super) struct World {
     pub(super) peers: Arc<Peers>,
     pub(super) caller: Caller,
-    /// The service itself, for what is asked of it beside the wire (`doze-aws data`).
+    /// The service itself, for what is asked of it beside the wire (`doze-cloud aws data`).
     pub(super) service: Arc<Cloudformation>,
     _dir: TempDir,
 }

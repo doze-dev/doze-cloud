@@ -1,5 +1,5 @@
 //! SAM's `ScheduleV2` event: an EventBridge Scheduler schedule (`AWS::Scheduler::Schedule`), not a rule. Until Scheduler was served
-//! doze-aws made these as rules (close, but a rule has no time zone, no flexible window, no `at()` and no end date); now it makes what
+//! doze-cloud made these as rules (close, but a rule has no time zone, no flexible window, no `at()` and no end date); now it makes what
 //! SAM makes. SAM's expansion is from its documentation and memory (`(memory)`): the schedule is named `<owner><event>` unless
 //! `OmitName`, and when no `RoleArn` is given an execution role is made that trusts `scheduler.amazonaws.com` and may do the one action
 //! the target needs.

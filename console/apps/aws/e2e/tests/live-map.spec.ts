@@ -1,10 +1,10 @@
 // Live's map, the cause of a call between services, the wire's filters and repeats, and copying a call, against the real
-// doze-aws and the real AWS CLI.
+// doze-cloud and the real AWS CLI.
 import { LISTEN_PORT } from "../global-setup";
 import { ACCOUNT, aws, type Running, start } from "../server";
 import { calls, ENDPOINT, expect, openLive, rows, test, unique } from "./fixtures";
 
-/** A queue subscribed to a topic, and one message published to the topic: SNS delivers it to SQS on doze-aws's bus. */
+/** A queue subscribed to a topic, and one message published to the topic: SNS delivers it to SQS on doze-cloud's bus. */
 function fanOut(cli: (args: string[]) => { code: number; out: string }, browserName: string) {
   const queue = unique("picks", browserName);
   const topic = unique("placed", browserName);
@@ -49,8 +49,8 @@ test("SNS delivering to SQS is a call via SNS, and its drawer shows the Publish 
   await expect(page.getByTestId("call-open-resource")).toHaveAttribute("href", /\/resources\/sns\/placed-/);
 });
 
-// The map draws the busiest 8 callers: on the shared doze-aws the other tests' callers (each browser's key, IAM's users) push
-// this one's off it. So the map is read on a doze-aws of its own (the ports after deep-run's), whose only callers are its own.
+// The map draws the busiest 8 callers: on the shared doze-cloud the other tests' callers (each browser's key, IAM's users) push
+// this one's off it. So the map is read on a doze-cloud of its own (the ports after deep-run's), whose only callers are its own.
 test.describe("the map, on a doze-cloud of its own", () => {
   let own: Running | undefined;
   test.beforeAll(async () => {

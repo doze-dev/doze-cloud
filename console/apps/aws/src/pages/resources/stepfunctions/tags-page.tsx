@@ -20,7 +20,7 @@ const COLUMNS: DataColumn<Tag>[] = [
   { id: "value", header: "Value", accessorKey: "value", meta: { mono: true }, cell: (c) => c.row.original.value || <span className="text-muted-foreground">(empty)</span> },
 ];
 
-/** AWS keeps the aws: prefix of a tag key for itself; Step Functions (and doze-aws) refuse it. */
+/** AWS keeps the aws: prefix of a tag key for itself; Step Functions (and doze-cloud) refuse it. */
 export const RULES = { ...TAG_RULES, reservedPrefix: "aws:" };
 const RULE = "Up to 50 tags per resource. Keys are 1 to 128 characters, values 0 to 256; letters, digits, spaces and _ . : / = + - @ . The aws: prefix is reserved.";
 

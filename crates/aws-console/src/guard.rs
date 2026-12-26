@@ -61,7 +61,7 @@ pub async fn host_guard(State(s): State<Shared>, req: Request, next: Next) -> Re
         &format!(
             "<p>The console answered nothing because the request was sent to the host <code>{shown}</code>, which it does \
              not answer to. That check keeps a web page on another site from reaching a console that has no login.</p>\
-             <p>To use this name, start doze-aws with <code>--console-allow-host {shown}</code>.</p>"
+             <p>To use this name, start doze-cloud aws with <code>--console-allow-host {shown}</code>.</p>"
         ),
     )
 }

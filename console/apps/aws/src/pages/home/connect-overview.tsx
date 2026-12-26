@@ -137,7 +137,7 @@ export function Overview({ a, goTo }: { a: About; goTo: (tab: "code" | "services
             {a.iam === "off" ? "IAM is off: no policy is checked." : a.iam === "soft" ? "IAM runs in soft mode: it evaluates and records every request and never blocks one." : "IAM is enforced: a key IAM issued is refused what its policies do not allow."}
           </Callout>
           <Callout tone="note" testId="connect-env-cmd" lead="Or let the instance print it.">
-            <span className="font-mono">eval &quot;$(doze-aws env)&quot;</span> sets these, and clears what would send calls elsewhere (a per-service AWS_ENDPOINT_URL_*, a leftover AWS_SESSION_TOKEN). See the variables{" "}
+            <span className="font-mono">eval &quot;$(doze-cloud aws env)&quot;</span> sets these, and clears what would send calls elsewhere (a per-service AWS_ENDPOINT_URL_*, a leftover AWS_SESSION_TOKEN). See the variables{" "}
             <button type="button" className={link} onClick={() => goTo("services")} data-testid="goto-services">
               by service
             </button>

@@ -1,5 +1,5 @@
 //! Resource policies: `PutResourcePolicy`, `GetResourcePolicies`, `DeleteResourcePolicy`, on a parameter or a document (the model
-//! lists those two and OpsCenter's `OpsItemGroup`, which doze-aws does not run). They are what AWS shares a parameter with another
+//! lists those two and OpsCenter's `OpsItemGroup`, which doze-cloud does not run). They are what AWS shares a parameter with another
 //! account by; here they are also what the IAM evaluator reads as the resource-based layer of every request on the parameter or
 //! document (see `authz.rs`), as it reads an SQS queue's or a secret's policy.
 //!

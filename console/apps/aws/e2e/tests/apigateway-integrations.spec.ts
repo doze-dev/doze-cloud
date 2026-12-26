@@ -1,6 +1,6 @@
 // API Gateway's integration views for what doze-cloud runs: a REST method whose AWS integration reads S3 by path (made on the Create method
 // form, shown on the integration request, its path override edited), and a WebSocket API's HTTP integration with a request template,
-// a request parameter and an integration response (made on the pages, shown on Integrations and on the route), against the shared doze-aws.
+// a request parameter and an integration response (made on the pages, shown on Integrations and on the route), against the shared doze-cloud.
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

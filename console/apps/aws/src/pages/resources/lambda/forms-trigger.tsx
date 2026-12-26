@@ -30,7 +30,7 @@ function QueueHint({ name }: { name: string | null }) {
 
 const EXTRA = "Batch window, partial batch responses, maximum concurrency and filter criteria";
 
-/** The settings of an SQS mapping beyond its queue, enabled state and batch size: doze-aws applies each. */
+/** The settings of an SQS mapping beyond its queue, enabled state and batch size: doze-cloud applies each. */
 function More({ window, setWindow, partial, setPartial, concurrency, setConcurrency, filter, setFilter, problems }: { window: string; setWindow: (v: string) => void; partial: boolean; setPartial: (v: boolean) => void; concurrency: string; setConcurrency: (v: string) => void; filter: string; setFilter: (v: string) => void; problems: Record<string, string> }) {
   return (
     <FormSection title={EXTRA} collapsible defaultOpen={false} description={<>Optional. doze-cloud applies all four to an SQS mapping; the settings only the cloud has (provisioned pollers) are not here.</>} testId="section-more">

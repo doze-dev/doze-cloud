@@ -12,7 +12,7 @@
 # `gh run rerun <run> --failed` goes on from there without building the rest again (within 30 days). A dry run has no macOS
 # programs: `just release-mac --dry-run`, on a Mac, is that half of it. docs/release.md has the steps, and who vouches for what.
 #
-# The aws module is the module face of doze-aws: one binary is the stack and, started as `aws-plugin`, the module. Each
+# The aws module is the module face of doze-cloud: one binary is the stack and, started as `aws-plugin`, the module. Each
 # target runs the binary's unit tests and its boot test (tests/module_boot.rs: the published example boots and
 # converges, checked with the aws CLI) with DOZE_ACCEPTANCE=1, then builds it in release-aws; only that job's binary is
 # packaged, with `--accepted` (a release's `--accepted` comes only from the job that ran them; for macOS, from the owner's
@@ -52,7 +52,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   MODULE: aws
-  CRATE: doze-aws
+  CRATE: doze-cloud
 
 jobs:
   plan:
@@ -121,8 +121,8 @@ jobs:
       - name: The module (release-aws)
         run: |
           # The profile the weight check measures (xtask/src/weight.rs, profile_of): release-aws, opt-level "z" and fat
-          # LTO. doze-aws names its version (main.rs, VERSION) from DOZE_AWS_VERSION; without it, it says 0.0.0.
-          DOZE_AWS_VERSION="$VERSION" cargo build --locked --profile release-aws -p "$CRATE"
+          # LTO. doze-cloud names its version (main.rs, VERSION) from DOZE_CLOUD_VERSION; without it, it says 0.0.0.
+          DOZE_CLOUD_VERSION="$VERSION" cargo build --locked --profile release-aws -p "$CRATE"
           mkdir -p dist
           cp "target/release-aws/$CRATE" "dist/doze-module-$MODULE-$TARGET"
           ls -l dist
@@ -133,19 +133,19 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       # The standalone download, for people who want the AWS APIs without doze: every service and the console, without the
-      # doze module face. `cargo xtask weight doze-aws-alone` holds this build to its line. After the module, whose binary
+      # doze module face. `cargo xtask weight doze-cloud-alone` holds this build to its line. After the module, whose binary
       # is already copied out of target/release-aws.
       - name: The standalone program (release-aws)
         run: |
-          DOZE_AWS_VERSION="$VERSION" cargo build --locked --profile release-aws -p "$CRATE" --no-default-features
+          DOZE_CLOUD_VERSION="$VERSION" cargo build --locked --profile release-aws -p "$CRATE" --no-default-features
           packaging/aws/smoke.sh "target/release-aws/$CRATE" "$VERSION"
           mkdir -p standalone
-          cp "target/release-aws/$CRATE" "standalone/doze-aws-$TARGET"
+          cp "target/release-aws/$CRATE" "standalone/doze-cloud-$TARGET"
           ls -l standalone
       - uses: actions/upload-artifact@v4
         with:
           name: standalone-${{ matrix.target }}
-          path: standalone/doze-aws-*
+          path: standalone/doze-cloud-*
           if-no-files-found: error
           retention-days: 30
 
@@ -185,7 +185,7 @@ jobs:
         with:
           name: standalone-aarch64-apple-darwin
           path: |
-            dist/doze-aws-*
+            dist/doze-cloud-*
             dist/mac-build.json*
           if-no-files-found: error
           retention-days: 30
@@ -240,7 +240,7 @@ jobs:
             # Where the macOS program was built, and the owner's signature on that, published beside its archive.
             for f in mac-build.json mac-build.json.sig; do cp "bin/$f" "dist/$MODULE/$MODULE-plugin-$VERSION-aarch64-apple-darwin.$f"; done
           fi
-          # The x86_64 Linux build answers --describe here; each target's own binary goes into its archive. doze-aws
+          # The x86_64 Linux build answers --describe here; each target's own binary goes into its archive. doze-cloud
           # answers it only under its plugin name (aws-plugin), as doze starts it.
           mkdir -p describe && cp "bin/doze-module-$MODULE-x86_64-unknown-linux-gnu" "describe/$MODULE-plugin"
           for t in $targets; do
@@ -258,7 +258,7 @@ jobs:
           retention-days: 30
 
   # The standalone download, doze-cloud: one archive per target (doze-cloud_<v>_darwin_arm64.tar.gz), each holding the
-  # `doze-aws` executable, checksums.txt, and doze-cloud.rb, the Homebrew formula for them. A real run puts them on the
+  # `doze-cloud` executable, checksums.txt, and doze-cloud.rb, the Homebrew formula for them. A real run puts them on the
   # GitHub release of the tag (module/aws/v<v>), never on the bare-name `aws` release the registry reads; it is not marked
   # latest. mac-build.json and its signature go with them.
   standalone:
@@ -311,7 +311,7 @@ jobs:
           cat > "$RUNNER_TEMP/notes.md" <<NOTES
           doze-cloud: the AWS APIs on your computer, for development. S3, SQS, SNS, DynamoDB, Lambda, IAM and more, 21 services at one address, with a web console and the data on your disk. It needs no AWS account, and it is not for production.
 
-          This is the standalone program, for use without doze; in a doze project, \`doze\` fetches its own. Unpack, then run \`./doze-aws\`: the APIs are at http://127.0.0.1:4566 and the console at http://127.0.0.1:4567. \`./doze-aws --help\` and README.md inside say the rest. For macOS on Apple silicon, and Linux on x86_64 and arm64 (glibc 2.35 or newer). \`checksums.txt\` holds the SHA-256 of each archive, and \`doze-cloud.rb\` is a Homebrew formula for them.
+          This is the standalone program, for use without doze; in a doze project, \`doze\` fetches its own. Unpack, then run \`./doze-cloud aws\`: the APIs are at http://localhost:4566 and the console at http://127.0.0.1:4567. \`./doze-cloud aws --help\` and README.md inside say the rest. (Before this name the program was \`doze-aws\`; its data folder and settings file are still read.) For macOS on Apple silicon, and Linux on x86_64 and arm64 (glibc 2.35 or newer). \`checksums.txt\` holds the SHA-256 of each archive, and \`doze-cloud.rb\` is a Homebrew formula for them.
 
           Where it was built: Linux by GitHub Actions, macOS on the maintainer's Mac. \`mac-build.json\` says with which tools and which checks passed, and \`mac-build.json.sig\` is the maintainer's signature on it.
           NOTES

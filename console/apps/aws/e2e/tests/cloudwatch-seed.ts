@@ -1,4 +1,4 @@
-// The world the CloudWatch boards are drawn in ("market"), made with the real AWS CLI against a doze-aws: a role, two functions, the
+// The world the CloudWatch boards are drawn in ("market"), made with the real AWS CLI against a doze-cloud: a role, two functions, the
 // alerts topic (delivering to send-email), the custom metrics of Market/Orders and Market/Queues, five alarms (one in ALARM with a
 // history, two OK, one without data, one with no tags and no description) and two dashboards. `bun e2e/tests/cloudwatch-seed.ts
 // http://127.0.0.1:46100 [account]` seeds a running one by hand.

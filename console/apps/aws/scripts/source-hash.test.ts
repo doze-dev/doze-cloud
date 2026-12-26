@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { sourceFiles, sourceHash } from "./source-hash";
 
 function tree(): string {
-  const root = mkdtempSync(join(tmpdir(), "doze-aws-hash-"));
+  const root = mkdtempSync(join(tmpdir(), "doze-cloud-hash-"));
   mkdirSync(join(root, "apps/aws/src"), { recursive: true });
   mkdirSync(join(root, "apps/gallery"), { recursive: true });
   mkdirSync(join(root, "packages/ui/node_modules/x"), { recursive: true });
@@ -50,7 +50,7 @@ test("the files are relative to console/, with slashes, sorted by their bytes", 
 
 test("the hash of a known tree is the FNV-1a 64 the Rust test computes", () => {
   // One file `a` holding `b`: FNV-1a 64 over "a", 0, "b", 0.
-  const root = mkdtempSync(join(tmpdir(), "doze-aws-hash-"));
+  const root = mkdtempSync(join(tmpdir(), "doze-cloud-hash-"));
   try {
     writeFileSync(join(root, "a"), "b");
     let h = 0xcbf29ce484222325n;

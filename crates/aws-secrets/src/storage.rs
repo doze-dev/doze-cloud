@@ -1,4 +1,4 @@
-//! Secrets Manager's data for a person to see and remove (`doze-aws data`). A secret is a definition; what grows is its versions:
+//! Secrets Manager's data for a person to see and remove (`doze-cloud aws data`). A secret is a definition; what grows is its versions:
 //! every `PutSecretValue` and rotation keeps the version before, and one that loses its last staging label is kept as AWS keeps a
 //! deprecated version (up to 100 versions a secret). A secret with more than one version is listed with its bytes; its versions
 //! with no staging label are noted, and emptying it with `--old-versions` removes them. The versions that carry a label

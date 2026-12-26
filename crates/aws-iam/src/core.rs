@@ -60,7 +60,7 @@ pub(crate) enum Ask {
         access_key_id: String,
         session_token: Option<String>,
     },
-    /// From `doze-aws data`: what IAM holds, or remove it all.
+    /// From `doze-cloud aws data`: what IAM holds, or remove it all.
     Data(Box<aws_actor::DataCall>),
     /// Before a web identity token's keys are fetched: whether a provider is registered for its issuer (`crate::oidc`).
     Issuer(String),

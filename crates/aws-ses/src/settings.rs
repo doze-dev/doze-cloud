@@ -1,5 +1,5 @@
-//! How doze-aws is told to run SES: the sandbox switch, the bound on sent mail, and the relay. All of it from doze-aws's settings
-//! (`--ses-*`, `DOZE_AWS_SES_*`, `doze-aws.toml`); none of it is an AWS setting.
+//! How doze-cloud is told to run SES: the sandbox switch, the bound on sent mail, and the relay. All of it from doze-cloud's settings
+//! (`--ses-*`, `DOZE_CLOUD_AWS_SES_*`, `doze-cloud-aws.toml`); none of it is an AWS setting.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -7,7 +7,7 @@ use std::sync::Arc;
 use aws_wire::service::BoxFuture;
 
 /// Whether a dedicated IP pool is there, by account, region and name. Pools are not SES's to keep here (the gateway holds
-/// what `CreateDedicatedIpPool` was given), so doze-aws says how to ask.
+/// what `CreateDedicatedIpPool` was given), so doze-cloud says how to ask.
 #[derive(Clone)]
 pub struct Pools(Arc<dyn Fn(String, String, String) -> BoxFuture<'static, bool> + Send + Sync>);
 
@@ -44,8 +44,8 @@ pub struct Settings {
     pub relay: Option<Relay>,
     /// The console's address (`http://127.0.0.1:4567`), for the link in each send's log line.
     pub console: Option<String>,
-    /// Where these settings are written when doze runs doze-aws as its aws module: the stack's doze.hcl (the console says to
-    /// change them there). `None` when doze-aws runs on its own (its settings are its flags, variables and `doze-aws.toml`).
+    /// Where these settings are written when doze runs doze-cloud as its aws module: the stack's doze.hcl (the console says to
+    /// change them there). `None` when doze-cloud runs on its own (its settings are its flags, variables and `doze-cloud-aws.toml`).
     pub set_in: Option<String>,
     /// How to ask whether a configuration set's sending pool is there. `None`: nobody keeps pools, and any name is taken.
     pub pools: Option<Pools>,
@@ -87,7 +87,7 @@ pub struct Relay {
     pub password: Option<String>,
     /// Glob patterns (`*@example.com`, `me+*@gmail.com`): only these recipients are sent a copy.
     pub allow: Vec<String>,
-    /// Where the password came from, to say so without saying it (`DOZE_AWS_SES_RELAY_PASSWORD`, a file's path).
+    /// Where the password came from, to say so without saying it (`DOZE_CLOUD_AWS_SES_RELAY_PASSWORD`, a file's path).
     pub password_from: Option<PathBuf>,
 }
 

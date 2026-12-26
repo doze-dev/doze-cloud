@@ -47,7 +47,7 @@ pub(crate) enum Request {
     /// Fire what is due. The caller is whoever armed the timer: it says the region and the endpoint. The time is the deadline the
     /// timer slept to, which a service that was reaped meanwhile has forgotten.
     Tick(Caller, i64),
-    /// From `doze-aws data`: what the archives hold, or remove some of it.
+    /// From `doze-cloud aws data`: what the archives hold, or remove some of it.
     Data(Box<aws_actor::DataCall>),
 }
 

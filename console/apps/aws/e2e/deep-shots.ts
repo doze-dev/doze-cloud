@@ -1,5 +1,5 @@
 // Screenshots of the resource pages of their own (a queue's messages, settings and redrive; a bucket's objects; a table's items)
-// for a person to look at: a real doze-aws of its own (ports from the environment, else 42210 and 42211), resources made with
+// for a person to look at: a real doze-cloud of its own (ports from the environment, else 42210 and 42211), resources made with
 // the real AWS CLI, then each page, drawer and dialog, light and dark, in each browser.
 //   bun e2e/deep-shots.ts <out dir> [firefox,webkit,chromium]
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -9,7 +9,7 @@ import { chromium, firefox, type Page, webkit } from "@playwright/test";
 import { aws, start } from "./server";
 
 const [out = "deep-shots", only = "firefox,webkit,chromium"] = process.argv.slice(2);
-const listen = Number(process.env.DOZE_AWS_SHOTS_PORT ?? 42210);
+const listen = Number(process.env.DOZE_CLOUD_AWS_SHOTS_PORT ?? 42210);
 const server = await start(listen, listen + 1);
 const engines = { firefox, webkit, chromium };
 

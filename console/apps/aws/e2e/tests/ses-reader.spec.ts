@@ -1,4 +1,4 @@
-// SES's mail reader and its relay against a real doze-aws per browser, relaying to an SMTP catcher this spec runs: the search
+// SES's mail reader and its relay against a real doze-cloud per browser, relaying to an SMTP catcher this spec runs: the search
 // (subjects, senders, recipients; never bodies), live arrival without moving the message open, Open latest, this browser's "new"
 // counts, the chip on a scrolled list, j and k, the 1024-pixel layout, and Send test email's outcomes (relayed, not on the
 // allowlist, the login refused).
@@ -146,7 +146,7 @@ test("the relay card shows the settings, never the password", async ({ page }) =
   await expect(page.getByTestId("relay-password")).toHaveText("Set (never shown)");
   await expect(page.getByTestId("relay-card")).not.toContainText("right-password");
   await expect(page.getByTestId("relay-allow")).toContainText("me+*@gmail.com");
-  await expect(page.getByTestId("relay-where")).toContainText("doze-aws.toml");
+  await expect(page.getByTestId("relay-where")).toContainText("doze-cloud-aws.toml");
 });
 
 async function sendTest(page: Page, to: string) {
@@ -159,7 +159,7 @@ test("Send test email says what became of the copy: relayed, not on the allowlis
   await page.getByTestId("send-test").click();
   const dialog = page.getByTestId("send-test-dialog");
   await expect(dialog).toBeVisible();
-  await expect(page.getByTestId("test-subject")).toHaveValue("Test from doze-aws");
+  await expect(page.getByTestId("test-subject")).toHaveValue("Test from doze-cloud");
   await page.getByTestId("test-to").fill("me+test@gmail.com");
   await expect(page.getByTestId("test-to-hint")).toContainText("Matches me+*@gmail.com");
   await page.getByTestId("test-send").click();
@@ -184,7 +184,7 @@ test("Send test email says what became of the copy: relayed, not on the allowlis
 
   await page.getByTestId("test-open").click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByTestId("pane-subject")).toHaveText("Test from doze-aws");
+  await expect(page.getByTestId("pane-subject")).toHaveText("Test from doze-cloud");
   await page.goto(`${server.console}/resources/ses?tab=account`);
   await expect(page.getByTestId("relay-last")).toContainText("Failed");
 });

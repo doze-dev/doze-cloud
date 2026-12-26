@@ -1,4 +1,4 @@
-// What the third audit found of the shell and the shared parts, each against a real doze-aws of its own (one per browser) called with the real AWS CLI:
+// What the third audit found of the shell and the shared parts, each against a real doze-cloud of its own (one per browser) called with the real AWS CLI:
 // the Recent calls table, the rail above its footer, IAM and STS under Access, and the call panel of a form whose JSON is not JSON yet.
 import { aws, start, type Running } from "../server";
 import { expectCrumbsEnd } from "./crumbs-kit";

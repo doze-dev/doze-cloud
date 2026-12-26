@@ -1,4 +1,4 @@
-// The Live boards (LiveA, LiveB, LiveBLoad, LiveC, and the Vanity board's Live), reached against a real doze-aws whose apps have
+// The Live boards (LiveA, LiveB, LiveBLoad, LiveC, and the Vanity board's Live), reached against a real doze-cloud whose apps have
 // called as Go, Python and the AWS CLI, and photographed light and dark in Chromium.
 import { expect, test } from "./fixtures";
 import { cli, go, serveWorld, shot, world } from "./home-kit";
@@ -176,7 +176,7 @@ test("the wire says what came back, keeps a rule's name, and does not claim hour
   // The page says what it keeps.
   await expect(page.locator("main")).toContainText("Kept in memory: the newest 1,024 calls");
   await expect(page.locator("main")).toContainText("not hours of history");
-  // And since when: the hour and minute doze-aws started, so a restart is not mistaken for a quiet afternoon.
+  // And since when: the hour and minute doze-cloud started, so a restart is not mistaken for a quiet afternoon.
   await expect(page.locator("main")).toContainText(/nothing from before \d\d:\d\d UTC, when doze-cloud started/);
   // A wire row has its own Open <resource>, which goes to the resource and does not open the call.
   const send = wire.locator("tr[data-row]", { hasText: "SendMessage" }).first();

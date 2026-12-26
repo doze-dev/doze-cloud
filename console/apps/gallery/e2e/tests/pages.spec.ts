@@ -35,7 +35,7 @@ test("the product switch changes the theme in place, and the choice survives a r
   await expect(page.locator("body")).toHaveCSS("background-color", GROUND["kafka-dark"]!);
 });
 
-test("density is the theme's: a table row is 40 px under doze-kafka and 36 px under doze-aws, and 1,000 rows are virtual", async ({ page }) => {
+test("density is the theme's: a table row is 40 px under doze-kafka and 36 px under doze-cloud, and 1,000 rows are virtual", async ({ page }) => {
   for (const [theme, px] of [["kafka", 40], ["aws", 36]] as const) {
     await open(page, "/data", { theme, mode: "light" });
     const table = page.locator('[data-slot="data-table"][data-virtual]');

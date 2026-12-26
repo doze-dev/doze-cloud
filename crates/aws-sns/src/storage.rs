@@ -1,4 +1,4 @@
-//! SNS's data for a person to see and remove (`doze-aws data`). SNS keeps no messages: a publish is delivered as it is made, and a
+//! SNS's data for a person to see and remove (`doze-cloud aws data`). SNS keeps no messages: a publish is delivered as it is made, and a
 //! FIFO topic remembers deduplication ids for five minutes. What it keeps are definitions (topics, subscriptions, platform
 //! applications and endpoints, SMS settings), a few KB; usage reports its files, emptying is refused with a sentence, and a reset
 //! removes them all, as on a fresh data directory.

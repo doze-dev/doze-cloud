@@ -51,7 +51,7 @@ pub(crate) struct Core {
 pub(crate) enum Ask {
     /// A call from the wire (or the peer bus).
     Call(Box<Call>),
-    /// From `doze-aws data`: what the parameters hold, or remove some of it.
+    /// From `doze-cloud aws data`: what the parameters hold, or remove some of it.
     Data(Box<aws_actor::DataCall>),
 }
 

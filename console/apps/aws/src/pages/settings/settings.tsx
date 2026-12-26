@@ -40,8 +40,8 @@ const FLAG_COLUMNS: DataColumn<FlagRow>[] = [
   { id: "source", header: "From", size: 260, accessorKey: "source", cell: (c) => <span className={c.row.original.default ? "text-muted-foreground" : "font-medium text-bright"}>{c.getValue<string>()}</span> },
 ];
 
-/** Settings: this doze-aws's own facts (from `/api/v1/about` and `/api/v1/settings`), every setting it was started with and
- * where each came from, its data directory and size with the reset `doze-aws data reset` does, the Live record's size, and the
+/** Settings: this doze-cloud's own facts (from `/api/v1/about` and `/api/v1/settings`), every setting it was started with and
+ * where each came from, its data directory and size with the reset `doze-cloud aws data reset` does, the Live record's size, and the
  * two choices kept in this browser. Nothing here is a switch the server does not have. */
 export function SettingsPage() {
   const about = useAbout();
@@ -103,7 +103,7 @@ export function SettingsPage() {
           <Card
             testId="settings-flags"
             title="How it was started"
-            lede={a?.set_in ? "Every setting, its value, and where the value came from. doze started this doze-cloud with the flags its aws block in doze.hcl asks for: change the block, then start the stack again." : "Every setting, its value, and where the value came from: a flag, a DOZE_AWS_* variable, doze-aws.toml, or the default. They are read at start; change one and start doze-cloud again."}
+            lede={a?.set_in ? "Every setting, its value, and where the value came from. doze started this doze-cloud with the flags its aws block in doze.hcl asks for: change the block, then start the stack again." : "Every setting, its value, and where the value came from: a flag, a DOZE_CLOUD_AWS_* variable, doze-cloud-aws.toml, or the default. They are read at start; change one and start doze-cloud again."}
             actions={
               <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
                 <Switch checked={changedOnly} onCheckedChange={setChangedOnly} data-testid="flags-changed-only" /> Set ones only
@@ -116,7 +116,7 @@ export function SettingsPage() {
           <Card
             testId="settings-data"
             title="Data"
-            lede="Where state is kept on this machine, and what each service keeps there (the report doze-aws data prints)."
+            lede="Where state is kept on this machine, and what each service keeps there (the report doze-cloud aws data prints)."
             actions={
               s.reset ? (
                 <Button variant="outline" className="border-destructive/40 bg-card text-destructive" onClick={() => setResetting(true)} data-testid="reset-open">
@@ -139,7 +139,7 @@ export function SettingsPage() {
             {!s.reset && (
               <div className="mt-5">
                 <p className="mb-2 text-[13.5px]">This console cannot reset the data here; from a shell:</p>
-                <CodeBlock code="doze-aws data reset" what="Command copied" />
+                <CodeBlock code="doze-cloud aws data reset" what="Command copied" />
               </div>
             )}
           </Card>

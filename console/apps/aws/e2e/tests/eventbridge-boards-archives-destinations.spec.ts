@@ -1,4 +1,4 @@
-// The EventBridge boards of the archives, the replays, and the API destinations with their connections, against a real doze-aws seeded as the boards' "market"
+// The EventBridge boards of the archives, the replays, and the API destinations with their connections, against a real doze-cloud seeded as the boards' "market"
 // world. The empty lists come first (nothing has been replayed or made yet); the archives and the destinations are emptied last. In Chromium each board is
 // photographed light and dark into SHOTS_DIR.
 import { mkdirSync } from "node:fs";

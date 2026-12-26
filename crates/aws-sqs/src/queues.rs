@@ -23,7 +23,7 @@ use crate::url;
 /// How long a deleted queue's name, and a purge, are held (the minute AWS holds them).
 pub(crate) const WAIT_MS: i64 = 60_000;
 /// The sentence after AWS's words in the two 60-second refusals: what turns the wait off locally. AWS's own words before it are
-/// unchanged (recorded); the conformance harness takes a trailing `doze-aws:` sentence off before it compares.
+/// unchanged (recorded); the conformance harness takes a trailing `doze-cloud:` sentence off before it compares.
 pub(crate) const SKIP_HINT: &str =
     " doze-cloud: start it with --sqs-skip-60s-waits to skip this wait in local test loops.";
 

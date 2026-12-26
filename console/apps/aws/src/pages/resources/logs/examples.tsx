@@ -2,7 +2,7 @@
 
 const code = (t: string) => <span className="font-mono text-[12.5px] text-foreground">{t}</span>;
 
-/** The teaching under a field that takes a filter pattern; `what` is the field (`The search filter on a stream`). doze-aws reads term, JSON and
+/** The teaching under a field that takes a filter pattern; `what` is the field (`The search filter on a stream`). doze-cloud reads term, JSON and
  * space-delimited patterns, with regular expressions in `%…%` (crates/aws-logs/src/pattern). */
 export const PATTERN_TEACHING = (what: string) => (
   <>

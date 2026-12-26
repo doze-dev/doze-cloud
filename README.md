@@ -1,8 +1,8 @@
 # doze-cloud
 
 Local cloud APIs for [doze](https://github.com/doze-dev/doze): cloud services that run on your machine, start when a
-client connects and sleep when nothing uses them. Today it is doze's `aws` module (doze-aws); more providers will join
-it here.
+client connects and sleep when nothing uses them. Today it answers the AWS APIs, as doze's `aws`
+module and by itself; more providers will join it here.
 
 ```hcl
 module aws "cloud" {}
@@ -12,7 +12,7 @@ in a stack's `doze.hcl` gives the stack an endpoint the AWS SDKs and CLI talk to
 Which operations of which services it answers, and how closely, is in
 [docs/aws/COMPATIBILITY.md](docs/aws/COMPATIBILITY.md); the module's settings are on its
 [registry page](https://registry.doze-dev.com/doze/aws/).
-doze-aws is one Rust binary: the stack doze runs, and, started as `aws-plugin`, the module doze talks to.
+doze-cloud is one Rust binary: the stack doze runs, and, started as `aws-plugin`, the module doze talks to.
 
 ## Without doze
 
@@ -20,8 +20,8 @@ doze-cloud also runs by itself. Each `module/aws/v<version>` release has a downl
 (x86_64 and arm64), one program with every service and the console:
 
 ```sh
-./doze-aws                                # the APIs on http://127.0.0.1:4566, the console on http://127.0.0.1:4567
-eval "$(/path/to/doze-aws env)"           # in another terminal: its AWS tools now come here
+./doze-cloud aws                          # the APIs on http://localhost:4566, the console on http://127.0.0.1:4567
+eval "$(/path/to/doze-cloud aws env)"     # in another terminal: its AWS tools now come here
 aws s3 mb s3://photos
 ```
 
@@ -31,7 +31,7 @@ aws s3 mb s3://photos
 
 | Part | Where |
 |---|---|
-| The aws module: the server, its services and their stores | `crates/doze-aws`, `crates/aws-*` |
+| The aws module: the server, its services and their stores | `crates/doze-cloud`, `crates/aws-*` |
 | The service models the protocol crates are generated from | `models/`, `codegen/` (`cargo xtask codegen`) |
 | The web console doze-cloud serves (React), and the UI kit it is built from | `console/`, bundled into `crates/aws-console/web-dist` |
 | How close each operation is to real AWS, scored against recordings | `docs/aws/COMPATIBILITY.md`, `conformance/` |
@@ -61,9 +61,9 @@ hands it no channel, and nothing is said.
 ## Build and check
 
 ```sh
-cargo build -p doze-aws
+cargo build -p doze-cloud
 just gates          # fmt, clippy, codegen, lint-size, fuzz-check, tests: what CI runs; push only when it exits 0
-just weight         # doze-aws's size, packages and idle memory against its line
+just weight         # doze-cloud's size, packages and idle memory against its line
 just aws-web        # the console: build its bundle, lint, test (bun)
 ```
 
@@ -78,9 +78,9 @@ a `module/aws/vX.Y.Z` tag ([docs/release.md](docs/release.md)), which doze's reg
 
 ## Trademarks
 
-AWS, Amazon Web Services and the names of AWS services are trademarks of Amazon.com, Inc. or its affiliates. doze-cloud
+Amazon Web Services, AWS and the names of AWS services are trademarks of Amazon.com, Inc. or its affiliates. doze-cloud
 implements those services' public APIs for local development; it is not affiliated with, endorsed by or sponsored by
-Amazon.
+Amazon.com, Inc. or its affiliates.
 
 ## License
 

@@ -75,7 +75,7 @@ impl World {
             Arc::new(settings),
         )
         .unwrap();
-        let unused = ctx(&std::env::temp_dir().join("doze-aws-ses-unused"), None);
+        let unused = ctx(&std::env::temp_dir().join("doze-cloud-ses-unused"), None);
         let (v1, v2) = crate::services(&unused, None, Settings::default());
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()

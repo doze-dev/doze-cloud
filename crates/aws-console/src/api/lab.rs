@@ -5,7 +5,7 @@
 //! - `POST /api/v1/lab/<target>/<operation>` (a JSON object): the call, made; its output or error, and its number in Live.
 //!
 //! The call goes through the service's own model and authorizer, as every console call does: what it may do is what the
-//! person running doze-aws may do (see `resources::bus`). Behind the same-origin proof, as every write.
+//! person running doze-cloud may do (see `resources::bus`). Behind the same-origin proof, as every write.
 
 use std::time::Instant;
 

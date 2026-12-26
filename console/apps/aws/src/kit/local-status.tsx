@@ -1,6 +1,6 @@
 import { cn } from "@doze/ui/lib/utils";
 
-/** What doze-aws does with a setting it keeps but does not act on. `stored`: kept and returned, never applied (encryption of
+/** What doze-cloud does with a setting it keeps but does not act on. `stored`: kept and returned, never applied (encryption of
  * messages). `inactive`: the feature itself is not active locally (a trigger that never fires). `unreplicated`: kept and
  * described for other Regions, with no data copied there (a table's replicas). The words are fixed, so the same
  * thing is said the same way on every page; `reason` is the one line that says why, for this setting. */

@@ -1,4 +1,4 @@
-// The Home and Connect boards, each reached against a real doze-aws (one per browser, its apps called as Go, Python and the AWS
+// The Home and Connect boards, each reached against a real doze-cloud (one per browser, its apps called as Go, Python and the AWS
 // CLI) and, in Chromium, photographed light and dark into SHOTS_DIR to be set beside the board.
 import { expect, test } from "./fixtures";
 import { as } from "./home-seed";
@@ -39,7 +39,7 @@ test("home: what is awake by group, who is connected, what needs a look, and the
   const recent = page.getByRole("table", { name: "Recent calls" });
   await expect(recent).toContainText("admin-cli");
   await expect(recent).toContainText("receipts/r-8841.pdf");
-  await expect(recent).not.toContainText("http://127.0.0.1");
+  await expect(recent).not.toContainText("http://");
   await expect(recent).toContainText("reports/2026-11.csv");
   await shot(page, "home");
   // The chips open pages that exist: the dead-letter queue by its name (not its URL), the stored domain name's service.
@@ -62,7 +62,7 @@ test("home__home-services: where the list of services is set, and what this run 
   await expect(sheet).toBeVisible();
   await expect(sheet.getByTestId("services-sheet-lede")).toContainText("All 21 services run by default.");
   await expect(sheet.getByTestId("services-toml")).toContainText('services = ["sqs", "sns", "s3"]');
-  await expect(sheet.getByTestId("services-flag")).toContainText("doze-aws --services sqs,sns,s3");
+  await expect(sheet.getByTestId("services-flag")).toContainText("doze-cloud aws --services sqs,sns,s3");
   await expect(sheet).toContainText("Takes a restart.");
   await expect(sheet).toContainText("Unknown service names are an error.");
   await shot(page, "home__home-services");

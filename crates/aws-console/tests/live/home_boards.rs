@@ -1,5 +1,5 @@
 //! What the Home boards read beyond the record of apps: the services any call reached and the idle limit that decides which are
-//! awake, a service's group, and the subscriptions doze-aws keeps and delivers nothing to.
+//! awake, a service's group, and the subscriptions doze-cloud keeps and delivers nothing to.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,

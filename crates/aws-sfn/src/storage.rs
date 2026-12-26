@@ -1,4 +1,4 @@
-//! Step Functions' data for a person to see and remove (`doze-aws data`). A resource is a state machine; its bytes are its
+//! Step Functions' data for a person to see and remove (`doze-cloud aws data`). A resource is a state machine; its bytes are its
 //! executions and their history events (and Map Runs). Emptying removes executions that have ended, whole or those that ended
 //! before a time; a running execution is never removed (stop it first), and the machine stays. Executions of a machine that was
 //! deleted stay too (AWS keeps them 90 days; here nothing ages them out): they are listed under the machine's name, with a note.

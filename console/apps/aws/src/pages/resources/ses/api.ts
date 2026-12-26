@@ -90,7 +90,7 @@ export type Settings = {
   keptBytes: number;
   relay: RelaySettings | null;
   lastRelay: LastRelay | null;
-  /** The doze.hcl these settings are written in, when doze runs doze-aws as its module; null when doze-aws runs on its own. */
+  /** The doze.hcl these settings are written in, when doze runs doze-cloud as its module; null when doze-cloud runs on its own. */
   setIn: string | null;
 };
 

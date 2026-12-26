@@ -15,7 +15,7 @@ calls: Array<CallRecord>,
  */
 cursor: string, 
 /**
- * The `since` asked with was of another run of doze-aws (or ahead of this one): drop what you hold, these are the newest.
+ * The `since` asked with was of another run of doze-cloud (or ahead of this one): drop what you hold, these are the newest.
  */
 reset: boolean, 
 /**

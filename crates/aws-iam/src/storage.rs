@@ -1,4 +1,4 @@
-//! IAM's data for a person to see and remove (`doze-aws data`). IAM keeps definitions only (users, groups, roles, policies, access
+//! IAM's data for a person to see and remove (`doze-cloud aws data`). IAM keeps definitions only (users, groups, roles, policies, access
 //! keys, instance profiles, identity providers), a few KB, and no resource holds data that grows: usage reports its file, emptying is
 //! refused with a sentence, and a reset removes everything and makes the account afresh (a new session-signing key, so a session
 //! token issued before the reset no longer opens anything), as on a fresh data directory. STS keeps nothing of its own.
