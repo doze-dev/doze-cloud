@@ -27,7 +27,7 @@ static TURNS: AtomicU64 = AtomicU64::new(0);
 #[cfg(unix)]
 type Pipes = Vec<std::os::fd::OwnedFd>;
 #[cfg(not(unix))]
-type Pipes = ();
+type Pipes = Vec<std::convert::Infallible>;
 
 /// A line the process wrote, with when we read it.
 pub(crate) type Line = (i64, String);
@@ -113,7 +113,7 @@ impl Worker {
     /// A worker for `spec` that has not run anything, with the channel its Runtime API takes invocations from.
     fn made(spec: Spec, clock: &Arc<dyn Clock>, pipes: Pipes, boxed: bool) -> Arc<Self> {
         #[cfg(not(unix))]
-        let () = pipes;
+        drop(pipes);
         let (tx, rx) = mpsc::channel(8);
         Arc::new(Self {
             spec,

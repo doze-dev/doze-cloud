@@ -132,8 +132,8 @@ jobs:
           CI_SCOPE: ${{ needs.plan.outputs.check_scope }}
           CI_CRATES: ${{ needs.plan.outputs.crates }}
 
-  # Windows: every crate must at least compile there (a Windows-only lint in aws-lambda was once caught here alone). Runs
-  # when any crate is affected.
+  # Windows: clippy, which compiles every crate and also reads the code only Windows builds (nothing else lints it). Runs when
+  # any crate is affected.
   windows:
     needs: plan
     if: needs.plan.outputs.run_windows == 'true'
@@ -148,7 +148,7 @@ jobs:
           shared-key: windows-check
           save-if: ${{ github.event_name == 'schedule' }}
       - shell: bash
-        run: cargo check --workspace --all-targets
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
   # The aws module's face against the real aws CLI (.github/ci/modules.sh), on the Linux targets it ships for (on
   # macOS, `cargo xtask mac-check`). Runs when doze-cloud is affected.

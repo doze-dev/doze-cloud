@@ -47,7 +47,7 @@ impl Drop for Server {
                 .ok();
         }
         #[cfg(not(unix))]
-        let _ = self.0.kill();
+        self.0.kill().ok();
         self.0.wait().ok();
     }
 }
@@ -66,6 +66,8 @@ pub(crate) fn start(dir: &Path, name: &str) -> (Server, String) {
         .arg("aws")
         .current_dir(dir)
         .env("NO_COLOR", "1")
+        // No container engine of this machine: nothing here is a test of one.
+        .env("DOCKER_HOST", "/nonexistent/docker.sock")
         .env_remove("AWS_ENDPOINT_URL")
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
