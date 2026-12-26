@@ -1,4 +1,4 @@
-//! SCOPE tier B, "store and flag": metric streams, Contributor Insights rules and alarm mute rules are kept, returned by their Get,
+//! Kept, and flagged as not acted on: metric streams, Contributor Insights rules and alarm mute rules are kept, returned by their Get,
 //! List and Describe operations, tagged by ARN, and **not active locally**: no metric is streamed to a Firehose, no contributor is
 //! counted (`GetInsightRuleReport` is refused by name: an empty report would say no traffic, which is not true), no alarm action
 //! is muted. A CDK or Terraform deployment that declares them succeeds and reads back what it wrote; the log says, at every Put,

@@ -1,5 +1,5 @@
 //! The view-models of the Lab's fault rules: what the API sends and takes under `/api/v1/lab/rules`, `/check`, `/stop-all`,
-//! `/history/clear` and `/guide`, and the tag a rule leaves on a Live row. Design: `docs/port/aws/lab.md`.
+//! `/history/clear` and `/guide`, and the tag a rule leaves on a Live row.
 //!
 //! Every sentence here is made once from the rule (never a live number in a sentence): a count that changes is its own field.
 

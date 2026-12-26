@@ -2,7 +2,7 @@
 doze-aws only.
 
 These are NOT compared with AWS and have no recording: an archive takes minutes to begin keeping events and a replay is asynchronous
-there (doze-aws finishes one before it answers, SCOPE.md), a bus-to-bus target needs an IAM role, a dead letter needs a failure AWS
+there (doze-cloud finishes one before it answers), a bus-to-bus target needs an IAM role, a dead letter needs a failure AWS
 retries for hours, and a connection needs Secrets Manager. What these hold is that boto3 can drive the calls and the state comes back.
 Against real AWS they are skipped. They count in no fidelity score.
 """

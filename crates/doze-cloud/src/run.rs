@@ -35,16 +35,16 @@ pub(crate) fn main(cfg: &Config, started: Instant) -> i32 {
     let colour = std::io::IsTerminal::is_terminal(&std::io::stderr())
         && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty());
     crate::logging::init(colour);
-    // A flush on macOS is fsync(2), not F_FULLFSYNC, as doze-kafka's is: it keeps a write through a crash of doze-cloud or of macOS,
-    // and does not empty the drive's cache for every program on the machine once per durable write (weight.md, "Workstream 2").
-    // `--full-fsync` asks for F_FULLFSYNC, so an acknowledged write survives a power cut too (docs/port/aws/durability.md).
+    // A flush on macOS is fsync(2), not F_FULLFSYNC, as doze-broker's is: it keeps a write through a crash of doze-cloud or of macOS,
+    // and does not empty the drive's cache for every program on the machine once per durable write.
+    // `--full-fsync` asks for F_FULLFSYNC, so an acknowledged write survives a power cut too (docs/aws/data.md).
     doze_fs::fs::full_flush(cfg.switch("full-fsync"));
     raise_open_files();
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .thread_name("doze-cloud")
         // WHY: tokio's default is 512 blocking threads kept 10 s; a burst of 40 large downloads made 43 threads whose memory the
-        // allocator kept after they ended. The measured choice is in weight.md, "Workstream 2".
+        // allocator kept after they ended. Eight held the same burst to 11 threads, and the transfers were no slower.
         .max_blocking_threads(BLOCKING_THREADS)
         .thread_keep_alive(BLOCKING_KEEP_ALIVE)
         .build()

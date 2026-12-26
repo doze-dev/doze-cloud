@@ -1,5 +1,5 @@
 //! Publish and PublishBatch: a message to a topic (checked, deduplicated on a FIFO topic, matched against each subscription's filter, and
-//! delivered), to a phone number, or to a device endpoint. A text message and a push message are **accepted and not sent** (decision D1).
+//! delivered), to a phone number, or to a device endpoint. A text message and a push message are **accepted and not sent**.
 
 use aws_wire::ApiError;
 use aws_wire::input::In;

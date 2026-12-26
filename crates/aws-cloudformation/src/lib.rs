@@ -4,7 +4,7 @@
 //! behind a lazy actor per region.
 //!
 //! **Resources are made through the other services' own operations**, called over the peer bus as `cloudformation` acting for the
-//! caller, so each keeps its own validation and wording. Each resource type is in one class (decision D5): **mapped** types are made;
+//! caller, so each keeps its own validation and wording. Each resource type is in one class: **mapped** types are made;
 //! **skipped** types (opaque infrastructure such as VPCs and certificates) are accepted with an identity of their own and their
 //! status reason says they were not made; **refused** types (databases, compute, ...) are refused before anything is made. A
 //! `Config` switch changes the default for unknown and refused types.

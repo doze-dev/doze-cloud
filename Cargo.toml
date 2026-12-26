@@ -64,15 +64,15 @@ strip = true
 panic = "abort"
 
 # doze-cloud is built smaller than the broker: optimised for size ("z") with fat LTO. "s" was 33% smaller than the release profile on the same
-# code (6.97 MB to 4.66 MB, 2026-11-13) and "z" a further 25% (6.50 MB to 4.87 MB at the Lambda stage), for 30 to 60% more server CPU per
-# request (0.2 to 0.7 ms) and about 0.4 MB more idle memory; wall time is unchanged. The owner chose "z" on 2026-11-13.
+# code (6.97 MB to 4.66 MB, 2026-11-13) and "z" a further 25% (6.50 MB to 4.87 MB, with Lambda in), for 30 to 60% more server CPU per
+# request (0.2 to 0.7 ms) and about 0.4 MB more idle memory; wall time is unchanged.
 # `cargo xtask weight` builds it with this profile.
 [profile.release-aws]
 inherits = "release"
 opt-level = "z"
 lto = "fat"
 # Every S3 upload is MD5-summed (its ETag). At "z" MD5 ran at about 250 MB/s; at 3 it is about 2.2 times faster (256 MiB summed in
-# 1.02 s, then 0.45 s, release-aws, darwin/arm64) for 48 B of binary (docs/port/weight.md, "Workstream 3"). aws-s3 itself at 3 (for
+# 1.02 s, then 0.45 s, release-aws, darwin/arm64) for 48 B of binary. aws-s3 itself at 3 (for
 # the CRCs) was +412 KB and was not taken.
 [profile.release-aws.package.md-5]
 opt-level = 3

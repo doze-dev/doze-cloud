@@ -2,7 +2,7 @@
 //! only what a resource policy grants to `"Principal": "*"` (S3 adds what a public ACL grants, as statements of the same kind); no
 //! identity policy can speak for it. Answered without the actor: nothing about it is stored.
 //!
-//! Which requests get here is the gateway's call, and depends on the flags (written down in `docs/port/aws/stages/correctness.md`):
+//! Which requests get here is the gateway's call, and depends on the flags:
 //! `--iam off` asks nothing, so an unsigned request is served as before; `--iam soft` (the default) logs what would be refused,
 //! with what to do about it, and serves it; `--iam enforce` refuses it.
 

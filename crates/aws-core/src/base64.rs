@@ -6,7 +6,7 @@ const SET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012
 const BAD: u8 = 0xff;
 
 /// The value of every byte as a base64 character: one lookup per character. A search of `SET` was up to 64 compares a character,
-/// and most of the server's time in a 5 MB Kinesis `PutRecords` (docs/port/weight.md, "Workstream 5").
+/// and most of the server's time in a 5 MB Kinesis `PutRecords`.
 // WHY: a const block cannot call `get_mut`; `i` is below 64 and a `u8` below 256, so neither index can miss.
 #[allow(clippy::indexing_slicing)]
 const VALUE: [u8; 256] = {

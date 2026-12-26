@@ -1,4 +1,4 @@
-//! Operations a service does not build, accepted and kept instead of refused (owner decision 2026-12-09, PLAN.md rule 14).
+//! Operations a service does not build, accepted and kept instead of refused, so that a template that sets one up does not fail.
 //!
 //! An operation in AWS's model that its service does not serve is decoded and checked against the model like any other (a
 //! malformed request gets AWS's validation error), then answered here: 200 with an answer valid against the model, what it was

@@ -1,5 +1,5 @@
 //! Custom domain names, shared by both APIs as on AWS (one name, seen by v1 as a `DomainName` with base path mappings and by v2 with
-//! API mappings). Stored and returned whole, **not active locally** (SCOPE.md: accept and flag): there is no DNS or TLS here, so
+//! API mappings). Stored and returned whole, **not active locally**: there is no DNS or TLS here, so
 //! nothing is served at the name; an API is reached at its execute-api address. The generated host names and zone ids are
 //! `(memory)`-shaped placeholders.
 

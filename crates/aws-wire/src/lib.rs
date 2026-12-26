@@ -6,7 +6,7 @@
 //! - [`service`]: the contract between a service and the gateway (a decoded [`service::Call`] in, an [`service::Output`] out).
 //! - [`from_auth`]: authentication failures, worded per protocol family.
 //!
-//! The Query, REST and CBOR protocols join as the services that speak them are built.
+//! The Query, REST and CBOR protocols have a module each.
 
 mod auth_error;
 pub mod cbor;

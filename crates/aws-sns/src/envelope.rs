@@ -1,6 +1,6 @@
 //! The JSON an SQS queue receives for a notification when the subscription is not raw (the fields and their order recorded 2026-11-09).
 //!
-//! **The signature is not one.** SCOPE.md keeps the envelope's fields and cuts message signing: a validator that wants SNS's certificate
+//! **The signature is not one.** The envelope has AWS's fields, but nothing here can sign as AWS: a validator that wants SNS's certificate
 //! cannot be satisfied locally. `Signature` is a digest of the text AWS would sign (a notification's, and a subscription confirmation's:
 //! [`confirmation_signature`]), `SigningCertURL` names a certificate this endpoint does not serve (it answers 404), and `UnsubscribeURL`
 //! is the local endpoint's.

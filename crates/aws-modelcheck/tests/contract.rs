@@ -1,5 +1,4 @@
 //! The decoder's contract in one table: what each body must do against the generated SQS and DynamoDB tables.
-//! Ported from spike S1b's `pk-bench/tests/decode.rs`.
 
 #![allow(
     clippy::unwrap_used,

@@ -1,5 +1,5 @@
 //! A binary that links all 18 models, their tables and the decoder, and uses each, so that `ls -l` on its release build is the
-//! cost of the model layer (PLAN.md, A2 exit: "a use-everything build ... has a stated size ceiling").
+//! cost of the model layer.
 //!
 //! It reads a JSON body on stdin and decodes it as the input of every operation of every service, printing how many accept it.
 

@@ -14,7 +14,7 @@
 //! tells the others, and hands it the set and the material as they are now.
 //!
 //! Shared, as on AWS: the id, the spec and usage, the material (a rotation of the primary reaches every replica) and the rotation
-//! setting. Not shared: description, policy, tags, enabled state, aliases. Departures (`docs/port/aws/stages/ops1.md`): the primary
+//! setting. Not shared: description, policy, tags, enabled state, aliases. Where AWS differs: the primary
 //! region changes at once, not after an `Updating` state; a primary with replicas cannot be scheduled for deletion here (AWS puts
 //! it in `PendingReplicaDeletion` until the replicas are gone): delete the replicas first.
 

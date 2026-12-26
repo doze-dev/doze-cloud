@@ -1,4 +1,4 @@
-//! OpenAPI import and export: the in-house subset SCOPE.md item 15 asks for. A document (OpenAPI 3.0 or Swagger 2.0, JSON or YAML)
+//! OpenAPI import and export: our own reader of what templates use of it. A document (OpenAPI 3.0 or Swagger 2.0, JSON or YAML)
 //! becomes a REST API (`ImportRestApi`, `PutRestApi` in `overwrite` or `merge` mode) or an HTTP API (`ImportApi`, `ReimportApi`) with
 //! API Gateway's `x-amazon-apigateway-*` extensions read: integrations and their responses, authorizers, request validators,
 //! gateway responses, binary media types, the API key source, the policy, CORS. What is not read is reported in `warnings` (and

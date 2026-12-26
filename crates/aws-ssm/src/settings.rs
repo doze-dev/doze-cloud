@@ -98,7 +98,7 @@ fn known(
 }
 
 fn not_found(id: &str) -> ApiError {
-    // AWS (recorded) answers this code with an empty message; the owner chose (2026-11-18) to keep these words, which say what
+    // AWS (recorded) answers this code with an empty message; these words are kept, which say what
     // is wrong. Listed as a difference in docs/aws/compatibility-notes.toml.
     ApiError::modeled(
         "ServiceSettingNotFound",

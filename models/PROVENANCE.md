@@ -1,46 +1,49 @@
 # The AWS service models
 
-Smithy JSON AST (`"smithy": "2.0"`) models of 25 AWS services, the input of `cargo xtask codegen`. They are AWS's published
-API models (the `aws/api-models-aws` repository, Apache-2.0, the same models the AWS SDKs are generated from), kept verbatim:
-nothing here is edited. Constraints the models lack (the SQS model has none at all) live in `codegen/overlays/`, each with the
-evidence it comes from.
+Smithy JSON AST (`"smithy": "2.0"`) models of 25 AWS services, the input of `cargo xtask codegen`. They are AWS's
+published API models (the `aws/api-models-aws` repository, Apache-2.0, the same models the AWS SDKs are generated from),
+kept verbatim: nothing here is edited. Constraints the models lack (the SQS model has none at all) live in
+`codegen/overlays/`, each with the evidence it comes from.
 
-**Where they came from is not fully recorded.** They were fetched on 2026-10-10 for the Go edition's audit (`doze-aws/.audit-models`,
-untracked there) and the upstream revision was not written down. The checksums below pin what this repository was built from.
-If they are refreshed, re-run `cargo xtask codegen`, read the diff of the generated crates, and update this file.
+**Where they came from is not fully recorded.** They were fetched on 2026-10-10, and the upstream revision was not
+written down. The checksums below pin what this repository was built from. If they are refreshed, re-run
+`cargo xtask codegen`, read the diff of the generated crates, and update this file.
 
-`dynamodb-streams.json` is the exception: it was not in the Go audit's set and was fetched on 2026-11-13 from
+The later ones are known. `dynamodb-streams.json` was fetched on 2026-11-13 from
 `models/dynamodb-streams/service/2012-08-10/dynamodb-streams-2012-08-10.json` at upstream commit
 `f231310cc68b985a403274fb88f0f3856fe3b52f` (the `main` branch that day).
 
-`scheduler.json` (EventBridge Scheduler) was fetched on 2026-11-14 from `models/scheduler/service/2021-06-30/scheduler-2021-06-30.json` at
-upstream commit `46135f8468cd5cb60d983b97290c9f6661e359c6` (the `main` branch that day). It is an older-style model (prelude member
-targets such as `smithy.api#String`, and the Smithy 1.0 `@enum` trait), which `codegen/src/legacy.rs` reads; nothing in it is edited.
+`scheduler.json` (EventBridge Scheduler) was fetched on 2026-11-14 from
+`models/scheduler/service/2021-06-30/scheduler-2021-06-30.json` at upstream commit
+`46135f8468cd5cb60d983b97290c9f6661e359c6` (the `main` branch that day). It is an older-style model (prelude member
+targets such as `smithy.api#String`, and the Smithy 1.0 `@enum` trait), which `codegen/src/legacy.rs` reads; nothing in
+it is edited.
 
 `apigatewaymanagementapi.json` (the WebSocket `@connections` API) was fetched on 2026-11-14 from
 `models/apigatewaymanagementapi/service/2018-11-29/apigatewaymanagementapi-2018-11-29.json` at upstream commit
 `46135f8468cd5cb60d983b97290c9f6661e359c6` (the `main` branch that day).
 
-`ses.json` (SES v1, `email` 2010-12-01, awsQuery) and `sesv2.json` (SES v2, 2019-09-27, REST JSON) were fetched on 2026-12-10 from
-`models/ses/service/2010-12-01/ses-2010-12-01.json` and `models/sesv2/service/2019-09-27/sesv2-2019-09-27.json` at upstream commit
-`580ed39612b7e31e110ecae0e28780a3f4e2793a` (the `main` branch that day).
+`ses.json` (SES v1, `email` 2010-12-01, awsQuery) and `sesv2.json` (SES v2, 2019-09-27, REST JSON) were fetched on
+2026-12-10 from `models/ses/service/2010-12-01/ses-2010-12-01.json` and
+`models/sesv2/service/2019-09-27/sesv2-2019-09-27.json` at upstream commit `580ed39612b7e31e110ecae0e28780a3f4e2793a`
+(the `main` branch that day).
 
-`ecr.json` (ECR, 2015-09-21, awsJson1_1) was fetched on 2026-12-12 from `models/ecr/service/2015-09-21/ecr-2015-09-21.json`
-at upstream commit `68103743b5414b42acddfd52fc0ea0fc250d2883` (the `main` branch that day).
+`ecr.json` (ECR, 2015-09-21, awsJson1_1) was fetched on 2026-12-12 from
+`models/ecr/service/2015-09-21/ecr-2015-09-21.json` at upstream commit `68103743b5414b42acddfd52fc0ea0fc250d2883` (the
+`main` branch that day).
 
-`ecs.json` (ECS, 2014-11-13, awsJson1_1) was fetched on 2026-12-12 from `models/ecs/service/2014-11-13/ecs-2014-11-13.json`
-at upstream commit `68103743b5414b42acddfd52fc0ea0fc250d2883` (the `main` branch that day). Its one document shape (`HookDetails`) is read
-as a structure with no members (`codegen/src/ir/shapes.rs`).
+`ecs.json` (ECS, 2014-11-13, awsJson1_1) was fetched on 2026-12-12 from
+`models/ecs/service/2014-11-13/ecs-2014-11-13.json` at upstream commit `68103743b5414b42acddfd52fc0ea0fc250d2883` (the
+`main` branch that day). Its one document shape (`HookDetails`) is read as a structure with no members
+(`codegen/src/ir/shapes.rs`).
 
-`s3.reference.json` of the Go audit (a derived reference, not a model) is not carried over.
-
-`aws-services.tsv` is not a model: one line for every AWS service (456), with the names a request to it carries (signing name,
-endpoint prefix, JSON target prefix), its protocols, SDK id and full name. It was written on 2026-12-10 by
-`bun tools/models/services.ts`, which reads the `metadata` block at the head of each service's newest `service-2.json` in
-botocore (`boto/botocore`, Apache-2.0, the model set the AWS SDK for Python is built from) at commit
-`ec8c4a1fad0472a6cce830e837e59813c12d1b79` (the `develop` branch that day). Only the first 8 KiB of each file was fetched, and
-nothing else is kept. `cargo xtask codegen` turns it into aws-gateway's table of the services doze-cloud does not run
-(`crates/aws-gateway/src/not_run/known.rs`).
+`aws-services.tsv` is not a model: one line for every AWS service (456), with the names a request to it carries (signing
+name, endpoint prefix, JSON target prefix), its protocols, SDK id and full name. It was written on 2026-12-10 by
+`bun tools/models/services.ts`, which reads the `metadata` block at the head of each service's newest `service-2.json`
+in botocore (`boto/botocore`, Apache-2.0, the model set the AWS SDK for Python is built from) at commit
+`ec8c4a1fad0472a6cce830e837e59813c12d1b79` (the `develop` branch that day). Only the first 8 KiB of each file was
+fetched, and nothing else is kept. `cargo xtask codegen` turns it into aws-gateway's table of the services doze-cloud
+does not run (`crates/aws-gateway/src/not_run/known.rs`).
 
 | file | sha256 |
 |---|---|

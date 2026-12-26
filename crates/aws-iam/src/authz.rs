@@ -19,7 +19,7 @@ use crate::gather::Docs;
 use crate::model::{Entity, Kind};
 use crate::session::{Session, SessionKind, TokenFault};
 
-/// Context keys AWS supplies on a real request and this emulator cannot: a condition that hangs on one is a guess, and the log says so.
+/// Context keys AWS supplies on a real request and doze-cloud cannot: a condition that hangs on one is a guess, and the log says so.
 const UNSUPPLIED: &[&str] = &[
     "aws:SourceIp",
     "aws:SourceVpc",

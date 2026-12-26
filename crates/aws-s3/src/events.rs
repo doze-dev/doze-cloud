@@ -234,7 +234,7 @@ impl Core {
                 }
             }
         }
-        // A configuration with an `EventBridgeConfiguration` puts every event on the account's default bus (SCOPE.md item 12).
+        // A configuration with an `EventBridgeConfiguration` puts every event on the account's default bus.
         if config.get("EventBridgeConfiguration").is_some() {
             self.to_eventbridge(event).await;
         }

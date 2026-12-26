@@ -5,7 +5,7 @@
 //! matched to an operation, decoded and validated against the model, handed to the service as an owned
 //! [`aws_wire::service::Call`], and answered. Nothing here knows what any service does.
 //!
-//! The awsJson and awsQuery protocols are served so far; a service that speaks another is refused by name with a 501.
+//! AWS's protocols are awsJson, awsQuery, RPC v2 CBOR, REST JSON and REST XML; the service's model says which it speaks.
 
 mod body;
 mod cbor;

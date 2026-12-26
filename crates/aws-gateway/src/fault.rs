@@ -1,4 +1,4 @@
-//! Fault rules at the edge of the gateway, on purpose, for a while (the console's Lab: `docs/port/aws/lab.md`).
+//! Fault rules at the edge of the gateway, on purpose, for a while (the console's Lab, `aws-lab`).
 //!
 //! Each protocol path asks the [`Faults`] installed in [`crate::Config::faults`] about a request **after it is decoded** (so the
 //! service, the operation and what it names are known) and **before the service is asked**. The answer is to let it through, to

@@ -1,7 +1,7 @@
 //! doze-cloud's weight after use: a small fixed workload over S3, SQS and DynamoDB (no Lambda, so no interpreter is needed), then
 //! the wait for every service to be reaped as idle, then the resident set and the threads. What a server holds once its services
-//! have gone back to sleep: threads that outlive a burst, a writer per database, memory an allocator kept. Reported, not yet limited
-//! (docs/port/weight.md, "Workstream 2").
+//! have gone back to sleep: threads that outlive a burst, a writer per database, memory an allocator kept. Reported, not limited:
+//! it moves by several hundred KB between runs.
 //!
 //! The requests are plain HTTP/1.1 with a signature-shaped header: the server runs with `--auth trust` (its default), which reads
 //! the key and the region from it and checks nothing else.

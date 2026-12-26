@@ -1,7 +1,8 @@
 //! CloudWatch Logs' data for a person to see and remove (`doze-cloud aws data`): each log group's events, in all its streams, emptied
 //! whole or of the events stamped before a time, and the database compacted after, so the disk gets the space back.
 //!
-//! A group with events and no retention says so: nothing removes them, and the groups Lambda writes to are made without anyone
+//! A group with events and no retention says so: only the limits of `--logs-retention-days` and `--logs-max-events` remove them, and
+//! the groups Lambda writes to are made without anyone
 //! choosing a retention. The note carries the prune that keeps the last week.
 //!
 //! Emptying keeps the group with everything set on it (retention, key, protection, tags, metric and subscription filters) and its

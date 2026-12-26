@@ -193,7 +193,7 @@ Not planned: Global tables version 2017.11.29, superseded by replicas on the tab
 
 Differences from AWS, on purpose:
 
-- The registry is doze-cloud itself, on its own port: by path at `localhost:<port>/<account>/<region>/<repository>` over plain HTTP, and by host at `<account>.dkr.ecr.<region>.<the instance's name>/<repository>` over https inside doze. `repositoryUri` gives the one that works where doze-cloud runs. A container engine that runs in a virtual machine needs a trust step before it pushes to it (docs/aws/ecr.md).
+- The registry is doze-cloud itself, on its own port: by path at `localhost:<port>/<account>/<region>/<repository>` over plain HTTP, and by host at `<account>.dkr.ecr.<region>.<the instance's name>:<port>/<repository>`, over plain HTTP too, inside doze. `repositoryUri` gives the one that works where doze-cloud runs. A container engine that runs in a virtual machine needs a trust step before it pushes to it (docs/aws/containers.md).
 - `docker login` takes `AWS` and the password `GetAuthorizationToken` gives (12 hours), as on AWS; the token is doze-cloud's own, opens the registry of the account that asked for it in every region, and is checked by the registry only. A repository policy is kept and not evaluated.
 - Lifecycle policies are applied when they are put, after each push, and every ten minutes while ECR answers calls (AWS: within 24 hours). `StartLifecyclePolicyPreview` finishes before it answers, so the preview is `COMPLETE` when first read.
 - Images are kept by digest in one content store per region and account; a layer two repositories share is stored once. The bytes of a deleted image are freed by a later collection once they are an hour old (the registry's grace for a push in progress): collections run after deletes, at most every five minutes, and on `doze-cloud aws data compact`.
@@ -325,6 +325,7 @@ Differences from AWS, on purpose:
 
 - Of S3 Control, only a bucket's tags are served (`ListTagsForResource`, `TagResource`, `UntagResource`, which Terraform's AWS provider asks for since 6.30). Its clients put the account in front of the host, so the endpoint must be a name (`http://localhost:4566`), not `127.0.0.1`.
 - Lifecycle transitions are kept and not acted on: there is one storage class on disk.
+- A bucket's replication rules are kept and returned as sent; no object is copied.
 - `RestoreObject` of a `GLACIER` or `DEEP_ARCHIVE` object makes it readable for the days asked, with AWS's `x-amz-restore` header on reads. There is no archive, so the copy is ready at once (AWS takes minutes to hours); `DOZE_S3_RESTORE_SECONDS` delays it to show the in-progress state. A SELECT restore is refused by name.
 
 Refused by name (501): `CreateSession`, `GetObjectAnnotation`, `GetObjectTorrent`, `PutObjectAnnotation`, `SelectObjectContent`, `WriteGetObjectResponse`.

@@ -1,4 +1,4 @@
-//! Mobile push: platform applications and the device endpoints registered with them. They are **stored and nothing is sent** (decision D1):
+//! Mobile push: platform applications and the device endpoints registered with them. They are **stored and nothing is sent**:
 //! a message published to an endpoint is accepted and gets an id. The wording of the refusals is from memory except where marked.
 
 use std::collections::BTreeMap;

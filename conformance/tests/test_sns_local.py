@@ -1,8 +1,8 @@
 """SNS mobile push and SMS, through boto3, against doze-aws only.
 
 These are NOT compared with AWS and have no recording: a platform application needs a push credential AWS validates (a real
-Firebase key or an Apple certificate), and a text message costs money and goes to a real phone. doze-aws accepts and stores them
-(decision D1: nothing is sent), so what these hold is that boto3 can drive the calls and the stored state comes back.
+Firebase key or an Apple certificate), and a text message costs money and goes to a real phone. doze-cloud accepts and stores them
+(nothing is sent), so what these hold is that boto3 can drive the calls and the stored state comes back.
 Against real AWS they are skipped. They count in no fidelity score.
 """
 

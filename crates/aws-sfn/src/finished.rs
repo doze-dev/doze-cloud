@@ -4,8 +4,8 @@
 //! its history, a redrive, a list), so once its record is committed it leaves memory ([`doze_store::records::Records::evict`]) and only
 //! its [`Summary`] stays: what `ListExecutions` shows and filters on, and what `trim` and the data view count. A describe reads the
 //! record from the database. Until its commit it stays in memory, so a commit that fails does not lose it while it is still listed
-//! (`Core::flush`). 5,000 finished executions with 10 KB inputs held 67 to 69 MB at the peak; weight.md, "Workstream 7a", has what
-//! they hold now.
+//! (`Core::flush`). 5,000 finished executions with 10 KB inputs held 67 to 69 MB at the peak when they
+//! stayed in memory; they hold 16 MB now (footprint, macOS).
 //!
 //! The definition an execution runs is shared ([`Def`]): every execution of a machine held a copy of its text.
 

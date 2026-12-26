@@ -18,7 +18,7 @@ pub(crate) struct Ts {
 impl Ts {
     /// A series of `points`, in any order (the map sorts them), without the ones that are not finite numbers. The points come as
     /// a `Vec`, not as any iterator: every caller's iterator then makes the same map, where an iterator of each caller's own type
-    /// made a sort and a map builder each (about 40 KB of the binary, docs/port/weight.md, "Trim pass 2").
+    /// made a sort and a map builder each (about 40 KB of the binary).
     pub(crate) fn new(label: impl Into<String>, points: Vec<(i64, f64)>) -> Self {
         Self {
             label: label.into(),

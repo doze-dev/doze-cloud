@@ -14,7 +14,7 @@ use crate::document::Condition;
 /// What a condition came to.
 pub(super) struct Outcome {
     pub(super) met: bool,
-    /// A key AWS supplies and this emulator does not, which the answer hangs on.
+    /// A key AWS supplies and doze-cloud does not, which the answer hangs on.
     pub(super) unsupplied: Option<String>,
 }
 
