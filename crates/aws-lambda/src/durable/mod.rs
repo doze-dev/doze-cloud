@@ -25,6 +25,8 @@ mod shown;
 mod stored;
 mod timers;
 
+pub(crate) use answer::lambda_caller;
+
 use std::collections::HashSet;
 
 use aws_core::base64;

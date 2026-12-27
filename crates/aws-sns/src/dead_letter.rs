@@ -41,13 +41,9 @@ impl Failure {
 /// task (which holds no `Core`) can send it when its retries are spent, and kept on disk with it (`posts`).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct DeadLetter {
-    /// Whom it is sent for: the parts of the publisher's [`Caller`], in the queue's account and region.
-    access_key_id: String,
+    /// The queue's account and region. SNS sends it as itself: the publisher's key and session token are not kept.
     account_id: String,
     region: String,
-    endpoint: String,
-    service: Option<String>,
-    session_token: Option<String>,
     queue_arn: String,
     url: String,
     topic_arn: String,
@@ -70,7 +66,6 @@ impl Core {
         let policy: Value = serde_json::from_str(sub.attrs.get("RedrivePolicy")?).ok()?;
         let queue_arn = policy.get("deadLetterTargetArn")?.as_str()?.to_owned();
         let queue = arn::split(&queue_arn, "deadLetterTargetArn").ok()?;
-        let caller = p.caller.clone();
         self.peers.as_ref()?;
         let url = format!("{}/{}/{}", p.caller.endpoint, queue.account, queue.resource);
         let mut request = Map::new();
@@ -88,12 +83,8 @@ impl Core {
             }
         }
         Some(DeadLetter {
-            access_key_id: caller.access_key_id,
             account_id: queue.account.to_owned(),
             region: queue.region.to_owned(),
-            endpoint: caller.endpoint,
-            service: caller.service,
-            session_token: caller.session_token,
             queue_arn: queue_arn.clone(),
             url,
             topic_arn: p.topic.arn.clone(),
@@ -108,12 +99,12 @@ impl DeadLetter {
     /// Sends the message to the dead-letter queue with why it failed. Logs either way; `false` when the queue did not take it.
     pub(crate) async fn send(self, peers: &Peers, why: &Failure) -> bool {
         let caller = Caller {
-            access_key_id: self.access_key_id.clone(),
+            access_key_id: "doze".to_owned(),
             account_id: self.account_id.clone(),
             region: self.region.clone(),
-            endpoint: self.endpoint.clone(),
-            service: self.service.clone(),
-            session_token: self.session_token.clone(),
+            endpoint: peers.endpoint(),
+            service: Some("sns".to_owned()),
+            session_token: None,
         };
         if peers.mode() != Mode::Off {
             let policy = crate::deliver::queue_policy(peers, &caller, &self.url).await;

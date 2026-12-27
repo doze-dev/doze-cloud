@@ -185,3 +185,34 @@ async fn an_event_accepted_before_the_start_has_resumed_runs_once() {
     assert_eq!(logged(&w, "f", "RAN 9").await.len(), 1);
     w.stop().await;
 }
+
+/// What was signed with a session is not kept with it. Before: the event's row held the session token in plain.
+#[tokio::test]
+async fn an_event_is_kept_without_the_credentials_it_was_invoked_with() {
+    if !have("python3") {
+        return;
+    }
+    let w = World::new();
+    let handler = [("index.py", FAILS, 0o644)];
+    w.create("f", "python3.12", "index.handler", &handler).await;
+    let ask =
+        json!({"FunctionName": "f", "InvocationType": "Event", "Payload": base64::encode(b"{}")});
+    let call = w.h.call(w.h.op("Invoke"), &ask).unwrap();
+    let call = aws_wire::service::Call {
+        caller: aws_wire::service::Caller {
+            access_key_id: "ASIAKEYOFTHETEST".into(),
+            session_token: Some("token-of-the-test".into()),
+            ..World::caller()
+        },
+        ..call
+    };
+    let rest = aws_wire::service::Service::rest(&w.lambda).unwrap();
+    rest.call_rest(call, None).await.unwrap();
+    assert_eq!(waiting(&w.dir().join("lambda")), 1);
+    let file = std::fs::read(w.dir().join("lambda").join("lambda.redb")).unwrap();
+    for secret in ["token-of-the-test", "ASIAKEYOFTHETEST"] {
+        let kept = file.windows(secret.len()).any(|b| b == secret.as_bytes());
+        assert!(!kept, "{secret} is on disk");
+    }
+    w.stop().await;
+}

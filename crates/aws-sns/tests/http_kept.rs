@@ -95,6 +95,14 @@ impl Run {
     }
 
     async fn start_at(dir: &Path, clock: Arc<dyn doze_runtime::Clock>) -> Self {
+        Self::start_beside(dir, clock, None).await
+    }
+
+    async fn start_beside(
+        dir: &Path,
+        clock: Arc<dyn doze_runtime::Clock>,
+        peers: Option<Arc<aws_peers::Peers>>,
+    ) -> Self {
         let tasks = Tasks::new();
         let ctx = |tasks: &Tasks| {
             Arc::new(Ctx {
@@ -102,7 +110,7 @@ impl Run {
                 idle: Duration::from_secs(300),
                 tasks: tasks.clone(),
                 clock: Arc::clone(&clock),
-                ext: None,
+                ext: peers.clone().map(|p| p as _),
             })
         };
         let sns = Sns::new(ctx(&tasks));
@@ -237,4 +245,37 @@ async fn a_post_left_for_longer_than_it_is_retried_is_not_sent() {
     tokio::time::sleep(Duration::from_millis(700)).await;
     assert_eq!(endpoint.got("Notification").len(), 1);
     sns.stop().await;
+}
+
+/// A POST that waits is kept with its dead letter. Before: the dead letter held the publisher's session token in plain.
+#[tokio::test]
+async fn a_waiting_post_is_kept_without_the_publishers_credentials() {
+    let dir = TempDir::new("sns-token");
+    let endpoint = Endpoint::new().await;
+    let peers = aws_peers::Peers::new();
+    let mut sns = Run::start_beside(dir.path(), Arc::new(SystemClock), Some(peers)).await;
+    let topic = sns.subscribed(&endpoint, &policy(3, 20)).await;
+    let subs = sns
+        .ok("ListSubscriptionsByTopic", json!({"TopicArn": topic}))
+        .await;
+    let dead = json!({"deadLetterTargetArn": "arn:aws:sqs:us-east-1:000000000000:dead"});
+    sns.ok(
+        "SetSubscriptionAttributes",
+        json!({"SubscriptionArn": subs["Subscriptions"][0]["SubscriptionArn"], "AttributeName": "RedrivePolicy", "AttributeValue": dead.to_string()}),
+    )
+    .await;
+    endpoint.down.store(true, Ordering::SeqCst);
+    sns.h.session_token = Some("token-of-the-test".into());
+    sns.h.access_key_id = "ASIAKEYOFTHETEST".into();
+    sns.ok("Publish", json!({"TopicArn": topic, "Message": "waits"}))
+        .await;
+    endpoint.wait_for("Notification", 1).await;
+    sns.stop().await;
+    let file = std::fs::read(dir.path().join("sns").join("sns.redb"))
+        .or_else(|_| std::fs::read(dir.path().join("sns.redb")))
+        .unwrap();
+    let holds = |text: &str| file.windows(text.len()).any(|b| b == text.as_bytes());
+    assert!(holds(":dead"), "the dead letter is there");
+    assert!(!holds("token-of-the-test"));
+    assert!(!holds("ASIAKEYOFTHETEST"));
 }
