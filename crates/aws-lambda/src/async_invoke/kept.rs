@@ -90,7 +90,7 @@ impl Event {
         }
     }
 
-    fn of(region: &str, key: String, row: Row, endpoint: &str) -> Self {
+    fn of(region: &str, key: String, row: Row, (endpoint, now_ms): (&str, i64)) -> Self {
         Self {
             key,
             name: row.name,
@@ -99,7 +99,7 @@ impl Event {
             caller: lambda_caller(region, &row.account_id, endpoint),
             payload: Bytes::from(row.payload),
             context: row.context,
-            accepted_ms: row.accepted_ms,
+            accepted_ms: row.accepted_ms.min(now_ms),
             attempts: row.attempts,
         }
     }
@@ -159,7 +159,12 @@ impl Inner {
             match self.ask(&region, Ask::Event(EventAsk::All)).await {
                 Ok(Answer::Events(all)) => {
                     for (key, row) in all.into_iter().filter(|(key, _)| start.take(key)) {
-                        self.enqueue_kept(Event::of(&region, key, row, &self.endpoint()));
+                        self.enqueue_kept(Event::of(
+                            &region,
+                            key,
+                            row,
+                            (&self.endpoint(), self.clock.now_ms()),
+                        ));
                     }
                 }
                 Ok(_) => {}
@@ -172,5 +177,28 @@ impl Inner {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Before: an event accepted while the clock was ahead had no age until the clock had caught up.
+    #[test]
+    fn an_event_accepted_in_the_future_is_as_old_as_the_start_that_finds_it() {
+        let accepted = |accepted_ms: i64| {
+            let row = Row {
+                name: "f".into(),
+                qualifier: None,
+                account_id: "1".into(),
+                payload: Vec::new(),
+                context: None,
+                accepted_ms,
+                attempts: 0,
+            };
+            Event::of("us-east-1", "k".into(), row, ("", 1000)).accepted_ms
+        };
+        assert_eq!((accepted(900), accepted(5000)), (900, 1000));
     }
 }
