@@ -76,11 +76,17 @@ Buckets, tables and queues otherwise grow until you empty them. Above 1 GB, doze
 | | doze-cloud is killed | the system crashes | the power goes |
 |---|---|---|---|
 | Linux | kept | kept | kept |
-| macOS | kept | kept | the last writes can be lost |
+| macOS | kept | kept | not certain: see below |
 | macOS with `--full-fsync` | kept | kept | kept |
 
-On macOS, an ordinary flush leaves data in the drive's own cache. The stronger one stalls every program on the machine
-while it runs, so it is off by default.
+On macOS, an ordinary flush leaves data in the drive's own cache, and the drive may write that cache in any order. When the
+power goes, the last writes can be lost, and a database file that was being written can be damaged so that its service
+does not open. A laptop on its battery is at little risk; a desktop without a backup supply, or an external drive that is
+pulled out, is at more.
+
+`--full-fsync` waits until the drive has really stored each write. A write then takes about 4 ms longer, and it slows
+every program that uses the drive, so it is off by default. Turn it on when the data matters more than the speed, or copy
+the folder now and then while doze-cloud is stopped.
 
 Work that was accepted is on disk too, and goes on after a restart: a Lambda event that has not run, a schedule's
 invocation, an SNS message on its way to an HTTP endpoint. The attempts it had count. If doze-cloud is killed while one
