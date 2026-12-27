@@ -234,7 +234,7 @@ impl Core {
         let secrets = Records::load(SECRETS, "secret", VERSION, &read)?;
         let rotations = Records::load(ROTATIONS, "rotation", VERSION, &read)?;
         let replication = Records::load(REPLICATION, "replication", VERSION, &read)?;
-        let failed = Records::load(FAILED, "rotation failure", VERSION, &read)?;
+        let failed = Records::load_or_new(FAILED, "rotation failure", VERSION, &read)?;
         drop(read);
         Ok(Self::with(
             clock,
