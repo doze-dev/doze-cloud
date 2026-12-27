@@ -9,85 +9,20 @@
     clippy::panic
 )]
 
-use std::path::Path;
+mod run_support;
+
 use std::sync::Arc;
-use std::time::Duration;
 
 use aws_core::base64;
-use aws_lambda::{Config, Lambda};
-use aws_peers::Peers;
-use aws_testkit::{Harness, TempDir, have};
-use aws_wire::service::{Caller, Service};
-use doze_runtime::{Clock, Ctx, ManualClock, Tasks};
-use serde_json::{Value, json};
+use aws_testkit::{TempDir, have};
+use doze_runtime::{Clock, ManualClock};
+use run_support::{ACCOUNT, Run};
+use serde_json::json;
 
-const ACCOUNT: &str = "111122223333";
 const FRIDAY: i64 = 1_800_000_000_000;
 
 /// `index.py` whose handler sleeps 30 seconds, zipped.
 const SLOW: &str = "UEsDBAoAAAAAABQcnF1oT9nIPAAAADwAAAAIAAAAaW5kZXgucHlpbXBvcnQgdGltZQpkZWYgaGFuZGxlcihldmVudCwgY29udGV4dCk6CiAgICB0aW1lLnNsZWVwKDMwKQpQSwECHgMKAAAAAAAUHJxdaE/ZyDwAAAA8AAAACAAAAAAAAAAAAAAApIEAAAAAaW5kZXgucHlQSwUGAAAAAAEAAQA2AAAAYgAAAAAA";
-
-struct Run {
-    lambda: Lambda,
-    h: Harness<Lambda>,
-    peers: Arc<Peers>,
-    tasks: Tasks,
-}
-
-impl Run {
-    fn start(dir: &Path, clock: &Arc<ManualClock>) -> Self {
-        let (tasks, peers) = (Tasks::new(), Peers::new());
-        peers.set_mode(aws_peers::Mode::Off);
-        let ctx = |name: &str| {
-            Arc::new(Ctx {
-                dir: dir.join(name),
-                idle: Duration::from_secs(300),
-                tasks: tasks.clone(),
-                clock: Arc::clone(clock) as Arc<dyn Clock>,
-                ext: Some(peers.clone()),
-            })
-        };
-        peers.register(Arc::new(aws_sqs::Sqs::new(ctx("sqs"))));
-        let config = Config {
-            quiet: true,
-            account: ACCOUNT.to_owned(),
-            ..Config::default()
-        };
-        let lambda = Lambda::with_config(ctx("lambda"), config);
-        let h = Harness::new(lambda.clone());
-        Self {
-            lambda,
-            h,
-            peers,
-            tasks,
-        }
-    }
-
-    async fn ok(&self, op: &str, request: Value) -> Value {
-        let mut call = self.h.call(self.h.op(op), &request).unwrap();
-        call.caller = caller();
-        let rest = self.lambda.rest().unwrap();
-        rest.call_rest(call, None).await.unwrap().json
-    }
-
-    async fn sqs(&self, op: &str, body: Value) -> Value {
-        self.peers
-            .call("test", &caller(), "sqs", op, &body)
-            .await
-            .unwrap()
-    }
-}
-
-fn caller() -> Caller {
-    Caller {
-        access_key_id: "test".into(),
-        account_id: ACCOUNT.into(),
-        region: "us-east-1".into(),
-        endpoint: "http://127.0.0.1:4566".into(),
-        service: None,
-        session_token: None,
-    }
-}
 
 #[tokio::test]
 async fn an_event_left_on_friday_goes_to_the_dead_letter_queue_on_monday() {

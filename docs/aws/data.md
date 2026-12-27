@@ -68,6 +68,10 @@ expires by it until it has held for an hour, so a clock set wrong for a moment c
 over the weekend looks the same: what ended meanwhile goes after an hour of use, which adds up over starts. A clock that
 stays wrong for longer is believed.
 
+Two things do not wait for that hour. A one-time schedule whose time is over by the clock is invoked, and is gone if you
+asked for that. And `doze-cloud aws data` run while doze-cloud is stopped goes by the clock as it is, so set the clock
+right before you remove old data with it.
+
 Buckets, tables and queues otherwise grow until you empty them. Above 1 GB, doze-cloud says so when it starts
 (`--data-warn-gb`).
 
