@@ -52,6 +52,8 @@ aws-wire = { path = "../aws-wire" }
 aws-webhook = { path = "../aws-webhook" }
 aws-schema = { path = "../aws-schema" }
 aws-core = { path = "../aws-core" }
+# The random label of a data folder's containers (already linked by the services).
+aws-seal = { path = "../aws-seal" }
 doze-runtime = { workspace = true }
 # `full_flush(false)` at start: a flush on macOS is fsync(2), as doze-broker's. It keeps a write through a crash but not a
 # power cut; DynamoDB's PutItem ran 5 to 8 times faster than with F_FULLFSYNC.

@@ -1818,6 +1818,7 @@ dependencies = [
  "aws-s3",
  "aws-scheduler",
  "aws-schema",
+ "aws-seal",
  "aws-secrets",
  "aws-ses",
  "aws-sfn",

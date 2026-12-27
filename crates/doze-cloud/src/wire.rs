@@ -16,6 +16,7 @@ use crate::resume::Resumable;
 use crate::services::{Off, Svc};
 
 mod engine;
+mod scope;
 
 use self::engine::{containerised, engine};
 
