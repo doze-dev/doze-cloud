@@ -25,8 +25,6 @@ aws-gateway = { path = "../aws-gateway" }
 aws-console = { path = "../aws-console" }
 aws-lab = { path = "../aws-lab" }
 aws-sqs = { path = "../aws-sqs" }
-# To see at a start whether a region's files hold anything, before the services open them.
-redb = "=4.5.0"
 aws-ssm = { path = "../aws-ssm" }
 aws-secrets = { path = "../aws-secrets" }
 aws-kms = { path = "../aws-kms" }

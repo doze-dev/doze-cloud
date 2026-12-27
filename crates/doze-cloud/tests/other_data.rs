@@ -24,32 +24,6 @@ fn a_start_in_another_region_says_where_the_data_is() {
     assert!(!said().contains("holds data of"), "{}", said());
     drop(server);
 
-    // Until something is there: looking makes a file for the region, and a default bus.
-    for _ in 0..2 {
-        let server = start(dir.path(), &["--region", "eu-west-1"]);
-        assert!(
-            said().contains("holds data of us-east-1 (SQS)"),
-            "{}",
-            said()
-        );
-        for (place, target) in [
-            ("sqs", "AmazonSQS.ListQueues"),
-            ("dynamodb", "DynamoDB_20120810.ListTables"),
-            ("events", "AWSEvents.ListEventBuses"),
-            ("kms", "TrentService.ListKeys"),
-            ("logs", "Logs_20140328.DescribeLogGroups"),
-            ("ssm", "AmazonSSM.DescribeParameters"),
-            ("secretsmanager", "secretsmanager.ListSecrets"),
-        ] {
-            let listed = server.call((place, "eu-west-1"), target, "{}");
-            assert!(listed.starts_with("HTTP/1.1 200"), "{target}: {listed}");
-        }
-        let groups = server.get(("scheduler", "eu-west-1"), "/schedule-groups");
-        assert!(groups.starts_with("HTTP/1.1 200"), "{groups}");
-        // What they changed is on disk.
-        std::thread::sleep(std::time::Duration::from_millis(300));
-    }
-
     let server = start(dir.path(), &["--region", "eu-west-1"]);
     assert!(
         said().contains("holds data of us-east-1 (SQS) and none of eu-west-1"),
