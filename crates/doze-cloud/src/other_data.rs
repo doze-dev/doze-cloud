@@ -62,11 +62,11 @@ fn holds_files(dir: &Path) -> bool {
 
 /// The disk `data` is on by its path, when that disk is not there. Making the folder would start with none of its data.
 pub(crate) fn missing_disk(data: &Path) -> Option<PathBuf> {
-    missing_on(data, std::env::consts::OS)
+    missing_on(data, disk_of(data, std::env::consts::OS, is_mount_point))
 }
 
-fn missing_on(data: &Path, os: &str) -> Option<PathBuf> {
-    let disk = disk_of(data, os).filter(|disk| !disk.exists())?;
+fn missing_on(data: &Path, disk: Option<PathBuf>) -> Option<PathBuf> {
+    let disk = disk.filter(|disk| !disk.exists())?;
     // Nobody but a person makes a folder in `/mnt`, so one named there may be a plain folder: `not_mounted` warns of it. Elsewhere the
     // system makes the mount point when the disk comes.
     let by_hand = disk == data && disk.starts_with("/mnt");
@@ -77,16 +77,14 @@ fn missing_on(data: &Path, os: &str) -> Option<PathBuf> {
 /// refusal.
 #[cfg(unix)]
 pub(crate) fn not_mounted(data: &Path) -> Option<String> {
-    not_mounted_on(data, std::env::consts::OS)
+    not_mounted_on(data, disk_of(data, std::env::consts::OS, is_mount_point))
 }
 
 #[cfg(unix)]
-fn not_mounted_on(data: &Path, os: &str) -> Option<String> {
-    use std::os::unix::fs::MetadataExt as _;
-    let disk = disk_of(data, os).filter(|_| !data.exists())?;
-    let device = |p: &Path| std::fs::metadata(p).ok().map(|m| m.dev());
+fn not_mounted_on(data: &Path, disk: Option<PathBuf>) -> Option<String> {
+    let disk = disk.filter(|_| !data.exists())?;
     // The folder may be the mount point itself, and not there.
-    let absent = !disk.exists() || device(&disk)? == device(disk.parent()?)?;
+    let absent = !disk.exists() || !is_mount_point(&disk);
     absent.then(|| {
         format!(
             "{} is made new, and no disk is mounted at {}: if your data is on that disk, stop, mount it and start again",
@@ -96,8 +94,23 @@ fn not_mounted_on(data: &Path, os: &str) -> Option<String> {
     })
 }
 
-/// The disk a path is on by its name, where the system mounts disks.
-fn disk_of(data: &Path, os: &str) -> Option<PathBuf> {
+/// Whether a disk is mounted at `path`: it is on another one than the folder it is in.
+#[cfg(unix)]
+fn is_mount_point(path: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+    let device = |p: &Path| std::fs::metadata(p).ok().map(|m| m.dev());
+    path.parent()
+        .and_then(device)
+        .is_some_and(|above| device(path).is_some_and(|here| here != above))
+}
+
+#[cfg(not(unix))]
+const fn is_mount_point(_: &Path) -> bool {
+    false
+}
+
+/// The disk a path is on by its name, where the system mounts disks; none when what would hold the disks is one itself (`/media/usb`, `/mnt`).
+fn disk_of(data: &Path, os: &str, mounted: impl Fn(&Path) -> bool) -> Option<PathBuf> {
     let parts: Vec<&str> = data
         .components()
         .filter_map(|c| match c {
@@ -114,7 +127,8 @@ fn disk_of(data: &Path, os: &str) -> Option<PathBuf> {
         _ => return None,
     };
     let parts = parts.into_iter().take(depth);
-    Some(std::iter::once("/").chain(parts).collect())
+    let disk: PathBuf = std::iter::once("/").chain(parts).collect();
+    (!disk.parent().is_some_and(mounted)).then_some(disk)
 }
 
 #[cfg(all(test, unix))]
@@ -134,11 +148,24 @@ mod tests {
             ("macos", "/Volumes/no-disk-of-doze", true, true),
             ("macos", "/Volumes/no-disk-of-doze/data", true, true),
             ("linux", "/srv/no-folder-of-doze", false, false),
+            // A disk mounted at `/media/usb` itself, not in a folder of a user's.
+            ("linux", "/media/usb/no-folder-of-doze", false, false),
+            ("linux", "/media/usb/no-folder-of-doze/data", false, false),
+            ("linux", "/media/ada/usb", true, true),
             ("macos", "/mnt/no-disk-of-doze", false, false),
         ] {
             let data = Path::new(data);
-            assert_eq!(missing_on(data, os).is_some(), refused, "{os} {data:?}");
-            assert_eq!(not_mounted_on(data, os).is_some(), warned, "{os} {data:?}");
+            let disk = disk_of(data, os, |p| p == Path::new("/media/usb"));
+            assert_eq!(
+                missing_on(data, disk.clone()).is_some(),
+                refused,
+                "{os} {data:?}"
+            );
+            assert_eq!(
+                not_mounted_on(data, disk).is_some(),
+                warned,
+                "{os} {data:?}"
+            );
         }
     }
 }
