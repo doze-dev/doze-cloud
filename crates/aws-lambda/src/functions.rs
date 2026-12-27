@@ -360,7 +360,6 @@ impl Core {
                     .retain(|v| v.number != number);
             }
         }
-        self.sweep_code();
         Ok(Out {
             json: json!({}),
             status: Some(204),

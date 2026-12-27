@@ -133,7 +133,6 @@ impl Core {
         } else {
             None
         };
-        self.sweep_code();
         let function = self.find(r, &f)?;
         let shown = match version.and_then(|n| function.versions.iter().find(|v| v.number == n)) {
             Some(v) => self.shown(r, &f.name, &v.snap, &v.number.to_string(), None),

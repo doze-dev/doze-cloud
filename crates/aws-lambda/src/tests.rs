@@ -24,6 +24,7 @@ use crate::{Config, Lambda};
 
 mod behaviour;
 mod checkpoint;
+mod code_kept;
 mod concurrency;
 #[cfg(unix)]
 mod containers;

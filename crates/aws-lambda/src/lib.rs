@@ -283,6 +283,15 @@ impl Inner {
             }
             if matches!(
                 op,
+                Operation::UpdateFunctionCode
+                    | Operation::DeleteFunction
+                    | Operation::DeleteLayerVersion
+            ) {
+                // WHY: a sweep that is not made leaves code for the next one.
+                drop(me.ask(&at, Ask::Sweep).await);
+            }
+            if matches!(
+                op,
                 Operation::CreateEventSourceMapping
                     | Operation::UpdateEventSourceMapping
                     | Operation::DeleteEventSourceMapping

@@ -50,6 +50,8 @@ pub(crate) enum Ask {
     },
     /// The position recorded.
     Position(String),
+    /// Removes the code no function or layer uses any more: asked once the change that dropped it is on disk.
+    Sweep,
     /// Notes what a mapping's last invocation did.
     Result { uuid: String, result: String },
     /// From `doze-cloud aws data`: what the functions hold, or remove some of it.
@@ -151,9 +153,10 @@ impl doze_runtime::Service for Core {
     type Error = StoreError;
 
     async fn open(ctx: &Ctx, _name: &'static str) -> Result<Self, StoreError> {
+        let mut core = Self::open_in(&ctx.dir, Arc::clone(&ctx.clock), peers_of(ctx))?;
+        crate::code::bring_back(&ctx.dir, &core.referenced_code());
         // WHY: on the blocking thread the open runs on; the emptying is a job of its own, so the open does not wait for it.
         crate::code::empty_left_trash(&ctx.dir);
-        let mut core = Self::open_in(&ctx.dir, Arc::clone(&ctx.clock), peers_of(ctx))?;
         core.reopen = Some(aws_actor::Reopen::new(
             ctx,
             "lambda",
@@ -174,6 +177,10 @@ impl doze_runtime::Service for Core {
             Ask::Checkpoint { .. } => Answer::Value(None),
             Ask::Position(key) => {
                 Answer::Value(self.checkpoints.get(&key).map(|s| Value::String(s.clone())))
+            }
+            Ask::Sweep => {
+                self.sweep_code();
+                Answer::Value(None)
             }
             Ask::Result { uuid, result } => self.note_result(&uuid, result),
             Ask::Data(asked) => self.data_asked(*asked).await,
@@ -322,24 +329,32 @@ impl Core {
 
     /// The code ids any record still refers to.
     pub(crate) fn referenced_code(&self) -> std::collections::BTreeSet<String> {
-        let mut keep = std::collections::BTreeSet::new();
-        for (_, f) in self.functions.iter() {
-            keep.insert(f.latest.code.id.clone());
-            keep.extend(f.versions.iter().map(|v| v.snap.code.id.clone()));
-        }
-        for (_, l) in self.layers.iter() {
-            keep.extend(l.versions.iter().map(|v| v.code.id.clone()));
-        }
-        keep
+        code_of(&self.functions, &self.layers)
     }
 
-    /// The code directories nothing refers to any more are removed.
+    /// The code to keep: what the records refer to, and what those on disk still do. A change that is not on disk yet may never be,
+    /// and the actor then goes on from the file: the code of the records there has to be there too.
+    pub(crate) fn code_to_keep(&self) -> Result<std::collections::BTreeSet<String>, StoreError> {
+        let mut keep = self.referenced_code();
+        if let Some(db) = &self.db {
+            let read = db.read()?;
+            let functions = Records::load(FUNCTIONS, "function", VERSION, &read)?;
+            let layers = Records::load(LAYERS, "layer", VERSION, &read)?;
+            keep.extend(code_of(&functions, &layers));
+        }
+        Ok(keep)
+    }
+
+    /// The code directories nothing refers to any more are removed; none when that cannot be told.
     pub(crate) fn sweep_code(&self) {
-        crate::code::sweep(
-            &self.dir,
-            &self.referenced_code(),
-            std::time::Duration::from_millis(crate::storage::GRACE_MS),
-        );
+        match self.code_to_keep() {
+            Ok(keep) => crate::code::sweep(
+                &self.dir,
+                &keep,
+                std::time::Duration::from_millis(crate::storage::GRACE_MS),
+            ),
+            Err(e) => tracing::warn!("Lambda left code nothing may use: {e}"),
+        }
     }
 
     /// A name for each function and its revision, to tell which a call changed (a runner's workers for it are retired).
@@ -376,6 +391,22 @@ impl Core {
             wake: Wake::default(),
         }
     }
+}
+
+/// The code ids the records of `functions` and `layers` name.
+fn code_of(
+    functions: &Records<Function>,
+    layers: &Records<Layer>,
+) -> std::collections::BTreeSet<String> {
+    let mut ids = std::collections::BTreeSet::new();
+    for (_, f) in functions.iter() {
+        ids.insert(f.latest.code.id.clone());
+        ids.extend(f.versions.iter().map(|v| v.snap.code.id.clone()));
+    }
+    for (_, l) in layers.iter() {
+        ids.extend(l.versions.iter().map(|v| v.code.id.clone()));
+    }
+    ids
 }
 
 /// Lambda refuses as 403 `AccessDeniedException`, with IAM's sentence.
