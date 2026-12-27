@@ -34,9 +34,11 @@ pub(crate) fn data_dir_held(dir: &Path) -> String {
 pub(crate) fn no_disk(data: &Path, disk: &Path) -> String {
     format!(
         "the data folder is {}, and {} is not there: is the disk connected?\n\n  \
-         Nothing was made in its place, and nothing on it is lost. Connect it and start again, or\n  \
+         Nothing was made in its place, and nothing on it is lost. Connect it and start again.\n  \
+         It is no disk:     mkdir {}\n  \
          Run with another:  {}",
         data.display(),
+        disk.display(),
         disk.display(),
         command("--data-dir <another directory>")
     )

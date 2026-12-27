@@ -1839,6 +1839,7 @@ dependencies = [
  "doze-runtime",
  "flate2",
  "http",
+ "redb",
  "rlimit",
  "rustix",
  "rustls",
