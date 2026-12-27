@@ -106,9 +106,8 @@ fn is_removable(v: &Version, now: i64) -> bool {
 
 /// Refuses a version for which there is no room: 100 versions is a secret's quota (Secrets Manager User Guide, "Quotas"), and the one
 /// who makes more than are removed "will reach the quota for secret versions" (`PutSecretValue`). A secret is one record, written whole
-/// at each change.
+/// at each change. By the clock itself: this removes nothing, and [`prune`] takes the old ones once the clock is believed.
 pub(crate) fn check_room(secret: &Secret, now: i64) -> Result<(), ApiError> {
-    let now = aws_core::expiry::by(now);
     let staying = |v: &&Version| !is_removable(v, now);
     if secret.versions.values().filter(staying).count() < MAX_VERSIONS {
         return Ok(());

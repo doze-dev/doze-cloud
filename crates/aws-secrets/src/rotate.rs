@@ -95,7 +95,9 @@ impl Core {
             None => aws_seal::random::uuid_v4()?,
         };
         if !secret.versions.contains_key(&token) {
-            crate::create::check_room(secret, self.now_ms())?;
+            // The model lists no `LimitExceededException` for this operation.
+            crate::create::check_room(secret, self.now_ms())
+                .map_err(|full| invalid_request(full.message))?;
         }
         let immediately = v.get(Rotate::ROTATE_IMMEDIATELY).unwrap_or(true);
         r.enabled = true;

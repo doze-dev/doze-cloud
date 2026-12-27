@@ -385,7 +385,11 @@ fn an_unlabelled_version_goes_only_past_a_hundred_and_after_a_day() {
         assert_eq!(code, "LimitExceededException", "{said}");
     }
     let rotate = json!({"SecretId": "s", "RotationLambdaARN": "arn:aws:lambda:us-east-1:000000000000:function:r"});
-    assert_eq!(w.err("RotateSecret", &rotate).0, "LimitExceededException");
+    assert_eq!(
+        w.err("RotateSecret", &rotate).0,
+        "InvalidRequestException",
+        "its model has no LimitExceededException"
+    );
     assert_eq!(versions(&w), 100);
     assert_eq!(
         w.get("s")["SecretString"],
