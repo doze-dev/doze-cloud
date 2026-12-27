@@ -163,10 +163,6 @@ fn opens(version: &str) {
         let said = answer(&server, a);
         let body = said.split_once("\r\n\r\n").map_or("", |(_, b)| b);
         if !said.starts_with("HTTP/1.1 200") || !body.contains("kept") {
-            // Mended on a branch of its own, for a release of its own; this goes when that lands.
-            if a.folder == "secretsmanager" && body.contains("'rotation_failures' does not exist") {
-                continue;
-            }
             wrong.push(format!("{}: {said}", a.folder));
         }
     }
