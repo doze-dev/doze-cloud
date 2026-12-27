@@ -69,8 +69,9 @@ do API Gateway and Step Functions. A function URL looks like `http://<id>.lambda
 
 An event sent with `--invocation-type Event` is tried again after 1 second and after 2 more, then goes to the
 dead-letter queue or the failure destination. One that finds the function busy, or cannot be run yet (the container
-engine is off, the image is not built), waits and is tried again for up to six hours: soon at
-first, then every five minutes. Events that still wait when doze-cloud stops are run after the next start.
+engine is off, the image is not built), waits with the function's other events, and one of them is tried again: soon at
+first, then every five minutes, for up to six hours. A call that runs the image ends that wait. Events that still wait
+when doze-cloud stops are run after the next start.
 
 A function runs as its role. By default, a call its role does not allow is logged and let through. With `--iam enforce`
 it is refused; see [Permissions](permissions.md).

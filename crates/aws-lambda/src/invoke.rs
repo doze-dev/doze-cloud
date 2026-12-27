@@ -219,7 +219,7 @@ impl Inner {
     /// Hands the invocation to a process. `Ok(Err(_))` is an invocation that failed before it began (the process could not be
     /// launched), answered like any other function error.
     pub(crate) async fn start(
-        &self,
+        self: &Arc<Self>,
         rs: &Resolved,
         caller: &Caller,
         input: Input,
@@ -259,7 +259,10 @@ impl Inner {
         let metric = crate::metrics::Target::of(rs, caller);
         let function = ask.function.clone();
         let running = match self.rt.begin(ask).await {
-            Ok(r) => self.began(&metric, &function, start_ms, r),
+            Ok(r) => {
+                self.function_runs(&function, &version);
+                self.began(&metric, &function, start_ms, r)
+            }
             Err(why) => {
                 let throttle = matches!(why, Refused::Reserved | Refused::Full);
                 self.count_invocation(&metric, crate::metrics::Outcome::not_started(throttle))

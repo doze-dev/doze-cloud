@@ -412,9 +412,10 @@ async fn an_event_waits_for_an_image_that_cannot_be_had_yet() {
     w.stop().await;
 }
 
-/// Before: each event that waited for the image held one of the function's eight places, so a new one waited behind them.
+/// Every event of a function whose image is missing waits with the function. Before: each asked for the image by itself, a hundred pulls and
+/// as many warnings a round.
 #[tokio::test]
-async fn a_new_event_does_not_wait_behind_those_that_were_put_back() {
+async fn a_hundred_events_for_a_missing_image_ask_for_it_once_a_back_off() {
     if !have("curl") || !have("sh") {
         return;
     }
@@ -430,31 +431,45 @@ async fn a_new_event_does_not_wait_behind_those_that_were_put_back() {
         json!({"FunctionName": "late", "DestinationConfig": {"OnSuccess": {"Destination": arn}}}),
     )
     .await;
-    let invoke = async |n: u32| {
+    for n in 0..100 {
         let payload = aws_core::base64::encode(json!({"n": n}).to_string().as_bytes());
         w.ok(
             "Invoke",
             json!({"FunctionName": "late", "InvocationType": "Event", "Payload": payload}),
         )
-        .await
-    };
-    for n in 0..8 {
-        invoke(n).await;
+        .await;
     }
-    // Tried at once, after 1 second and after 2 more: the next try is 4 seconds later.
+    // Tried at once, 1 second later and 2 more: the next is 4 seconds after that.
     tokio::time::sleep(std::time::Duration::from_millis(3700)).await;
+    let asked = e.fake.requests();
+    let pulls = asked
+        .iter()
+        .filter(|r| r.contains("/images/create"))
+        .count();
+    // Up to eight had begun before the first was refused.
+    assert!((3..=10).contains(&pulls), "{pulls} pulls: {asked:?}");
+
+    // The image is there, and a call that waits for its answer gets a place: the events do not sit the back-off out.
     e.fake.add_image("local/late:1", e.image());
-    invoke(8).await;
-    let mut ran = Vec::new();
-    while ran.len() < 9 {
-        let read = json!({"QueueUrl": queue["QueueUrl"], "WaitTimeSeconds": 15});
-        let got = w.peer("sqs", "ReceiveMessage", read).await;
-        let told: Value =
-            serde_json::from_str(got["Messages"][0]["Body"].as_str().expect("a result")).unwrap();
-        ran.push(told["requestPayload"]["n"].as_u64().unwrap());
-    }
-    assert_eq!(ran[0], 8, "{ran:?}");
-    ran.sort_unstable();
-    assert_eq!(ran, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    let begin = std::time::Instant::now();
+    w.invoke("late", &json!({"n": 100})).await;
+    let read = json!({"QueueUrl": queue["QueueUrl"], "WaitTimeSeconds": 10});
+    let got = w.peer("sqs", "ReceiveMessage", read).await;
+    assert!(got["Messages"][0]["Body"].is_string(), "{got}");
+    let took = begin.elapsed();
+    assert!(took < std::time::Duration::from_secs(2), "{took:?}");
+    let count = json!({"QueueUrl": queue["QueueUrl"], "AttributeNames": ["ApproximateNumberOfMessages", "ApproximateNumberOfMessagesNotVisible"]});
+    w.eventually("every event ran", || async {
+        let got = w.peer("sqs", "GetQueueAttributes", count.clone()).await;
+        let n = |name: &str| {
+            got["Attributes"][name]
+                .as_str()
+                .unwrap()
+                .parse::<u32>()
+                .unwrap()
+        };
+        n("ApproximateNumberOfMessages") + n("ApproximateNumberOfMessagesNotVisible") == 100
+    })
+    .await;
     w.stop().await;
 }

@@ -6,19 +6,19 @@
 //! **Kept.** An event is on disk before it is accepted and until it is over (`kept`): what a stop or a kill leaves is run after the next
 //! start, its attempts and its age counted on. An event older than the function's `MaximumEventAgeInSeconds` is not run; it goes to
 //! the destinations with `EventAgeExceeded`. An attempt refused for want of concurrency (`429`), or because
-//! Lambda could not run the function (`5xx`: no container engine, an image not built yet), is made again, a second later and
-//! then twice as long each time up to five minutes, and is no retry (AWS Lambda Developer Guide, "How Lambda handles errors and
-//! retries with asynchronous invocation").
+//! Lambda could not run the function (`5xx`: no container engine, an image not built yet), is no retry: AWS "returns the event to the
+//! queue and attempts to run the function again", a second later and then less and less often, up to five minutes apart (AWS Lambda
+//! Developer Guide, "How Lambda handles errors and retries with asynchronous invocation").
 //!
-//! **The queue.** As AWS's, an accepted event waits in a queue for its function: here one per function, in memory, run by at most
-//! [`RUNNING_PER_FUNCTION`] tasks (as many as the function may have processes), each of which takes the next event when it is done; no
-//! task waits for a process. At most [`QUEUED_EVENTS`] events and [`QUEUED_BYTES`] of payload wait in all. Past that, an event is
-//! still accepted (`202`, as AWS accepts it) and is dropped, with a warning in doze-cloud's log and a count in the function's
-//! `AsyncEventsDropped` metric (`AWS/Lambda`, as AWS counts its own drops; the name is from AWS's documentation, see `metrics.rs`),
-//! and the `Invoke` is marked dropped in the console's Live record (`answer::accepted`): AWS keeps a queue for six hours, a
-//! local process keeps its memory bounded. What an earlier run accepted is queued past the bounds: it was within them then. An event that is
-//! put back gives its place in the function up while it waits, is counted apart, per function, with bounds of the same size, and takes
-//! turns with the new ones after its wait.
+//! **The queue.** As AWS's, an accepted event waits in a queue for its function: here one per function, in memory (`queue`), run by at
+//! most [`queue::RUNNING_PER_FUNCTION`] tasks, and no more than its reserved concurrency; no task waits for a process. While the function
+//! cannot take an event the whole queue waits, and one event is tried when that is over: a thousand events do not ask for a missing image
+//! a thousand times. An event that failed waits for its retry apart, and joins the queue again. At most [`QUEUED_EVENTS`] events and
+//! [`QUEUED_BYTES`] of payload wait for a function. Past that, an event is still accepted (`202`, as AWS accepts it) and is dropped, with a
+//! warning in doze-cloud's log and a count in the function's `AsyncEventsDropped` metric (`AWS/Lambda`, as AWS counts its own drops; the
+//! name is from AWS's documentation, see `metrics.rs`), and the `Invoke` is marked dropped in the console's Live record
+//! (`answer::accepted`): AWS keeps a queue for six hours, a local process keeps its memory bounded. What was accepted before is queued
+//! past the bounds: it was within them then.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -57,12 +57,7 @@ pub(crate) struct Event {
     accepted_ms: i64,
     /// The attempts that failed in an earlier run.
     attempts: i64,
-    /// How often it was put back since this run has it.
-    put_back: u32,
 }
-
-/// The longest wait before an event that was put back is run again.
-const MAX_PUT_BACK_SECS: u64 = 300;
 
 /// What a destination is told: the invocation, its input, and how it ended.
 struct Result<'a> {
@@ -102,7 +97,6 @@ impl Inner {
             context,
             accepted_ms,
             attempts: 0,
-            put_back: 0,
         };
         let (tx, rx) = tokio::sync::oneshot::channel();
         let me = Arc::clone(self);
@@ -153,23 +147,24 @@ impl Inner {
     fn dropped(&self, event: &Event, target: &crate::metrics::Target) {
         tracing::warn!(
             function = %event.name,
-            "an asynchronous invocation was accepted and dropped: {QUEUED_EVENTS} events or {QUEUED_BYTES} bytes already wait"
+            "an asynchronous invocation was accepted and dropped: {QUEUED_EVENTS} events or {QUEUED_BYTES} bytes already wait for it"
         );
         // Seen where a person looks: the function's `AsyncEventsDropped` in CloudWatch, as AWS counts its own drops.
         self.count_answered(target, &crate::metrics::Outcome::Dropped);
     }
 
-    /// Runs `event`, then the function's next waiting event, until none waits.
+    /// Runs `event`, then the function's next waiting event, until none waits or the function has to wait.
     async fn run_queue(self: Arc<Self>, function: String, mut event: Event) {
         let stop = self.tasks.stopping();
         loop {
             match self.run_async(&event).await {
                 Ended::Over => self.note_over(&event).await,
                 // Its row stays, for the next start.
-                Ended::Stopped => {}
-                Ended::PutBack(attempts) => {
+                Ended::Stopped => return,
+                Ended::PutBack(broken) => return self.put_back(function, event, broken),
+                Ended::Again(attempts, secs) => {
                     event.attempts = attempts;
-                    self.put_back(function.clone(), event);
+                    self.again(event, secs);
                 }
             }
             if stop.is_cancelled() {
@@ -182,21 +177,43 @@ impl Inner {
         }
     }
 
-    /// Offers the event again after a wait, which holds none of the function's places: a new event does not wait behind it.
-    fn put_back(self: &Arc<Self>, function: String, mut event: Event) {
-        let (wait, bytes) = (1_u64 << event.put_back.min(9), event.payload.len());
-        event.put_back += 1;
-        self.queued.put_back(&function, bytes);
+    /// The event goes back in the line, and the function waits, unless another of its events runs.
+    fn put_back(self: &Arc<Self>, function: String, event: Event, broken: Option<String>) {
+        let bytes = event.payload.len();
+        let Some(wait) = self.queued.put_back(&function, (event, bytes), broken) else {
+            return;
+        };
         let me = Arc::clone(self);
         self.tasks.spawn(async move {
-            let stop = me.tasks.stopping();
-            if !waited(wait.min(MAX_PUT_BACK_SECS), &stop).await {
-                return;
-            }
-            if let Some(event) = me.queued.back(&function, event, bytes) {
+            if waited(wait.secs, &me.tasks.stopping()).await
+                && let Some(event) = me.queued.wake(&function, wait.id)
+            {
                 me.run_queue(function, event).await;
             }
         });
+    }
+
+    /// Offers the event again after `secs`, in which it holds none of the function's places.
+    fn again(self: &Arc<Self>, event: Event, secs: u64) {
+        let me = Arc::clone(self);
+        self.tasks.spawn(async move {
+            if waited(secs, &me.tasks.stopping()).await {
+                me.enqueue_kept(event);
+            }
+        });
+    }
+
+    /// Runs as many more of the function's waiting events as it may.
+    fn run_more(self: &Arc<Self>, function: &str) {
+        while let Some(event) = self.queued.more(function) {
+            self.run_from(function.to_owned(), event);
+        }
+    }
+
+    /// `version` of the function runs, for whomever: its events wait no longer if that is what they wait for.
+    pub(crate) fn function_runs(self: &Arc<Self>, function: &str, version: &str) {
+        self.queued.runs(function, version);
+        self.run_more(function);
     }
 
     /// The function as it is now; `Ok(None)` when it (or the version or alias invoked) is gone, an error when that could not be told.
@@ -228,66 +245,60 @@ impl Inner {
         }
     }
 
-    /// Runs the event to its end, or until it has to be put back.
+    /// Runs the event once, and says what is next for it.
     async fn run_async(self: &Arc<Self>, e: &Event) -> Ended {
-        let stop = self.tasks.stopping();
-        let mut attempts = e.attempts;
-        loop {
-            // Gone (deleted, or its version or alias deleted): its invoke configuration and dead-letter target went with it, so
-            // there is nowhere to send a record and the event ends here.
-            let rs = match self.resolve_event(e).await {
-                Ok(Some(rs)) => rs,
-                Ok(None) => return Ended::Over,
-                Err(why) => {
-                    tracing::warn!(function = %e.name, "an asynchronous invocation waits, as Lambda could not be asked for its function: {}", why.message);
-                    if !waited(1, &stop).await {
-                        return Ended::Stopped;
-                    }
-                    continue;
-                }
-            };
-            let (settings, retries, max_age) = limits(&rs);
-            // By the clock itself, not `aws_core::expiry`: this keeps an old event from running, and removes no data.
-            let aged = || (self.clock.now_ms() - e.accepted_ms) / 1000 >= max_age;
-            if aged() {
-                let res = Result {
-                    rs: &rs,
-                    out: None,
-                    payload: &e.payload,
-                    condition: "EventAgeExceeded",
-                    attempts,
-                    why: Some("The event is older than the function takes.".to_owned()),
-                };
-                return Ended::over(self.given_up(e, &settings, &res).await);
+        // Gone (deleted, or its version or alias deleted): its invoke configuration and dead-letter target went with it, so there is
+        // nowhere to send a record and the event ends here.
+        let rs = match self.resolve_event(e).await {
+            Ok(Some(rs)) => rs,
+            Ok(None) => return Ended::Over,
+            Err(why) => {
+                tracing::warn!(function = %e.name, "an asynchronous invocation waits, as Lambda could not be asked for its function: {}", why.message);
+                return Ended::Again(e.attempts, 1);
             }
-            let (out, why) = match self.attempt(e, &rs, (&settings, attempts)).await {
-                Tried::Over => return Ended::Over,
-                Tried::Stopped => return Ended::Stopped,
-                Tried::PutBack => return Ended::PutBack(attempts),
-                Tried::Failed(out, why) => (out, why),
-            };
-            attempts += 1;
-            let aged = aged();
-            if attempts > retries || aged {
-                let res = Result {
-                    rs: &rs,
-                    out: out.as_ref(),
-                    payload: &e.payload,
-                    condition: if aged {
-                        "EventAgeExceeded"
-                    } else {
-                        "RetriesExhausted"
-                    },
-                    attempts,
-                    why,
-                };
-                return Ended::over(self.given_up(e, &settings, &res).await);
-            }
-            self.note_failed(e, attempts).await;
-            if !waited(u64::try_from(attempts).unwrap_or(1), &stop).await {
-                return Ended::Stopped;
-            }
+        };
+        let function = e.function();
+        self.queued.reserve(&function, rs.reserved);
+        let (settings, retries, max_age) = limits(&rs);
+        // By the clock itself, not `aws_core::expiry`: this keeps an old event from running, and removes no data.
+        let aged = || (self.clock.now_ms() - e.accepted_ms) / 1000 >= max_age;
+        let ended = |condition, out, attempts, why| Result {
+            rs: &rs,
+            out,
+            payload: &e.payload,
+            condition,
+            attempts,
+            why,
+        };
+        if aged() {
+            let why = Some("The event is older than the function takes.".to_owned());
+            let res = ended("EventAgeExceeded", None, e.attempts, why);
+            return Ended::over(self.given_up(e, &settings, &res).await);
         }
+        let tried = self.attempt(e, &rs, (&settings, e.attempts)).await;
+        if !matches!(tried, Tried::PutBack(_) | Tried::Stopped) {
+            self.queued.placed(&function);
+            self.run_more(&function);
+        }
+        let (out, why) = match tried {
+            Tried::Over => return Ended::Over,
+            Tried::Stopped => return Ended::Stopped,
+            Tried::PutBack(broken) => return Ended::PutBack(broken),
+            Tried::Failed(out, why) => (out, why),
+        };
+        let attempts = e.attempts + 1;
+        let aged = aged();
+        if attempts > retries || aged {
+            let condition = if aged {
+                "EventAgeExceeded"
+            } else {
+                "RetriesExhausted"
+            };
+            let res = ended(condition, out.as_ref(), attempts, why);
+            return Ended::over(self.given_up(e, &settings, &res).await);
+        }
+        self.note_failed(e, attempts).await;
+        Ended::Again(attempts, u64::try_from(attempts).unwrap_or(1))
     }
 
     /// Runs the function once with the event, and tells the destination of a success.
@@ -321,10 +332,10 @@ impl Inner {
             }
             // Cut short by the stop, not by the function: no attempt.
             _ if stop.is_cancelled() => Tried::Stopped,
-            Err(err) if err.status == 429 && rs.reserved != Some(0) => Tried::PutBack,
+            Err(err) if err.status == 429 && rs.reserved != Some(0) => Tried::PutBack(None),
             Err(err) if err.status >= 500 => {
-                tracing::warn!(function = %e.name, "an asynchronous invocation waits, as the function cannot be run now: {}", err.message);
-                Tried::PutBack
+                tracing::warn!(function = %e.name, "the function's asynchronous invocations wait, as it cannot be run now: {}", err.message);
+                Tried::PutBack(Some(rs.version.clone()))
             }
             Ok(out) => Tried::Failed(Some(out), None),
             Err(err) => Tried::Failed(None, Some(err.message)),
@@ -546,8 +557,10 @@ enum Ended {
     Over,
     /// The server is stopping, and the event is not over.
     Stopped,
-    /// It is to be offered again later, with so many attempts failed.
-    PutBack(i64),
+    /// The function could not take it (or, a version, not be run): it goes back in the line.
+    PutBack(Option<String>),
+    /// It is to be offered again, with so many attempts failed, in so many seconds.
+    Again(i64, u64),
 }
 
 impl Ended {
@@ -562,8 +575,8 @@ enum Tried {
     Over,
     /// The server is stopping, and the event is not over.
     Stopped,
-    /// The function had no room for it, or Lambda could not run it now: no attempt of the function's.
-    PutBack,
+    /// The function had no room for it, or (its version) Lambda could not run it now: no attempt of the function's.
+    PutBack(Option<String>),
     /// What it answered, or why it could not be run.
     Failed(Option<RunOut>, Option<String>),
 }

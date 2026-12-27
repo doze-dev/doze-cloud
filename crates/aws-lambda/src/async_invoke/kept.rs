@@ -101,7 +101,6 @@ impl Event {
             context: row.context,
             accepted_ms: row.accepted_ms.min(now_ms),
             attempts: row.attempts,
-            put_back: 0,
         }
     }
 }

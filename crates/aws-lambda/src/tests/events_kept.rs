@@ -216,3 +216,33 @@ async fn an_event_is_kept_without_the_credentials_it_was_invoked_with() {
     }
     w.stop().await;
 }
+
+/// A burst for a function that may run one at a time. Before: each event refused for want of the one place slept by itself, for longer
+/// each time, while the place was free: 8 of 40 had run after 75 seconds.
+#[tokio::test]
+async fn a_burst_for_a_reserve_of_one_runs_one_after_the_other() {
+    const SHORT: &[u8] = b"import time\ndef handler(event, context):\n    print('RAN', event['n'])\n    time.sleep(0.2)\n    return 1\n";
+    if !have("python3") {
+        return;
+    }
+    let w = World::new();
+    let handler = [("index.py", SHORT, 0o644)];
+    w.create("f", "python3.12", "index.handler", &handler).await;
+    w.ok(
+        "PutFunctionConcurrency",
+        json!({"FunctionName": "f", "ReservedConcurrentExecutions": 1}),
+    )
+    .await;
+    let begin = std::time::Instant::now();
+    for n in 0..40 {
+        invoke(&w, n).await;
+    }
+    w.eventually("every event ran", || async {
+        logged(&w, "f", "RAN").await.len() == 40
+    })
+    .await;
+    // Eight seconds of work; the rest is for a busy machine.
+    let took = begin.elapsed();
+    assert!(took < std::time::Duration::from_secs(16), "{took:?}");
+    w.stop().await;
+}
