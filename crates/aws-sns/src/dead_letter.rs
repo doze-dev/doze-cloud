@@ -8,10 +8,9 @@
 //! `ERROR_MESSAGE`, `RequestID` and `TopicArn` (the names and their values are (memory): not recorded). The queue's own policy must let
 //! SNS send to it, as for an `sqs` subscription. A message that cannot reach the dead-letter queue either is dropped with a log line.
 
-use std::sync::Arc;
-
 use aws_peers::{Mode, Peers};
 use aws_wire::service::Caller;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::arn;
@@ -39,18 +38,23 @@ impl Failure {
 }
 
 /// Everything needed to send one message to a subscription's dead-letter queue, made before the delivery so an `http` delivery's
-/// task (which holds no `Core`) can send it when its retries are spent.
-#[derive(Debug)]
+/// task (which holds no `Core`) can send it when its retries are spent, and kept on disk with it (`posts`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct DeadLetter {
-    peers: Arc<Peers>,
-    caller: Caller,
+    /// Whom it is sent for: the parts of the publisher's [`Caller`], in the queue's account and region.
+    access_key_id: String,
+    account_id: String,
+    region: String,
+    endpoint: String,
+    service: Option<String>,
+    session_token: Option<String>,
     queue_arn: String,
     url: String,
     topic_arn: String,
     topic_account: String,
     subscription: String,
-    /// The `SendMessage` request without the error attributes.
-    body: Map<String, Value>,
+    /// The `SendMessage` request without the error attributes, as JSON.
+    body: String,
 }
 
 impl Core {
@@ -66,9 +70,8 @@ impl Core {
         let policy: Value = serde_json::from_str(sub.attrs.get("RedrivePolicy")?).ok()?;
         let queue_arn = policy.get("deadLetterTargetArn")?.as_str()?.to_owned();
         let queue = arn::split(&queue_arn, "deadLetterTargetArn").ok()?;
-        let mut caller = p.caller.clone();
-        caller.region = queue.region.to_owned();
-        caller.account_id = queue.account.to_owned();
+        let caller = p.caller.clone();
+        self.peers.as_ref()?;
         let url = format!("{}/{}/{}", p.caller.endpoint, queue.account, queue.resource);
         let mut request = Map::new();
         request.insert("QueueUrl".into(), json!(url));
@@ -85,23 +88,35 @@ impl Core {
             }
         }
         Some(DeadLetter {
-            peers: self.peers.clone()?,
-            caller,
-            queue_arn,
+            access_key_id: caller.access_key_id,
+            account_id: queue.account.to_owned(),
+            region: queue.region.to_owned(),
+            endpoint: caller.endpoint,
+            service: caller.service,
+            session_token: caller.session_token,
+            queue_arn: queue_arn.clone(),
             url,
             topic_arn: p.topic.arn.clone(),
             topic_account: p.topic.account.clone(),
             subscription: sub.arn.clone(),
-            body: request,
+            body: Value::Object(request).to_string(),
         })
     }
 }
 
 impl DeadLetter {
-    /// Sends the message to the dead-letter queue with why it failed. Logs either way.
-    pub(crate) async fn send(mut self, why: &Failure) {
-        if self.peers.mode() != Mode::Off {
-            let policy = crate::deliver::queue_policy(&self.peers, &self.caller, &self.url).await;
+    /// Sends the message to the dead-letter queue with why it failed. Logs either way; `false` when the queue did not take it.
+    pub(crate) async fn send(self, peers: &Peers, why: &Failure) -> bool {
+        let caller = Caller {
+            access_key_id: self.access_key_id.clone(),
+            account_id: self.account_id.clone(),
+            region: self.region.clone(),
+            endpoint: self.endpoint.clone(),
+            service: self.service.clone(),
+            session_token: self.session_token.clone(),
+        };
+        if peers.mode() != Mode::Off {
+            let policy = crate::deliver::queue_policy(peers, &caller, &self.url).await;
             if !queue_accepts(
                 policy.as_deref(),
                 &self.queue_arn,
@@ -112,27 +127,20 @@ impl DeadLetter {
                     "the dead-letter queue's policy does not let {} send to it",
                     self.topic_arn
                 );
-                if self.peers.mode() == Mode::Enforce {
+                if peers.mode() == Mode::Enforce {
                     tracing::warn!(subscription = %self.subscription, "SNS could not move a message to its dead-letter queue: {refused}");
-                    return;
+                    return false;
                 }
                 tracing::warn!(
                     "iam soft mode: SNS dead-letter delivery would be refused: {refused}"
                 );
             }
         }
-        self.add_error_attributes(why);
-        match self
-            .peers
-            .call(
-                "sns",
-                &self.caller,
-                "sqs",
-                "SendMessage",
-                &Value::Object(self.body),
-            )
-            .await
-        {
+        let body = self.with_error_attributes(why);
+        let sent = peers
+            .call("sns", &caller, "sqs", "SendMessage", &body)
+            .await;
+        match &sent {
             Ok(_) => tracing::info!(
                 subscription = %self.subscription,
                 queue = %self.queue_arn,
@@ -147,16 +155,17 @@ impl DeadLetter {
                 e.message
             ),
         }
+        sent.is_ok()
     }
 
-    fn add_error_attributes(&mut self, why: &Failure) {
+    fn with_error_attributes(&self, why: &Failure) -> Value {
+        let mut body: Map<String, Value> = serde_json::from_str(&self.body).unwrap_or_default();
         let request_id = aws_wire::RequestId::new().to_string();
-        let attrs = self
-            .body
+        let attrs = body
             .entry("MessageAttributes")
             .or_insert_with(|| Value::Object(Map::new()));
         let Some(attrs) = attrs.as_object_mut() else {
-            return;
+            return Value::Object(body);
         };
         // The message's own attributes give way to the four SNS adds, within SQS's limit of ten.
         while attrs.len() > SQS_MAX_ATTRIBUTES - 4 {
@@ -176,5 +185,6 @@ impl DeadLetter {
         attrs.insert("ERROR_MESSAGE".into(), string(message));
         attrs.insert("RequestID".into(), string(&request_id));
         attrs.insert("TopicArn".into(), string(&self.topic_arn));
+        Value::Object(body)
     }
 }

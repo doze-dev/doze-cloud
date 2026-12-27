@@ -1,0 +1,187 @@
+//! A notification to an `http` endpoint is on disk before `Publish` answers, and a server that stopped before it was delivered delivers
+//! it when it starts again, the attempts it made counted.
+
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use aws_sns::Sns;
+use aws_testkit::{Harness, TempDir};
+use aws_wire::service::Service;
+use doze_runtime::{Ctx, SystemClock, Tasks};
+use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+
+/// An endpoint that keeps every request and answers 503 while it is `down`.
+struct Endpoint {
+    url: String,
+    seen: Arc<Mutex<Vec<String>>>,
+    down: Arc<AtomicBool>,
+}
+
+impl Endpoint {
+    async fn new() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/hook", listener.local_addr().unwrap());
+        let (seen, down) = (Arc::new(Mutex::new(Vec::new())), Arc::default());
+        let (log, is_down): (_, Arc<AtomicBool>) = (Arc::clone(&seen), Arc::clone(&down));
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = listener.accept().await {
+                let mut text = String::new();
+                let mut buf = [0u8; 4096];
+                // The bodies here are JSON objects: the last byte is the brace.
+                while !text.ends_with('}') {
+                    let n = s.read(&mut buf).await.unwrap();
+                    text.push_str(std::str::from_utf8(buf.get(..n).unwrap()).unwrap());
+                }
+                log.lock().unwrap().push(text);
+                let status = if is_down.load(Ordering::SeqCst) {
+                    "503 Service Unavailable"
+                } else {
+                    "200 OK"
+                };
+                s.write_all(
+                    format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                        .as_bytes(),
+                )
+                .await
+                .unwrap();
+            }
+        });
+        Self { url, seen, down }
+    }
+
+    /// The documents of `kind` it was sent so far.
+    fn got(&self, kind: &str) -> Vec<Value> {
+        self.seen
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|r| serde_json::from_str(r.split_once("\r\n\r\n").unwrap().1).unwrap())
+            .filter(|d: &Value| d["Type"] == kind)
+            .collect()
+    }
+
+    async fn wait_for(&self, kind: &str, n: usize) -> Vec<Value> {
+        for _ in 0..500 {
+            if self.got(kind).len() >= n {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        self.got(kind)
+    }
+}
+
+/// SNS on `dir`, as one process has it.
+struct Run {
+    sns: Sns,
+    h: Harness<Sns>,
+    tasks: Tasks,
+}
+
+impl Run {
+    async fn start(dir: &Path) -> Self {
+        let tasks = Tasks::new();
+        let ctx = |tasks: &Tasks| {
+            Arc::new(Ctx {
+                dir: dir.to_path_buf(),
+                idle: Duration::from_secs(300),
+                tasks: tasks.clone(),
+                clock: Arc::new(SystemClock),
+                ext: None,
+            })
+        };
+        let sns = Sns::new(ctx(&tasks));
+        sns.resume().await;
+        let h = Harness::new(Sns::new(ctx(&Tasks::new())));
+        Self { sns, h, tasks }
+    }
+
+    async fn ok(&self, op: &str, request: Value) -> Value {
+        let ix = self.h.op(op);
+        let out = self.sns.call(self.h.call(ix, &request).unwrap()).await;
+        self.h.json(ix, &out.unwrap())
+    }
+
+    /// A confirmed subscription of `endpoint`; its topic.
+    async fn subscribed(&self, endpoint: &Endpoint, policy: &Value) -> String {
+        let topic = self.ok("CreateTopic", json!({"Name": "t"})).await["TopicArn"].clone();
+        let policy = policy.to_string();
+        self.ok(
+            "Subscribe",
+            json!({"TopicArn": topic, "Protocol": "http", "Endpoint": endpoint.url, "Attributes": {"DeliveryPolicy": policy}}),
+        )
+        .await;
+        let asked = endpoint.wait_for("SubscriptionConfirmation", 1).await;
+        self.ok(
+            "ConfirmSubscription",
+            json!({"TopicArn": topic, "Token": asked.first().unwrap()["Token"]}),
+        )
+        .await;
+        topic.as_str().unwrap().to_owned()
+    }
+
+    async fn stop(self) {
+        self.tasks.shutdown().await;
+    }
+}
+
+fn policy(retries: u32, wait: u32) -> Value {
+    json!({"healthyRetryPolicy": {"minDelayTarget": wait, "maxDelayTarget": wait, "numRetries": retries}})
+}
+
+#[tokio::test]
+async fn a_notification_waiting_for_its_retry_is_sent_after_a_restart() {
+    let dir = TempDir::new("sns-kept");
+    let endpoint = Endpoint::new().await;
+    let sns = Run::start(dir.path()).await;
+    let topic = sns.subscribed(&endpoint, &policy(3, 20)).await;
+    endpoint.down.store(true, Ordering::SeqCst);
+    sns.ok(
+        "Publish",
+        json!({"TopicArn": topic, "Message": "kept over the restart"}),
+    )
+    .await;
+    endpoint.wait_for("Notification", 1).await;
+    sns.stop().await;
+    endpoint.down.store(false, Ordering::SeqCst);
+
+    let sns = Run::start(dir.path()).await;
+    let got = endpoint.wait_for("Notification", 2).await;
+    assert_eq!(got.len(), 2, "sent again");
+    assert_eq!(got.first(), got.last(), "the same message");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    sns.stop().await;
+
+    // Delivered: the next start sends nothing.
+    let sns = Run::start(dir.path()).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(endpoint.got("Notification").len(), 2);
+    sns.stop().await;
+}
+
+#[tokio::test]
+async fn the_attempts_before_a_restart_count_after_it() {
+    let dir = TempDir::new("sns-counted");
+    let endpoint = Endpoint::new().await;
+    let sns = Run::start(dir.path()).await;
+    let topic = sns.subscribed(&endpoint, &policy(1, 1)).await;
+    endpoint.down.store(true, Ordering::SeqCst);
+    sns.ok("Publish", json!({"TopicArn": topic, "Message": "m"}))
+        .await;
+    endpoint.wait_for("Notification", 1).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    sns.stop().await;
+
+    // One retry was left, and it is the last.
+    let sns = Run::start(dir.path()).await;
+    endpoint.wait_for("Notification", 2).await;
+    tokio::time::sleep(Duration::from_millis(1800)).await;
+    assert_eq!(endpoint.got("Notification").len(), 2);
+    sns.stop().await;
+}

@@ -58,9 +58,10 @@ impl Core {
             // not build (https) is not a failed delivery.
             let (body, attrs) = self.delivered_body(p, sub);
             if why.code != "NotBuilt"
+                && let Some(peers) = self.peers.clone()
                 && let Some(dead) = self.dead_letter_of(p, sub, body, attrs)
             {
-                dead.send(&why).await;
+                dead.send(&peers, &why).await;
             }
         } else if delivered.is_none() {
             tracing::debug!(
