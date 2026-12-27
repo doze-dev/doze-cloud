@@ -138,4 +138,7 @@ fn a_file_that_lost_its_sealing_key_is_not_given_a_new_one() {
     let opened = Core::open_in(dir.path(), r.w.clock.clone());
     let why = opened.expect_err("it opened").to_string();
     assert!(why.contains("sealing key"), "{why}");
+    let file = dir.path().join("kms.redb");
+    assert!(why.contains(&file.display().to_string()), "{why}");
+    assert!(why.contains("from a copy"), "{why}");
 }

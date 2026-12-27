@@ -264,9 +264,10 @@ impl Core {
         if meta.get(SEAL_KEY).is_none() {
             // Made once, saved with the first key. With keys and no sealing key the file is damaged, and a new one would hide it.
             if keys.iter().next().is_some() {
-                return Err(StoreError::Corrupt(
-                    "KMS has keys and the sealing key they were kept with is missing".into(),
-                ));
+                return Err(StoreError::Corrupt(format!(
+                    "KMS has keys and the sealing key they were kept with is missing from {0}, so nothing they sealed can be opened. Stop doze-cloud and put the file back from a copy of the data folder. Without a copy these keys are lost: move the file away, and KMS starts empty",
+                    dir.join(FILE).display()
+                )));
             }
             let key =
                 aws_seal::new_key().ok_or_else(|| StoreError::Corrupt("no randomness".into()))?;
