@@ -152,3 +152,63 @@ fn messages_before_the_sourceless_one_still_move() {
     assert_eq!(task["ApproximateNumberOfMessagesMoved"], 1);
     assert_eq!(task["ApproximateNumberOfMessagesToMove"], 2);
 }
+
+const DAY: i64 = 86_400_000;
+
+/// A queue that keeps four days whose dead-letter queue keeps fourteen, with one message that was received once and may be
+/// received no more: (source, dead-letter queue, its ARN).
+fn poisoned(w: &mut World, suffix: &str) -> (String, String, String) {
+    let mut dead = json!({"MessageRetentionPeriod": "1209600"});
+    let mut live = json!({"MessageRetentionPeriod": "345600"});
+    if suffix == ".fifo" {
+        dead["FifoQueue"] = json!("true");
+        live["FifoQueue"] = json!("true");
+    }
+    let make = |w: &mut World, name: &str, attributes: &serde_json::Value| {
+        w.ok(
+            Operation::CreateQueue,
+            &json!({"QueueName": format!("{name}{suffix}"), "Attributes": attributes}),
+        )["QueueUrl"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let dlq = make(w, "dlq", &dead);
+    let dlq_arn = arn(w, &dlq);
+    live["RedrivePolicy"] = json!(format!(
+        "{{\"deadLetterTargetArn\":\"{dlq_arn}\",\"maxReceiveCount\":\"1\"}}"
+    ));
+    let src = make(w, "src", &live);
+    let mut send = json!({"QueueUrl": src, "MessageBody": "poison"});
+    if suffix == ".fifo" {
+        send["MessageGroupId"] = json!("g");
+        send["MessageDeduplicationId"] = json!("d");
+    }
+    w.ok(Operation::SendMessage, &send);
+    w.ok(Operation::ReceiveMessage, &json!({"QueueUrl": src}));
+    (src, dlq, dlq_arn)
+}
+
+fn received(w: &mut World, url: &str) -> Vec<serde_json::Value> {
+    w.ok(
+        Operation::ReceiveMessage,
+        &json!({"QueueUrl": url, "MessageSystemAttributeNames": ["All"]}),
+    )["Messages"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// SQS Developer Guide, "Dead-letter queues": "For standard queues, the expiration of a message is always based on its original
+/// enqueue timestamp. ... For FIFO queues, the enqueue timestamp resets when the message is moved to a dead-letter queue."
+#[test]
+fn only_a_fifo_dead_letter_starts_its_retention_again() {
+    for (suffix, there) in [(".fifo", 1), ("", 0)] {
+        let mut w = World::new();
+        let (src, dlq, _) = poisoned(&mut w, suffix);
+        w.clock.advance(3 * DAY);
+        received(&mut w, &src);
+        w.clock.advance(12 * DAY);
+        assert_eq!(received(&mut w, &dlq).len(), there, "{suffix:?}");
+    }
+}

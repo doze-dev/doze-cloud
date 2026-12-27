@@ -178,7 +178,13 @@ impl Core {
             .filter_map(|ord| queue.messages.remove(ord))
             .collect();
         if let Some(dead_letters) = self.queue_named(&target) {
+            let fifo = dead_letters.is_fifo();
             for mut m in due {
+                // "For FIFO queues, the enqueue timestamp resets when the message is moved to a dead-letter queue"; a standard
+                // queue's stays (SQS Developer Guide, "Dead-letter queues").
+                if fifo {
+                    m.sent_ms = now_ms;
+                }
                 m.handles.clear();
                 m.visible_at_ms = now_ms;
                 m.source_arn = Some(source_arn.clone());
