@@ -217,46 +217,6 @@ fn a_label_moves_with_update_secret_version_stage() {
 }
 
 #[test]
-fn a_version_without_a_label_goes_after_a_day() {
-    let mut w = World::new();
-    let one = w.create("s", "1")["VersionId"].as_str().unwrap().to_owned();
-    w.ok(
-        "PutSecretValue",
-        &json!({"SecretId": "s", "SecretString": "2"}),
-    );
-    w.ok(
-        "PutSecretValue",
-        &json!({"SecretId": "s", "SecretString": "3"}),
-    );
-    // The first lost AWSPREVIOUS to the second: it has no label now.
-    assert!(
-        w.ok(
-            "ListSecretVersionIds",
-            &json!({"SecretId": "s", "IncludeDeprecated": true})
-        )["Versions"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|v| v["VersionId"] == one.as_str())
-    );
-    w.clock.set(START + 2 * 86_400_000);
-    w.ok(
-        "PutSecretValue",
-        &json!({"SecretId": "s", "SecretString": "4"}),
-    );
-    assert!(
-        !w.ok(
-            "ListSecretVersionIds",
-            &json!({"SecretId": "s", "IncludeDeprecated": true})
-        )["Versions"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|v| v["VersionId"] == one.as_str())
-    );
-}
-
-#[test]
 fn listing_filters_sorts_and_pages() {
     let mut w = World::new();
     for n in ["a/1", "a/2", "b/1"] {
@@ -378,5 +338,48 @@ fn resource_policies_are_kept_and_random_passwords_follow_their_rules() {
             .unwrap()
             .len(),
         32
+    );
+}
+
+/// Secrets Manager User Guide, "Secret versions": it "never removes labeled versions", removes deprecated ones "when there are
+/// more than 100", and "doesn't remove versions created less than 24 hours ago". Before: a day old was enough, however few
+/// there were, and past a hundred a version of the same minute went.
+#[test]
+fn an_unlabelled_version_goes_only_past_a_hundred_and_after_a_day() {
+    let mut w = World::new();
+    w.create("s", "one");
+    let first = w.get("s")["VersionId"].as_str().unwrap().to_owned();
+    let read = |w: &mut World| {
+        w.run(
+            "GetSecretValue",
+            &json!({"SecretId": "s", "VersionId": first}),
+        )
+        .is_ok()
+    };
+    let put = |w: &mut World| {
+        w.ok(
+            "PutSecretValue",
+            &json!({"SecretId": "s", "SecretString": "next"}),
+        );
+    };
+    w.clock.advance(1_000);
+    put(&mut w);
+    w.clock.advance(25 * 3_600_000);
+    put(&mut w);
+    assert!(read(&mut w), "three versions, one of them a day old");
+    for _ in 0..97 {
+        put(&mut w);
+    }
+    assert_eq!(w.core.secrets.iter().next().unwrap().1.versions.len(), 100);
+    assert!(read(&mut w), "a hundred");
+    put(&mut w);
+    assert!(!read(&mut w), "a hundred and one: the oldest goes");
+    for _ in 0..20 {
+        put(&mut w);
+    }
+    assert_eq!(
+        w.core.secrets.iter().next().unwrap().1.versions.len(),
+        119,
+        "the second went too; the rest are of today"
     );
 }

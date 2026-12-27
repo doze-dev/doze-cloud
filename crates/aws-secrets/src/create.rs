@@ -99,16 +99,14 @@ pub(crate) fn add_version(
     id
 }
 
-/// Drops the versions with no label that are a day old, and the oldest of those past the most a secret keeps.
+/// Drops the oldest versions with no label past the most a secret keeps, and of those only the ones a day old: Secrets Manager
+/// "removes deprecated versions when there are more than 100" and "doesn't remove versions created less than 24 hours ago".
 fn prune(secret: &mut Secret, now: i64) {
-    secret
-        .versions
-        .retain(|_, v| !v.stages.is_empty() || now - v.created_ms < DEPRECATED_KEPT_MS);
     while secret.versions.len() > MAX_VERSIONS {
         let oldest = secret
             .versions
             .iter()
-            .filter(|(_, v)| v.stages.is_empty())
+            .filter(|(_, v)| v.stages.is_empty() && now - v.created_ms >= DEPRECATED_KEPT_MS)
             .min_by_key(|(_, v)| v.created_ms)
             .map(|(id, _)| id.clone());
         match oldest {
