@@ -119,8 +119,12 @@ task. Kept volumes stay. The next start starts the tasks of your services again;
 - **Going back to 0.3.17 or older.** The volumes that ECS tasks share are found by a label. The data folder now
   keeps it in `containers-scope`; 0.3.17 makes it from the folder's path. For a folder made by a newer version it finds
   none of those volumes, and the tasks start with empty ones. They are not removed: the newer version finds them again.
-- **A copy of a folder** has shared volumes of its own, which start empty. The folder it was copied from keeps its own,
-  renamed or not.
+- **A copy of a folder** has shared volumes of its own for ECS tasks, which start empty. A folder you rename keeps them,
+  and so does a backup you put back in the folder's place. A folder that was moved by copying it and deleting the first
+  one, as a move to another disk does, is a copy too. The start warns of it and names the old label. To have the old
+  volumes back, stop doze-cloud, write that label over the first line of `containers-scope` in the folder, and start
+  again. Do that only when the first folder is gone: two folders with one label remove each other's containers. That can
+  also happen if you put a backup back and go on using the original under another name.
 - **A disk that is not connected.** A data folder on one is refused, not made anew. If only the mount point is there,
   the start warns that no disk is mounted at it.
 
