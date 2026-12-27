@@ -194,10 +194,11 @@ impl Lambda {
         drop(self.inner.sources.set(sources));
     }
 
-    /// Starts the pollers of the mappings that were enabled when the process last stopped.
+    /// Starts the pollers of the mappings that were enabled when the process last stopped, and what it had accepted and not finished.
     pub async fn resume(&self) {
         poll::resume(&self.inner).await;
         self.inner.resume_durable().await;
+        self.inner.resume_events().await;
     }
 }
 

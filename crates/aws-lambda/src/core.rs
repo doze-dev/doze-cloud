@@ -17,6 +17,7 @@ use doze_store::{Ack, Db, StoreError};
 use serde_json::Value;
 
 use crate::arn;
+use crate::async_invoke::kept::{self as events, EventAsk};
 use crate::durable::{self, Execution, Live, Wake};
 use crate::model::{Code, Function, Layer, Mapping, Signing};
 use crate::resolve::{Resolved, Resolving};
@@ -56,6 +57,8 @@ pub(crate) enum Ask {
     Result { uuid: String, result: String },
     /// From `doze-cloud aws data`: what the functions hold, or remove some of it.
     Data(Box<crate::storage::Asked>),
+    /// The accepted asynchronous events on disk.
+    Event(EventAsk),
     /// A durable execution's life: start, invocations, chained invokes, the timers.
     Durable(Box<crate::durable::life::DurableAsk>),
 }
@@ -102,6 +105,8 @@ pub(crate) enum Answer {
     /// The enabled mappings, and the number of this reading of them (`poll::reading`).
     Enabled(u64, Vec<Value>),
     Durable(Box<crate::durable::life::Answered>),
+    /// Every accepted event that is not over, with its key.
+    Events(Vec<(String, events::Row)>),
 }
 
 impl std::fmt::Debug for Answer {
@@ -139,6 +144,8 @@ pub(crate) struct Core {
     pub(crate) checkpoints: Records<String>,
     /// Durable executions, by `<function>/<id>`.
     pub(crate) durable: Records<Execution>,
+    /// Asynchronous invocations accepted and not over.
+    pub(crate) events: Records<events::Row>,
     pub(crate) live: Live,
     pub(crate) peers: Option<Arc<Peers>>,
     pub(crate) clock: Arc<dyn Clock>,
@@ -185,6 +192,7 @@ impl doze_runtime::Service for Core {
             }
             Ask::Result { uuid, result } => self.note_result(&uuid, result),
             Ask::Data(asked) => self.data_asked(*asked).await,
+            Ask::Event(ask) => self.event_asked(ask),
             Ask::Durable(ask) => Answer::Durable(Box::new(self.durable_ask(*ask))),
         }
     }
@@ -212,6 +220,7 @@ impl Core {
                 SIGNING,
                 CHECKPOINTS,
                 durable::TABLE,
+                events::TABLE,
             ],
         )?;
         let read = db.read()?;
@@ -223,6 +232,7 @@ impl Core {
             signing: Records::load(SIGNING, "code signing configuration", VERSION, &read)?,
             checkpoints: Records::load(CHECKPOINTS, "checkpoint", VERSION, &read)?,
             durable: Records::load(durable::TABLE, durable::WHAT, VERSION, &read)?,
+            events: Records::load_or_new(events::TABLE, events::WHAT, VERSION, &read)?,
             live: Live::default(),
             peers,
             clock,
@@ -250,6 +260,7 @@ impl Core {
             self.signing.stage()?,
             self.checkpoints.stage()?,
             self.durable.stage()?,
+            self.events.stage()?,
         ];
         Ok(self.db.as_ref().and_then(|db| db.submit(changes)))
     }

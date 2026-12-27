@@ -148,6 +148,9 @@ impl Core {
         self.durable
             .iter()
             .for_each(|(k, v)| count(encoded(crate::durable::WHAT, k, v)));
+        self.events
+            .iter()
+            .for_each(|(k, v)| count(encoded(crate::async_invoke::kept::WHAT, k, v)));
         let files: Vec<PathBuf> = [Some(self.code_dir()), self.clients_dir()]
             .into_iter()
             .flatten()
@@ -186,6 +189,7 @@ impl Core {
         clear(&mut self.signing);
         clear(&mut self.checkpoints);
         clear(&mut self.durable);
+        clear(&mut self.events);
         self.live.busy.clear();
     }
 }

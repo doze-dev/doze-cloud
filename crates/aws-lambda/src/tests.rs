@@ -32,6 +32,7 @@ mod data;
 mod dropped;
 mod durable;
 mod durable_js;
+mod events_kept;
 mod forced;
 mod functions;
 mod gateway;

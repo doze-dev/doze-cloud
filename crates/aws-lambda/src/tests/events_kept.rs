@@ -1,0 +1,161 @@
+//! An asynchronous invocation answered `202` is on disk, and a server that was killed before it ran, or between two attempts, runs it
+//! when it starts again, its attempts and its age counted on.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use aws_core::base64;
+use doze_runtime::{ManualClock, SystemClock};
+use serde_json::json;
+
+use super::sources::logged;
+use super::{World, have};
+use crate::core::Core;
+
+const FAILS: &[u8] =
+    b"def handler(event, context):\n    print('ATTEMPT')\n    raise RuntimeError('no')\n";
+const WORKS: &[u8] = b"def handler(event, context):\n    print('RAN', event['n'])\n    return 1\n";
+
+/// What the disk holds now, in the directory of a World made after a kill of `w`.
+fn after_a_kill(w: &World, clock: Arc<dyn doze_runtime::Clock>) -> World {
+    let config = crate::Config {
+        quiet: true,
+        ..crate::Config::default()
+    };
+    let next = World::with_clock(config, clock);
+    copy(&w.dir().join("lambda"), &next.dir().join("lambda"));
+    next
+}
+
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let into = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy(&entry.path(), &into);
+        } else {
+            std::fs::copy(entry.path(), &into).unwrap();
+        }
+    }
+}
+
+async fn invoke(w: &World, n: u32) {
+    let payload = base64::encode(json!({ "n": n }).to_string().as_bytes());
+    let accepted = w
+        .ok(
+            "Invoke",
+            json!({"FunctionName": "f", "InvocationType": "Event", "Payload": payload}),
+        )
+        .await;
+    assert_eq!(accepted["StatusCode"], 202);
+}
+
+/// How many events the file in `dir` still holds (copied while it may be written: a torn copy says nothing yet).
+fn waiting(dir: &Path) -> usize {
+    let copied = aws_testkit::TempDir::new("lambda-peek");
+    std::fs::copy(dir.join("lambda.redb"), copied.path().join("lambda.redb")).unwrap();
+    let Ok(mut core) = Core::open_in(copied.path(), Arc::new(SystemClock), None) else {
+        return usize::MAX;
+    };
+    let n = core.events.len();
+    core.db.take().unwrap().close();
+    n
+}
+
+#[tokio::test]
+async fn an_accepted_event_runs_after_a_kill() {
+    if !have("python3") {
+        return;
+    }
+    let w = World::new();
+    w.create(
+        "f",
+        "python3.12",
+        "index.handler",
+        &[("index.py", WORKS, 0o644)],
+    )
+    .await;
+    // The disk as it is when the 202 has been answered (its process, launched meanwhile, is this World's and not the next one's).
+    invoke(&w, 7).await;
+    let next = after_a_kill(&w, Arc::new(SystemClock));
+    w.stop().await;
+    next.lambda.resume().await;
+    next.eventually("the event ran after the start", || async {
+        logged(&next, "f", "RAN 7").await.len() == 1
+    })
+    .await;
+    let dir = next.dir().join("lambda");
+    next.eventually("the event is over", || async { waiting(&dir) == 0 })
+        .await;
+    next.stop().await;
+}
+
+#[tokio::test]
+async fn the_attempts_made_before_a_kill_count_after_it() {
+    if !have("python3") {
+        return;
+    }
+    let w = World::new();
+    w.create(
+        "f",
+        "python3.12",
+        "index.handler",
+        &[("index.py", FAILS, 0o644)],
+    )
+    .await;
+    invoke(&w, 1).await;
+    w.eventually("the second attempt", || async {
+        logged(&w, "f", "ATTEMPT").await.len() == 2
+    })
+    .await;
+    // The wait after it is two seconds: the attempt is noted, the third is not made.
+    tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+    let next = after_a_kill(&w, Arc::new(SystemClock));
+    w.stop().await;
+    next.lambda.resume().await;
+    let dir = next.dir().join("lambda");
+    next.eventually("the event is over", || async { waiting(&dir) == 0 })
+        .await;
+    assert_eq!(logged(&next, "f", "ATTEMPT").await.len(), 1, "the third");
+    next.stop().await;
+}
+
+#[tokio::test]
+async fn an_event_older_than_six_hours_is_not_run_and_goes_to_the_dead_letter_queue() {
+    let now = doze_runtime::Clock::now_ms(&SystemClock);
+    let w = World::new();
+    w.create(
+        "f",
+        "python3.12",
+        "index.handler",
+        &[("index.py", WORKS, 0o644)],
+    )
+    .await;
+    let queue = format!("arn:aws:sqs:us-east-1:{}:dead", super::ACCOUNT);
+    w.ok(
+        "UpdateFunctionConfiguration",
+        json!({"FunctionName": "f", "DeadLetterConfig": {"TargetArn": queue}}),
+    )
+    .await;
+    invoke(&w, 3).await;
+    let next = after_a_kill(&w, Arc::new(ManualClock::at(now + 7 * 3_600_000)));
+    w.stop().await;
+    let made = next
+        .peer("sqs", "CreateQueue", json!({"QueueName": "dead"}))
+        .await;
+    next.lambda.resume().await;
+    next.eventually("the dead letter", || async {
+        let got = next
+            .peer(
+                "sqs",
+                "ReceiveMessage",
+                json!({"QueueUrl": made["QueueUrl"], "MaxNumberOfMessages": 1}),
+            )
+            .await;
+        got["Messages"][0]["Body"] == r#"{"n":3}"#
+    })
+    .await;
+    assert_eq!(logged(&next, "f", "RAN").await.len(), 0);
+    next.stop().await;
+}

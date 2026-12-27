@@ -3,18 +3,25 @@
 //! queue. The delay between retries is a second and two seconds (AWS waits a minute and two): a developer testing a failure path
 //! does not wait minutes.
 //!
+//! **Kept.** An event is on disk before it is accepted and until it is over (`kept`): what a stop or a kill leaves is run after the next
+//! start, its attempts and its age counted on. An event older than the function's `MaximumEventAgeInSeconds` is not run; it goes to
+//! the destinations with `EventAgeExceeded`. An attempt refused for want of concurrency (`429`) is made again, a second later and
+//! then twice as long each time up to five minutes, and is no retry (AWS Lambda Developer Guide, "How Lambda handles errors and
+//! retries with asynchronous invocation").
+//!
 //! **The queue.** As AWS's, an accepted event waits in a queue for its function: here one per function, in memory, run by at most
 //! [`RUNNING_PER_FUNCTION`] tasks (as many as the function may have processes), each of which takes the next event when it is done; no
 //! task waits for a process. At most [`QUEUED_EVENTS`] events and [`QUEUED_BYTES`] of payload wait in all. Past that, an event is
 //! still accepted (`202`, as AWS accepts it) and is dropped, with a warning in doze-cloud's log and a count in the function's
 //! `AsyncEventsDropped` metric (`AWS/Lambda`, as AWS counts its own drops; the name is from AWS's documentation, see `metrics.rs`),
 //! and the `Invoke` is marked dropped in the console's Live record (`answer::accepted`): AWS keeps a queue for six hours, a
-//! local process keeps its memory bounded. A restart loses what waits, as it loses the retries.
+//! local process keeps its memory bounded. What an earlier run accepted is queued past the bounds: it was within them then.
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use aws_core::time::format_iso8601;
+use aws_wire::ApiError;
 use aws_wire::service::Caller;
 use bytes::Bytes;
 use serde_json::{Value, json};
@@ -23,6 +30,7 @@ use crate::Inner;
 use crate::invoke::{Input, RunOut};
 use crate::resolve::Resolved;
 
+pub(crate) mod kept;
 mod queue;
 
 pub(crate) use queue::{Admit, QUEUED_BYTES, QUEUED_EVENTS, Queue};
@@ -35,13 +43,21 @@ const DEFAULT_AGE_SECS: i64 = 21_600;
 /// meanwhile is not run.
 #[derive(Debug)]
 pub(crate) struct Event {
+    /// Its row's key (`kept`).
+    key: String,
     name: String,
     qualifier: Option<String>,
     region: String,
     caller: Caller,
     payload: Bytes,
     context: Option<String>,
+    accepted_ms: i64,
+    /// The attempts that failed in an earlier run.
+    attempts: i64,
 }
+
+/// The longest wait before an attempt that was throttled is made again.
+const MAX_THROTTLED_SECS: u64 = 300;
 
 /// What a destination is told: the invocation, its input, and how it ended.
 struct Result<'a> {
@@ -54,18 +70,22 @@ struct Result<'a> {
 }
 
 impl Inner {
-    /// Queues the invocation for its function; it runs in the background. `false` when it was dropped, the queue being full.
-    pub(crate) fn async_invocation(
+    /// Puts the invocation on disk and queues it for its function; it runs in the background. `false` when it was dropped, the queue
+    /// being full. On a task of the service: a caller that hangs up leaves no event that is kept and not queued.
+    ///
+    /// # Errors
+    /// It could not be saved.
+    pub(crate) async fn async_invocation(
         self: &Arc<Self>,
         rs: Box<Resolved>,
         caller: Caller,
         payload: Bytes,
         context: Option<String>,
-    ) -> bool {
-        let function = format!("{}/{}", rs.region, rs.name);
-        let bytes = payload.len();
+    ) -> std::result::Result<bool, ApiError> {
         let target = crate::metrics::Target::of(&rs, &caller);
+        let accepted_ms = self.clock.now_ms();
         let event = Event {
+            key: format!("{accepted_ms:016x}-{}", aws_seal::random::uuid_v4()?),
             // `arn:aws:lambda:<region>:<account>:function:<name>[:<qualifier>]`
             qualifier: aws_core::arn::Arn::parse(&rs.invoked_arn)
                 .and_then(|a| a.resource_part(2))
@@ -75,32 +95,72 @@ impl Inner {
             caller,
             payload,
             context,
+            accepted_ms,
+            attempts: 0,
         };
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let me = Arc::clone(self);
+        self.tasks
+            .spawn(async move { drop(tx.send(me.accept(event, &target).await)) });
+        rx.await
+            .map_err(|_| ApiError::internal("Lambda is stopping"))?
+    }
+
+    async fn accept(
+        self: &Arc<Self>,
+        event: Event,
+        target: &crate::metrics::Target,
+    ) -> std::result::Result<bool, ApiError> {
+        let (function, bytes) = (event.function(), event.payload.len());
+        // Asked before the event is written: a burst past the bounds is not a burst of writes.
+        if self.queued.full(&function, bytes) {
+            self.dropped(&event, target);
+            return Ok(false);
+        }
+        self.keep(&event).await?;
         match self.queued.admit(&function, event, bytes) {
-            Admit::Run(event) => {
-                let me = Arc::clone(self);
-                self.tasks
-                    .spawn(async move { me.run_queue(function, event).await });
-                true
-            }
-            Admit::Queued => true,
+            Admit::Run(event) => self.run_from(function, event),
+            Admit::Queued => {}
             Admit::Dropped(event) => {
-                tracing::warn!(
-                    function = %event.name,
-                    "an asynchronous invocation was accepted and dropped: {QUEUED_EVENTS} events or {QUEUED_BYTES} bytes already wait"
-                );
-                // Seen where a person looks: the function's `AsyncEventsDropped` in CloudWatch, as AWS counts its own drops.
-                self.count_answered(&target, &crate::metrics::Outcome::Dropped);
-                false
+                self.dropped(&event, target);
+                self.note_over(&event).await;
+                return Ok(false);
             }
         }
+        Ok(true)
+    }
+
+    /// Queues an event an earlier run accepted, whatever the bounds.
+    fn enqueue_kept(self: &Arc<Self>, event: Event) {
+        let (function, bytes) = (event.function(), event.payload.len());
+        if let Some(event) = self.queued.admit_kept(&function, event, bytes) {
+            self.run_from(function, event);
+        }
+    }
+
+    fn run_from(self: &Arc<Self>, function: String, event: Event) {
+        let me = Arc::clone(self);
+        self.tasks
+            .spawn(async move { me.run_queue(function, event).await });
+    }
+
+    fn dropped(&self, event: &Event, target: &crate::metrics::Target) {
+        tracing::warn!(
+            function = %event.name,
+            "an asynchronous invocation was accepted and dropped: {QUEUED_EVENTS} events or {QUEUED_BYTES} bytes already wait"
+        );
+        // Seen where a person looks: the function's `AsyncEventsDropped` in CloudWatch, as AWS counts its own drops.
+        self.count_answered(target, &crate::metrics::Outcome::Dropped);
     }
 
     /// Runs `event`, then the function's next waiting event, until none waits.
     async fn run_queue(self: Arc<Self>, function: String, mut event: Event) {
         let stop = self.tasks.stopping();
         loop {
-            self.run_async(&event).await;
+            // Stopped before it was over: its row stays, for the next start.
+            if self.run_async(&event).await {
+                self.note_over(&event).await;
+            }
             if stop.is_cancelled() {
                 return;
             }
@@ -111,8 +171,11 @@ impl Inner {
         }
     }
 
-    /// The function as it is now; `None` when it (or the version or alias invoked) is gone.
-    async fn resolve_event(&self, e: &Event) -> Option<Box<Resolved>> {
+    /// The function as it is now; `Ok(None)` when it (or the version or alias invoked) is gone, an error when that could not be told.
+    async fn resolve_event(
+        &self,
+        e: &Event,
+    ) -> std::result::Result<Option<Box<Resolved>>, ApiError> {
         let ask = crate::resolve::Resolving {
             caller: e.caller.clone(),
             function: e.name.clone(),
@@ -126,29 +189,48 @@ impl Inner {
         };
         match self
             .ask(&e.region, crate::core::Ask::Resolve(Box::new(ask)))
-            .await
+            .await?
         {
-            Ok(crate::core::Answer::Resolved(Ok(rs))) => Some(rs),
-            Ok(crate::core::Answer::Resolved(Err(why))) => {
+            crate::core::Answer::Resolved(Ok(rs)) => Ok(Some(rs)),
+            crate::core::Answer::Resolved(Err(why)) => {
                 tracing::info!(function = %e.name, "an asynchronous invocation is dropped: {}", why.message);
-                None
+                Ok(None)
             }
-            Ok(_) | Err(_) => None,
+            _ => Ok(None),
         }
     }
 
-    async fn run_async(self: &Arc<Self>, e: &Event) {
-        let began = self.clock.now_ms();
+    /// Runs the event to its end: `true` when it is over, `false` when the server is stopping before that.
+    async fn run_async(self: &Arc<Self>, e: &Event) -> bool {
         let stop = self.tasks.stopping();
-        let mut attempts = 0_i64;
+        let (mut attempts, mut throttled) = (e.attempts, 0_u32);
         loop {
             // Gone (deleted, or its version or alias deleted): its invoke configuration and dead-letter target went with it, so
             // there is nowhere to send a record and the event ends here.
-            let Some(rs) = self.resolve_event(e).await else {
-                return;
+            let rs = match self.resolve_event(e).await {
+                Ok(Some(rs)) => rs,
+                Ok(None) => return true,
+                Err(why) => {
+                    tracing::warn!(function = %e.name, "an asynchronous invocation waits, as Lambda could not be asked for its function: {}", why.message);
+                    if !waited(1, &stop).await {
+                        return false;
+                    }
+                    continue;
+                }
             };
             let (settings, retries, max_age) = limits(&rs);
-            attempts += 1;
+            let aged = || (self.clock.now_ms() - e.accepted_ms) / 1000 >= max_age;
+            if aged() {
+                let res = Result {
+                    rs: &rs,
+                    out: None,
+                    payload: &e.payload,
+                    condition: "EventAgeExceeded",
+                    attempts,
+                    why: Some("The event is older than the function takes.".to_owned()),
+                };
+                return self.given_up(e, &settings, &res).await;
+            }
             let input = Input {
                 payload: e.payload.clone(),
                 client_context: e.context.clone(),
@@ -161,16 +243,26 @@ impl Inner {
                         out: Some(&out),
                         payload: &e.payload,
                         condition: "Success",
-                        attempts,
+                        attempts: attempts + 1,
                         why: None,
                     };
-                    self.deliver(&settings, &e.caller, &done).await;
-                    return;
+                    return self.deliver(&settings, &e.caller, &done).await || !stop.is_cancelled();
+                }
+                // Cut short by the stop, not by the function: no attempt.
+                _ if stop.is_cancelled() => return false,
+                Err(err) if err.status == 429 && rs.reserved != Some(0) => {
+                    let wait = 1_u64 << throttled.min(8);
+                    throttled += 1;
+                    if !waited(wait.min(MAX_THROTTLED_SECS), &stop).await {
+                        return false;
+                    }
+                    continue;
                 }
                 Ok(out) => (Some(out), None),
                 Err(err) => (None, Some(err.message)),
             };
-            let aged = (self.clock.now_ms() - began) / 1000 >= max_age;
+            attempts += 1;
+            let aged = aged();
             if attempts > retries || aged {
                 let res = Result {
                     rs: &rs,
@@ -184,16 +276,21 @@ impl Inner {
                     attempts,
                     why,
                 };
-                self.deliver(&settings, &e.caller, &res).await;
-                self.dead_letter(&e.caller, &res).await;
-                return;
+                return self.given_up(e, &settings, &res).await;
             }
-            let wait = Duration::from_secs(u64::try_from(attempts).unwrap_or(1));
-            tokio::select! {
-                () = tokio::time::sleep(wait) => {}
-                () = stop.cancelled() => return,
+            self.note_failed(e, attempts).await;
+            if !waited(u64::try_from(attempts).unwrap_or(1), &stop).await {
+                return false;
             }
         }
+    }
+
+    /// Sends a failed event to its failure destination and its dead-letter target. `false` when the server was stopping and one of
+    /// them could not be reached: the next start tries once more.
+    async fn given_up(self: &Arc<Self>, e: &Event, settings: &Value, r: &Result<'_>) -> bool {
+        let told = self.deliver(settings, &e.caller, r).await;
+        let dead = self.dead_letter(&e.caller, r).await;
+        (told && dead) || !self.tasks.stopping().is_cancelled()
     }
 
     /// The document a destination receives.
@@ -227,7 +324,8 @@ impl Inner {
         })
     }
 
-    async fn deliver(self: &Arc<Self>, settings: &Value, caller: &Caller, r: &Result<'_>) {
+    /// Sends the result to the destination for it, if one is set; `false` when it could not be sent.
+    async fn deliver(self: &Arc<Self>, settings: &Value, caller: &Caller, r: &Result<'_>) -> bool {
         let which = if r.condition == "Success" {
             "OnSuccess"
         } else {
@@ -237,28 +335,32 @@ impl Inner {
             .pointer(&format!("/DestinationConfig/{which}/Destination"))
             .and_then(Value::as_str)
         else {
-            return;
+            return true;
         };
         let doc = self.destination_document(r).to_string();
         if let Err(why) = self.send_to(caller, target, &doc, r.rs).await {
             tracing::warn!(function = %r.rs.name, "could not deliver the result to {target}: {why}");
+            return false;
         }
+        true
     }
 
-    /// The dead-letter queue or topic of a function whose asynchronous invocation failed for good.
-    async fn dead_letter(self: &Arc<Self>, caller: &Caller, r: &Result<'_>) {
+    /// The dead-letter queue or topic of a function whose asynchronous invocation failed for good; `false` when it could not be sent.
+    async fn dead_letter(self: &Arc<Self>, caller: &Caller, r: &Result<'_>) -> bool {
         let Some(target) =
             r.rs.config
                 .get("DeadLetterConfig")
                 .and_then(|d| d.get("TargetArn"))
                 .and_then(Value::as_str)
         else {
-            return;
+            return true;
         };
         let body = String::from_utf8_lossy(r.payload).into_owned();
         if let Err(why) = self.send_to(caller, target, &body, r.rs).await {
             tracing::warn!(function = %r.rs.name, "could not send the event to its dead-letter target {target}: {why}");
+            return false;
         }
+        true
     }
 
     /// Sends `message` to an SQS queue, an SNS topic, another function or an event bus, as Lambda.
@@ -366,17 +468,30 @@ impl Inner {
         {
             crate::core::Answer::Resolved(Ok(rs)) => {
                 // A drop is counted and logged where it is made; the caller here (a destination) has no one to tell.
-                let _kept = self.async_invocation(
-                    rs,
-                    caller.clone(),
-                    Bytes::from(message.to_owned()),
-                    None,
-                );
-                Ok(())
+                let message = Bytes::from(message.to_owned());
+                self.async_invocation(rs, caller.clone(), message, None)
+                    .await
+                    .map(|_kept| ())
+                    .map_err(|e| e.message)
             }
             crate::core::Answer::Resolved(Err(e)) => Err(e.message),
             _ => Err("unexpected answer".to_owned()),
         }
+    }
+}
+
+impl Event {
+    /// The line it waits in.
+    fn function(&self) -> String {
+        format!("{}/{}", self.region, self.name)
+    }
+}
+
+/// Waits `secs`; `false` when the server is stopping.
+async fn waited(secs: u64, stop: &tokio_util::sync::CancellationToken) -> bool {
+    tokio::select! {
+        () = tokio::time::sleep(Duration::from_secs(secs)) => true,
+        () = stop.cancelled() => false,
     }
 }
 

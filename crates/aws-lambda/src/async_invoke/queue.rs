@@ -50,29 +50,60 @@ pub(crate) enum Admit<T> {
     Dropped(T),
 }
 
+impl<T> Waiting<T> {
+    fn line(&mut self, function: &str) -> &mut Line<T> {
+        self.by_function
+            .entry(function.to_owned())
+            .or_insert_with(|| Line {
+                waiting: VecDeque::new(),
+                running: 0,
+            })
+    }
+}
+
 impl<T> Queue<T> {
     /// Offers `item` (of `bytes` payload) for `function`.
     pub(crate) fn admit(&self, function: &str, item: T, bytes: usize) -> Admit<T> {
         let mut guard = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         let s = &mut *guard;
-        let line = s
-            .by_function
-            .entry(function.to_owned())
-            .or_insert_with(|| Line {
-                waiting: VecDeque::new(),
-                running: 0,
-            });
+        let full = s.events >= QUEUED_EVENTS || s.bytes + bytes > QUEUED_BYTES;
+        let line = s.line(function);
         if line.running < RUNNING_PER_FUNCTION {
             line.running += 1;
             return Admit::Run(item);
         }
-        if s.events >= QUEUED_EVENTS || s.bytes + bytes > QUEUED_BYTES {
+        if full {
             return Admit::Dropped(item);
         }
         line.waiting.push_back((item, bytes));
         s.events += 1;
         s.bytes += bytes;
         Admit::Queued
+    }
+
+    /// Whether an event of `bytes` payload offered for `function` now would be dropped.
+    pub(crate) fn full(&self, function: &str, bytes: usize) -> bool {
+        let s = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let runs = s
+            .by_function
+            .get(function)
+            .is_none_or(|l| l.running < RUNNING_PER_FUNCTION);
+        !runs && (s.events >= QUEUED_EVENTS || s.bytes + bytes > QUEUED_BYTES)
+    }
+
+    /// Offers an item an earlier run took, whatever waits already: it back, when a runner's place was taken for it.
+    pub(crate) fn admit_kept(&self, function: &str, item: T, bytes: usize) -> Option<T> {
+        let mut guard = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let s = &mut *guard;
+        let line = s.line(function);
+        if line.running < RUNNING_PER_FUNCTION {
+            line.running += 1;
+            return Some(item);
+        }
+        line.waiting.push_back((item, bytes));
+        s.events += 1;
+        s.bytes += bytes;
+        None
     }
 
     /// A runner of `function` is done with its event: the next one, or `None` and its place is given back.

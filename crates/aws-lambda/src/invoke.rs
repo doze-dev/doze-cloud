@@ -438,8 +438,9 @@ impl Inner {
                 ..RestReply::default()
             }),
             "Event" => {
-                let kept =
-                    self.async_invocation(rs, call.caller.clone(), payload, client_context_of(&r));
+                let kept = self
+                    .async_invocation(rs, call.caller.clone(), payload, client_context_of(&r))
+                    .await?;
                 Ok(RestReply {
                     json: accepted(kept),
                     ..RestReply::default()
