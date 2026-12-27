@@ -16,7 +16,9 @@
 //! still accepted (`202`, as AWS accepts it) and is dropped, with a warning in doze-cloud's log and a count in the function's
 //! `AsyncEventsDropped` metric (`AWS/Lambda`, as AWS counts its own drops; the name is from AWS's documentation, see `metrics.rs`),
 //! and the `Invoke` is marked dropped in the console's Live record (`answer::accepted`): AWS keeps a queue for six hours, a
-//! local process keeps its memory bounded. What an earlier run accepted is queued past the bounds: it was within them then.
+//! local process keeps its memory bounded. What an earlier run accepted is queued past the bounds: it was within them then. An event that is
+//! put back gives its place in the function up while it waits, is counted apart, per function, with bounds of the same size, and takes
+//! turns with the new ones after its wait.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -55,6 +57,8 @@ pub(crate) struct Event {
     accepted_ms: i64,
     /// The attempts that failed in an earlier run.
     attempts: i64,
+    /// How often it was put back since this run has it.
+    put_back: u32,
 }
 
 /// The longest wait before an event that was put back is run again.
@@ -98,6 +102,7 @@ impl Inner {
             context,
             accepted_ms,
             attempts: 0,
+            put_back: 0,
         };
         let (tx, rx) = tokio::sync::oneshot::channel();
         let me = Arc::clone(self);
@@ -158,9 +163,14 @@ impl Inner {
     async fn run_queue(self: Arc<Self>, function: String, mut event: Event) {
         let stop = self.tasks.stopping();
         loop {
-            // Stopped before it was over: its row stays, for the next start.
-            if self.run_async(&event).await {
-                self.note_over(&event).await;
+            match self.run_async(&event).await {
+                Ended::Over => self.note_over(&event).await,
+                // Its row stays, for the next start.
+                Ended::Stopped => {}
+                Ended::PutBack(attempts) => {
+                    event.attempts = attempts;
+                    self.put_back(function.clone(), event);
+                }
             }
             if stop.is_cancelled() {
                 return;
@@ -170,6 +180,23 @@ impl Inner {
                 None => return,
             }
         }
+    }
+
+    /// Offers the event again after a wait, which holds none of the function's places: a new event does not wait behind it.
+    fn put_back(self: &Arc<Self>, function: String, mut event: Event) {
+        let (wait, bytes) = (1_u64 << event.put_back.min(9), event.payload.len());
+        event.put_back += 1;
+        self.queued.put_back(&function, bytes);
+        let me = Arc::clone(self);
+        self.tasks.spawn(async move {
+            let stop = me.tasks.stopping();
+            if !waited(wait.min(MAX_PUT_BACK_SECS), &stop).await {
+                return;
+            }
+            if let Some(event) = me.queued.back(&function, event, bytes) {
+                me.run_queue(function, event).await;
+            }
+        });
     }
 
     /// The function as it is now; `Ok(None)` when it (or the version or alias invoked) is gone, an error when that could not be told.
@@ -201,20 +228,20 @@ impl Inner {
         }
     }
 
-    /// Runs the event to its end: `true` when it is over, `false` when the server is stopping before that.
-    async fn run_async(self: &Arc<Self>, e: &Event) -> bool {
+    /// Runs the event to its end, or until it has to be put back.
+    async fn run_async(self: &Arc<Self>, e: &Event) -> Ended {
         let stop = self.tasks.stopping();
-        let (mut attempts, mut put_back) = (e.attempts, 0_u32);
+        let mut attempts = e.attempts;
         loop {
             // Gone (deleted, or its version or alias deleted): its invoke configuration and dead-letter target went with it, so
             // there is nowhere to send a record and the event ends here.
             let rs = match self.resolve_event(e).await {
                 Ok(Some(rs)) => rs,
-                Ok(None) => return true,
+                Ok(None) => return Ended::Over,
                 Err(why) => {
                     tracing::warn!(function = %e.name, "an asynchronous invocation waits, as Lambda could not be asked for its function: {}", why.message);
                     if !waited(1, &stop).await {
-                        return false;
+                        return Ended::Stopped;
                     }
                     continue;
                 }
@@ -231,19 +258,12 @@ impl Inner {
                     attempts,
                     why: Some("The event is older than the function takes.".to_owned()),
                 };
-                return self.given_up(e, &settings, &res).await;
+                return Ended::over(self.given_up(e, &settings, &res).await);
             }
             let (out, why) = match self.attempt(e, &rs, (&settings, attempts)).await {
-                Tried::Over => return true,
-                Tried::Stopped => return false,
-                Tried::PutBack => {
-                    let wait = 1_u64 << put_back.min(9);
-                    put_back += 1;
-                    if !waited(wait.min(MAX_PUT_BACK_SECS), &stop).await {
-                        return false;
-                    }
-                    continue;
-                }
+                Tried::Over => return Ended::Over,
+                Tried::Stopped => return Ended::Stopped,
+                Tried::PutBack => return Ended::PutBack(attempts),
                 Tried::Failed(out, why) => (out, why),
             };
             attempts += 1;
@@ -261,11 +281,11 @@ impl Inner {
                     attempts,
                     why,
                 };
-                return self.given_up(e, &settings, &res).await;
+                return Ended::over(self.given_up(e, &settings, &res).await);
             }
             self.note_failed(e, attempts).await;
             if !waited(u64::try_from(attempts).unwrap_or(1), &stop).await {
-                return false;
+                return Ended::Stopped;
             }
         }
     }
@@ -518,6 +538,21 @@ impl Inner {
             crate::core::Answer::Resolved(Err(e)) => Err(e.message),
             _ => Err("unexpected answer".to_owned()),
         }
+    }
+}
+
+/// How an event's turn ended.
+enum Ended {
+    Over,
+    /// The server is stopping, and the event is not over.
+    Stopped,
+    /// It is to be offered again later, with so many attempts failed.
+    PutBack(i64),
+}
+
+impl Ended {
+    const fn over(is: bool) -> Self {
+        if is { Self::Over } else { Self::Stopped }
     }
 }
 

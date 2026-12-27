@@ -411,3 +411,50 @@ async fn an_event_waits_for_an_image_that_cannot_be_had_yet() {
     assert_eq!(told["requestContext"]["approximateInvokeCount"], 1);
     w.stop().await;
 }
+
+/// Before: each event that waited for the image held one of the function's eight places, so a new one waited behind them.
+#[tokio::test]
+async fn a_new_event_does_not_wait_behind_those_that_were_put_back() {
+    if !have("curl") || !have("sh") {
+        return;
+    }
+    let e = Engine::start();
+    let w = e.world();
+    create(&w, "late", "local/late:1", json!({})).await;
+    let queue = w
+        .peer("sqs", "CreateQueue", json!({"QueueName": "results"}))
+        .await;
+    let arn = format!("arn:aws:sqs:us-east-1:{ACCOUNT}:results");
+    w.ok(
+        "PutFunctionEventInvokeConfig",
+        json!({"FunctionName": "late", "DestinationConfig": {"OnSuccess": {"Destination": arn}}}),
+    )
+    .await;
+    let invoke = async |n: u32| {
+        let payload = aws_core::base64::encode(json!({"n": n}).to_string().as_bytes());
+        w.ok(
+            "Invoke",
+            json!({"FunctionName": "late", "InvocationType": "Event", "Payload": payload}),
+        )
+        .await
+    };
+    for n in 0..8 {
+        invoke(n).await;
+    }
+    // Tried at once, after 1 second and after 2 more: the next try is 4 seconds later.
+    tokio::time::sleep(std::time::Duration::from_millis(3700)).await;
+    e.fake.add_image("local/late:1", e.image());
+    invoke(8).await;
+    let mut ran = Vec::new();
+    while ran.len() < 9 {
+        let read = json!({"QueueUrl": queue["QueueUrl"], "WaitTimeSeconds": 15});
+        let got = w.peer("sqs", "ReceiveMessage", read).await;
+        let told: Value =
+            serde_json::from_str(got["Messages"][0]["Body"].as_str().expect("a result")).unwrap();
+        ran.push(told["requestPayload"]["n"].as_u64().unwrap());
+    }
+    assert_eq!(ran[0], 8, "{ran:?}");
+    ran.sort_unstable();
+    assert_eq!(ran, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    w.stop().await;
+}
