@@ -100,7 +100,9 @@ Monday. It goes to its dead-letter queue or failure destination; without one, th
 runs, it runs again, so it can happen twice but not be lost.
 
 Some things are in memory only, and gone after any stop: the calls in the console's Live page, the Lab's rules, and the
-list of refused calls. What a function printed is stored a moment after the call is answered, so a crash just then can
+list of refused calls. So are an S3 notification between the change of the object and its queue, topic or function, and
+an EventBridge call to an API destination that waits for another try. A notification that was not taken is named in the
+log. What a function printed is stored a moment after the call is answered, so a crash just then can
 lose its last lines.
 
 A stop also stops the ECS tasks doze-cloud started, and removes their containers and the volumes that belong to one

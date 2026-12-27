@@ -99,7 +99,7 @@ impl Server {
             .collect()
     }
 
-    fn exchange(
+    pub(crate) fn exchange(
         &self,
         (service, region): (&str, &str),
         (line, kind): (&str, &str),
