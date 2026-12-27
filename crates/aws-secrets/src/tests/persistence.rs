@@ -126,3 +126,15 @@ fn a_call_writes_the_rows_it_changed_and_not_the_others() {
         1
     );
 }
+
+/// A file as 0.3.15 made it: without the table that 0.3.16 added.
+#[test]
+fn a_file_from_before_rotation_failures_were_kept_opens_with_its_secrets() {
+    let dir = temp();
+    let clock = std::sync::Arc::new(doze_runtime::ManualClock::at(START));
+    let tables = ["secrets", "rotations", "replication"];
+    let db = doze_store::Db::open(dir.path(), crate::core::FILE, &tables).unwrap();
+    db.close();
+    let opened = Core::open_in(dir.path(), clock, None);
+    assert!(opened.is_ok(), "{}", opened.err().unwrap());
+}
