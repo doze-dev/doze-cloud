@@ -8,14 +8,16 @@
 //! | The path in the file | The identity in it | So the folder is | Its label |
 //! |---|---|---|---|
 //! | is this folder's | any (a backup put back is another folder) | the same | kept |
-//! | another, and the folder there has the label too | any | one of two | a new one |
+//! | another, which still leads to this folder (a link left there, or a name in another case) | any | the same | kept |
+//! | another, and another folder there has the label too | any | one of two | a new one |
 //! | another | this folder's | renamed | kept |
 //! | another | another folder's | a copy (its original may be anywhere, or gone) | a new one |
 //! | another | none (Windows) | moved | kept |
 //!
 //! So two folders that are both there do not share a label, but for what neither can tell: a backup is put back, its original is still
 //! there under another name, and the original was used under that name before, or the backup is renamed before the original is used
-//! again. And, on Windows, a copy and its original both renamed.
+//! again. And, on Windows, a copy and its original both renamed. And a disk copied whole, used under another path while the first is
+//! unplugged: its folders have the numbers of the first's.
 
 use std::path::Path;
 
@@ -34,7 +36,7 @@ pub(super) fn of(data: &Path) -> String {
     let me = Identity::of(&canonical);
     let scope = match kept(&canonical) {
         Ok(Some(k)) if k.path == here && k.identity == me => return k.scope,
-        Ok(Some(k)) if k.stays(&here, me, is_folder_of) => k.scope,
+        Ok(Some(k)) if k.stays(me, &old_of(&k, &canonical, me)) => k.scope,
         Ok(Some(k)) => {
             tracing::warn!(
                 "this data folder is a copy of the one at {0}, so its ECS tasks have shared volumes of their own, which start empty; nothing is removed. If it was moved here and the other is gone, stop doze-cloud, write {1} over the first line of {FILE} in this folder, and start again: the volumes are there as before",
@@ -109,15 +111,40 @@ struct Kept {
 }
 
 impl Kept {
-    /// Whether the folder `me`, at `here`, in which the file is, keeps its label; `has` says whether the folder at a path has a label.
-    fn stays(&self, here: &str, me: Option<Identity>, has: impl Fn(&Path, &str) -> bool) -> bool {
-        if self.path == here {
-            return true;
-        }
+    /// Whether the folder `me`, in which the file is, keeps its label, by what is at the path the file names.
+    fn stays(&self, me: Option<Identity>, old: &Old) -> bool {
         // WHY: the number on the disk alone. A disk may get another number when the machine starts.
         let copied =
             matches!((self.identity, me), (Some(was), Some(is)) if was.folder != is.folder);
-        !copied && !has(Path::new(&self.path), &self.scope)
+        match old {
+            Old::Itself => true,
+            Old::Twin => false,
+            Old::Gone => !copied,
+        }
+    }
+}
+
+/// What is at the path a folder's file names.
+enum Old {
+    /// The folder itself: it is there, or a link or a name in another case still leads to it.
+    Itself,
+    /// Another folder with the same label.
+    Twin,
+    /// Nothing, or something else.
+    Gone,
+}
+
+fn old_of(kept: &Kept, here: &Path, me: Option<Identity>) -> Old {
+    let path = Path::new(&kept.path);
+    let same = path == here
+        || (me.is_some() && Identity::of(path) == me)
+        || std::fs::canonicalize(path).is_ok_and(|p| p == here);
+    if same {
+        Old::Itself
+    } else if is_folder_of(path, &kept.scope) {
+        Old::Twin
+    } else {
+        Old::Gone
     }
 }
 
@@ -231,6 +258,38 @@ mod tests {
         assert_eq!(text.lines().count(), if cfg!(unix) { 3 } else { 2 });
     }
 
+    /// Before: the old path still had the label, its own, so the folder was taken for a copy and its shared volumes started empty.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_whose_old_path_still_leads_to_it_keeps_its_label() {
+        for link in [true, false] {
+            let at = tempfile::tempdir().unwrap();
+            let data = folder(at.path(), "data", &[]);
+            let label = of(&data);
+            let now = at.path().join(if link { "elsewhere" } else { "Data" });
+            std::fs::rename(&data, &now).unwrap();
+            if link {
+                std::os::unix::fs::symlink(&now, &data).unwrap();
+            }
+            // Where case counts (Linux) the second is a rename like any other.
+            assert_eq!(of(&now), label, "link: {link}");
+            assert_eq!(of(&now), label, "and again");
+        }
+    }
+
+    /// A move to another disk with a link where the folder was.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_moved_to_another_disk_behind_a_link_keeps_its_label() {
+        let at = tempfile::tempdir().unwrap();
+        let now = folder(at.path(), "elsewhere", &[]);
+        let data = std::fs::canonicalize(at.path()).unwrap().join("data");
+        std::os::unix::fs::symlink(&now, &data).unwrap();
+        let text = format!("0123456789abcdef\n{}\n1 2\n", data.display());
+        std::fs::write(now.join(FILE), text).unwrap();
+        assert_eq!(of(&now), "0123456789abcdef");
+    }
+
     /// Before: `mv data data-old; cp -Rp data-old data`, and both kept the label, so each start removed the other's containers.
     #[cfg(unix)]
     #[test]
@@ -273,24 +332,61 @@ mod tests {
         assert_ne!(of(&here), "0123456789abcdef");
     }
 
-    /// Folders by their place, on paper: what each is, what its file holds, and whether it was started since it came to its place.
+    /// What is at a place, on paper: a folder (which one) and what its file holds, or a link to a place.
+    #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+    enum Entry {
+        Folder(u64, Kept),
+        Link(&'static str),
+    }
+
+    /// A disk on which `a` and `A` are one place, as a Mac's.
     #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
     struct World {
-        at: std::collections::BTreeMap<&'static str, (u64, Kept)>,
+        at: std::collections::BTreeMap<&'static str, Entry>,
+        /// The copies and new labels made so far.
         made: u64,
     }
 
     impl World {
+        fn folders(&self) -> Vec<(&'static str, u64, &Kept)> {
+            let all = self.at.iter();
+            all.filter_map(|(&place, e)| match e {
+                Entry::Folder(folder, kept) => Some((place, *folder, kept)),
+                Entry::Link(_) => None,
+            })
+            .collect()
+        }
+
+        /// The place of the folder `path` leads to.
+        fn leads_to(&self, path: &str) -> Option<&'static str> {
+            let mut path = path;
+            for _ in 0..4 {
+                let (&place, e) = self.at.iter().find(|(p, _)| p.eq_ignore_ascii_case(path))?;
+                match e {
+                    Entry::Folder(..) => return Some(place),
+                    Entry::Link(to) => path = to,
+                }
+            }
+            None
+        }
+
         fn start(&mut self, place: &'static str) {
-            let (folder, kept) = self.at[place].clone();
+            let folders = self.folders();
+            let &(_, folder, kept) = folders.iter().find(|(p, ..)| *p == place).unwrap();
             let me = Identity { disk: 1, folder };
-            let has = |p: &Path, scope: &str| {
-                self.at
-                    .iter()
-                    .any(|(q, (_, k))| Path::new(q) == p && k.scope == scope)
+            let old = match self.leads_to(&kept.path) {
+                Some(p) if p == place => Old::Itself,
+                Some(p)
+                    if folders
+                        .iter()
+                        .any(|(q, _, k)| *q == p && k.scope == kept.scope) =>
+                {
+                    Old::Twin
+                }
+                _ => Old::Gone,
             };
-            let scope = if kept.stays(place, Some(me), has) {
-                kept.scope
+            let scope = if kept.stays(Some(me), &old) {
+                kept.scope.clone()
             } else {
                 self.made += 1;
                 format!("label {}", self.made)
@@ -300,32 +396,39 @@ mod tests {
                 path: place.to_owned(),
                 identity: Some(me),
             };
-            self.at.insert(place, (folder, now));
+            self.at.insert(place, Entry::Folder(folder, now));
         }
 
-        /// Every world one step away: a rename, a copy, a removal or a start.
+        /// Every world one step away: a rename (of the case alone too), a copy, a link, a removal or a start.
         fn steps(&self) -> Vec<(String, Self)> {
             let mut out = Vec::new();
-            for (&from, (folder, kept)) in &self.at {
+            for (&from, entry) in &self.at {
                 let mut step = |what: String, change: &dyn Fn(&mut Self)| {
                     let mut next = self.clone();
                     change(&mut next);
                     out.push((what, next));
                 };
-                step(format!("start {from}"), &|w| w.start(from));
                 step(format!("rm {from}"), &|w| drop(w.at.remove(from)));
-                for to in ["a", "b", "c"]
-                    .into_iter()
-                    .filter(|to| !self.at.contains_key(to))
-                {
-                    step(format!("mv {from} {to}"), &|w| {
-                        w.at.remove(from);
-                        w.at.insert(to, (*folder, kept.clone()));
-                    });
-                    step(format!("cp {from} {to}"), &|w| {
-                        w.made += 1;
-                        w.at.insert(to, (100 + w.made, kept.clone()));
-                    });
+                for to in ["a", "A", "b", "c"] {
+                    let free = !self.at.keys().any(|p| p.eq_ignore_ascii_case(to));
+                    if free || (to != from && to.eq_ignore_ascii_case(from)) {
+                        step(format!("mv {from} {to}"), &|w| {
+                            w.at.remove(from);
+                            w.at.insert(to, entry.clone());
+                        });
+                    }
+                    if let (true, Entry::Folder(_, kept)) = (free, entry) {
+                        step(format!("cp {from} {to}"), &|w| {
+                            w.made += 1;
+                            w.at.insert(to, Entry::Folder(100 + w.made, kept.clone()));
+                        });
+                        step(format!("ln -s {from} {to}"), &|w| {
+                            w.at.insert(to, Entry::Link(from));
+                        });
+                    }
+                }
+                if matches!(entry, Entry::Folder(..)) {
+                    step(format!("start {from}"), &|w| w.start(from));
                 }
             }
             out
@@ -334,24 +437,44 @@ mod tests {
         /// What cannot be told: a backup was put back, so the copy is taken for the folder, and its original is still there, and neither's
         /// file names the place of the other.
         fn cannot_tell(&self) -> bool {
-            let folders: Vec<_> = self.at.iter().collect();
-            let own = |(place, (folder, k)): &(&&str, &(u64, Kept))| {
-                k.path == **place || k.identity.is_some_and(|i| i.folder == *folder)
+            let folders = self.folders();
+            let own = |(place, folder, k): (&str, u64, &Kept)| {
+                self.leads_to(&k.path) == Some(place)
+                    || k.identity.is_some_and(|i| i.folder == folder)
             };
-            folders.iter().any(|x| {
-                folders.iter().any(|y| {
+            folders.iter().any(|&x| {
+                folders.iter().any(|&y| {
                     x.0 != y.0
-                        && x.1.1.scope == y.1.1.scope
+                        && x.2.scope == y.2.scope
                         && own(x)
                         && own(y)
-                        && x.1.1.path != **y.0
-                        && y.1.1.path != **x.0
+                        && self.leads_to(&x.2.path) != Some(y.0)
+                        && self.leads_to(&y.2.path) != Some(x.0)
                 })
             })
         }
+
+        /// Starts all there is, one way round or the other: no two folders share a label, and one that was never copied keeps its own.
+        fn check(&self, how: &[String]) {
+            let places: Vec<_> = self.folders().iter().map(|f| f.0).collect();
+            for backwards in [false, true] {
+                let mut all = self.clone();
+                let mut order = places.clone();
+                if backwards {
+                    order.reverse();
+                }
+                order.iter().for_each(|p| all.start(p));
+                let labels: std::collections::HashSet<_> =
+                    all.folders().iter().map(|f| &f.2.scope).collect();
+                assert_eq!(labels.len(), places.len(), "{how:?}, {order:?}: {all:?}");
+                if self.made == 0 {
+                    assert!(labels.iter().all(|l| *l == "label 0"), "{how:?}: {all:?}");
+                }
+            }
+        }
     }
 
-    /// Every order of six renames, copies, removals and starts, then a start of all there is, in both directions: no two share a label.
+    /// Every order of six renames, copies, links, removals and starts.
     #[test]
     fn two_folders_that_are_both_there_never_share_a_label() {
         let mut first = World::default();
@@ -360,7 +483,7 @@ mod tests {
             path: "a".into(),
             identity: Some(Identity { disk: 1, folder: 1 }),
         };
-        first.at.insert("a", (1, kept));
+        first.at.insert("a", Entry::Folder(1, kept));
         let mut seen = std::collections::HashSet::from([first.clone()]);
         let mut now = vec![(Vec::new(), first)];
         for _ in 0..6 {
@@ -372,22 +495,7 @@ mod tests {
                     }
                     let mut how: Vec<String> = how.clone();
                     how.push(what);
-                    let places: Vec<_> = w.at.keys().copied().collect();
-                    for backwards in [false, true] {
-                        let mut all = w.clone();
-                        let mut order = places.clone();
-                        if backwards {
-                            order.reverse();
-                        }
-                        order.iter().for_each(|p| all.start(p));
-                        let labels: std::collections::HashSet<_> =
-                            all.at.values().map(|(_, k)| &k.scope).collect();
-                        assert_eq!(
-                            labels.len(),
-                            places.len(),
-                            "{how:?}, started {order:?}: {all:?}"
-                        );
-                    }
+                    w.check(&how);
                     next.push((how, w));
                 }
             }
