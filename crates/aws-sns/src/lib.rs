@@ -54,6 +54,8 @@ pub struct Sns {
     /// One actor per region (a topic belongs to the region that made it), and what follows their answers.
     driver: Arc<aws_actor::Driver<Core>>,
     ctx: Arc<Ctx>,
+    /// The POSTs this process makes, by their rows' keys.
+    in_hand: Arc<aws_actor::InHand>,
 }
 
 impl Sns {
@@ -67,14 +69,20 @@ impl Sns {
                 aws_core::regions::HOME,
             )),
             ctx,
+            in_hand: Arc::default(),
         }
     }
 
     /// Makes the POSTs to `http` endpoints an earlier run accepted and did not finish.
     pub async fn resume(&self) {
+        let start = self.in_hand.resuming();
         for region in self.driver.regions() {
             match self.driver.ask(&region, crate::core::Ask::Left).await {
-                Ok((_, answer)) => self.way(&region).send(&self.ctx.tasks, answer.due),
+                Ok((_, mut answer)) => {
+                    // Not what a call to this process made meanwhile.
+                    answer.due.retain(|d| start.take(&d.key));
+                    self.way(&region).send(&self.ctx.tasks, answer.due);
+                }
                 Err(e) => tracing::warn!(
                     region,
                     "http deliveries left by an earlier run could not be read: {}",
@@ -95,6 +103,7 @@ impl Sns {
                 .and_then(|e| Arc::clone(e).downcast().ok()),
             clock: Arc::clone(&self.ctx.clock),
             stop: self.ctx.tasks.stopping(),
+            in_hand: Arc::clone(&self.in_hand),
         }
     }
 

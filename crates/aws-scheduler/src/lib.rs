@@ -68,6 +68,8 @@ pub(crate) struct Shared {
     pub(crate) owner: aws_actor::Owner,
     /// The actors, told how each invocation went (`owed`); none where a test makes invocations without them.
     pub(crate) driver: Option<Arc<aws_actor::Driver<Core>>>,
+    /// The invocations this process makes, by execution id.
+    pub(crate) in_hand: aws_actor::InHand,
 }
 
 /// The EventBridge Scheduler service. Nothing runs until the first request, or [`Scheduler::resume`].
@@ -102,6 +104,7 @@ impl Scheduler {
             retrying: std::sync::atomic::AtomicUsize::new(0),
             owner: driver.owner().clone(),
             driver: Some(Arc::clone(&driver)),
+            in_hand: aws_actor::InHand::default(),
         });
         let on_tick = Arc::clone(&shared);
         let timers = Deadlines::new(
@@ -138,9 +141,12 @@ impl Scheduler {
                 }
             }
         }
+        let start = self.shared.in_hand.resuming();
         for region in regions {
             // WHY: a region that cannot be opened says so to its first caller.
-            if let Ok((_, fired)) = self.ask(&region, Request::Resume).await {
+            if let Ok((_, mut fired)) = self.ask(&region, Request::Resume).await {
+                // Not what a call to this process fired meanwhile.
+                fired.retain(|i| start.take(&i.execution_id));
                 spawn_all(&self.shared, fired);
             }
         }
@@ -167,13 +173,23 @@ impl Scheduler {
         Ok((answer.reply, std::mem::take(&mut answer.fired)))
     }
 
+    /// [`Self::ask`], and takes the invocations it fired in hand: the caller makes them.
+    async fn ask_to_make(
+        &self,
+        region: &str,
+        req: Request,
+    ) -> Result<(Result<Value, ApiError>, Vec<Invocation>), ApiError> {
+        let (reply, fired) = self.ask(region, req).await?;
+        Ok((reply, taken(&self.shared, fired)))
+    }
+
     /// A call: its invocations start once it is on disk, on a task of the service's (a caller that goes away does not stop them).
     async fn call_inner(&self, call: Call) -> Result<Value, ApiError> {
         let region = call.caller.region.clone();
         let mut answer = self.answer(&region, Request::Call(Box::new(call))).await?;
         let (saved, fired) = (answer.durable.take(), std::mem::take(&mut answer.fired));
         let sh = Arc::clone(&self.shared);
-        let then = (!fired.is_empty()).then_some(async move { spawn_all(&sh, fired) });
+        let then = (!fired.is_empty()).then_some(async move { spawn_all(&sh, taken(&sh, fired)) });
         self.driver.settle(&region, saved, then).await?;
         answer.reply
     }
@@ -183,6 +199,12 @@ impl Scheduler {
     pub(crate) fn timer_armed(&self, region: &str) -> bool {
         self.timers.armed(region)
     }
+}
+
+/// Takes in hand what this process fired; what the start handed out first is left to it.
+fn taken(sh: &Arc<Shared>, mut fired: Vec<Invocation>) -> Vec<Invocation> {
+    fired.retain(|i| sh.in_hand.take(&i.execution_id));
+    fired
 }
 
 /// Starts each invocation in a task of its own.
@@ -203,7 +225,8 @@ async fn settle(sh: &Arc<Shared>, mut answer: Answer) -> Option<i64> {
     if !sh.owner.after_tick(answer.durable.take()).await {
         return answer.next_due;
     }
-    spawn_all(sh, std::mem::take(&mut answer.fired));
+    let fired = taken(sh, std::mem::take(&mut answer.fired));
+    spawn_all(sh, fired);
     answer.next_due
 }
 

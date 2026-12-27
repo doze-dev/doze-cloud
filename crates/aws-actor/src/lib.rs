@@ -30,11 +30,13 @@
 mod data;
 mod driver;
 mod forgotten;
+mod in_hand;
 pub mod store;
 
 pub use data::{DataAsk, DataCall, DataReply};
 pub use driver::{Answered, Driver, SendData};
 pub use forgotten::Forgotten;
+pub use in_hand::{InHand, Resuming};
 
 use std::future::Future;
 use std::path::Path;

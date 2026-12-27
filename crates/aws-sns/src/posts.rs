@@ -84,7 +84,7 @@ impl Core {
         }
     }
 
-    /// Every POST an earlier run left.
+    /// Every POST there is a row of: what an earlier run left, and what this one accepted before it asked.
     pub(crate) fn left(&self) -> Vec<Due> {
         self.posts
             .iter()
@@ -119,6 +119,8 @@ pub(crate) struct Way {
     pub(crate) peers: Option<Arc<aws_peers::Peers>>,
     pub(crate) clock: Arc<dyn doze_runtime::Clock>,
     pub(crate) stop: CancellationToken,
+    /// The POSTs this process makes, by their rows' keys.
+    pub(crate) in_hand: Arc<aws_actor::InHand>,
 }
 
 impl Way {
@@ -128,6 +130,7 @@ impl Way {
         self.driver
             .saved(&self.region, answer.durable.take())
             .await?;
+        answer.due.retain(|d| self.in_hand.take(&d.key));
         self.send(tasks, answer.due);
         answer.reply
     }
@@ -145,12 +148,14 @@ impl Way {
             key: key.to_owned(),
             attempts,
         };
-        if let Err(e) = self.driver.reply(&self.region, ask).await {
+        match self.driver.reply(&self.region, ask).await {
+            Ok(_) if attempts.is_none() => self.in_hand.over(key),
+            Ok(_) => {}
             // The row stays as it was: the POST is made again after the next start.
-            tracing::warn!(
+            Err(e) => tracing::warn!(
                 "SNS could not note how an http delivery went: {}",
                 e.message
-            );
+            ),
         }
     }
 }

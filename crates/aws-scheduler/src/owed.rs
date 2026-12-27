@@ -1,6 +1,6 @@
 //! The invocations a region still owes: each is a row from the moment its schedule fires (in the write that plans the schedule's next
 //! fire, or deletes it) until it was delivered, dead-lettered or given up. So a process that stops between the two, or while an
-//! invocation waits for another try, makes it when it starts again ([`Core::owed_again`]). A target may then be called twice for one
+//! invocation waits for another try, makes it when it starts again ([`Core::owed_again`]; not one the new process fired itself, `aws_actor::InHand`). A target may then be called twice for one
 //! fire, with the same execution id; never not at all.
 
 use std::sync::Arc;
@@ -81,8 +81,12 @@ pub(crate) async fn note(sh: &Arc<Shared>, inv: &Invocation, tries: Option<u32>)
         Ok((_, mut answer)) => driver.saved(&inv.region, answer.durable.take()).await,
         Err(e) => Err(e),
     };
-    if let Err(e) = saved {
+    match saved {
+        Ok(()) if tries.is_none() => sh.in_hand.over(&inv.execution_id),
+        Ok(()) => {}
         // The row stays as it was: the invocation is made again after the next start.
-        tracing::warn!(schedule = %inv.schedule_arn, "EventBridge Scheduler could not note how an invocation went: {}", e.message);
+        Err(e) => {
+            tracing::warn!(schedule = %inv.schedule_arn, "EventBridge Scheduler could not note how an invocation went: {}", e.message);
+        }
     }
 }

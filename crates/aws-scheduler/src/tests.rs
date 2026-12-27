@@ -128,6 +128,7 @@ impl World {
             sessions: crate::role::Sessions::default(),
             retrying: std::sync::atomic::AtomicUsize::new(0),
             driver: None,
+            in_hand: aws_actor::InHand::default(),
         })
     }
 

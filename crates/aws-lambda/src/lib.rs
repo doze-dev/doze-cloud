@@ -143,6 +143,8 @@ pub(crate) struct Inner {
     /// The durable executions with an invocation running, by region and ARN.
     /// Each is marked when another invocation was asked for while it ran: it is begun when this one has ended.
     pub(crate) invoking: std::sync::Mutex<std::collections::HashMap<String, bool>>,
+    /// The kept events and the chained invokes this process runs.
+    pub(crate) in_hand: aws_actor::InHand,
 }
 
 impl Lambda {
@@ -163,6 +165,7 @@ impl Lambda {
             timers: durable::run::timers(Arc::clone(&ctx), me.clone()),
             waiters: durable::run::Waiters::default(),
             invoking: std::sync::Mutex::default(),
+            in_hand: aws_actor::InHand::default(),
             driver: aws_actor::Driver::keyed("lambda", Arc::clone(&ctx), aws_core::regions::HOME),
             dir: ctx.dir.clone(),
             tasks: ctx.tasks.clone(),

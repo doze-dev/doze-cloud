@@ -143,6 +143,13 @@ pub(crate) struct Chained {
     pub(crate) account: String,
 }
 
+impl Chained {
+    /// What it is in hand by (`Inner::in_hand`).
+    pub(crate) fn hand_key(&self) -> String {
+        format!("{}#{}", self.execution, self.op)
+    }
+}
+
 /// What the actor keeps for durable executions beside the records: the executions with an invocation running, and what the call
 /// being handled set in motion. It is as young as the actor, which is closed when the region has been quiet and opened again by
 /// a timer: what must hold for the life of the process (an invocation is running, the process has just started) is the

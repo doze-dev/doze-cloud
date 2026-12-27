@@ -159,3 +159,29 @@ async fn an_event_older_than_six_hours_is_not_run_and_goes_to_the_dead_letter_qu
     assert_eq!(logged(&next, "f", "RAN").await.len(), 0);
     next.stop().await;
 }
+
+/// The server takes calls before `resume` has read what an earlier run left. Before: `resume` queued every row there was, the ones this
+/// process had just accepted too, and those ran twice.
+#[tokio::test]
+async fn an_event_accepted_before_the_start_has_resumed_runs_once() {
+    if !have("python3") {
+        return;
+    }
+    const SLOW: &[u8] = b"import time\ndef handler(event, context):\n    print('RAN', event['n'])\n    time.sleep(1)\n    return 1\n";
+    let w = World::new();
+    w.create(
+        "f",
+        "python3.12",
+        "index.handler",
+        &[("index.py", SLOW, 0o644)],
+    )
+    .await;
+    invoke(&w, 9).await;
+    w.lambda.resume().await;
+    let dir = w.dir().join("lambda");
+    w.eventually("the event is over", || async { waiting(&dir) == 0 })
+        .await;
+    tokio::time::sleep(std::time::Duration::from_millis(2500)).await;
+    assert_eq!(logged(&w, "f", "RAN 9").await.len(), 1);
+    w.stop().await;
+}

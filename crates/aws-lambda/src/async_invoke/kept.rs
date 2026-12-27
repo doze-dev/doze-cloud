@@ -126,26 +126,35 @@ impl Inner {
     /// # Errors
     /// It could not be saved: the invoke is to be refused, not accepted.
     pub(super) async fn keep(&self, e: &Event) -> Result<(), ApiError> {
+        // In hand before its row is there: a start that is reading the rows leaves it alone.
+        let _ = self.in_hand.take(&e.key);
         self.event_ask(&e.region, EventAsk::Keep(e.key.clone(), Box::new(e.row())))
             .await
+            .inspect_err(|_| self.in_hand.over(&e.key))
     }
 
     /// Notes how many attempts of the event failed (it runs again after a wait).
     pub(super) async fn note_failed(&self, e: &Event, attempts: i64) {
-        self.note(e, EventAsk::Failed(e.key.clone(), attempts))
+        let _ = self
+            .note(e, EventAsk::Failed(e.key.clone(), attempts))
             .await;
     }
 
     /// The event is over: its row goes.
     pub(super) async fn note_over(&self, e: &Event) {
-        self.note(e, EventAsk::Over(e.key.clone())).await;
+        if self.note(e, EventAsk::Over(e.key.clone())).await {
+            self.in_hand.over(&e.key);
+        }
     }
 
-    async fn note(&self, e: &Event, ask: EventAsk) {
-        if let Err(why) = self.event_ask(&e.region, ask).await {
+    /// `false` when it could not be saved.
+    async fn note(&self, e: &Event, ask: EventAsk) -> bool {
+        let noted = self.event_ask(&e.region, ask).await;
+        if let Err(why) = &noted {
             // The row stays as it was: the event runs again after the next start.
             tracing::warn!(function = %e.name, "how an asynchronous invocation went could not be noted: {}", why.message);
         }
+        noted.is_ok()
     }
 
     async fn event_ask(&self, region: &str, ask: EventAsk) -> Result<(), ApiError> {
@@ -158,12 +167,13 @@ impl Inner {
         }
     }
 
-    /// Queues what an earlier run accepted and did not finish, the oldest first.
+    /// Queues what an earlier run accepted and did not finish, the oldest first; not what this one accepted meanwhile.
     pub(crate) async fn resume_events(self: &Arc<Self>) {
+        let start = self.in_hand.resuming();
         for region in self.driver.regions() {
             match self.ask(&region, Ask::Event(EventAsk::All)).await {
                 Ok(Answer::Events(all)) => {
-                    for (key, row) in all {
+                    for (key, row) in all.into_iter().filter(|(key, _)| start.take(key)) {
                         self.enqueue_kept(Event::of(&region, key, row));
                     }
                 }

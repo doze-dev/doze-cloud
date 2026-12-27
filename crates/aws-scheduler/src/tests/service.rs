@@ -104,6 +104,7 @@ fn under_enforce_the_role_decides() {
         sessions: crate::role::Sessions::default(),
         retrying: std::sync::atomic::AtomicUsize::new(0),
         driver: None,
+        in_hand: aws_actor::InHand::default(),
     });
     let inv = Invocation {
         schedule_arn: "arn:aws:scheduler:us-east-1:000000000000:schedule/default/s".into(),
@@ -314,4 +315,52 @@ async fn an_invocation_is_owed_until_it_is_delivered() {
     tasks.shutdown().await;
     let core = Core::open_in(&dir.path().join("s"), clock, None).unwrap();
     assert_eq!(core.owed.len(), 0, "delivered: nothing is owed");
+}
+
+/// The server takes calls before `resume` has read what an earlier run owed. Before: `resume` made every invocation there was a row of,
+/// the ones this process had just fired too, and the target was called twice.
+#[tokio::test]
+async fn an_invocation_fired_before_the_start_has_resumed_is_made_once() {
+    let dir = TempDir::new("scheduler-once");
+    let peers = Peers::new();
+    peers.set_mode(aws_peers::Mode::Off);
+    let ext: Arc<dyn std::any::Any + Send + Sync> = peers.clone();
+    peers.register(Arc::new(aws_sqs::Sqs::new(ctx(
+        &dir.path().join("sqs"),
+        Some(ext.clone()),
+    ))));
+    let queue = |op: &'static str, body: serde_json::Value| {
+        let peers = peers.clone();
+        async move {
+            peers
+                .call("test", &caller(), "sqs", op, &body)
+                .await
+                .unwrap()
+        }
+    };
+    queue("CreateQueue", json!({"QueueName": "q"})).await;
+    let h = Harness::new(Scheduler::new(ctx(&std::env::temp_dir(), None)));
+    let s = Scheduler::new(ctx(&dir.path().join("s"), Some(ext)));
+    let every = schedule(
+        "every",
+        "cron(0 12 * * ? 2099)",
+        "arn:aws:sqs:us-east-1:000000000000:q",
+    );
+    s.call(h.call(h.op("CreateSchedule"), &every).unwrap())
+        .await
+        .unwrap();
+    let fire = Request::Fire {
+        account: None,
+        group: "default".to_owned(),
+        name: "every".to_owned(),
+    };
+    let (_, fired) = s.ask_to_make("us-east-1", fire).await.unwrap();
+    assert_eq!(fired.len(), 1);
+    s.resume().await;
+    crate::spawn_all(&s.shared, fired);
+    tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+    let url = format!("http://localhost:4566/{ACCOUNT}/q");
+    let asked = json!({"QueueUrl": url, "AttributeNames": ["All"]});
+    let got = queue("GetQueueAttributes", asked).await;
+    assert_eq!(got["Attributes"]["ApproximateNumberOfMessages"], "1");
 }

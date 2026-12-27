@@ -190,3 +190,25 @@ async fn the_attempts_before_a_restart_count_after_it() {
     assert_eq!(endpoint.got("Notification").len(), 2);
     sns.stop().await;
 }
+
+/// Before: `resume` sent every POST there was a row of, the one this process had under way too.
+#[tokio::test]
+async fn a_post_made_before_the_start_has_resumed_is_sent_once() {
+    let dir = TempDir::new("sns-once");
+    let endpoint = Endpoint::new().await;
+    let sns = Run::start(dir.path()).await;
+    let topic = sns.subscribed(&endpoint, &policy(3, 1)).await;
+    endpoint.down.store(true, Ordering::SeqCst);
+    sns.ok("Publish", json!({"TopicArn": topic, "Message": "m"}))
+        .await;
+    endpoint.wait_for("Notification", 1).await;
+    endpoint.down.store(false, Ordering::SeqCst);
+    sns.sns.resume().await;
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    assert_eq!(
+        endpoint.got("Notification").len(),
+        2,
+        "one failure, one delivery"
+    );
+    sns.stop().await;
+}
