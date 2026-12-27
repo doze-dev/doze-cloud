@@ -326,3 +326,47 @@ fn an_item_an_index_backfill_left_out_can_still_be_changed_deleted_and_expired()
     assert_eq!(left["Count"], 1);
     assert_eq!(left["Items"][0]["pk"]["S"], "replaced");
 }
+
+/// DynamoDB Developer Guide, "Using time to live": "the TTL can't be more than five years in the past. If you use any other format,
+/// the TTL processes ignore the item." Before: `0`, which many tables use for "never", deleted the item, and turning time to live
+/// on emptied such a table.
+#[test]
+fn a_time_more_than_five_years_past_is_not_an_expiry() {
+    let mut w = World::new();
+    w.ok("CreateTable", table_with_stream());
+    let secs = NOW_MS / 1000;
+    let year = 365 * 86_400;
+    let put = |w: &mut World, set: &str| {
+        for (pk, exp) in [("zero", 0), ("minus", -1), ("six", secs - 6 * year)] {
+            w.put(
+                "sessions",
+                json!({"pk": {"S": format!("{set}-{pk}")}, "exp": {"N": exp.to_string()}}),
+            );
+        }
+    };
+    put(&mut w, "before");
+    w.put(
+        "sessions",
+        json!({"pk": {"S": "four"}, "exp": {"N": (secs - 4 * year).to_string()}}),
+    );
+    w.ok(
+        "UpdateTimeToLive",
+        json!({"TableName": "sessions", "TimeToLiveSpecification": {"Enabled": true, "AttributeName": "exp"}}),
+    );
+    put(&mut w, "after");
+    w.put(
+        "sessions",
+        json!({"pk": {"S": "soon"}, "exp": {"N": (secs + 60).to_string()}}),
+    );
+    w.clock.set(NOW_MS + 5_000);
+    let left = w.ok("Scan", json!({"TableName": "sessions"}));
+    assert_eq!(
+        left["Count"], 7,
+        "all but the one of four years ago: {left}"
+    );
+    assert_eq!(
+        w.core.as_mut().unwrap().ttl_due(),
+        Some((secs + 60) * 1000),
+        "the timer waits for the next real expiry, not for one it must pass over"
+    );
+}
