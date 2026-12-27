@@ -20,6 +20,7 @@ mod forced;
 mod groups;
 mod hook;
 mod model;
+mod owed;
 mod page;
 mod plan;
 mod retry;
@@ -65,13 +66,15 @@ pub(crate) struct Shared {
     pub(crate) retrying: std::sync::atomic::AtomicUsize,
     /// What follows the actors' answers (`aws-actor`).
     pub(crate) owner: aws_actor::Owner,
+    /// The actors, told how each invocation went (`owed`); none where a test makes invocations without them.
+    pub(crate) driver: Option<Arc<aws_actor::Driver<Core>>>,
 }
 
 /// The EventBridge Scheduler service. Nothing runs until the first request, or [`Scheduler::resume`].
 #[derive(Debug)]
 pub struct Scheduler {
     /// One actor per region, and what follows their answers.
-    driver: aws_actor::Driver<Core>,
+    driver: Arc<aws_actor::Driver<Core>>,
     timers: Arc<Deadlines<Core>>,
     shared: Arc<Shared>,
     dir: PathBuf,
@@ -86,8 +89,11 @@ impl Scheduler {
             .ext
             .as_ref()
             .and_then(|e| Arc::clone(e).downcast::<Peers>().ok());
-        let driver =
-            aws_actor::Driver::keyed("scheduler", Arc::clone(&ctx), aws_core::regions::HOME);
+        let driver = Arc::new(aws_actor::Driver::keyed(
+            "scheduler",
+            Arc::clone(&ctx),
+            aws_core::regions::HOME,
+        ));
         let shared = Arc::new(Shared {
             peers,
             clock: Arc::clone(&ctx.clock),
@@ -95,6 +101,7 @@ impl Scheduler {
             sessions: role::Sessions::default(),
             retrying: std::sync::atomic::AtomicUsize::new(0),
             owner: driver.owner().clone(),
+            driver: Some(Arc::clone(&driver)),
         });
         let on_tick = Arc::clone(&shared);
         let timers = Deadlines::new(
@@ -114,7 +121,8 @@ impl Scheduler {
         }
     }
 
-    /// Arms the regions that have Scheduler state on disk, and fires the one-time schedules that came due while the process was down.
+    /// Arms the regions that have Scheduler state on disk, fires the one-time schedules that came due while the process was down, and makes
+    /// the invocations an earlier run did not finish.
     /// Run once when the process starts.
     pub async fn resume(&self) {
         let mut regions = Vec::new();
@@ -182,8 +190,9 @@ fn spawn_all(sh: &Arc<Shared>, fired: Vec<Invocation>) {
     for inv in fired {
         let sh2 = Arc::clone(sh);
         sh.tasks.spawn(async move {
-            let first = deliver::attempt(&sh2, &inv, 1).await;
-            retry::carry_on(sh2, inv, 1, first).await;
+            let tries = inv.tries + 1;
+            let first = deliver::attempt(&sh2, &inv, tries).await;
+            retry::carry_on(sh2, inv, tries, first).await;
         });
     }
 }

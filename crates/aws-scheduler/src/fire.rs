@@ -27,6 +27,8 @@ pub(crate) struct Invocation {
     pub(crate) scheduled_ms: i64,
     /// `<aws.scheduler.execution-id>`: sixteen hex digits.
     pub(crate) execution_id: String,
+    /// The attempts that failed before this process (or this firing) took it up.
+    pub(crate) tries: u32,
 }
 
 impl Invocation {
@@ -39,6 +41,7 @@ impl Invocation {
             target: serde_json::from_str(&s.target).unwrap_or(Value::Null),
             scheduled_ms: at,
             execution_id: id,
+            tries: 0,
         })
     }
 }
@@ -57,8 +60,9 @@ impl Core {
         }
     }
 
-    /// After a restart: one-time schedules that came due fire; recurring ones are planned again from now.
+    /// After a restart: what an earlier run fired and did not finish is handed out again; one-time schedules that came due fire; recurring ones are planned again from now.
     pub(crate) fn resume(&mut self) {
+        self.owed_again();
         let now = self.now_ms();
         for k in self.due_keys(now) {
             let Some(s) = self.schedules.get(&k) else {
@@ -89,15 +93,15 @@ impl Core {
             return;
         };
         let at = s.next_ms.unwrap_or(now);
+        let next = crate::plan::next(s, now.max(at));
         match Invocation::of(s, &self.region, at) {
-            Ok(fired) => self.fired.push(fired),
+            Ok(fired) => self.owe(fired),
             Err(e) => {
                 // The schedule stays due: the next tick tries again.
                 tracing::warn!("scheduler: {k} did not fire: {e}");
                 return;
             }
         }
-        let next = crate::plan::next(s, now.max(at));
         self.settle(k, next);
     }
 
@@ -135,8 +139,10 @@ impl Core {
         let Some(s) = self.schedules.get(&k) else {
             return Err(ApiError::internal("the schedule went away"));
         };
-        self.fired.push(Invocation::of(s, &self.region, now)?);
-        if aws_cron::parse_scheduler(&s.expression).is_ok_and(|e| e.is_once()) {
+        let once = aws_cron::parse_scheduler(&s.expression).is_ok_and(|e| e.is_once());
+        let fired = Invocation::of(s, &self.region, now)?;
+        self.owe(fired);
+        if once {
             self.settle(&k, None);
         }
         Ok(Value::Null)

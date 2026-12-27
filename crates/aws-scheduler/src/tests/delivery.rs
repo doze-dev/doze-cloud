@@ -186,9 +186,8 @@ fn a_failure_is_dead_lettered_at_once_when_the_retry_room_is_full() {
         message: "slow down".into(),
         retryable: true,
     };
-    // No wait for a retry, by construction rather than a stopwatch: the stop is signalled before the call, so a wait for a retry
-    // would end the call at once with nothing dead-lettered. The message in the dead-letter queue below says it never waited.
-    sh.tasks.stopping().cancel();
+    // No wait for a retry, told without a stopwatch: a second attempt would find no queue `q`, and the dead letter would name that
+    // failure instead of this one.
     w.rt.block_on(crate::retry::carry_on(
         std::sync::Arc::clone(&sh),
         inv,
