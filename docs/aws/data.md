@@ -112,7 +112,8 @@ task. Kept volumes stay. The next start starts the tasks of your services again;
 ## When your data seems to be gone
 
 - **Another region.** Each region has its own data in the same folder. If the region you start in has none and another
-  has, the start says so and names it. `--region` (`region` in `doze.hcl`) goes back.
+  has, the start says so and names it. `--region` (`region` in `doze.hcl`) goes back. It is said until you use a service
+  in the new region, so look at the first start.
 - **Another folder.** The first lines of a start say which folder it uses. A folder from 0.3.15 or older is named
   `doze-aws-data` and is still found; 0.3.15 does not find one named `doze-cloud-aws-data`, so going back to it needs
   `--data-dir`.
@@ -126,7 +127,8 @@ task. Kept volumes stay. The next start starts the tasks of your services again;
   again. Do that only when the first folder is gone: two folders with one label remove each other's containers. That can
   also happen if you put a backup back and go on using the original under another name.
 - **A disk that is not connected.** A data folder on one is refused, not made anew. If only the mount point is there,
-  the start warns that no disk is mounted at it.
+  the start warns that no disk is mounted at it. On Linux a folder directly in `/mnt` may be a disk or a plain folder: if it
+  is not there it is made, and the start warns of it.
 
 ## Reading while others write
 

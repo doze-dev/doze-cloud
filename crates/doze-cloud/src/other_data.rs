@@ -62,17 +62,32 @@ fn holds_files(dir: &Path) -> bool {
 
 /// The disk `data` is on by its path, when that disk is not there. Making the folder would start with none of its data.
 pub(crate) fn missing_disk(data: &Path) -> Option<PathBuf> {
-    disk_of(data).filter(|disk| disk != data && !disk.exists())
+    missing_on(data, std::env::consts::OS)
+}
+
+fn missing_on(data: &Path, os: &str) -> Option<PathBuf> {
+    let disk = disk_of(data, os).filter(|disk| !disk.exists())?;
+    // Nobody but a person makes a folder in `/mnt`, so one named there may be a plain folder: `not_mounted` warns of it. Elsewhere the
+    // system makes the mount point when the disk comes.
+    let by_hand = disk == data && disk.starts_with("/mnt");
+    (!by_hand).then_some(disk)
 }
 
 /// What to say when `data` is about to be made in a mount point no disk is mounted at: a plain folder is allowed there, so this is no
 /// refusal.
 #[cfg(unix)]
 pub(crate) fn not_mounted(data: &Path) -> Option<String> {
+    not_mounted_on(data, std::env::consts::OS)
+}
+
+#[cfg(unix)]
+fn not_mounted_on(data: &Path, os: &str) -> Option<String> {
     use std::os::unix::fs::MetadataExt as _;
-    let disk = disk_of(data).filter(|_| !data.exists())?;
+    let disk = disk_of(data, os).filter(|_| !data.exists())?;
     let device = |p: &Path| std::fs::metadata(p).ok().map(|m| m.dev());
-    (device(&disk)? == device(disk.parent()?)?).then(|| {
+    // The folder may be the mount point itself, and not there.
+    let absent = !disk.exists() || device(&disk)? == device(disk.parent()?)?;
+    absent.then(|| {
         format!(
             "{} is made new, and no disk is mounted at {}: if your data is on that disk, stop, mount it and start again",
             data.display(),
@@ -82,7 +97,7 @@ pub(crate) fn not_mounted(data: &Path) -> Option<String> {
 }
 
 /// The disk a path is on by its name, where the system mounts disks.
-fn disk_of(data: &Path) -> Option<PathBuf> {
+fn disk_of(data: &Path, os: &str) -> Option<PathBuf> {
     let parts: Vec<&str> = data
         .components()
         .filter_map(|c| match c {
@@ -92,12 +107,38 @@ fn disk_of(data: &Path) -> Option<PathBuf> {
         .collect();
     // How many parts name the disk, where the system mounts what is plugged in.
     let depth = match parts.as_slice() {
-        ["Volumes", _, ..] if cfg!(target_os = "macos") => 2,
-        ["mnt", _, ..] if cfg!(target_os = "linux") => 2,
-        ["media", _, _, ..] if cfg!(target_os = "linux") => 3,
-        ["run", "media", _, _, ..] if cfg!(target_os = "linux") => 4,
+        ["Volumes", _, ..] if os == "macos" => 2,
+        ["mnt", _, ..] if os == "linux" => 2,
+        ["media", _, _, ..] if os == "linux" => 3,
+        ["run", "media", _, _, ..] if os == "linux" => 4,
         _ => return None,
     };
     let parts = parts.into_iter().take(depth);
     Some(std::iter::once("/").chain(parts).collect())
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    /// Before: `--data-dir /mnt/usb` with the disk away started empty without a word, and so did `/media/ada/usb`.
+    #[test]
+    fn a_folder_where_disks_are_mounted_is_refused_or_warned_of() {
+        for (os, data, refused, warned) in [
+            ("linux", "/mnt/no-disk-of-doze", false, true),
+            ("linux", "/mnt/no-disk-of-doze/data", true, true),
+            ("linux", "/media/ada/no-disk-of-doze", true, true),
+            ("linux", "/media/ada/no-disk-of-doze/data", true, true),
+            ("linux", "/run/media/ada/no-disk-of-doze", true, true),
+            ("linux", "/run/media/ada/no-disk-of-doze/data", true, true),
+            ("macos", "/Volumes/no-disk-of-doze", true, true),
+            ("macos", "/Volumes/no-disk-of-doze/data", true, true),
+            ("linux", "/srv/no-folder-of-doze", false, false),
+            ("macos", "/mnt/no-disk-of-doze", false, false),
+        ] {
+            let data = Path::new(data);
+            assert_eq!(missing_on(data, os).is_some(), refused, "{os} {data:?}");
+            assert_eq!(not_mounted_on(data, os).is_some(), warned, "{os} {data:?}");
+        }
+    }
 }
