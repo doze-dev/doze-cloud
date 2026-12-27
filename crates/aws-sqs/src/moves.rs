@@ -64,34 +64,34 @@ pub(crate) struct Task {
     finished_ms: Option<i64>,
 }
 
-fn not_found() -> ApiError {
+fn not_found(parameter: &str) -> ApiError {
     ApiError::new(
         404,
         "ResourceNotFoundException",
-        "The resource that you specified for the SourceArn parameter doesn't exist.",
+        format!("The resource that you specified for the {parameter} parameter doesn't exist."),
     )
 }
 
-/// The queue name an SQS ARN of this account names. An ARN of another service is a different refusal; one of another account,
+/// The queue name an SQS ARN of this account, given as `parameter`, names. An ARN of another service is a different refusal; one of another account,
 /// or of a queue that is not there, is not found.
-fn queue_of<'a>(call: &Call, arn: &'a str) -> Result<&'a str, ApiError> {
+fn queue_of<'a>(call: &Call, parameter: &str, arn: &'a str) -> Result<&'a str, ApiError> {
     let parts: Vec<&str> = arn.split(':').collect();
     let [_, _, service, _, account, name] = parts.as_slice() else {
-        return Err(wrong_format());
+        return Err(wrong_format(parameter));
     };
     if *service != "sqs" {
-        return Err(wrong_format());
+        return Err(wrong_format(parameter));
     }
     if *account != call.caller.account_id {
-        return Err(not_found());
+        return Err(not_found(parameter));
     }
     Ok(name)
 }
 
-fn wrong_format() -> ApiError {
-    invalid_parameter(
-        "You must use this format to specify the SourceArn: arn:<partition>:<service>:<region>:<account-id>:<resource-id>",
-    )
+fn wrong_format(parameter: &str) -> ApiError {
+    invalid_parameter(format!(
+        "You must use this format to specify the {parameter}: arn:<partition>:<service>:<region>:<account-id>:<resource-id>"
+    ))
 }
 
 impl Core {
@@ -194,12 +194,12 @@ impl Core {
         let source = v
             .get(Start::SOURCE_ARN)
             .ok_or_else(|| missing("SourceArn"))?;
-        let name = queue_of(call, source)?;
+        let name = queue_of(call, "SourceArn", source)?;
         let to_move = self
             .queues
             .get(name)
             .map(|q| q.messages.len())
-            .ok_or_else(not_found)?;
+            .ok_or_else(|| not_found("SourceArn"))?;
         if !self
             .queues
             .values()
@@ -208,6 +208,16 @@ impl Core {
             return Err(invalid_parameter(
                 "Source queue must be configured as a Dead Letter Queue.",
             ));
+        }
+        // "If this field is left blank, the messages will be redriven back to their respective original source queues" (the model).
+        let destination = v.get(Start::DESTINATION_ARN).filter(|d| !d.is_empty());
+        if let Some(arn) = destination
+            && !self
+                .queues
+                .contains_key(queue_of(call, "DestinationArn", arn)?)
+        {
+            // The model: "One or more specified resources don't exist." The words are those of the SourceArn's.
+            return Err(not_found("DestinationArn"));
         }
         if self
             .tasks
@@ -229,7 +239,7 @@ impl Core {
         self.tasks.push(Task {
             handle: handle.clone(),
             source_arn: source.to_owned(),
-            destination_arn: v.get(Start::DESTINATION_ARN).map(str::to_owned),
+            destination_arn: destination.map(str::to_owned),
             per_second,
             started_ms: self.now_ms(),
             to_move: to_move as u64,
@@ -250,9 +260,9 @@ impl Core {
         let source = v
             .get(List::SOURCE_ARN)
             .ok_or_else(|| missing("SourceArn"))?;
-        let name = queue_of(call, source)?;
+        let name = queue_of(call, "SourceArn", source)?;
         if !self.queues.contains_key(name) {
-            return Err(not_found());
+            return Err(not_found("SourceArn"));
         }
         let limit = match v.get(List::MAX_RESULTS) {
             None => 1,

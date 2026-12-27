@@ -269,18 +269,22 @@ fn a_message_whose_queue_is_gone_stays_as_it_was_and_the_task_fails() {
     assert_eq!(received(&mut w, &src).len(), 1);
 }
 
+/// The model: `ResourceNotFoundException`, "One or more specified resources don't exist." Before: the task was started, and failed.
 #[test]
-fn a_task_to_a_queue_that_is_not_there_moves_nothing_and_fails() {
+fn a_task_to_a_queue_that_is_not_there_is_refused() {
     let mut w = World::new();
     let (src, _, dlq_arn) = poisoned(&mut w, "");
     w.clock.advance(31_000);
     received(&mut w, &src);
-    w.ok(
+    let (status, code, said) = w.err(
         Operation::StartMessageMoveTask,
         &json!({"SourceArn": dlq_arn, "DestinationArn": dlq_arn.replace("dlq", "nowhere")}),
     );
-    let task = last_task(&mut w, &dlq_arn);
-    assert_eq!(task["Status"], "FAILED");
-    let m = w.core.queues["dlq"].messages.first().unwrap();
-    assert!(m.source_arn.is_some(), "it still knows where it came from");
+    assert_eq!((status, code.as_str()), (404, "ResourceNotFoundException"));
+    assert!(said.contains("DestinationArn"), "{said}");
+    let tasks = w.ok(
+        Operation::ListMessageMoveTasks,
+        &json!({"SourceArn": dlq_arn}),
+    );
+    assert!(tasks.get("Results").is_none(), "{tasks}");
 }
