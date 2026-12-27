@@ -121,6 +121,9 @@ impl Core {
             };
             let tries = r.tries + 1;
             let who = r.caller.caller(self.endpoint());
+            if self.outlived(&r.delivery, r.tries, &who).await {
+                continue;
+            }
             if let Some((account, bus, e)) = self.attempt(r.delivery, tries, &who).await {
                 self.publish(caller, &account, &bus, e, None).await;
             }

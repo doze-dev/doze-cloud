@@ -50,6 +50,27 @@ pub(crate) fn backoff_seconds(tries: u32) -> u64 {
     1_u64 << tries.saturating_sub(1).min(6)
 }
 
+/// Whether the invocation is older than the target takes. By the clock itself, not `aws_core::expiry`: this keeps an old invocation from
+/// being made, and removes no data.
+fn too_old(inv: &Invocation, now_ms: i64) -> bool {
+    let most = inv
+        .target
+        .pointer("/RetryPolicy/MaximumEventAgeInSeconds")
+        .and_then(Value::as_i64)
+        .unwrap_or(DEFAULT_AGE_SECONDS);
+    now_ms - inv.scheduled_ms >= most * 1000
+}
+
+/// What an invocation came to that grew too old while it waited: a failure [`next`] gives up on for its age.
+fn outlived() -> Outcome {
+    Outcome::Failed(Failure {
+        code: "EventTooOld".into(),
+        message: "the invocation grew older than the target takes while it waited for another try"
+            .into(),
+        retryable: true,
+    })
+}
+
 /// What to do after the `tries`-th failed attempt: wait and try again, or give up with an `EXHAUSTED_RETRY_CONDITION`.
 pub(crate) fn next(
     inv: &Invocation,
@@ -63,17 +84,28 @@ pub(crate) fn next(
             .and_then(Value::as_i64)
     };
     let attempts = policy("MaximumRetryAttempts").unwrap_or(DEFAULT_ATTEMPTS);
-    let age_ms = policy("MaximumEventAgeInSeconds").unwrap_or(DEFAULT_AGE_SECONDS) * 1000;
     if !why.retryable {
         return Err(None);
     }
-    if aws_core::expiry::by(now_ms) - inv.scheduled_ms >= age_ms {
+    if too_old(inv, now_ms) {
         return Err(Some("MaximumEventAgeInSeconds"));
     }
     if i64::from(tries.saturating_sub(1)) >= attempts {
         return Err(Some("MaximumRetryAttempts"));
     }
     Ok(backoff_seconds(tries))
+}
+
+/// Makes an invocation, from where an earlier run left it, and carries it on.
+pub(crate) async fn make(sh: Arc<Shared>, inv: Invocation) {
+    // One that was never tried is made however late, as a one-time schedule is that came due while doze-cloud was not running.
+    let (tries, first) = if inv.tries > 0 && too_old(&inv, sh.clock.now_ms()) {
+        (inv.tries, outlived())
+    } else {
+        let tries = inv.tries + 1;
+        (tries, attempt(&sh, &inv, tries).await)
+    };
+    carry_on(sh, inv, tries, first).await;
 }
 
 /// Carries an invocation on after attempt `tries` came to `outcome`: waits and tries again, or dead-letters it. Once it is over its
@@ -127,6 +159,11 @@ async fn to_its_end(
                 // The dead-letter queue may have been stopping too: the next start tries once more.
                 return !stopping.is_cancelled();
             }
+        }
+        // The machine may have slept through the wait.
+        if too_old(inv, sh.clock.now_ms()) {
+            outcome = outlived();
+            continue;
         }
         tries += 1;
         outcome = attempt(sh, inv, tries).await;

@@ -280,7 +280,15 @@ enum End {
 /// Makes the POST and its retries, from where an earlier run left it. The codes are (memory).
 async fn attempt(way: &Way, key: &str, post: &Post) -> End {
     let mut attempts = post.attempts;
+    // By the clock itself, not `aws_core::expiry`: this keeps an old message from being sent, and removes no data.
+    let old = || way.clock.now_ms().saturating_sub(post.made_ms) >= MAX_RETRYING_MS;
     loop {
+        if old() {
+            // Left by an earlier run, or by a machine that slept.
+            let why = "it is older than the hour SNS tries for";
+            tracing::warn!("SNS {}: not sent to {}: {why}", post.what, post.url);
+            return End::Failed(Failure::new("DeliveryTimedOut", why));
+        }
         let sent = aws_webhook::fetch(&Request {
             headers: &post.headers,
             body: post.body.as_bytes(),
@@ -319,9 +327,7 @@ async fn attempt(way: &Way, key: &str, post: &Post) -> End {
             }
             Err(other) => Failure::new("EndpointUnavailable", other.to_string()),
         };
-        let old = aws_core::expiry::by(way.clock.now_ms()).saturating_sub(post.made_ms)
-            >= MAX_RETRYING_MS;
-        let left = post.retries.get(attempts as usize).filter(|_| !old);
+        let left = post.retries.get(attempts as usize).filter(|_| !old());
         let Some(wait) = left else {
             tracing::warn!(
                 "SNS {}: {}; the delivery policy's retries are spent",

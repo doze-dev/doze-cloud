@@ -63,7 +63,7 @@ The console has the same buttons.
 - **Step Functions** keeps the newest 1,000 finished executions of each state machine.
 - Whatever the service itself ends: SQS retention, DynamoDB TTL, S3 lifecycle rules, ECR lifecycle policies.
 
-All of these go by the machine's clock. If the clock is more than a day ahead of when the data was last in use, nothing
+All of these remove data, and go by the machine's clock. If the clock is more than a day ahead of when the data was last in use, nothing
 expires by it until it has held for an hour, so a clock set wrong for a moment costs you nothing. A laptop that was off
 over the weekend looks the same: what ended meanwhile goes after an hour of use, which adds up over starts. A clock that
 stays wrong for longer is believed.
@@ -89,7 +89,10 @@ every program that uses the drive, so it is off by default. Turn it on when the 
 the folder now and then while doze-cloud is stopped.
 
 Work that was accepted is on disk too, and goes on after a restart: a Lambda event that has not run, a schedule's
-invocation, an SNS message on its way to an HTTP endpoint. The attempts it had count. If doze-cloud is killed while one
+invocation, an SNS message on its way to an HTTP endpoint. The attempts it had count, and so does its age, by the plain
+clock: a Lambda event is not run after six hours, an SNS message not sent after one, a schedule's invocation or an
+EventBridge delivery that had failed not tried again after 24 (or what you set). So Friday's event does not run on
+Monday. It goes to its dead-letter queue or failure destination; without one, the log names it. If doze-cloud is killed while one
 runs, it runs again, so it can happen twice but not be lost.
 
 Some things are in memory only, and gone after any stop: the calls in the console's Live page, the Lab's rules, and the

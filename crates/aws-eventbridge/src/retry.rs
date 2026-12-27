@@ -50,6 +50,17 @@ pub(crate) enum Next {
     GiveUp(&'static str),
 }
 
+/// Whether the event is older than the target takes. By the clock itself, not `aws_core::expiry`: this keeps an old event from being
+/// delivered, and removes no data.
+fn too_old(d: &Delivery, now_ms: i64) -> bool {
+    let most = d
+        .spec
+        .pointer("/RetryPolicy/MaximumEventAgeInSeconds")
+        .and_then(Value::as_i64)
+        .unwrap_or(DEFAULT_AGE_SECONDS);
+    now_ms - d.event.time_ms >= most * 1000
+}
+
 /// The target's retry policy applied to a failure. `room` says whether another retry may wait.
 pub(crate) fn next(d: &Delivery, why: &Failure, tries: u32, now_ms: i64, room: bool) -> Next {
     let policy = |m: &str| {
@@ -58,9 +69,8 @@ pub(crate) fn next(d: &Delivery, why: &Failure, tries: u32, now_ms: i64, room: b
             .and_then(Value::as_i64)
     };
     let attempts = policy("MaximumRetryAttempts").unwrap_or(DEFAULT_ATTEMPTS);
-    let age_ms = policy("MaximumEventAgeInSeconds").unwrap_or(DEFAULT_AGE_SECONDS) * 1000;
     let spent = i64::from(tries.saturating_sub(1)) >= attempts;
-    let too_old = aws_core::expiry::by(now_ms) - d.event.time_ms >= age_ms;
+    let too_old = too_old(d, now_ms);
     if why.retryable && !spent && !too_old && room {
         return Next::Retry(backoff_seconds(tries) * 1000);
     }
@@ -72,6 +82,29 @@ pub(crate) fn next(d: &Delivery, why: &Failure, tries: u32, now_ms: i64, room: b
 }
 
 impl Core {
+    /// Gives up a delivery that grew too old while it waited (doze-cloud was not running, or the machine slept): `true` when it did.
+    pub(crate) async fn outlived(&self, d: &Delivery, tries: u32, caller: &Caller) -> bool {
+        if !too_old(d, self.now_ms()) {
+            return false;
+        }
+        let why = Failure {
+            code: "EventTooOld".into(),
+            message: "the event grew older than the target takes while it waited for another try"
+                .into(),
+            retryable: true,
+        };
+        dead_letter(
+            self.peers.as_deref(),
+            d,
+            &why,
+            tries,
+            "MaximumEventAge",
+            caller,
+        )
+        .await;
+        true
+    }
+
     /// A delivery has just failed for the `tries`-th time: wait for another try, or give up.
     pub(crate) async fn failed(&mut self, d: Delivery, why: Failure, tries: u32, caller: &Caller) {
         let now = self.now_ms();

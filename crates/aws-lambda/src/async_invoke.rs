@@ -219,8 +219,8 @@ impl Inner {
                 }
             };
             let (settings, retries, max_age) = limits(&rs);
-            let aged =
-                || (aws_core::expiry::by(self.clock.now_ms()) - e.accepted_ms) / 1000 >= max_age;
+            // By the clock itself, not `aws_core::expiry`: this keeps an old event from running, and removes no data.
+            let aged = || (self.clock.now_ms() - e.accepted_ms) / 1000 >= max_age;
             if aged() {
                 let res = Result {
                     rs: &rs,
@@ -309,6 +309,21 @@ impl Inner {
     /// Sends a failed event to its failure destination and its dead-letter target. `false` when the server was stopping and one of
     /// them could not be reached: the next start tries once more.
     async fn given_up(self: &Arc<Self>, e: &Event, settings: &Value, r: &Result<'_>) -> bool {
+        let named = |v: Option<&Value>| v.and_then(Value::as_str).is_some_and(|t| !t.is_empty());
+        if !named(settings.pointer("/DestinationConfig/OnFailure/Destination"))
+            && !named(
+                r.rs.config
+                    .get("DeadLetterConfig")
+                    .and_then(|d| d.get("TargetArn")),
+            )
+        {
+            tracing::warn!(
+                function = %e.name,
+                "an event accepted at {} is given up ({}), and the function has no failure destination and no dead-letter target",
+                format_iso8601(e.accepted_ms / 1000),
+                r.condition
+            );
+        }
         let told = self.deliver(settings, &e.caller, r).await;
         let dead = self.dead_letter(&e.caller, r).await;
         (told && dead) || !self.tasks.stopping().is_cancelled()

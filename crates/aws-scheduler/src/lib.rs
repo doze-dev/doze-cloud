@@ -211,11 +211,7 @@ fn taken(sh: &Arc<Shared>, mut fired: Vec<Invocation>) -> Vec<Invocation> {
 fn spawn_all(sh: &Arc<Shared>, fired: Vec<Invocation>) {
     for inv in fired {
         let sh2 = Arc::clone(sh);
-        sh.tasks.spawn(async move {
-            let tries = inv.tries + 1;
-            let first = deliver::attempt(&sh2, &inv, tries).await;
-            retry::carry_on(sh2, inv, tries, first).await;
-        });
+        sh.tasks.spawn(retry::make(sh2, inv));
     }
 }
 

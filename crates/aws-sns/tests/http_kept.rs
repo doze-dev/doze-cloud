@@ -91,13 +91,17 @@ struct Run {
 
 impl Run {
     async fn start(dir: &Path) -> Self {
+        Self::start_at(dir, Arc::new(SystemClock)).await
+    }
+
+    async fn start_at(dir: &Path, clock: Arc<dyn doze_runtime::Clock>) -> Self {
         let tasks = Tasks::new();
         let ctx = |tasks: &Tasks| {
             Arc::new(Ctx {
                 dir: dir.to_path_buf(),
                 idle: Duration::from_secs(300),
                 tasks: tasks.clone(),
-                clock: Arc::new(SystemClock),
+                clock: Arc::clone(&clock),
                 ext: None,
             })
         };
@@ -210,5 +214,27 @@ async fn a_post_made_before_the_start_has_resumed_is_sent_once() {
         2,
         "one failure, one delivery"
     );
+    sns.stop().await;
+}
+
+/// SNS tries for an hour from the publish. Before: what was left on Friday was sent once more on Monday.
+#[tokio::test]
+async fn a_post_left_for_longer_than_it_is_retried_is_not_sent() {
+    let dir = TempDir::new("sns-old");
+    let endpoint = Endpoint::new().await;
+    let sns = Run::start(dir.path()).await;
+    let topic = sns.subscribed(&endpoint, &policy(3, 20)).await;
+    endpoint.down.store(true, Ordering::SeqCst);
+    sns.ok("Publish", json!({"TopicArn": topic, "Message": "m"}))
+        .await;
+    endpoint.wait_for("Notification", 1).await;
+    sns.stop().await;
+    endpoint.down.store(false, Ordering::SeqCst);
+
+    let now = doze_runtime::Clock::now_ms(&SystemClock);
+    let monday = Arc::new(doze_runtime::ManualClock::at(now + 3 * 86_400_000));
+    let sns = Run::start_at(dir.path(), monday).await;
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    assert_eq!(endpoint.got("Notification").len(), 1);
     sns.stop().await;
 }

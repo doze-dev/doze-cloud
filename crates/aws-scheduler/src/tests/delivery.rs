@@ -208,3 +208,24 @@ fn a_failure_is_dead_lettered_at_once_when_the_retry_room_is_full() {
         "its place was never taken"
     );
 }
+
+/// Before: an invocation that had failed on Friday was tried once more on Monday, and only that failure asked how old it was.
+#[test]
+fn an_invocation_that_grew_too_old_while_it_waited_is_not_made() {
+    let mut w = World::new();
+    let (url, queue) = w.queue("q", json!({}));
+    let (dlq_url, dlq) = w.queue("dlq", json!({}));
+    let mut s = schedule("s", "rate(1 hour)", &queue);
+    s["Target"]["DeadLetterConfig"] = json!({"Arn": dlq});
+    let mut inv = fire(&mut w, &s);
+    inv.tries = 1;
+    w.clock.advance(3 * 86_400_000);
+    let sh = w.shared();
+    w.rt.block_on(crate::retry::make(sh, inv));
+    assert!(w.receive(&url).is_empty(), "Friday's invocation on Monday");
+    let got = w.receive(&dlq_url);
+    assert_eq!(
+        got[0]["MessageAttributes"]["EXHAUSTED_RETRY_CONDITION"]["StringValue"],
+        "MaximumEventAgeInSeconds"
+    );
+}
