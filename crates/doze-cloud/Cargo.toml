@@ -83,6 +83,8 @@ aws-testkit = { path = "../aws-testkit" }
 doze-module-test = { workspace = true }
 doze-module-proto = { workspace = true, features = ["snapshot"] }
 tempfile = "3"
+# The data folders of released versions are kept gzipped (tests/old_folders.rs); already in the tree.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 # The names front door end to end (tests/names_front_door.rs): the zone's front door in the test, doze-cloud behind it.
 doze-names = { workspace = true }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time"] }

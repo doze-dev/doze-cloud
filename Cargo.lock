@@ -1837,6 +1837,7 @@ dependencies = [
  "doze-module-test",
  "doze-names",
  "doze-runtime",
+ "flate2",
  "http",
  "rlimit",
  "rustix",

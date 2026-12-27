@@ -62,10 +62,42 @@ pub(crate) fn start(dir: &Path, more: &[&str]) -> Server {
 impl Server {
     /// A JSON call of `service`, signed for `region` with the test keys; the whole answer.
     pub(crate) fn call(&self, (service, region): (&str, &str), target: &str, body: &str) -> String {
+        let kind = format!("X-Amz-Target: {target}\r\nContent-Type: application/x-amz-json-1.0");
+        self.exchange((service, region), ("POST /", &kind), body)
+    }
+
+    /// A call of a form service.
+    pub(crate) fn form(&self, place: (&str, &str), body: &str) -> String {
+        let kind = "Content-Type: application/x-www-form-urlencoded";
+        self.exchange(place, ("POST /", kind), body)
+    }
+
+    pub(crate) fn get(&self, place: (&str, &str), path: &str) -> String {
+        self.exchange(place, (&format!("GET {path}"), "Accept: */*"), "")
+    }
+
+    /// The names of the services it runs.
+    pub(crate) fn services(&self) -> Vec<String> {
+        let said = self.get(("s3", "us-east-1"), "/_doze/health");
+        let json: serde_json::Value =
+            serde_json::from_str(said.split_once("\r\n\r\n").unwrap().1).unwrap();
+        let names = json["services"].as_array().unwrap();
+        names
+            .iter()
+            .map(|n| n.as_str().unwrap().to_owned())
+            .collect()
+    }
+
+    fn exchange(
+        &self,
+        (service, region): (&str, &str),
+        (line, kind): (&str, &str),
+        body: &str,
+    ) -> String {
         let mut s = TcpStream::connect(&self.host).unwrap();
         write!(
             s,
-            "POST / HTTP/1.1\r\nHost: {}\r\nX-Amz-Target: {target}\r\nContent-Type: application/x-amz-json-1.0\r\n\
+            "{line} HTTP/1.1\r\nHost: {}\r\n{kind}\r\n\
              X-Amz-Date: 20261226T000000Z\r\nAuthorization: AWS4-HMAC-SHA256 Credential=test/20261226/{region}/{service}/aws4_request, \
              SignedHeaders=host;x-amz-date, Signature=00\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
             self.host,
