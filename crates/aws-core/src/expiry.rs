@@ -13,7 +13,7 @@
 //! Without [`watch`] (every test, `doze-cloud aws data`) the clock is believed.
 
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// The most the clock may step ahead and be believed at once.
 pub const STEP_MS: i64 = 86_400_000;
@@ -48,7 +48,7 @@ pub struct Kept {
     pub doubted: Option<(i64, i64)>,
 }
 
-type Tell = Box<dyn Fn(Seen) + Send>;
+type Tell = Arc<dyn Fn(Seen) + Send + Sync>;
 
 struct Watch {
     guard: Guard,
@@ -80,8 +80,11 @@ pub fn by(now_ms: i64) -> i64 {
     };
     let (limit, told) = w.guard.look(now_ms, (w.ticks)());
     LIMIT.store(limit.unwrap_or(i64::MAX), Ordering::Release);
-    if let Some(seen) = told {
-        (w.tell)(seen);
+    let told = told.map(|seen| (Arc::clone(&w.tell), seen));
+    drop(watch);
+    // WHY: told with the lock released: the watcher writes to disk, and every call that asks for the time would wait.
+    if let Some((tell, seen)) = told {
+        tell(seen);
     }
     limit.unwrap_or(now_ms)
 }
@@ -222,6 +225,18 @@ mod tests {
     const T: i64 = 1_800_000_000_000;
     const HOUR: i64 = 3_600_000;
     const DAY: i64 = 24 * HOUR;
+
+    #[test]
+    fn the_watcher_is_told_with_the_lock_free() {
+        static FREE: AtomicI64 = AtomicI64::new(-1);
+        let tell = Arc::new(|_| {
+            // It writes a file: every SQS and DynamoDB call would wait for the disk.
+            FREE.store(WATCH.try_lock().is_ok().into(), Ordering::SeqCst);
+        });
+        watch(None, T, || 0, tell);
+        assert_eq!(FREE.load(Ordering::SeqCst), 1);
+        *WATCH.lock().unwrap() = None;
+    }
 
     const fn from(believed_ms: i64) -> Kept {
         Kept {

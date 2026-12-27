@@ -3,6 +3,7 @@
 //! it had and how long it had held, so that the hour it must hold adds up over starts.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use aws_core::expiry::{self, Kept, Seen};
 use doze_fs::fs::{RealFs, write_durably};
@@ -14,7 +15,7 @@ pub(crate) fn watch(data: &Path) {
     let file = data.join(FILE);
     // WHY: a file that is not there or does not hold a time is a folder no doze-cloud has watched the clock for: it starts here.
     let last = std::fs::read_to_string(&file).ok().and_then(|t| read(&t));
-    let tell = Box::new(move |seen| match seen {
+    let tell = Arc::new(move |seen| match seen {
         Seen::Believed { .. } | Seen::Holding { .. } => {
             if let Err(e) = keep(&file, seen) {
                 tracing::warn!("{FILE} could not be written in the data folder: {e}");

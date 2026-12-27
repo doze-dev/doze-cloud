@@ -30,7 +30,7 @@ async fn a_clock_set_years_ahead_takes_no_message_until_it_has_held() {
         None,
         clock.now_ms(),
         || TICKS.load(Ordering::SeqCst),
-        Box::new(|_| {}),
+        Arc::new(|_| {}),
     );
     let ctx = Arc::new(Ctx {
         dir: dir.path().to_path_buf(),
