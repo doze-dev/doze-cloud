@@ -55,8 +55,9 @@ The console has the same buttons.
 
 ## What goes by itself
 
-- **Logs** are kept 7 days and at most 100,000 lines per group, whatever the group's own retention
-  (`--logs-retention-days`, `--logs-max-events`). A group is tidied when somebody writes to it or reads it.
+- **Logs** of a group with no retention of its own are kept 7 days and at most 100,000 lines (`--logs-retention-days`,
+  `--logs-max-events`). A retention you set on a group wins over both. A group is tidied when somebody writes to it or
+  reads it.
 - **Metrics** are kept 24 hours (`--cloudwatch-retention-hours`).
 - **Mail** is kept up to 1,000 messages or 50 MB ([Email](ses.md#how-much-is-kept)).
 - **Step Functions** keeps the newest 1,000 finished executions of each state machine.

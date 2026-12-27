@@ -72,7 +72,7 @@ use crate::core::{Answer, Ask, Core};
 /// which every Lambda invocation writes, from growing without end. Applied lazily, when a group is written or read; nothing ticks.
 #[derive(Clone, Copy, Debug)]
 pub struct Settings {
-    /// Events older than this are removed, whatever the group's retention (`--logs-retention-days`; default 7, `0` keeps them).
+    /// Events older than this are removed from a group with no retention of its own (`--logs-retention-days`; default 7, `0` keeps them).
     pub retention: Option<Duration>,
     /// The most events one group holds; past it the oldest go (`--logs-max-events`; default 100,000, `0` is no cap).
     pub max_events: u64,

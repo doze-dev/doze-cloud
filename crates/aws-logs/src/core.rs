@@ -55,7 +55,7 @@ pub(crate) struct Core {
     /// The minute a metric filter last reported its default value, by group and filter (not persisted: at worst a restart reports
     /// it once more in the same minute).
     pub(crate) defaulted: HashMap<(String, String), i64>,
-    /// The local bound on an event's age (`--logs-retention-days`), whatever the group's retention; `None` keeps them.
+    /// The local bound on an event's age (`--logs-retention-days`) in a group with no retention; `None` keeps them.
     pub(crate) keep_ms: Option<i64>,
     /// The local bound on the events one group holds (`--logs-max-events`); 0 is none.
     pub(crate) max_events: u64,
