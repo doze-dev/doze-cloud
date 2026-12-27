@@ -171,3 +171,43 @@ async fn a_latest_mapping_saves_its_start_and_delivers_the_first_record_after_a_
     );
     w.stop().await;
 }
+
+/// While Lambda's file cannot be opened a poller does not know where it was: it waits, and does not take that for "no position", which
+/// for a `LATEST` mapping would skip every record since.
+#[tokio::test]
+async fn a_position_that_cannot_be_read_is_waited_for() {
+    let w = World::new();
+    let dir = w.dir().join("lambda").join("regions").join("eu-west-1");
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut core =
+        crate::core::Core::open_in(&dir, std::sync::Arc::new(doze_runtime::SystemClock), None)
+            .unwrap();
+    core.checkpoints
+        .insert("m/shard".to_owned(), "42".to_owned());
+    core.flush().unwrap().unwrap().await.unwrap();
+    core.db.take().unwrap().close();
+    let (file, aside) = (dir.join("lambda.redb"), dir.join("aside"));
+    std::fs::rename(&file, &aside).unwrap();
+    std::fs::write(&file, b"not a database").unwrap();
+    let run = crate::poll::Run {
+        inner: std::sync::Arc::clone(&w.lambda.inner),
+        region: "eu-west-1".to_owned(),
+        uuid: "m".to_owned(),
+        cfg: json!({}),
+        caller: World::caller(),
+        stop: w.tasks.stopping(),
+        seed: std::collections::HashMap::new(),
+        filters: std::sync::Arc::from([]),
+    };
+    let asked = tokio::spawn(async move { run.position("shard").await });
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(!asked.is_finished(), "it answered without having read it");
+    std::fs::remove_file(&file).unwrap();
+    std::fs::rename(&aside, &file).unwrap();
+    let got = tokio::time::timeout(Duration::from_secs(20), asked)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(got.flatten().as_deref(), Some("42"));
+    w.stop().await;
+}
