@@ -68,7 +68,8 @@ impl Server {
             .status()
             .unwrap();
         assert!(asked.success());
-        self.child.wait().unwrap();
+        let ended = self.child.wait().unwrap();
+        assert!(ended.success(), "it ended by itself: {ended}");
     }
 
     /// A JSON call of `service`, signed for `region` with the test keys; the whole answer.

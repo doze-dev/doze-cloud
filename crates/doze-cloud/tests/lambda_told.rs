@@ -153,17 +153,9 @@ fn zip(data: &[u8]) -> Vec<u8> {
     out
 }
 
-fn have(program: &str) -> bool {
-    Command::new("sh")
-        .args(["-c", &format!("command -v {program}")])
-        .stdout(Stdio::null())
-        .status()
-        .is_ok_and(|s| s.success())
-}
-
 #[test]
 fn a_function_reached_over_the_bus_is_given_the_advertised_address_when_lambda_is_not_served() {
-    if !have("curl") {
+    if !aws_testkit::have("curl") {
         return;
     }
     let dir = tempfile::tempdir().unwrap();
