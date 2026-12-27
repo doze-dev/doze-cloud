@@ -199,6 +199,30 @@ fn received(w: &mut World, url: &str) -> Vec<serde_json::Value> {
         .unwrap_or_default()
 }
 
+/// SQS Developer Guide, "Dead-letter queue redrive": "The redrive task resets the retention period. All redriven messages are
+/// considered new messages with a new messageID and enqueueTime". Before: the message kept its send time, so a queue that keeps
+/// less than its dead-letter queue deleted it on arrival, and the task still said it had moved.
+#[test]
+fn a_redriven_message_is_a_new_one_to_the_queue_it_returns_to() {
+    let mut w = World::new();
+    let (src, dlq, dlq_arn) = poisoned(&mut w, "");
+    w.clock.advance(31_000);
+    assert!(received(&mut w, &src).is_empty(), "it is dead-lettered");
+    let id = w.core.queues["dlq"].messages.first().unwrap().id.clone();
+    w.clock.advance(5 * DAY);
+    let moved_at = doze_runtime::Clock::now_ms(&*w.clock);
+    w.ok(
+        Operation::StartMessageMoveTask,
+        &json!({"SourceArn": dlq_arn}),
+    );
+    let got = received(&mut w, &src);
+    assert_eq!(got.len(), 1, "older than the source keeps, and there");
+    assert_eq!(got[0]["Body"], "poison");
+    assert_ne!(got[0]["MessageId"], id);
+    assert_eq!(got[0]["Attributes"]["SentTimestamp"], moved_at.to_string());
+    assert!(received(&mut w, &dlq).is_empty());
+}
+
 /// SQS Developer Guide, "Dead-letter queues": "For standard queues, the expiration of a message is always based on its original
 /// enqueue timestamp. ... For FIFO queues, the enqueue timestamp resets when the message is moved to a dead-letter queue."
 #[test]
@@ -211,4 +235,52 @@ fn only_a_fifo_dead_letter_starts_its_retention_again() {
         w.clock.advance(12 * DAY);
         assert_eq!(received(&mut w, &dlq).len(), there, "{suffix:?}");
     }
+}
+
+/// Before: the message forgot the queue it came from before that queue was looked for, so no later redrive could return it.
+#[test]
+fn a_message_whose_queue_is_gone_stays_as_it_was_and_the_task_fails() {
+    let mut w = World::new();
+    let (src, _, dlq_arn) = poisoned(&mut w, "");
+    // Another queue keeps `dlq` a dead-letter queue when the source goes.
+    w.ok(
+        Operation::CreateQueue,
+        &json!({"QueueName": "other", "Attributes": {"RedrivePolicy": format!("{{\"deadLetterTargetArn\":\"{dlq_arn}\",\"maxReceiveCount\":\"1\"}}")}}),
+    );
+    w.clock.advance(31_000);
+    received(&mut w, &src);
+    w.ok(Operation::DeleteQueue, &json!({"QueueUrl": src}));
+    w.clock.advance(61_000);
+    w.ok(
+        Operation::StartMessageMoveTask,
+        &json!({"SourceArn": dlq_arn}),
+    );
+    let task = last_task(&mut w, &dlq_arn);
+    assert_eq!(task["Status"], "FAILED");
+    assert_eq!(task["ApproximateNumberOfMessagesMoved"], 0);
+
+    let src = w.queue("src");
+    w.clock.advance(1_000);
+    w.ok(
+        Operation::StartMessageMoveTask,
+        &json!({"SourceArn": dlq_arn}),
+    );
+    assert_eq!(last_task(&mut w, &dlq_arn)["Status"], "COMPLETED");
+    assert_eq!(received(&mut w, &src).len(), 1);
+}
+
+#[test]
+fn a_task_to_a_queue_that_is_not_there_moves_nothing_and_fails() {
+    let mut w = World::new();
+    let (src, _, dlq_arn) = poisoned(&mut w, "");
+    w.clock.advance(31_000);
+    received(&mut w, &src);
+    w.ok(
+        Operation::StartMessageMoveTask,
+        &json!({"SourceArn": dlq_arn, "DestinationArn": dlq_arn.replace("dlq", "nowhere")}),
+    );
+    let task = last_task(&mut w, &dlq_arn);
+    assert_eq!(task["Status"], "FAILED");
+    let m = w.core.queues["dlq"].messages.first().unwrap();
+    assert!(m.source_arn.is_some(), "it still knows where it came from");
 }
