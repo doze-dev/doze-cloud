@@ -122,6 +122,26 @@ pub(crate) fn run() -> std::process::ExitCode {
 
 struct Aws;
 
+/// The server's process.
+fn server(name: String, program: String, args: Vec<String>, addr: &str) -> Process {
+    Process {
+        name,
+        program,
+        args,
+        env: BTreeMap::new(),
+        dir: None,
+        after: vec![],
+        // The gateway answers its health path once every service is in place.
+        ready: Some(Ready::Http(format!("http://{addr}/_doze/health"))),
+        hooks: vec![],
+        stop: Some(StopHow::Terminate),
+        // The core's own 8 seconds may end in a kill while the services write what they hold and the functions and containers end.
+        stop_grace_ms: Some(60_000),
+        // The server says when calls out over https cannot be made (`crate::health`).
+        notify: true,
+    }
+}
+
 /// What the app and `doze open --console` show of the instance: the web console on its own listener, and nothing else
 /// (the console is its own page; the app has no tables of it).
 fn console_spec() -> doze_module::proto::msg::console::ConsoleSpec {
@@ -332,21 +352,12 @@ impl Module for Aws {
         let program = std::env::current_exe()
             .map_err(|e| Error::new(ErrorKind::Internal, format!("finding this binary: {e}")))?;
         Ok(Plan {
-            processes: vec![Process {
-                name: cx.instance.name.clone(),
-                program: program.to_string_lossy().into_owned(),
+            processes: vec![server(
+                cx.instance.name.clone(),
+                program.to_string_lossy().into_owned(),
                 args,
-                env: BTreeMap::new(),
-                dir: None,
-                after: vec![],
-                // The gateway answers its health path once every service is in place.
-                ready: Some(Ready::Http(format!("http://{addr}/_doze/health"))),
-                hooks: vec![],
-                stop: Some(StopHow::Terminate),
-                stop_grace_ms: None,
-                // The server says when calls out over https cannot be made (`crate::health`).
-                notify: true,
-            }],
+                &addr.to_string(),
+            )],
         })
     }
 }
