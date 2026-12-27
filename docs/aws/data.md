@@ -93,11 +93,19 @@ every program that uses the drive, so it is off by default. Turn it on when the 
 the folder now and then while doze-cloud is stopped.
 
 Work that was accepted is on disk too, and goes on after a restart: a Lambda event that has not run, a schedule's
-invocation, an SNS message on its way to an HTTP endpoint. The attempts it had count, and so does its age, by the plain
-clock: a Lambda event is not run after six hours, an SNS message not sent after one, a schedule's invocation or an
-EventBridge delivery that had failed not tried again after 24 (or what you set). So Friday's event does not run on
-Monday. It goes to its dead-letter queue or failure destination; without one, the log names it. If doze-cloud is killed while one
-runs, it runs again, so it can happen twice but not be lost.
+invocation, an SNS message on its way to an HTTP endpoint. The attempts it had count, and so does its age:
+
+- A Lambda event is not run once it is six hours old (or what you set), tried before or not, as on AWS. Friday's event
+  does not run on Monday.
+- An SNS message, a schedule's invocation and an EventBridge delivery are made however late when they were never tried.
+  One that had failed is not tried again after an hour for SNS and 24 hours for the others (or what you set).
+
+What is given up goes to its dead-letter queue or failure destination; without one, the log names it. If doze-cloud is
+killed while one runs, it runs again, so it can happen twice but not be lost.
+
+Ages go by the machine's clock as it is, with no hour of doubt as for what is removed. If the clock is wrong by hours at
+a start, a Lambda event or a delivery that waits for another try can be given up, though little time has passed. Work
+accepted while the clock was ahead counts as accepted at the start that finds it.
 
 Some things are in memory only, and gone after any stop: the calls in the console's Live page, the Lab's rules, and the
 list of refused calls. So are an S3 notification between the change of the object and its queue, topic or function, and

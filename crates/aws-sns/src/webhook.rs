@@ -280,10 +280,11 @@ enum End {
 /// Makes the POST and its retries, from where an earlier run left it. The codes are (memory).
 async fn attempt(way: &Way, key: &str, post: &Post) -> End {
     let mut attempts = post.attempts;
-    // By the clock itself, not `aws_core::expiry`: this keeps an old message from being sent, and removes no data.
+    // How long it is *re*tried: one never tried is sent, however long doze-cloud was not running. By the clock itself, not
+    // `aws_core::expiry`: this keeps an old message from being sent, and removes no data.
     let old = || way.clock.now_ms().saturating_sub(post.made_ms) >= MAX_RETRYING_MS;
     loop {
-        if old() {
+        if attempts > 0 && old() {
             // Left by an earlier run, or by a machine that slept.
             let why = "it is older than the hour SNS tries for";
             tracing::warn!("SNS {}: not sent to {}: {why}", post.what, post.url);

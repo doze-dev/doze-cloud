@@ -26,6 +26,8 @@ struct Endpoint {
     url: String,
     seen: Arc<Mutex<Vec<String>>>,
     down: Arc<AtomicBool>,
+    /// Takes requests and does not answer.
+    hangs: Arc<AtomicBool>,
 }
 
 impl Endpoint {
@@ -34,7 +36,10 @@ impl Endpoint {
         let url = format!("http://{}/hook", listener.local_addr().unwrap());
         let (seen, down) = (Arc::new(Mutex::new(Vec::new())), Arc::default());
         let (log, is_down): (_, Arc<AtomicBool>) = (Arc::clone(&seen), Arc::clone(&down));
+        let hangs: Arc<AtomicBool> = Arc::default();
+        let is_hanging = Arc::clone(&hangs);
         tokio::spawn(async move {
+            let mut held = Vec::new();
             while let Ok((mut s, _)) = listener.accept().await {
                 let mut text = String::new();
                 let mut buf = [0u8; 4096];
@@ -44,6 +49,10 @@ impl Endpoint {
                     text.push_str(std::str::from_utf8(buf.get(..n).unwrap()).unwrap());
                 }
                 log.lock().unwrap().push(text);
+                if is_hanging.load(Ordering::SeqCst) {
+                    held.push(s);
+                    continue;
+                }
                 let status = if is_down.load(Ordering::SeqCst) {
                     "503 Service Unavailable"
                 } else {
@@ -57,7 +66,12 @@ impl Endpoint {
                 .unwrap();
             }
         });
-        Self { url, seen, down }
+        Self {
+            url,
+            seen,
+            down,
+            hangs,
+        }
     }
 
     /// The documents of `kind` it was sent so far.
@@ -278,4 +292,31 @@ async fn a_waiting_post_is_kept_without_the_publishers_credentials() {
     assert!(holds(":dead"), "the dead letter is there");
     assert!(!holds("token-of-the-test"));
     assert!(!holds("ASIAKEYOFTHETEST"));
+}
+
+/// Before: a notification no attempt of which had ended was dropped when doze-cloud was off for more than an hour.
+#[tokio::test]
+async fn a_post_never_answered_is_made_however_late() {
+    let dir = TempDir::new("sns-late");
+    let endpoint = Endpoint::new().await;
+    let sns = Run::start(dir.path()).await;
+    let topic = sns.subscribed(&endpoint, &policy(3, 20)).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    endpoint.hangs.store(true, Ordering::SeqCst);
+    sns.ok("Publish", json!({"TopicArn": topic, "Message": "m"}))
+        .await;
+    endpoint.wait_for("Notification", 1).await;
+    sns.stop().await;
+    endpoint.hangs.store(false, Ordering::SeqCst);
+
+    let now = doze_runtime::Clock::now_ms(&SystemClock);
+    let monday = Arc::new(doze_runtime::ManualClock::at(now + 3 * 86_400_000));
+    let sns = Run::start_at(dir.path(), monday).await;
+    assert_eq!(endpoint.wait_for("Notification", 2).await.len(), 2);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    sns.stop().await;
+    let sns = Run::start(dir.path()).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(endpoint.got("Notification").len(), 2, "delivered");
+    sns.stop().await;
 }
