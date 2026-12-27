@@ -5,7 +5,8 @@
 //!
 //! **Kept.** An event is on disk before it is accepted and until it is over (`kept`): what a stop or a kill leaves is run after the next
 //! start, its attempts and its age counted on. An event older than the function's `MaximumEventAgeInSeconds` is not run; it goes to
-//! the destinations with `EventAgeExceeded`. An attempt refused for want of concurrency (`429`) is made again, a second later and
+//! the destinations with `EventAgeExceeded`. An attempt refused for want of concurrency (`429`), or because
+//! Lambda could not run the function (`5xx`: no container engine, an image not built yet), is made again, a second later and
 //! then twice as long each time up to five minutes, and is no retry (AWS Lambda Developer Guide, "How Lambda handles errors and
 //! retries with asynchronous invocation").
 //!
@@ -56,8 +57,8 @@ pub(crate) struct Event {
     attempts: i64,
 }
 
-/// The longest wait before an attempt that was throttled is made again.
-const MAX_THROTTLED_SECS: u64 = 300;
+/// The longest wait before an event that was put back is run again.
+const MAX_PUT_BACK_SECS: u64 = 300;
 
 /// What a destination is told: the invocation, its input, and how it ended.
 struct Result<'a> {
@@ -203,7 +204,7 @@ impl Inner {
     /// Runs the event to its end: `true` when it is over, `false` when the server is stopping before that.
     async fn run_async(self: &Arc<Self>, e: &Event) -> bool {
         let stop = self.tasks.stopping();
-        let (mut attempts, mut throttled) = (e.attempts, 0_u32);
+        let (mut attempts, mut put_back) = (e.attempts, 0_u32);
         loop {
             // Gone (deleted, or its version or alias deleted): its invoke configuration and dead-letter target went with it, so
             // there is nowhere to send a record and the event ends here.
@@ -235,10 +236,10 @@ impl Inner {
             let (out, why) = match self.attempt(e, &rs, (&settings, attempts)).await {
                 Tried::Over => return true,
                 Tried::Stopped => return false,
-                Tried::Throttled => {
-                    let wait = 1_u64 << throttled.min(8);
-                    throttled += 1;
-                    if !waited(wait.min(MAX_THROTTLED_SECS), &stop).await {
+                Tried::PutBack => {
+                    let wait = 1_u64 << put_back.min(9);
+                    put_back += 1;
+                    if !waited(wait.min(MAX_PUT_BACK_SECS), &stop).await {
                         return false;
                     }
                     continue;
@@ -300,7 +301,11 @@ impl Inner {
             }
             // Cut short by the stop, not by the function: no attempt.
             _ if stop.is_cancelled() => Tried::Stopped,
-            Err(err) if err.status == 429 && rs.reserved != Some(0) => Tried::Throttled,
+            Err(err) if err.status == 429 && rs.reserved != Some(0) => Tried::PutBack,
+            Err(err) if err.status >= 500 => {
+                tracing::warn!(function = %e.name, "an asynchronous invocation waits, as the function cannot be run now: {}", err.message);
+                Tried::PutBack
+            }
             Ok(out) => Tried::Failed(Some(out), None),
             Err(err) => Tried::Failed(None, Some(err.message)),
         }
@@ -522,8 +527,8 @@ enum Tried {
     Over,
     /// The server is stopping, and the event is not over.
     Stopped,
-    /// The function had no room for it.
-    Throttled,
+    /// The function had no room for it, or Lambda could not run it now: no attempt of the function's.
+    PutBack,
     /// What it answered, or why it could not be run.
     Failed(Option<RunOut>, Option<String>),
 }

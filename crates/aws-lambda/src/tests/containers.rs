@@ -375,3 +375,39 @@ async fn an_image_pushed_to_ecr_is_loaded_into_the_engine_and_runs() {
     );
     w.stop().await;
 }
+
+/// An engine that is not running, or an image not built yet, is Lambda's 502, not the function's failure: AWS puts the event back for up
+/// to six hours. Before: it counted as an attempt, and with no retries the event was given up at once.
+#[tokio::test]
+async fn an_event_waits_for_an_image_that_cannot_be_had_yet() {
+    if !have("curl") || !have("sh") {
+        return;
+    }
+    let e = Engine::start();
+    let w = e.world();
+    create(&w, "late", "local/late:1", json!({})).await;
+    let queue = w
+        .peer("sqs", "CreateQueue", json!({"QueueName": "results"}))
+        .await;
+    let arn = format!("arn:aws:sqs:us-east-1:{ACCOUNT}:results");
+    w.ok(
+        "PutFunctionEventInvokeConfig",
+        json!({"FunctionName": "late", "MaximumRetryAttempts": 0,
+            "DestinationConfig": {"OnFailure": {"Destination": arn}, "OnSuccess": {"Destination": arn}}}),
+    )
+    .await;
+    let payload = aws_core::base64::encode(b"{}");
+    w.ok(
+        "Invoke",
+        json!({"FunctionName": "late", "InvocationType": "Event", "Payload": payload}),
+    )
+    .await;
+    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+    e.fake.add_image("local/late:1", e.image());
+    let read = json!({"QueueUrl": queue["QueueUrl"], "WaitTimeSeconds": 15});
+    let got = w.peer("sqs", "ReceiveMessage", read).await;
+    let told: Value = serde_json::from_str(got["Messages"][0]["Body"].as_str().unwrap()).unwrap();
+    assert_eq!(told["requestContext"]["condition"], "Success", "{told}");
+    assert_eq!(told["requestContext"]["approximateInvokeCount"], 1);
+    w.stop().await;
+}
