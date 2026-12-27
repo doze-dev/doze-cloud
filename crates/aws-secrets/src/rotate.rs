@@ -94,6 +94,9 @@ impl Core {
             Some(t) => t.to_owned(),
             None => aws_seal::random::uuid_v4()?,
         };
+        if !secret.versions.contains_key(&token) {
+            crate::create::check_room(secret, self.now_ms())?;
+        }
         let immediately = v.get(Rotate::ROTATE_IMMEDIATELY).unwrap_or(true);
         r.enabled = true;
         r.pending = None;
@@ -153,6 +156,7 @@ impl Core {
                 accessed_day_ms: None,
             },
         );
+        crate::create::prune(secret, now);
         self.runs.push(Run {
             name: name.to_owned(),
             function: function.to_owned(),
