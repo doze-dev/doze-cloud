@@ -60,6 +60,17 @@ pub(crate) fn start(dir: &Path, more: &[&str]) -> Server {
 }
 
 impl Server {
+    /// Stops it as a person does, and waits for its end.
+    #[cfg(unix)]
+    pub(crate) fn stop(mut self) {
+        let asked = Command::new("kill")
+            .arg(self.child.id().to_string())
+            .status()
+            .unwrap();
+        assert!(asked.success());
+        self.child.wait().unwrap();
+    }
+
     /// A JSON call of `service`, signed for `region` with the test keys; the whole answer.
     pub(crate) fn call(&self, (service, region): (&str, &str), target: &str, body: &str) -> String {
         let kind = format!("X-Amz-Target: {target}\r\nContent-Type: application/x-amz-json-1.0");

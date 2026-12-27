@@ -65,8 +65,8 @@ The console has the same buttons.
 
 All of these go by the machine's clock. If the clock is more than a day ahead of when the data was last in use, nothing
 expires by it until it has held for an hour, so a clock set wrong for a moment costs you nothing. A laptop that was off
-over the weekend looks the same: what ended meanwhile goes an hour after the start. A clock that stays wrong for longer
-is believed.
+over the weekend looks the same: what ended meanwhile goes after an hour of use, which adds up over starts. A clock that
+stays wrong for longer is believed.
 
 Buckets, tables and queues otherwise grow until you empty them. Above 1 GB, doze-cloud says so when it starts
 (`--data-warn-gb`).
