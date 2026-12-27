@@ -280,9 +280,14 @@ enum End {
 /// Makes the POST and its retries, from where an earlier run left it. The codes are (memory).
 async fn attempt(way: &Way, key: &str, post: &Post) -> End {
     let mut attempts = post.attempts;
-    // How long it is *re*tried: one never tried is sent, however long doze-cloud was not running. By the clock itself, not
+    // How long it is *re*tried, from its first try: one never tried is sent, however long doze-cloud was not running. By the clock itself, not
     // `aws_core::expiry`: this keeps an old message from being sent, and removes no data.
-    let old = || way.clock.now_ms().saturating_sub(post.made_ms) >= MAX_RETRYING_MS;
+    let since = if attempts == 0 {
+        way.clock.now_ms()
+    } else {
+        post.made_ms
+    };
+    let old = || way.clock.now_ms().saturating_sub(since) >= MAX_RETRYING_MS;
     loop {
         if attempts > 0 && old() {
             // Left by an earlier run, or by a machine that slept.
@@ -338,7 +343,7 @@ async fn attempt(way: &Way, key: &str, post: &Post) -> End {
             return End::Failed(why);
         };
         attempts += 1;
-        way.note(key, Some(attempts)).await;
+        way.note(key, Some((attempts, since))).await;
         tracing::debug!("SNS {}: {}; retrying in {wait} s", post.what, why.message);
         tokio::select! {
             () = tokio::time::sleep(Duration::from_secs(*wait)) => {}

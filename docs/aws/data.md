@@ -98,7 +98,8 @@ invocation, an SNS message on its way to an HTTP endpoint. The attempts it had c
 - A Lambda event is not run once it is six hours old (or what you set), tried before or not, as on AWS. Friday's event
   does not run on Monday.
 - An SNS message, a schedule's invocation and an EventBridge delivery are made however late when they were never tried.
-  One that had failed is not tried again after an hour for SNS and 24 hours for the others (or what you set).
+  One that had failed is not tried again once an hour has passed since its first try for SNS, and 24 hours for the
+  others (or what you set).
 
 What is given up goes to its dead-letter queue or failure destination; without one, the log names it. If doze-cloud is
 killed while one runs, it runs again, so it can happen twice but not be lost.

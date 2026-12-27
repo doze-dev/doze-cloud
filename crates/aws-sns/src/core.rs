@@ -71,8 +71,11 @@ pub(crate) enum Ask {
     Data(Box<aws_actor::DataCall>),
     /// From `/_doze/sns/DozeSmsSandbox`: the sandbox's numbers with their passwords.
     Sandbox(tokio::sync::oneshot::Sender<Value>),
-    /// How far a POST is: the attempts that failed, or `None` when it is over.
-    Posted { key: String, attempts: Option<u32> },
+    /// How far a POST is: the attempts that failed and when the first was made, or `None` when it is over.
+    Posted {
+        key: String,
+        tried: Option<(u32, i64)>,
+    },
     /// The POSTs an earlier run left.
     Left,
 }
@@ -129,8 +132,8 @@ impl doze_runtime::Service for Core {
                 }
                 return Answer::of(aws_wire::handler::empty(), None);
             }
-            Ask::Posted { key, attempts } => {
-                self.note_post(&key, attempts);
+            Ask::Posted { key, tried } => {
+                self.note_post(&key, tried);
                 return match self.flush() {
                     Ok(ack) => Answer::of(aws_wire::handler::empty(), ack),
                     Err(e) => Answer::of(Err(not_saved(&e)), None),

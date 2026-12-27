@@ -24,6 +24,7 @@ pub(crate) struct Post {
     pub(crate) what: String,
     /// Where the message goes when delivery finally fails (the subscription's `RedrivePolicy`).
     pub(crate) dead: Option<DeadLetter>,
+    /// When it was made; once an attempt failed, when the first one was made.
     pub(crate) made_ms: i64,
     /// The attempts that failed so far.
     pub(crate) attempts: u32,
@@ -96,15 +97,16 @@ impl Core {
             .collect()
     }
 
-    /// Notes that so many attempts of a POST failed, or (`None`) that it is over.
-    pub(crate) fn note_post(&mut self, key: &str, attempts: Option<u32>) {
-        match attempts {
+    /// Notes that so many attempts of a POST failed since the first, or (`None`) that it is over.
+    pub(crate) fn note_post(&mut self, key: &str, tried: Option<(u32, i64)>) {
+        match tried {
             None => {
                 self.posts.remove(key);
             }
-            Some(n) => {
+            Some((attempts, since_ms)) => {
                 if let Some(post) = self.posts.get_mut(key) {
-                    post.attempts = n;
+                    post.attempts = attempts;
+                    post.made_ms = since_ms;
                 }
             }
         }
@@ -143,13 +145,13 @@ impl Way {
     }
 
     /// [`Core::note_post`], waited for.
-    pub(crate) async fn note(&self, key: &str, attempts: Option<u32>) {
+    pub(crate) async fn note(&self, key: &str, tried: Option<(u32, i64)>) {
         let ask = Ask::Posted {
             key: key.to_owned(),
-            attempts,
+            tried,
         };
         match self.driver.reply(&self.region, ask).await {
-            Ok(_) if attempts.is_none() => self.in_hand.over(key),
+            Ok(_) if tried.is_none() => self.in_hand.over(key),
             Ok(_) => {}
             // The row stays as it was: the POST is made again after the next start.
             Err(e) => tracing::warn!(

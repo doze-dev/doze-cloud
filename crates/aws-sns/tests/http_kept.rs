@@ -320,3 +320,33 @@ async fn a_post_never_answered_is_made_however_late() {
     assert_eq!(endpoint.got("Notification").len(), 2, "delivered");
     sns.stop().await;
 }
+
+/// Before: its hour had been over since the publish, so one failure on Monday, when the endpoint was still starting, was the end of it.
+#[tokio::test]
+async fn a_post_never_tried_before_has_its_retries_when_it_is() {
+    let dir = TempDir::new("sns-late-retries");
+    let endpoint = Endpoint::new().await;
+    let sns = Run::start(dir.path()).await;
+    let topic = sns.subscribed(&endpoint, &policy(3, 1)).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    endpoint.hangs.store(true, Ordering::SeqCst);
+    sns.ok("Publish", json!({"TopicArn": topic, "Message": "m"}))
+        .await;
+    endpoint.wait_for("Notification", 1).await;
+    sns.stop().await;
+    endpoint.hangs.store(false, Ordering::SeqCst);
+
+    let now = doze_runtime::Clock::now_ms(&SystemClock);
+    let monday = Arc::new(doze_runtime::ManualClock::at(now + 3 * 86_400_000));
+    endpoint.down.store(true, Ordering::SeqCst);
+    let sns = Run::start_at(dir.path(), monday.clone()).await;
+    assert_eq!(endpoint.wait_for("Notification", 2).await.len(), 2);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    sns.stop().await;
+    // The hour is from Monday's first try for the next start too.
+    endpoint.down.store(false, Ordering::SeqCst);
+    monday.advance(60_000);
+    let sns = Run::start_at(dir.path(), monday).await;
+    assert_eq!(endpoint.wait_for("Notification", 3).await.len(), 3);
+    sns.stop().await;
+}
