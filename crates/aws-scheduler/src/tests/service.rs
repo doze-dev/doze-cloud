@@ -91,13 +91,8 @@ fn under_enforce_the_role_decides() {
         .unwrap();
     let admin = caller();
     let call = |op: &str, body: serde_json::Value| {
-        rt.block_on(peers.call(
-            "test",
-            &admin,
-            op.split_once(':').unwrap().0,
-            op.split_once(':').unwrap().1,
-            &body,
-        ))
+        let (service, op) = op.split_once(':').unwrap();
+        rt.block_on(peers.call("test", &admin, service, op, &body))
     };
     call("sqs:CreateQueue", json!({"QueueName": "q"})).unwrap();
     peers.set_mode(aws_peers::Mode::Enforce);

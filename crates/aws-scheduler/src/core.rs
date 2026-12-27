@@ -158,9 +158,11 @@ impl Core {
     pub(crate) fn in_memory(clock: Arc<dyn Clock>, peers: Option<Arc<Peers>>) -> Self {
         Self::with(
             clock,
-            Records::new(GROUPS, "schedule group", VERSION),
-            Records::new(SCHEDULES, "schedule", VERSION),
-            Records::new(OWED, "owed invocation", VERSION),
+            (
+                Records::new(GROUPS, "schedule group", VERSION),
+                Records::new(SCHEDULES, "schedule", VERSION),
+                Records::new(OWED, "owed invocation", VERSION),
+            ),
             peers,
             None,
             "us-east-1".to_owned(),
@@ -180,9 +182,7 @@ impl Core {
         drop(read);
         Ok(Self::with(
             clock,
-            groups,
-            schedules,
-            owed,
+            (groups, schedules, owed),
             peers,
             Some(db),
             crate::region_of(dir),
@@ -191,9 +191,7 @@ impl Core {
 
     fn with(
         clock: Arc<dyn Clock>,
-        groups: Records<Group>,
-        schedules: Records<Schedule>,
-        owed: Records<Owed>,
+        (groups, schedules, owed): (Records<Group>, Records<Schedule>, Records<Owed>),
         peers: Option<Arc<Peers>>,
         db: Option<Db>,
         region: String,

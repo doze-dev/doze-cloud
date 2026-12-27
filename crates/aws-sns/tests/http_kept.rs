@@ -1,7 +1,12 @@
 //! A notification to an `http` endpoint is on disk before `Publish` answers, and a server that stopped before it was delivered delivers
 //! it when it starts again, the attempts it made counted.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};

@@ -232,26 +232,10 @@ impl Inner {
                 };
                 return self.given_up(e, &settings, &res).await;
             }
-            let input = Input {
-                payload: e.payload.clone(),
-                client_context: e.context.clone(),
-                trace_id: String::new(),
-            };
-            let (out, why) = match self.run_function(&rs, &e.caller, input).await {
-                Ok(out) if !out.error => {
-                    let done = Result {
-                        rs: &rs,
-                        out: Some(&out),
-                        payload: &e.payload,
-                        condition: "Success",
-                        attempts: attempts + 1,
-                        why: None,
-                    };
-                    return self.deliver(&settings, &e.caller, &done).await || !stop.is_cancelled();
-                }
-                // Cut short by the stop, not by the function: no attempt.
-                _ if stop.is_cancelled() => return false,
-                Err(err) if err.status == 429 && rs.reserved != Some(0) => {
+            let (out, why) = match self.attempt(e, &rs, (&settings, attempts)).await {
+                Tried::Over => return true,
+                Tried::Stopped => return false,
+                Tried::Throttled => {
                     let wait = 1_u64 << throttled.min(8);
                     throttled += 1;
                     if !waited(wait.min(MAX_THROTTLED_SECS), &stop).await {
@@ -259,8 +243,7 @@ impl Inner {
                     }
                     continue;
                 }
-                Ok(out) => (Some(out), None),
-                Err(err) => (None, Some(err.message)),
+                Tried::Failed(out, why) => (out, why),
             };
             attempts += 1;
             let aged = aged();
@@ -283,6 +266,43 @@ impl Inner {
             if !waited(u64::try_from(attempts).unwrap_or(1), &stop).await {
                 return false;
             }
+        }
+    }
+
+    /// Runs the function once with the event, and tells the destination of a success.
+    async fn attempt(
+        self: &Arc<Self>,
+        e: &Event,
+        rs: &Resolved,
+        (settings, before): (&Value, i64),
+    ) -> Tried {
+        let stop = self.tasks.stopping();
+        let input = Input {
+            payload: e.payload.clone(),
+            client_context: e.context.clone(),
+            trace_id: String::new(),
+        };
+        match self.run_function(rs, &e.caller, input).await {
+            Ok(out) if !out.error => {
+                let done = Result {
+                    rs,
+                    out: Some(&out),
+                    payload: &e.payload,
+                    condition: "Success",
+                    attempts: before + 1,
+                    why: None,
+                };
+                if self.deliver(settings, &e.caller, &done).await || !stop.is_cancelled() {
+                    Tried::Over
+                } else {
+                    Tried::Stopped
+                }
+            }
+            // Cut short by the stop, not by the function: no attempt.
+            _ if stop.is_cancelled() => Tried::Stopped,
+            Err(err) if err.status == 429 && rs.reserved != Some(0) => Tried::Throttled,
+            Ok(out) => Tried::Failed(Some(out), None),
+            Err(err) => Tried::Failed(None, Some(err.message)),
         }
     }
 
@@ -479,6 +499,18 @@ impl Inner {
             _ => Err("unexpected answer".to_owned()),
         }
     }
+}
+
+/// How one run of an event went.
+enum Tried {
+    /// It succeeded, and its destination was told.
+    Over,
+    /// The server is stopping, and the event is not over.
+    Stopped,
+    /// The function had no room for it.
+    Throttled,
+    /// What it answered, or why it could not be run.
+    Failed(Option<RunOut>, Option<String>),
 }
 
 impl Event {

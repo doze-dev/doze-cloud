@@ -136,6 +136,6 @@ fn a_file_that_lost_its_sealing_key_is_not_given_a_new_one() {
         db.close();
     }
     let opened = Core::open_in(dir.path(), r.w.clock.clone());
-    let why = opened.err().expect("it opened").to_string();
+    let why = opened.expect_err("it opened").to_string();
     assert!(why.contains("sealing key"), "{why}");
 }
