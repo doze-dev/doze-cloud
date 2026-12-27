@@ -252,7 +252,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_function_runs_eight_at_once_and_the_rest_wait_in_order_within_the_bounds() {
+    fn a_function_runs_eight_at_once_and_the_rest_wait_in_order() {
         let q = Queue::default();
         for i in 0..RUNNING_PER_FUNCTION {
             assert_eq!(q.admit("f", i, 1), Admit::Run(i));
@@ -270,6 +270,11 @@ mod tests {
             !q.lock().by_function.contains_key("f"),
             "an idle function keeps no entry"
         );
+    }
+
+    #[test]
+    fn what_waits_is_bounded_for_each_function() {
+        let q = Queue::default();
         for i in 0..RUNNING_PER_FUNCTION {
             assert_eq!(q.admit("f", i, 1), Admit::Run(i));
         }
