@@ -114,6 +114,11 @@ task. Kept volumes stay. The next start starts the tasks of your services again;
 - **Another folder.** The first lines of a start say which folder it uses. A folder from 0.3.15 or older is named
   `doze-aws-data` and is still found; 0.3.15 does not find one named `doze-cloud-aws-data`, so going back to it needs
   `--data-dir`.
+- **Going back to 0.3.17 or older.** The volumes that ECS tasks share are found by a label. The data folder now
+  keeps it in `containers-scope`; 0.3.17 makes it from the folder's path. For a folder made by a newer version it finds
+  none of those volumes, and the tasks start with empty ones. They are not removed: the newer version finds them again.
+- **A copy of a folder** has shared volumes of its own, which start empty. The folder it was copied from keeps its own,
+  renamed or not.
 - **A disk that is not connected.** A data folder on one is refused, not made anew. If only the mount point is there,
   the start warns that no disk is mounted at it.
 
