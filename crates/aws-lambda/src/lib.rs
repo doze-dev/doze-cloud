@@ -26,6 +26,7 @@ mod dispatch;
 mod durable;
 mod errors;
 mod eventstream;
+mod flushed;
 mod forced;
 mod functions;
 mod invoke;

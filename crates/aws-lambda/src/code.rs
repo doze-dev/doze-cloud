@@ -1,6 +1,6 @@
 //! Getting a function's (or a layer's) code in, as AWS takes it: an inline archive, an object in the local S3 (read over the peer bus
-//! as the caller), or an image URI (stored, never run). An archive is written whole as `code.zip` and unpacked beside it, in a directory named by a fresh id; the directory is
-//! never changed afterwards, so a published version can share it with `$LATEST`.
+//! as the caller), or an image URI (stored, never run). An archive is written whole as `code.zip` and unpacked beside it, in a directory named by a fresh id (`flushed` gets both to the
+//! disk); the directory is never changed afterwards, so a published version can share it with `$LATEST`.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -83,17 +83,18 @@ async fn unpack(base: &Path, bytes: Vec<u8>) -> Result<Code, ApiError> {
             return Err(invalid("Zipped size must be smaller than 262144000 bytes"));
         }
         let sha256 = base64::encode(&Sha256::digest(&bytes));
-        let made = zipread::extract(&bytes, &dir.join("root"));
-        if made.is_ok() {
-            std::fs::write(dir.join("code.zip"), &bytes).map_err(|_| unzip_error(ZipError::Io))?;
-        } else {
-            drop(std::fs::remove_dir_all(&dir));
+        let made = crate::flushed::begin(&dir, &bytes)
+            .map_err(|_| ZipError::Io)
+            .and_then(|()| zipread::extract(&bytes, &dir.join("root")));
+        if let Err(e) = made {
+            crate::flushed::abandon(&dir);
+            return Err(unzip_error(e));
         }
-        made.map_err(unzip_error)?;
         Ok((sha256, bytes.len() as u64))
     })
     .await
     .map_err(|_| ApiError::internal("unpacking was interrupted"))??;
+    crate::flushed::finish_later(base.join("code").join(&id));
     Ok(Code {
         id,
         local: None,

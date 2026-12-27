@@ -120,3 +120,23 @@ async fn code_in_the_trash_that_a_record_names_is_brought_back_at_start() {
     assert_eq!(std::fs::read(tree.join("root/app.py")).unwrap(), b"one");
     core.close().await;
 }
+
+/// A power cut soon after a deploy: the record and the archive are on disk, the unpacked files are there by name and empty (their
+/// bytes never left the cache), and the tree still says that it was not flushed.
+#[tokio::test]
+async fn code_a_power_cut_left_unflushed_is_unpacked_again_at_start() {
+    let (_w, dir) = with_an_old_function().await;
+    let tree = trees(&dir).pop().unwrap();
+    std::fs::write(tree.join("root/app.py"), b"").unwrap();
+    std::fs::write(tree.join("unflushed"), b"").unwrap();
+    let core = Core::open(&ctx(&dir), "us-east-1").await.unwrap();
+    assert_eq!(std::fs::read(tree.join("root/app.py")).unwrap(), b"one");
+    core.close().await;
+    for _ in 0..500 {
+        if !tree.join("unflushed").exists() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("the tree was never flushed");
+}

@@ -55,7 +55,7 @@ async fn download(inner: &Inner, path: &str) -> WebReply {
         .region_dir(region)
         .join("code")
         .join(id)
-        .join("code.zip");
+        .join(crate::flushed::ARCHIVE);
     match tokio::fs::read(file).await {
         Ok(bytes) => WebReply {
             status: 200,

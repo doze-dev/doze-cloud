@@ -703,6 +703,7 @@ dependencies = [
  "aws-wire",
  "bytes",
  "crc32fast",
+ "doze-fs",
  "doze-runtime",
  "doze-store",
  "flate2",

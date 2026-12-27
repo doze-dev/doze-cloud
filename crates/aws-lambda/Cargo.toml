@@ -30,6 +30,8 @@ aws-sqs = { path = "../aws-sqs" }
 aws-containers = { path = "../aws-containers" }
 doze-runtime = { workspace = true }
 doze-store = { workspace = true }
+# What gets a function's archive to the disk before a record names it (already linked: the store is on it).
+doze-fs = { workspace = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
@@ -49,7 +51,7 @@ tracing = "0.1"
 # much is unread (FIONREAD) so an invocation's lines are taken without sleeping. rustix with `process` is already in the binary
 # (doze-os, through doze-module), and it is safe, so no `unsafe` here.
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1.1.6", default-features = false, features = ["std", "process"] }
+rustix = { version = "1.1.6", default-features = false, features = ["std", "process", "fs"] }
 
 [dev-dependencies]
 aws-containers = { path = "../aws-containers", features = ["fake"] }

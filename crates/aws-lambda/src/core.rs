@@ -155,6 +155,7 @@ impl doze_runtime::Service for Core {
     async fn open(ctx: &Ctx, _name: &'static str) -> Result<Self, StoreError> {
         let mut core = Self::open_in(&ctx.dir, Arc::clone(&ctx.clock), peers_of(ctx))?;
         crate::code::bring_back(&ctx.dir, &core.referenced_code());
+        crate::flushed::unpack_again(&ctx.dir, &core.referenced_code());
         // WHY: on the blocking thread the open runs on; the emptying is a job of its own, so the open does not wait for it.
         crate::code::empty_left_trash(&ctx.dir);
         core.reopen = Some(aws_actor::Reopen::new(
