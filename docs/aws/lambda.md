@@ -68,7 +68,9 @@ failure destinations. S3 notifications, SNS subscriptions, EventBridge rules and
 do API Gateway and Step Functions. A function URL looks like `http://<id>.lambda-url.us-east-1.localhost:4566/`.
 
 An event sent with `--invocation-type Event` is tried again after 1 second and after 2 more, then goes to the
-dead-letter queue or the failure destination. Events that still wait when doze-cloud stops are lost.
+dead-letter queue or the failure destination. One that finds the function busy, or cannot be run yet (the container
+engine is off, the image is not built), waits and is run later, for up to six hours. Events that still wait when
+doze-cloud stops are run after the next start.
 
 A function runs as its role. By default, a call its role does not allow is logged and let through. With `--iam enforce`
 it is refused; see [Permissions](permissions.md).

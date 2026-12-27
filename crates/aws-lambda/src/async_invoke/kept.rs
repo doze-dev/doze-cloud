@@ -112,7 +112,7 @@ impl Inner {
     /// It could not be saved: the invoke is to be refused, not accepted.
     pub(super) async fn keep(&self, e: &Event) -> Result<(), ApiError> {
         // In hand before its row is there: a start that is reading the rows leaves it alone.
-        let _ = self.in_hand.take(&e.key);
+        let _new = self.in_hand.take(&e.key);
         self.event_ask(&e.region, EventAsk::Keep(e.key.clone(), Box::new(e.row())))
             .await
             .inspect_err(|_| self.in_hand.over(&e.key))
