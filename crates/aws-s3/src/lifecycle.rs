@@ -142,7 +142,14 @@ pub(crate) fn decide(rules: &[Rule], versions: &[Version], now_ms: i64) -> Vec<A
         }
         noncurrent(r, versions, now_ms, &mut out);
     }
-    out
+    // Rules may overlap: what two of them ask for is done once.
+    let mut once: Vec<Action> = Vec::with_capacity(out.len());
+    for a in out {
+        if !once.contains(&a) {
+            once.push(a);
+        }
+    }
+    once
 }
 
 /// Noncurrent versions become so when the next newer version is written; they go `NoncurrentDays` after that, and the newest
@@ -197,7 +204,7 @@ impl Core {
     /// on the blocking pool ([`doze_store::Db::read_off_loop`]): the region's calls wait in its inbox meanwhile, every other
     /// service's go on.
     pub(crate) async fn sweep_lifecycle(&mut self) -> usize {
-        let now = self.now_ms();
+        let now = aws_core::expiry::by(self.now_ms());
         let buckets: Vec<(String, Vec<Rule>)> = self
             .buckets
             .iter()
@@ -347,6 +354,18 @@ mod tests {
         );
         assert_eq!(decide(&small, &at("k", 4, &[]), day).len(), 1);
         assert!(decide(&small, &at("k", 5, &[]), day).is_empty());
+    }
+
+    #[test]
+    fn rules_that_overlap_expire_an_object_once() {
+        let r = rules(
+            json!({"Rules": [{"Status": "Enabled", "Filter": {"Prefix": ""}, "Expiration": {"Days": 1}}, {"Status": "Enabled", "Filter": {"Prefix": "k"}, "Expiration": {"Days": 2}}]}),
+        );
+        assert_eq!(
+            decide(&r, &[version("k", "v1", 0, 10, &[], false)], 10 * DAY_MS),
+            [Action::Expire("k".into())],
+            "a second one would leave a second delete marker"
+        );
     }
 
     #[test]

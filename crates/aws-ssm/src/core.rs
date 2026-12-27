@@ -227,7 +227,7 @@ impl Core {
 
     /// Removes the parameters whose `Expiration` policy has run out.
     fn sweep(&mut self) {
-        let now = self.now_ms();
+        let now = aws_core::expiry::by(self.now_ms());
         if self.next_expiry_ms.is_none_or(|at| at > now) {
             return;
         }

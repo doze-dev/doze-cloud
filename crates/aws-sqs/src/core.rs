@@ -136,8 +136,7 @@ impl doze_runtime::Service for Core {
         let call = match ask {
             Ask::Call(call) => *call,
             Ask::Tick => {
-                let now = self.now_ms();
-                self.expire(now, true);
+                self.expire(aws_core::expiry::by(self.now_ms()), true);
                 return self.answer(empty());
             }
             Ask::Data(asked) => {
@@ -256,13 +255,14 @@ impl Core {
     /// When the timer should next run: when the first message of some queue passes its retention. `None` while every queue is empty,
     /// so an idle SQS holds no timer.
     pub(crate) fn next_due(&self) -> Option<i64> {
-        self.queues.values().filter_map(Queue::expires_at).min()
+        let at = self.queues.values().filter_map(Queue::expires_at).min()?;
+        Some(aws_core::expiry::look_at(at, self.now_ms()))
     }
 
     /// Every operation of the model has an arm, and the match is exhaustive: a model that gains an operation stops the build here.
     pub(crate) fn dispatch(&mut self, call: &Call) -> Reply {
         let now = self.now_ms();
-        self.expire(now, false);
+        self.expire(aws_core::expiry::by(now), false);
         let Some(op) = Operation::from_index(call.op) else {
             return Err(ApiError::internal("unknown operation index"));
         };

@@ -60,7 +60,7 @@ pub(crate) fn next(d: &Delivery, why: &Failure, tries: u32, now_ms: i64, room: b
     let attempts = policy("MaximumRetryAttempts").unwrap_or(DEFAULT_ATTEMPTS);
     let age_ms = policy("MaximumEventAgeInSeconds").unwrap_or(DEFAULT_AGE_SECONDS) * 1000;
     let spent = i64::from(tries.saturating_sub(1)) >= attempts;
-    let too_old = now_ms - d.event.time_ms >= age_ms;
+    let too_old = aws_core::expiry::by(now_ms) - d.event.time_ms >= age_ms;
     if why.retryable && !spent && !too_old && room {
         return Next::Retry(backoff_seconds(tries) * 1000);
     }

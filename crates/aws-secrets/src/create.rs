@@ -102,6 +102,7 @@ pub(crate) fn add_version(
 /// Drops the oldest versions with no label past the most a secret keeps, and of those only the ones a day old: Secrets Manager
 /// "removes deprecated versions when there are more than 100" and "doesn't remove versions created less than 24 hours ago".
 fn prune(secret: &mut Secret, now: i64) {
+    let now = aws_core::expiry::by(now);
     while secret.versions.len() > MAX_VERSIONS {
         let oldest = secret
             .versions

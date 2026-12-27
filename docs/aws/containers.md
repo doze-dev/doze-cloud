@@ -70,8 +70,8 @@ A task that stops is replaced. If it stopped within 30 seconds, the next start w
 minutes, so a broken image does not spin. A new task definition is rolled out as on AWS, within the minimum and maximum
 percentages you set.
 
-When doze-cloud stops, so do the tasks. At the next start each service starts its tasks again; tasks you ran by hand
-stay stopped.
+When doze-cloud stops, so do the tasks, and what a container wrote outside a kept volume or a host path is gone. At the
+next start each service starts its tasks again; tasks you ran by hand stay stopped.
 
 ## Push an image
 

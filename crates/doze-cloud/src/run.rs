@@ -88,6 +88,10 @@ fn outbound_tls(cfg: &Config) -> Result<(), String> {
 async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     let data = cfg.data_dir();
     let listen = could_start(cfg, &data)?;
+    #[cfg(unix)]
+    if let Some(said) = crate::other_data::not_mounted(&data) {
+        tracing::warn!("{said}");
+    }
     let _lock = match DataDirLock::take(&data, "doze-cloud") {
         Ok(lock) => lock,
         Err(doze_runtime::LockError::Held { .. }) => {
@@ -95,6 +99,10 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
         }
         Err(e) => return Err(format!("doze-cloud cannot use its data directory: {e}")),
     };
+    crate::clock::watch(&data);
+    if let Some(said) = crate::other_data::of_regions(&data, &cfg.text("region")) {
+        tracing::warn!("{said}");
+    }
     // Taken before anything here starts a process, which must not inherit the channel.
     #[cfg(feature = "module")]
     let health = crate::health::channel();
@@ -160,6 +168,7 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     crate::console::stop(console).await;
     running.shutdown().await;
     tasks.shutdown().await;
+    crate::clock::stopped(&data);
     instance::remove(&data);
     Ok(())
 }
@@ -171,6 +180,9 @@ fn could_start(cfg: &Config, data: &std::path::Path) -> Result<std::net::SocketA
         .text("listen")
         .parse()
         .map_err(|e| format!("--listen: {e}"))?;
+    if let Some(disk) = crate::other_data::missing_disk(data) {
+        return Err(crate::startfail::no_disk(data, &disk));
+    }
     if instance::held(data) {
         return Err(crate::startfail::data_dir_held(data));
     }

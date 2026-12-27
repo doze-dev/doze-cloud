@@ -87,7 +87,12 @@ impl Core {
         }
         let (from, to) = (
             event_key(&a.account, &a.name, 0, ""),
-            event_key(&a.account, &a.name, now - a.retention_days * 86_400_000, ""),
+            event_key(
+                &a.account,
+                &a.name,
+                aws_core::expiry::by(now) - a.retention_days * 86_400_000,
+                "",
+            ),
         );
         self.purged.insert(archive_key.to_owned(), now);
         let Ok(old) = self

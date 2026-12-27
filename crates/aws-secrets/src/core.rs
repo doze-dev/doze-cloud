@@ -291,7 +291,7 @@ impl Core {
 
     /// Removes the secrets whose recovery window has run out.
     fn sweep(&mut self) {
-        let now = self.now_ms();
+        let now = aws_core::expiry::by(self.now_ms());
         if self.next_purge_ms.is_none_or(|at| at > now) {
             return;
         }

@@ -307,7 +307,7 @@ impl Core {
             .put(Space::Stream, stream_key(&s.id, seq), bytes);
         self.appended = true;
         self.grown.insert(stream_resource(&t.name, &s.label));
-        self.trim_stream(&s.id, now_ms)
+        self.trim_stream(&s.id, aws_core::expiry::by(now_ms))
     }
 
     /// Removes the records older than the retention, a few at a time.

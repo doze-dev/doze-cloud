@@ -7,6 +7,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::model::Message;
 
+/// The longest SQS hides a message: the maximum visibility timeout, 12 hours.
+const MAX_HIDDEN_MS: i64 = 43_200_000;
+
 /// A queue's messages, oldest first.
 #[derive(Default)]
 pub(crate) struct Messages {
@@ -132,8 +135,15 @@ impl Messages {
         Some(m)
     }
 
-    /// Moves the hidden messages whose time has come by `now_ms` to the visible ones.
+    /// Moves the hidden messages whose time has come by `now_ms` to the visible ones. One hidden for longer than SQS hides anything
+    /// was received or sent under a clock that has been set back since: it shows now, or it would stay hidden until that time.
     pub(crate) fn promote(&mut self, now_ms: i64) {
+        while let Some(&(at, ord)) = self.hidden.last() {
+            if at <= now_ms.saturating_add(MAX_HIDDEN_MS) {
+                break;
+            }
+            self.update(ord, |m| m.visible_at_ms = now_ms);
+        }
         while let Some(&(at, ord)) = self.hidden.first() {
             if at > now_ms {
                 break;

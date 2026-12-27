@@ -351,7 +351,7 @@ impl Core {
     /// Removes the keys whose deletion window has run out, with what is kept by their id (a multi-Region key's set, the last
     /// use) and the aliases that pointed at them.
     fn sweep(&mut self) {
-        let now = self.now_ms();
+        let now = aws_core::expiry::by(self.now_ms());
         if self.next_purge_ms.is_none_or(|at| at > now) {
             return;
         }

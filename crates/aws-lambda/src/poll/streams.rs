@@ -121,7 +121,7 @@ pub(super) async fn deliver_batches(
             continue;
         };
         if max_age >= 0 {
-            let now = run.inner.clock.now_ms();
+            let now = aws_core::expiry::by(run.inner.clock.now_ms());
             batch.retain(|r| (now - r.arrived_ms) / 1000 <= max_age);
         }
         batch.retain(|r| run.passes(&r.filter));

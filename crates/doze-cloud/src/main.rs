@@ -8,6 +8,7 @@ mod called;
 mod cfn;
 mod cli;
 mod client;
+mod clock;
 mod compat;
 mod config;
 mod console;
@@ -34,6 +35,7 @@ mod locate;
 mod logging;
 #[cfg(feature = "module")]
 mod module;
+mod other_data;
 mod probe;
 mod ready;
 mod resume;

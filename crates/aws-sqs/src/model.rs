@@ -99,6 +99,7 @@ pub(crate) struct Queue {
 impl Queue {
     /// Whether `m` has passed this queue's retention: from then on it is gone, whether or not it has been removed yet.
     pub(crate) fn expired(&self, m: &Message, now_ms: i64) -> bool {
+        let now_ms = aws_core::expiry::limited(now_ms);
         m.sent_ms <= now_ms - i64::from(self.attrs.retention_seconds) * 1000
     }
 

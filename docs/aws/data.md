@@ -63,6 +63,11 @@ The console has the same buttons.
 - **Step Functions** keeps the newest 1,000 finished executions of each state machine.
 - Whatever the service itself ends: SQS retention, DynamoDB TTL, S3 lifecycle rules, ECR lifecycle policies.
 
+All of these go by the machine's clock. If the clock is more than a day ahead of when the data was last in use, nothing
+expires by it until it has held for an hour, so a clock set wrong for a moment costs you nothing. A laptop that was off
+over the weekend looks the same: what ended meanwhile goes an hour after the start. A clock that stays wrong for longer
+is believed.
+
 Buckets, tables and queues otherwise grow until you empty them. Above 1 GB, doze-cloud says so when it starts
 (`--data-warn-gb`).
 
@@ -77,9 +82,29 @@ Buckets, tables and queues otherwise grow until you empty them. Above 1 GB, doze
 On macOS, an ordinary flush leaves data in the drive's own cache. The stronger one stalls every program on the machine
 while it runs, so it is off by default.
 
-Some things are in memory only, and gone after any stop: Lambda events waiting for a retry, a schedule's retries, the
-calls in the console's Live page, the Lab's rules, and the list of refused calls. What a function printed is stored a
-moment after the call is answered, so a crash just then can lose its last lines.
+Work that was accepted is on disk too, and goes on after a restart: a Lambda event that has not run, a schedule's
+invocation, an SNS message on its way to an HTTP endpoint. The attempts it had count. If doze-cloud is killed while one
+runs, it runs again, so it can happen twice but not be lost.
+
+Some things are in memory only, and gone after any stop: the calls in the console's Live page, the Lab's rules, and the
+list of refused calls. What a function printed is stored a moment after the call is answered, so a crash just then can
+lose its last lines.
+
+A stop also stops the ECS tasks doze-cloud started, and removes their containers and the volumes that belong to one
+task. Kept volumes stay. The next start starts the tasks of your services again; tasks you ran by hand stay stopped
+([ECS and ECR](containers.md#keep-a-service-running)).
+
+## When your data seems to be gone
+
+- **Another region.** Each region has its own data in the same folder. If the region you start in has none and another
+  has, the start says so and names it. `--region` (`region` in `doze.hcl`) goes back.
+- **Another folder.** The first lines of a start say which folder it uses. A folder from 0.3.15 or older is named
+  `doze-aws-data` and is still found; 0.3.15 does not find one named `doze-cloud-aws-data`, so going back to it needs
+  `--data-dir`.
+- **A disk that is not connected.** A data folder on one is refused, not made anew. If only the mount point is there,
+  the start warns that no disk is mounted at it.
+
+## Reading while others write
 
 A read can show a write that another client has not yet been told about. If that write then fails, because the disk is
 full for example, the read showed something that was never stored.

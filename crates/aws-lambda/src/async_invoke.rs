@@ -219,7 +219,8 @@ impl Inner {
                 }
             };
             let (settings, retries, max_age) = limits(&rs);
-            let aged = || (self.clock.now_ms() - e.accepted_ms) / 1000 >= max_age;
+            let aged =
+                || (aws_core::expiry::by(self.clock.now_ms()) - e.accepted_ms) / 1000 >= max_age;
             if aged() {
                 let res = Result {
                     rs: &rs,

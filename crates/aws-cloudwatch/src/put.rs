@@ -148,6 +148,7 @@ impl Core {
             return;
         }
         self.trimmed_ms = now;
+        let now = aws_core::expiry::by(now);
         let quiet: Vec<String> = self
             .series
             .iter()

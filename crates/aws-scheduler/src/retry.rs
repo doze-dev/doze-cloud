@@ -67,7 +67,7 @@ pub(crate) fn next(
     if !why.retryable {
         return Err(None);
     }
-    if now_ms - inv.scheduled_ms >= age_ms {
+    if aws_core::expiry::by(now_ms) - inv.scheduled_ms >= age_ms {
         return Err(Some("MaximumEventAgeInSeconds"));
     }
     if i64::from(tries.saturating_sub(1)) >= attempts {

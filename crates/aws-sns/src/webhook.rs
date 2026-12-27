@@ -319,7 +319,8 @@ async fn attempt(way: &Way, key: &str, post: &Post) -> End {
             }
             Err(other) => Failure::new("EndpointUnavailable", other.to_string()),
         };
-        let old = way.clock.now_ms().saturating_sub(post.made_ms) >= MAX_RETRYING_MS;
+        let old = aws_core::expiry::by(way.clock.now_ms()).saturating_sub(post.made_ms)
+            >= MAX_RETRYING_MS;
         let left = post.retries.get(attempts as usize).filter(|_| !old);
         let Some(wait) = left else {
             tracing::warn!(

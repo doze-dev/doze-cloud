@@ -16,8 +16,9 @@ impl Core {
         let Some(g) = self.groups.get(group) else {
             return;
         };
-        let by_group = g.retention_days.map(|days| now - days * 86_400_000);
-        let local = self.keep_ms.map(|keep| now.saturating_sub(keep));
+        let expiring = aws_core::expiry::by(now);
+        let by_group = g.retention_days.map(|days| expiring - days * 86_400_000);
+        let local = self.keep_ms.map(|keep| expiring.saturating_sub(keep));
         let Some(cutoff) = by_group.or(local) else {
             return;
         };
