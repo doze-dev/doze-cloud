@@ -141,8 +141,11 @@ impl Parser {
         if self.eat_word("EXISTS") {
             return self.exists();
         }
-        // Recorded 2026-11-15 for `SELEKT * FROM ...`: AWS names no token here. `UPSERT` and `REPLACE` (PartiQL that DynamoDB does
-        // not take) are answered the same: not yet recorded.
+        // PartiQL that DynamoDB does not take. `UPSERT` recorded 2026-12-29; `REPLACE` is taken to be the same.
+        if self.eat_word("UPSERT") || self.eat_word("REPLACE") {
+            return syntax("Unexpected token after expression");
+        }
+        // Recorded 2026-11-15 for `SELEKT * FROM ...`: AWS names no token here.
         syntax("Expected data manipulation")
     }
 

@@ -476,8 +476,11 @@ def test_message_limits(client, names, cleanup, snapshot):
                    opaque=("MessageId",))
     snapshot.error("over-one-mebibyte", lambda: sqs.send_message(QueueUrl=url, MessageBody="x" * (one_mib + 1)))
     snapshot.error("bad-character", lambda: sqs.send_message(QueueUrl=url, MessageBody="a\x01b"))
-    snapshot.error("eleven-attributes", lambda: sqs.send_message(QueueUrl=url, MessageBody="x", MessageAttributes={
-        f"a{i}": {"DataType": "String", "StringValue": "v"} for i in range(11)}))
+    # 100 since 2026-12-21; until then 11 were refused (recorded 2026-11-09).
+    for count in (100, 101):
+        snapshot.outcome(f"{count}-attributes", lambda n=count: sqs.send_message(
+            QueueUrl=url, MessageBody="x", MessageAttributes={
+                f"a{i}": {"DataType": "String", "StringValue": "v"} for i in range(n)}), opaque=("MessageId",))
     snapshot.error("reserved-prefix", lambda: sqs.send_message(QueueUrl=url, MessageBody="x", MessageAttributes={
         "AWS.thing": {"DataType": "String", "StringValue": "v"}}))
     snapshot.error("data-type", lambda: sqs.send_message(QueueUrl=url, MessageBody="x", MessageAttributes={

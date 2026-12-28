@@ -377,26 +377,12 @@ fn an_unlabelled_version_goes_only_past_a_hundred_and_after_a_day() {
     let versions = |w: &World| w.core.secrets.iter().next().unwrap().1.versions.len();
     assert_eq!(versions(&w), 100);
 
-    // One more of yesterday goes; the rest are of today and stay, so there is no room for another.
-    put(&mut w);
-    let next = json!({"SecretId": "s", "SecretString": "one too many"});
-    for op in ["PutSecretValue", "UpdateSecret"] {
-        let (code, said) = w.err(op, &next);
-        assert_eq!(code, "LimitExceededException", "{said}");
+    // One more of yesterday goes; the rest are of today and stay, and more are taken: AWS took 400 (tried 2026-12-29).
+    for _ in 0..150 {
+        put(&mut w);
     }
-    let rotate = json!({"SecretId": "s", "RotationLambdaARN": "arn:aws:lambda:us-east-1:000000000000:function:r"});
-    assert_eq!(
-        w.err("RotateSecret", &rotate).0,
-        "InvalidRequestException",
-        "its model has no LimitExceededException"
-    );
-    assert_eq!(versions(&w), 100);
-    assert_eq!(
-        w.get("s")["SecretString"],
-        "next",
-        "the value is the last one taken"
-    );
+    assert_eq!(versions(&w), 249, "all of today's");
     w.clock.advance(25 * 3_600_000);
     put(&mut w);
-    assert_eq!(versions(&w), 100, "a day later there is room again");
+    assert_eq!(versions(&w), 100, "a day later only a hundred stay");
 }

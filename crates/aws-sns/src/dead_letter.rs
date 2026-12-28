@@ -19,7 +19,7 @@ use crate::deliver::{Published, queue_accepts};
 use crate::model::Subscription;
 
 /// The most message attributes an SQS message carries; the message's own make room for the four SNS adds.
-const SQS_MAX_ATTRIBUTES: usize = 10;
+const SQS_MAX_ATTRIBUTES: usize = 100;
 
 /// Why a delivery finally failed: the code and the words that go into `ERROR_CODE` and `ERROR_MESSAGE`.
 #[derive(Debug)]
@@ -158,7 +158,7 @@ impl DeadLetter {
         let Some(attrs) = attrs.as_object_mut() else {
             return Value::Object(body);
         };
-        // The message's own attributes give way to the four SNS adds, within SQS's limit of ten.
+        // The message's own attributes give way to the four SNS adds, within SQS's limit.
         while attrs.len() > SQS_MAX_ATTRIBUTES - 4 {
             let Some(last) = attrs.keys().next_back().cloned() else {
                 break;

@@ -111,7 +111,7 @@ fn confirm_with(w: &mut World, topic: &str, arn_of_email: &str) {
             "ConfirmSubscription",
             &json!({"TopicArn": topic, "Token": "wrong"})
         )
-        .contains("Token")
+        .contains("Invalid token")
     );
     let other = w.topic("other");
     assert!(

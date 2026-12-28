@@ -669,10 +669,11 @@ def test_anonymous_reads_need_a_public_grant(client, names, cleanup, snapshot):
     s3.put_bucket_policy(Bucket=name, Policy=json.dumps({"Version": "2012-10-17", "Statement": [{
         "Effect": "Allow", "Principal": "*", "Action": "s3:GetObject", "Resource": f"arn:aws:s3:::{name}/*"}]}))
     # A policy can take a few seconds to reach every reader, so wait out a refusal briefly; then hold whatever AWS answers
-    # (recorded 2026-11-15: the read right after the policy was refused, a few seconds later it was served).
+    # (recorded 2026-11-15: the read right after the policy was refused, a few seconds later it was served; 2026-12-29: still
+    # refused after 20 s).
     import time
 
-    deadline = time.time() + 20
+    deadline = time.time() + 180
     while time.time() < deadline:
         try:
             anon.get_object(Bucket=name, Key="k")

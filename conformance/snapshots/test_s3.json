@@ -2,7 +2,7 @@
   "_recorded": {
     "boto3": "1.43.107",
     "botocore": "1.43.107",
-    "on": "2026-11-15",
+    "on": "2026-12-29",
     "region": "us-east-1",
     "target": "aws"
   },
@@ -251,6 +251,35 @@
         "HTTPStatusCode": 200
       },
       "ServerSideEncryption": "AES256"
+    }
+  },
+  "test_an_archived_object_is_restored_before_it_is_read": {
+    "head-archived": {
+      "AcceptRanges": "bytes",
+      "ContentLength": 6,
+      "ContentType": "binary/octet-stream",
+      "ETag": "\"72858d1af3c55029d5dc0bf1a77b6d9e\"",
+      "LastModified": "<LastModified:1>",
+      "Metadata": {},
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "ServerSideEncryption": "AES256",
+      "StorageClass": "GLACIER"
+    },
+    "read-archived": {
+      "Error": {
+        "Code": "InvalidObjectState",
+        "Message": "The operation is not valid for the object's storage class"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 403
+      }
+    },
+    "restore": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 202
+      }
     }
   },
   "test_anonymous_reads_need_a_public_grant": {

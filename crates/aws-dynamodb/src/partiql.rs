@@ -87,8 +87,7 @@ impl Core {
                 Ok(with_capacity(answer, &out))
             }
             Plan::Ordered(o) => self.run_ordered(cx, o),
-            // (memory) AWS's words are not recorded.
-            Plan::Check(_) => Err(validation("EXISTS can only be used in a transaction")),
+            Plan::Check(_) => Err(exists_alone()),
             Plan::Put(body) => match self.put_item(&sub(body)) {
                 Ok(out) => Ok(with_capacity(json!({ "Items": [] }), &out)),
                 Err(e) if e.code == "ConditionalCheckFailedException" => Err(duplicate()),
@@ -130,7 +129,7 @@ impl Core {
     }
 
     pub(crate) fn execute_statement(&mut self, cx: &Cx<'_>) -> Result<Json, ApiError> {
-        let plan = self.statement_of(&cx.body, &cx.body)?;
+        let plan = self.statement_of(&cx.body, &cx.body).map_err(alone)?;
         self.run_plan(cx, plan)
     }
 
@@ -145,7 +144,7 @@ impl Core {
         }
         let mut plans = Vec::with_capacity(statements.len());
         for s in statements {
-            plans.push(self.statement_of(s, s));
+            plans.push(self.statement_of(s, s).map_err(alone));
         }
         let reads = plans
             .iter()
@@ -216,7 +215,8 @@ impl Core {
         let mut inserts = Vec::new();
         let (mut reads, mut writes) = (0, 0);
         for (i, s) in statements.iter().enumerate() {
-            let action = match self.statement_of(s, s)? {
+            let plan = self.statement_of(s, s).map_err(|e| numbered(i, e))?;
+            let action = match plan {
                 Plan::Get(body) => {
                     reads += 1;
                     json!({"Get": body})
@@ -320,6 +320,32 @@ fn without(mut body: Json, member: &str) -> Json {
         m.remove(member);
     }
     body
+}
+
+/// What is wrong with the statement `i` of a transaction: of an `EXISTS`, AWS says which it is (recorded 2026-12-29).
+fn numbered(i: usize, e: ApiError) -> ApiError {
+    if e.message == plan::EXISTS_OF_NO_ITEM {
+        validation(format!(
+            "Validation failed in TransactStatements[{i}]: {}",
+            e.message
+        ))
+    } else {
+        e
+    }
+}
+
+/// `EXISTS` outside a transaction (recorded 2026-12-29).
+fn exists_alone() -> ApiError {
+    validation("EXISTS can only be used in ExecuteTransaction write requests.")
+}
+
+/// What is wrong with a statement that is not in a transaction: of an `EXISTS`, that it is there at all comes first.
+fn alone(e: ApiError) -> ApiError {
+    if e.message == plan::EXISTS_OF_NO_ITEM {
+        exists_alone()
+    } else {
+        e
+    }
 }
 
 fn duplicate() -> ApiError {

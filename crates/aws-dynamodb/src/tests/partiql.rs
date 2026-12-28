@@ -225,7 +225,7 @@ fn refusals_say_what_and_parameters_must_match() {
         (e.code.as_ref(), message(&e)),
         (
             "ValidationException",
-            "Statement wasn't well formed, can't be processed: Expected data manipulation"
+            "Statement wasn't well formed, can't be processed: Unexpected token after expression"
         )
     );
     let e = fail(&mut w, "SELEKT * FROM music", json!([]));
@@ -419,9 +419,24 @@ fn exists_is_a_condition_check_of_a_transaction() {
     w.ok(
         "ExecuteTransaction",
         json!({"TransactStatements": [
-            {"Statement": "EXISTS(SELECT * FROM music WHERE pk = 'a' AND sk = 9)"},
+            {"Statement": "EXISTS(SELECT * FROM music WHERE pk = 'a' AND sk = 9 AND title IS MISSING)"},
             {"Statement": "INSERT INTO music VALUE {'pk': 'd', 'sk': 1}"},
         ]}),
+    );
+    // Recorded 2026-12-29: the key alone is no condition.
+    let e = w.err(
+        "ExecuteTransaction",
+        json!({"TransactStatements": [
+            {"Statement": "INSERT INTO music VALUE {'pk': 'f', 'sk': 1}"},
+            {"Statement": "EXISTS(SELECT * FROM music WHERE pk = 'a' AND sk = 9)"},
+        ]}),
+    );
+    assert_eq!(
+        (e.code.as_ref(), e.message.as_str()),
+        (
+            "ValidationException",
+            "Validation failed in TransactStatements[1]: EXISTS() must contain a single item read with additional condition"
+        )
     );
     let e = w.err(
         "ExecuteTransaction",
@@ -440,5 +455,23 @@ fn exists_is_a_condition_check_of_a_transaction() {
         "ExecuteStatement",
         json!({"Statement": "EXISTS(SELECT * FROM music WHERE pk = 'a' AND sk = 9)"}),
     );
-    assert_eq!(e.code, "ValidationException");
+    assert_eq!(
+        e.message,
+        "EXISTS can only be used in ExecuteTransaction write requests."
+    );
+    // Of an item that is not there: what is missing of it is, and nothing else holds.
+    for (rest, holds) in [("title IS MISSING", true), ("title = 'x'", false)] {
+        let ask = json!({"TransactStatements": [
+            {"Statement": format!("EXISTS(SELECT * FROM music WHERE pk = 'nobody' AND sk = 1 AND {rest})")},
+            {"Statement": format!("INSERT INTO music VALUE {{'pk': 'g', 'sk': {}}}", u8::from(holds))},
+        ]});
+        if holds {
+            w.ok("ExecuteTransaction", ask);
+        } else {
+            assert_eq!(
+                w.err("ExecuteTransaction", ask).code,
+                "TransactionCanceledException"
+            );
+        }
+    }
 }

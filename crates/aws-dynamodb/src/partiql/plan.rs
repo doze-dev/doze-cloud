@@ -9,6 +9,10 @@ use crate::core::Core;
 use crate::meta::Table;
 use crate::req::{str_of, validation};
 
+/// AWS's words for an `EXISTS` without a whole key, or with nothing else in its `WHERE`.
+pub(super) const EXISTS_OF_NO_ITEM: &str =
+    "EXISTS() must contain a single item read with additional condition";
+
 /// What a statement became: the classic request, and how to read its answer.
 pub(super) enum Plan {
     Get(Json),
@@ -137,9 +141,8 @@ impl Builder<'_> {
         };
         for (key, _) in order {
             if !keys.iter().any(|k| k.name == *key) {
-                // (memory) AWS's words are not recorded.
                 return Err(validation(format!(
-                    "ORDER BY must name a key attribute of the table or index: {key}"
+                    "Attribute {key} in ORDER BY clause must be part of the primary key"
                 )));
             }
         }
@@ -167,13 +170,15 @@ impl Builder<'_> {
         }))
     }
 
-    /// `EXISTS`: the item the `WHERE` names must be there, and the rest of the `WHERE` hold.
+    /// `EXISTS`: the rest of the `WHERE` must hold of the item its key names. That is all of it: of an item that is not there
+    /// `x IS MISSING` holds. A `WHERE` without a whole key, or with nothing but one, is refused (recorded 2026-12-29).
     pub(super) fn exists(mut self, filter: &Expr) -> Result<Plan, ApiError> {
         let t = self.t;
-        let (key, rest) = split_key(t, filter).ok_or_else(no_key)?;
+        let (key, rest) = split_key(t, filter)
+            .filter(|(_, rest)| !rest.is_empty())
+            .ok_or_else(|| validation(EXISTS_OF_NO_ITEM))?;
         self.key(&key)?;
-        let exists = format!("attribute_exists({})", self.ph.name(&t.hash.name));
-        self.condition(vec![exists], &rest)?;
+        self.condition(Vec::new(), &rest)?;
         Ok(Plan::Check(
             self.finish(&["ReturnValuesOnConditionCheckFailure"]),
         ))

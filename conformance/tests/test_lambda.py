@@ -297,9 +297,15 @@ def test_a_deleted_functions_mapping(client, names, cleanup, snapshot, service_r
     time.sleep(10)  # a poller mid-receive when the function went
     sqs.send_message(QueueUrl=url, MessageBody="for nobody")
     time.sleep(20)
-    counters = sqs.get_queue_attributes(QueueUrl=url, AttributeNames=[
-        "ApproximateNumberOfMessages", "ApproximateNumberOfMessagesNotVisible"])["Attributes"]
-    snapshot.match("the-queue", counters)
+
+    # The counters are approximate: AWS had the message in neither of them 20 s after the send (recorded 2026-12-29).
+    def counted():
+        got = sqs.get_queue_attributes(QueueUrl=url, AttributeNames=[
+            "ApproximateNumberOfMessages", "ApproximateNumberOfMessagesNotVisible"])["Attributes"]
+        assert sum(int(n) for n in got.values()) == 1, f"{got} so far"
+        return got
+
+    snapshot.match("the-queue", eventually(counted, timeout=180, every=5))
     snapshot.outcome("the-mapping", lambda: lam.get_event_source_mapping(UUID=made["UUID"]), opaque=MINTED)
 
 

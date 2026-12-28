@@ -2,9 +2,22 @@
   "_recorded": {
     "boto3": "1.43.107",
     "botocore": "1.43.107",
-    "on": "2026-11-15",
+    "on": "2026-12-29",
     "region": "us-east-1",
     "target": "aws"
+  },
+  "test_a_message_that_was_moved_back_is_a_new_one": {
+    "compared": {
+      "attributes": [
+        "ApproximateFirstReceiveTimestamp",
+        "ApproximateReceiveCount",
+        "SenderId",
+        "SentTimestamp"
+      ],
+      "receive-count": "1",
+      "same-id": false,
+      "same-send-time": false
+    }
   },
   "test_add_permission_rules": {
     "any-action": {
@@ -127,6 +140,24 @@
       "ResponseMetadata": {
         "HTTPStatusCode": 400
       }
+    }
+  },
+  "test_an_old_handle_on_a_message_in_flight": {
+    "after": {
+      "visible": 1
+    },
+    "change-visibility-with-the-old-handle-in-flight": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "delete-with-the-latest-handle": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "handles-differ": {
+      "differ": true
     }
   },
   "test_an_old_receipt_handle": {
@@ -772,6 +803,23 @@
     }
   },
   "test_message_limits": {
+    "100-attributes": {
+      "MD5OfMessageAttributes": "776fc123d15e601e6c2b5944ff080e4a",
+      "MD5OfMessageBody": "9dd4e461268c8034f5c8564e155c67a6",
+      "MessageId": "<MessageId:2>",
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "101-attributes": {
+      "Error": {
+        "Code": "InvalidParameterValue",
+        "Message": "Number of message attributes [101] exceeds the allowed maximum [100]."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
     "bad-character": {
       "Error": {
         "Code": "InvalidMessageContents",
@@ -794,15 +842,6 @@
       "Error": {
         "Code": "InvalidParameterValue",
         "Message": "Value 901 for parameter DelaySeconds is invalid. Reason: DelaySeconds must be >= 0 and <= 900."
-      },
-      "ResponseMetadata": {
-        "HTTPStatusCode": 400
-      }
-    },
-    "eleven-attributes": {
-      "Error": {
-        "Code": "InvalidParameterValue",
-        "Message": "Number of message attributes [11] exceeds the allowed maximum [10]."
       },
       "ResponseMetadata": {
         "HTTPStatusCode": 400
@@ -952,6 +991,17 @@
       "Error": {
         "Code": "ResourceNotFoundException",
         "Message": "The resource that you specified for the SourceArn parameter doesn't exist."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 404
+      }
+    }
+  },
+  "test_move_task_to_a_destination_that_is_not_there": {
+    "start": {
+      "Error": {
+        "Code": "ResourceNotFoundException",
+        "Message": "The resource that you specified for the DestinationArn parameter doesn't exist."
       },
       "ResponseMetadata": {
         "HTTPStatusCode": 404

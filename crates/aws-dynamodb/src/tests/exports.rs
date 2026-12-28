@@ -275,7 +275,13 @@ async fn a_filtered_export_keeps_the_items_and_attributes_asked_for() {
                 "FilterSpecification": spec}),
         )
         .await;
-    assert_eq!(out["ExportDescription"]["FilterSpecification"], spec);
+    // Said when it is asked for, not as it begins.
+    let begun = &out["ExportDescription"];
+    assert!(begun.get("FilterSpecification").is_none());
+    let asked = bus
+        .ok("DescribeExport", json!({"ExportArn": begun["ExportArn"]}))
+        .await;
+    assert_eq!(asked["ExportDescription"]["FilterSpecification"], spec);
     let keys = bus.keys("flt-out").await;
     let data = keys.iter().find(|k| k.ends_with(".json.gz")).unwrap();
     let mut lines: Vec<String> = gunzip(&bus.object("flt-out", data).await)

@@ -2,7 +2,7 @@
   "_recorded": {
     "boto3": "1.43.107",
     "botocore": "1.43.107",
-    "on": "2026-11-19",
+    "on": "2026-12-29",
     "region": "us-east-1",
     "target": "aws"
   },
@@ -535,6 +535,70 @@
       "ResponseMetadata": {
         "HTTPStatusCode": 400
       }
+    }
+  },
+  "test_export_with_a_filter": {
+    "export": {
+      "ExportDescription": {
+        "ClientToken": "<uuid:1>",
+        "ExportFormat": "DYNAMODB_JSON",
+        "ExportStatus": "IN_PROGRESS",
+        "S3Bucket": "<name:bucket>",
+        "S3Prefix": "flt",
+        "S3SseAlgorithm": "AES256",
+        "TableArn": "arn:aws:dynamodb:us-east-1:<account>:table/<name:table>"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "exported": {
+      "ExportDescription": {
+        "ClientToken": "<uuid:1>",
+        "ExportFormat": "DYNAMODB_JSON",
+        "ExportStatus": "COMPLETED",
+        "FilterSpecification": {
+          "ExpressionAttributeValues": {
+            ":min": {
+              "N": "2"
+            }
+          },
+          "FilterExpression": "n > :min",
+          "ProjectionExpression": "pk, n"
+        },
+        "ItemCount": 2,
+        "S3Bucket": "<name:bucket>",
+        "S3Prefix": "flt",
+        "S3SseAlgorithm": "AES256",
+        "TableArn": "arn:aws:dynamodb:us-east-1:<account>:table/<name:table>"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "items": {
+      "Items": [
+        {
+          "Item": {
+            "n": {
+              "N": "5"
+            },
+            "pk": {
+              "S": "b"
+            }
+          }
+        },
+        {
+          "Item": {
+            "n": {
+              "N": "9"
+            },
+            "pk": {
+              "S": "c"
+            }
+          }
+        }
+      ]
     }
   },
   "test_global_secondary_index": {
@@ -1668,6 +1732,114 @@
       }
     }
   },
+  "test_partiql_order_by_and_exists": {
+    "exists-another-value": {
+      "Error": {
+        "Code": "TransactionCanceledException",
+        "Message": "Transaction cancelled, please refer cancellation reasons for specific reasons [ConditionalCheckFailed, None]"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "exists-holds": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "Responses": []
+    },
+    "exists-missing-of-no-item": {
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      },
+      "Responses": []
+    },
+    "exists-no-such-item": {
+      "Error": {
+        "Code": "TransactionCanceledException",
+        "Message": "Transaction cancelled, please refer cancellation reasons for specific reasons [ConditionalCheckFailed, None]"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "exists-outside-a-transaction": {
+      "Error": {
+        "Code": "ValidationException",
+        "Message": "EXISTS can only be used in ExecuteTransaction write requests."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "exists-outside-a-transaction-with-the-key-alone": {
+      "Error": {
+        "Code": "ValidationException",
+        "Message": "EXISTS can only be used in ExecuteTransaction write requests."
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "exists-with-no-whole-key": {
+      "Error": {
+        "Code": "ValidationException",
+        "Message": "Validation failed in TransactStatements[1]: EXISTS() must contain a single item read with additional condition"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "exists-with-the-key-alone": {
+      "Error": {
+        "Code": "ValidationException",
+        "Message": "Validation failed in TransactStatements[1]: EXISTS() must contain a single item read with additional condition"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "order-by-other-attribute": {
+      "Error": {
+        "Code": "ValidationException",
+        "Message": "Attribute title in ORDER BY clause must be part of the primary key"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    },
+    "ordered": {
+      "Items": [
+        {
+          "sk": {
+            "N": "10"
+          }
+        },
+        {
+          "sk": {
+            "N": "2"
+          }
+        },
+        {
+          "sk": {
+            "N": "1"
+          }
+        }
+      ],
+      "ResponseMetadata": {
+        "HTTPStatusCode": 200
+      }
+    },
+    "upsert": {
+      "Error": {
+        "Code": "ValidationException",
+        "Message": "Statement wasn't well formed, can't be processed: Unexpected token after expression"
+      },
+      "ResponseMetadata": {
+        "HTTPStatusCode": 400
+      }
+    }
+  },
   "test_partiql_statements": {
     "delete": {
       "Items": [
@@ -1897,7 +2069,7 @@
     "too-early": {
       "Error": {
         "Code": "InvalidRestoreTimeException",
-        "Message": "RestoreDateTime '2001-09-09T01:46:40Z' must be within EarliestRestorableDateTime '2026-11-19T12:25:11Z' and LatestRestorableDateTime '2026-11-19T12:25:11Z' for table '<name:table>'"
+        "Message": "RestoreDateTime '2001-09-09T01:46:40Z' must be within EarliestRestorableDateTime '2026-12-28T19:56:05Z' and LatestRestorableDateTime '2026-12-28T19:56:05Z' for table '<name:table>'"
       },
       "ResponseMetadata": {
         "HTTPStatusCode": 400

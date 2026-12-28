@@ -204,9 +204,9 @@ impl Core {
                     && s.token_expires_ms > now
             })
             .map(|s| s.arn.clone());
-        // (memory)
         let Some(key) = found else {
-            return Err(invalid("Token"));
+            // AWS's words for a token it never issued since some day after 2026-11-15 (recorded 2026-12-29).
+            return Err(ApiError::new(400, "InvalidParameter", "Invalid token"));
         };
         let strict = r.opt("AuthenticateOnUnsubscribe") == Some("true");
         if let Some(s) = self.subs.get_mut(&key) {

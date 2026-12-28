@@ -1,5 +1,5 @@
-//! A secret that was full on Friday takes a value on Monday, with the clock watched as the program has it: a weekend looks like a clock
-//! set ahead, so nothing is removed yet, but there is room. Alone in its process: the watch is the whole process's.
+//! A clock set ahead makes no version of a secret old, with the clock watched as the program has it: after a jump of three days
+//! nothing is removed yet. Alone in its process: the watch is the whole process's.
 
 #![allow(
     clippy::unwrap_used,
@@ -20,7 +20,7 @@ use serde_json::json;
 const FRIDAY: i64 = 1_800_000_000_000;
 
 #[tokio::test]
-async fn a_secret_full_on_friday_takes_a_value_on_monday() {
+async fn a_clock_set_ahead_takes_no_version_of_a_secret() {
     let dir = TempDir::new("secrets-clock-step");
     let clock = Arc::new(ManualClock::at(FRIDAY));
     aws_core::expiry::watch(None, FRIDAY, || 0, Arc::new(|_| {}));
@@ -41,23 +41,18 @@ async fn a_secret_full_on_friday_takes_a_value_on_monday() {
         Secrets::new(ctx("secrets")),
     );
     let run = async |op: &str, request| secrets.call(h.call(h.op(op), &request).unwrap()).await;
-    run("CreateSecret", json!({"Name": "s", "SecretString": "0"}))
-        .await
-        .unwrap();
-    let mut taken = 1;
-    while run(
-        "PutSecretValue",
-        json!({"SecretId": "s", "SecretString": "next"}),
-    )
-    .await
-    .is_ok()
-    {
-        taken += 1;
-        assert!(taken <= 100, "no limit");
+    let put = json!({"SecretId": "s", "SecretString": "next"});
+    let made = json!({"Name": "s", "SecretString": "first"});
+    let out = run("CreateSecret", made).await.unwrap();
+    let first = h.json(h.op("CreateSecret"), &out)["VersionId"].clone();
+    for _ in 0..120 {
+        run("PutSecretValue", put.clone()).await.unwrap();
     }
-    assert_eq!(taken, 100);
-
     clock.advance(3 * 86_400_000);
-    let monday = json!({"SecretId": "s", "SecretString": "monday"});
-    run("PutSecretValue", monday).await.unwrap();
+    run("PutSecretValue", put).await.unwrap();
+    // Past a hundred, the oldest would go first.
+    let op = h.op("GetSecretValue");
+    let first = json!({"SecretId": "s", "VersionId": first});
+    let out = secrets.call(h.call(op, &first).unwrap()).await.unwrap();
+    assert_eq!(h.json(op, &out)["SecretString"], "first");
 }
