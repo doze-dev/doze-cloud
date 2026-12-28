@@ -73,23 +73,10 @@ out ends it at once. The same key serves doze, doze-broker and doze-containers.
 
 ## Signing with Apple
 
-macOS stops a program that a browser downloaded, unless a Developer ID signed it and Apple has looked it over
-("notarised" it). Ours are signed ad hoc and not notarised until `tools/release-mac/recipe.ts` names a team. The set-up,
-once per Mac, is in [doze-containers](https://github.com/doze-dev/doze-containers/blob/main/docs/releasing.md#signing-with-apple).
-This tries it on any clean commit, and uploads nothing:
-
-```sh
-just release-mac --dry-run --sign
-```
-
-Then a pull request adds `team: "<team id>"` to the recipe. From the next tag on, `--upload` signs and notarises, and the
-workflow refuses files that are not. `bun test ./tools/release-mac` names the pages that still tell users the program is
-not notarised; change them in the same pull request.
-
-In a release after that, macOS asks before `codesign` may use the key, once for each of the two programs. Choose **Allow**:
-**Always Allow** would let any program running as you sign as you. Then Apple is asked, which takes minutes as a rule. If
-you stop it there, the same command goes on from there. If Apple refuses, its log is printed and nothing is uploaded.
-Files built without `--sign` are built again: an ad hoc file never stands in for a signed one.
+Ours are signed ad hoc and not notarised until `tools/release-mac/recipe.ts` names a team. The set-up, once per Mac, and
+what is different in a release after that:
+[Signing with Apple](https://github.com/doze-dev/doze-containers/blob/main/docs/releasing.md#signing-with-apple) in
+doze-containers.
 
 ## What is checked
 

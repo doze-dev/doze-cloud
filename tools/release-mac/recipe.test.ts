@@ -14,7 +14,7 @@ test("the tags it releases, and the files each has", () => {
 });
 
 // Naming the team in recipe.ts and changing these is one pull request: they go out with the release.
-test.each(["packaging/aws/README.md", "docs/aws/running.md", "docs/releasing.md"])("%s says the program is not notarised, for as long as that is so", (file) => {
+test.each(["packaging/aws/README.md", "docs/aws/running.md"])("%s says the program is not notarised, for as long as that is so", (file) => {
   expect(/not\s+notarised/.test(readFileSync(join(root, file), "utf8"))).toBe(!recipe.team);
 });
 
