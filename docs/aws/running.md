@@ -18,8 +18,8 @@ page](https://github.com/doze-dev/doze-cloud/releases):
 Unpack it and run `./doze-cloud aws` in the folder it makes. `checksums.txt` on the same page has each archive's
 SHA-256; `shasum -a 256 -c checksums.txt --ignore-missing` checks what you fetched.
 
-- **macOS** refuses a program that came through a browser, because this one is not notarised. Clear the mark once with
-  `xattr -d com.apple.quarantine ./doze-cloud`. A download made with `curl` has no such mark.
+- **macOS**: the program is signed with an Apple Developer ID and notarised by Apple. If a browser fetched it, macOS asks
+  Apple about it the first time you run it, so be online for that.
 - **Linux** needs glibc 2.35 or newer: Ubuntu 22.04, Debian 12, Fedora 36, or later.
 - There is no download for Intel Macs or Windows. Build from source there, as the [README](../../README.md#install)
   shows. The code is built and tested on Windows, except that image functions do not run.

@@ -73,8 +73,8 @@ out ends it at once. The same key serves doze, doze-broker and doze-containers.
 
 ## Signing with Apple
 
-Ours are signed ad hoc and not notarised until `tools/release-mac/recipe.ts` names a team. The set-up, once per Mac, and
-what is different in a release after that:
+The macOS programs are signed with the Developer ID of the team in `tools/release-mac/recipe.ts`, and notarised by Apple.
+The set-up, once per Mac, and what to expect:
 [Signing with Apple](https://github.com/doze-dev/doze-containers/blob/main/docs/releasing.md#signing-with-apple) in
 doze-containers.
 
