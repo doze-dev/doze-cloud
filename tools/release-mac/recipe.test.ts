@@ -13,6 +13,11 @@ test("the tags it releases, and the files each has", () => {
   expect(recipe.version(recipe.tag("0.3.16"))).toBe("0.3.16");
 });
 
+// Naming the team in recipe.ts and changing these is one pull request: they go out with the release.
+test.each(["packaging/aws/README.md", "docs/aws/running.md"])("%s says the program is not notarised, for as long as that is so", (file) => {
+  expect(/not\s+notarised/.test(readFileSync(join(root, file), "utf8"))).toBe(!recipe.team);
+});
+
 describe("modules-release.yml", () => {
   type Step = { run?: string };
   type Job = { "runs-on": string; needs?: string | string[]; if?: string; permissions?: Record<string, string>; strategy?: { matrix: { include: { os: string }[] } }; steps: Step[] };
