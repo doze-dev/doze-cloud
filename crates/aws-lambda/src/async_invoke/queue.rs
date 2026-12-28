@@ -316,6 +316,10 @@ impl<T> Queue<T> {
         if let Some(f) = self.lock().by_name.get_mut(function) {
             f.freed = true;
             f.pause.id = None;
+            if f.running > 0 {
+                // Beside a runner that is left. A refusal says so again.
+                f.pause.refused = false;
+            }
         }
     }
 
@@ -362,6 +366,9 @@ impl<T> Functions<T> {
         }
     }
 }
+
+#[cfg(test)]
+mod model;
 
 #[cfg(test)]
 mod tests {
@@ -473,6 +480,17 @@ mod tests {
         assert_eq!(q.put_back(F, (1, 0), None), None);
         assert_eq!(q.more("f"), Some(1), "one try more");
         assert!(q.put_back(F, (1, 0), None).is_some());
+    }
+
+    #[test]
+    fn a_place_that_comes_free_beside_a_runner_is_taken() {
+        let q = Queue::default();
+        assert_eq!(q.admit(F, 1, 0), Admit::Run(1));
+        assert_eq!(q.admit(F, 2, 0), Admit::Run(2));
+        assert_eq!(q.put_back(F, (2, 0), None), None);
+        assert_eq!(q.more("f"), None, "a caller has the other place");
+        q.freed("f");
+        assert_eq!(q.more("f"), Some(2), "the long event 1 still runs");
     }
 
     #[test]
