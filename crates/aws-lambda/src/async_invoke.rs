@@ -14,7 +14,7 @@
 //! most [`queue::RUNNING_PER_FUNCTION`] tasks, and no more than its reserved concurrency; no task waits for a process. Each qualifier has
 //! a line of its own in it, and they take turns. While the function has no place for an event the whole queue waits, until a place comes
 //! free; while a version cannot be run its line waits, and the others go on. One event is tried when the wait is over: a thousand events do
-//! not ask for a missing image a thousand times. An event that failed waits for its retry apart, and joins the queue again. At most [`QUEUED_EVENTS`] events and
+//! not ask for a missing image a thousand times. A change of the function that may be the repair ends its waits ([`changed`]). An event that failed waits for its retry apart, and joins the queue again. At most [`QUEUED_EVENTS`] events and
 //! [`QUEUED_BYTES`] of payload wait for a function. Past that, an event is still accepted (`202`, as AWS accepts it) and is dropped, with a
 //! warning in doze-cloud's log and a count in the function's `AsyncEventsDropped` metric (`AWS/Lambda`, as AWS counts its own drops; the
 //! name is from AWS's documentation, see `metrics.rs`), and the `Invoke` is marked dropped in the console's Live record
@@ -25,7 +25,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aws_core::time::format_iso8601;
+use aws_model_lambda::Operation;
 use aws_wire::ApiError;
+use aws_wire::input::In;
 use aws_wire::service::Caller;
 use bytes::Bytes;
 use serde_json::{Value, json};
@@ -226,6 +228,12 @@ impl Inner {
     /// An invocation of the function, whosever, gave its place back: an event that found none may have it.
     pub(crate) fn place_freed(self: &Arc<Self>, function: &str) {
         self.queued.freed(function);
+        self.run_more(function);
+    }
+
+    /// The function was changed (see [`changed`]): what its events wait for may be there now.
+    pub(crate) fn function_changed(self: &Arc<Self>, function: &str) {
+        self.queued.changed(function);
         self.run_more(function);
     }
 
@@ -604,6 +612,23 @@ impl Event {
     fn line(&self) -> String {
         self.qualifier.as_deref().unwrap_or("$LATEST").to_owned()
     }
+}
+
+/// The function (`region/name`) whose events are to be tried again at once when this call has succeeded: it changes what they run, or
+/// how many of them may.
+pub(crate) fn changed(op: Operation, r: &In<'_>) -> Option<String> {
+    if !matches!(
+        op,
+        Operation::UpdateFunctionCode
+            | Operation::UpdateFunctionConfiguration
+            | Operation::UpdateAlias
+            | Operation::PutFunctionConcurrency
+            | Operation::DeleteFunctionConcurrency
+    ) {
+        return None;
+    }
+    let function = crate::arn::named(r).ok()?;
+    Some(format!("{}/{}", r.region(), function.name))
 }
 
 /// Waits `secs`; `false` when the server is stopping.

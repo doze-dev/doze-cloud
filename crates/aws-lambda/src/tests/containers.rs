@@ -566,3 +566,81 @@ async fn a_steady_flow_for_one_version_does_not_wake_the_one_that_cannot_run() {
     assert!((3..=8).contains(&pulls), "{pulls} pulls");
     w.stop().await;
 }
+
+/// A person who has just deployed the image that was missing does not wait for the events that wait for it. Before: up to five minutes.
+#[tokio::test]
+async fn a_change_of_the_code_ends_the_wait_for_an_image() {
+    if !have("curl") || !have("sh") {
+        return;
+    }
+    let e = Engine::start();
+    let w = e.world();
+    let queue = one_version_runs(&e, &w).await;
+    for _ in 0..3 {
+        event_for(&w, "$LATEST").await;
+    }
+    // Tried at once, 1 second later, 2 more and 4 more: the next is 8 seconds after that.
+    tokio::time::sleep(std::time::Duration::from_millis(7500)).await;
+    // A change that is refused changes nothing.
+    let before = pulls(&e);
+    let stale = json!({"FunctionName": "two", "ImageUri": "local/fn:1", "RevisionId": "another"});
+    assert_eq!(w.err("UpdateFunctionCode", stale).await.status, 412);
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    assert_eq!(pulls(&e), before);
+    let begin = std::time::Instant::now();
+    let arn = format!("arn:aws:lambda:us-east-1:{ACCOUNT}:function:two");
+    w.ok(
+        "UpdateFunctionCode",
+        json!({"FunctionName": arn, "ImageUri": "local/fn:1"}),
+    )
+    .await;
+    w.eventually("the events ran", || async {
+        results(&w, &queue).await == 3
+    })
+    .await;
+    let took = begin.elapsed();
+    assert!(took < std::time::Duration::from_secs(4), "{took:?}");
+    w.stop().await;
+}
+
+/// The other changes that may be the repair: each has the events tried again at once.
+#[tokio::test]
+async fn a_change_of_the_configuration_an_alias_or_the_reserve_has_the_events_tried_again() {
+    if !have("curl") || !have("sh") {
+        return;
+    }
+    let e = Engine::start();
+    let w = e.world();
+    one_version_runs(&e, &w).await;
+    let alias = json!({"FunctionName": "two", "Name": "live", "FunctionVersion": "1"});
+    w.ok("CreateAlias", alias.clone()).await;
+    event_for(&w, "$LATEST").await;
+    w.eventually("it was tried three times", || async { pulls(&e) == 3 })
+        .await;
+    for (op, change) in [
+        (
+            "UpdateFunctionConfiguration",
+            json!({"FunctionName": "two", "Timeout": 9}),
+        ),
+        ("UpdateAlias", alias),
+        (
+            "PutFunctionConcurrency",
+            json!({"FunctionName": "two", "ReservedConcurrentExecutions": 2}),
+        ),
+        ("DeleteFunctionConcurrency", json!({"FunctionName": "two"})),
+    ] {
+        // The wait the change before began anew (1 and 2 seconds) is behind it, and the next is one of 4.
+        let before = pulls(&e);
+        let begin = std::time::Instant::now();
+        w.ok(op, change).await;
+        w.eventually(op, || async { pulls(&e) > before }).await;
+        let took = begin.elapsed();
+        assert!(
+            took < std::time::Duration::from_millis(900),
+            "{op}: {took:?}"
+        );
+        w.eventually("it waits again", || async { pulls(&e) == before + 3 })
+            .await;
+    }
+    w.stop().await;
+}

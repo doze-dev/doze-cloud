@@ -9,7 +9,7 @@
 //! | The function, or the line | Runners it may have | Left by |
 //! |---|---|---|
 //! | runs | the function: as many as it may have places, at most [`RUNNING_PER_FUNCTION`]; a line: what the function has | an event is put back: it waits (the function: when that was its last runner) |
-//! | waits | none; what comes joins the line | its wait is over, or cut short ([`Queue::freed`], [`Queue::runs`]): one try |
+//! | waits | none; what comes joins the line | its wait is over, or cut short ([`Queue::freed`]): one try; [`Queue::runs`], [`Queue::changed`]: it runs |
 //! | has one try | one | the event got a place (the function) or ran (the line): it runs; it is put back: it waits, twice as long |
 
 use std::collections::{HashMap, VecDeque};
@@ -324,6 +324,14 @@ impl<T> Queue<T> {
         if let Some(f) = self.lock().by_name.get_mut(function) {
             let broken = |l: &&mut Line<T>| l.broken.as_deref() == Some(version);
             f.lines.iter_mut().filter(broken).for_each(Line::resume);
+        }
+    }
+
+    /// The function was changed: none of its waits says anything about it as it is now.
+    pub(crate) fn changed(&self, function: &str) {
+        if let Some(f) = self.lock().by_name.get_mut(function) {
+            f.pause = Pause::default();
+            f.lines.iter_mut().for_each(Line::resume);
         }
     }
 

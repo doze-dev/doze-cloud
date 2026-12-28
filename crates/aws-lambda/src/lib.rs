@@ -257,6 +257,7 @@ impl Inner {
         let r = In::of(&aws_model_lambda::tables::TABLES, &call);
         let staged = self.stage(op, &r).await?;
         let checked = rt::check::checked(op, &call.caller, r.opt("FunctionName"));
+        let changed = async_invoke::changed(op, &r);
         let answer = self
             .ask(
                 &region,
@@ -279,12 +280,16 @@ impl Inner {
         };
         // What the call leaves runs once it is on disk, on a task the caller cannot stop; not after a failed save (`aws-actor`).
         let (me, at) = (Arc::clone(self), region.clone());
+        let changed = changed.filter(|_| reply.is_ok());
         let then = async move {
             if !wake.is_empty() {
                 me.after(&at, wake);
             }
             for name in retire {
                 me.rt.retire(&format!("{at}/{name}"));
+            }
+            if let Some(function) = changed {
+                me.function_changed(&function);
             }
             if matches!(
                 op,
