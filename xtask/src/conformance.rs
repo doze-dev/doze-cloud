@@ -62,8 +62,15 @@ pub(crate) fn run(args: Vec<String>) -> ExitCode {
     );
     let mut all = Score::default();
     let mut saved = Vec::new();
+    let mut silent = Vec::new();
+    let has_recording = recorded();
     for module in &modules {
         match score_module(&target, module) {
+            // Its scenarios did not run, or did not get as far as an answer: that is no score, and is not saved as one.
+            Ok(s) if s.total() == 0 && has_recording.contains(module) => {
+                println!("{module:<16} compared nothing");
+                silent.push(module.as_str());
+            }
             Ok(s) => {
                 saved.push((module.clone(), line_of(module, &s)));
                 let behaviour = s.differ.saturating_sub(s.wording_only);
@@ -79,7 +86,10 @@ pub(crate) fn run(args: Vec<String>) -> ExitCode {
                 all.unverified += s.unverified;
                 all.wording_only += s.wording_only;
             }
-            Err(e) => println!("{module:<16} {e}"),
+            Err(e) => {
+                println!("{module:<16} {e}");
+                silent.push(module.as_str());
+            }
         }
     }
     println!("total: {} labels, {}", all.total(), percent(&all));
@@ -87,7 +97,11 @@ pub(crate) fn run(args: Vec<String>) -> ExitCode {
         eprintln!("xtask conformance: {RESULTS}: {e}");
         return ExitCode::FAILURE;
     }
-    ExitCode::SUCCESS
+    if silent.is_empty() {
+        return ExitCode::SUCCESS;
+    }
+    eprintln!("xtask conformance: no score for {}", silent.join(", "));
+    ExitCode::FAILURE
 }
 
 /// A module's saved line: module, labels, exact, wording, behaviour, unverified, the date it was scored.

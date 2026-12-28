@@ -71,7 +71,7 @@ against doze-cloud, they compare:
 
 ```sh
 cargo build -p doze-cloud
-cargo xtask conformance --cmd "$PWD/target/debug/doze-cloud aws --listen {addr} --data-dir {data}" sqs
+cargo xtask conformance --cmd "$PWD/target/debug/doze-cloud aws --listen {addr} --data-dir {data} --account 111122223333" sqs
 ```
 
 You need [uv](https://docs.astral.sh/uv/) for it, and no AWS account. Leave out `sqs` to run all of them. CI does not

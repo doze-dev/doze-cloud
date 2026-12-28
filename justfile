@@ -68,7 +68,7 @@ generate:
 generate-check:
     cargo xtask codegen --check
 
-# Score a server against the AWS recordings (`just conformance --cmd 'target/debug/doze-cloud aws --listen {addr} --data-dir {data}'`).
+# Score a server against the AWS recordings (`just conformance --cmd 'target/debug/doze-cloud aws --listen {addr} --data-dir {data} --account 111122223333'`).
 conformance *args:
     cargo xtask conformance {{ args }}
 

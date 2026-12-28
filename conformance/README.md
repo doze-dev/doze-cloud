@@ -13,12 +13,13 @@ You need [uv](https://docs.astral.sh/uv/), which fetches the rest.
 
 ```sh
 cargo build -p doze-cloud
-cargo xtask conformance --cmd "$PWD/target/debug/doze-cloud aws --listen {addr} --data-dir {data}" sqs dynamodb
+cargo xtask conformance --cmd "$PWD/target/debug/doze-cloud aws --listen {addr} --data-dir {data} --account 111122223333" sqs dynamodb
 ```
 
-Each module gets a fresh server. Without names, every module that has a recording runs. The table counts, per module,
+The account is the one the harness expects to be answered as. Each module gets a fresh server. Without names, every module that has a recording runs. The table counts, per module,
 the answers that are exactly AWS's, those that differ in wording only, those that differ in behaviour, and those nobody
-has recorded. Unverified is not passed: nothing was compared.
+has recorded. Unverified is not passed: nothing was compared. A module that has a
+recording and compared nothing fails the run.
 
 `--save` writes the scores to `results.tsv`, from which `docs/aws/COMPATIBILITY.md` is made.
 

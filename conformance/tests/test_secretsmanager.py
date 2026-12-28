@@ -44,6 +44,16 @@ def test_binary_secret(client, names, cleanup, snapshot):
     snapshot.match("get", sm.get_secret_value(SecretId=name), opaque=ARN)
 
 
+def test_more_versions_than_a_secret_keeps(client, names, cleanup, snapshot):
+    """The quota is 100, and AWS removes no version that is less than a day old."""
+    sm = client("secretsmanager")
+    name, _ = secret(sm, names, cleanup)
+    for n in range(2, 101):
+        sm.put_secret_value(SecretId=name, SecretString=f"value {n}")
+    snapshot.outcome("the-101st", lambda: sm.put_secret_value(SecretId=name, SecretString="value 101"), opaque=ARN)
+    snapshot.match("current", sm.get_secret_value(SecretId=name)["SecretString"])
+
+
 def test_deletion_window_and_restore(client, names, cleanup, snapshot):
     sm = client("secretsmanager")
     name, _ = secret(sm, names, cleanup)
