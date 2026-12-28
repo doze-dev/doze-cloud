@@ -11,9 +11,10 @@
 //! Developer Guide, "How Lambda handles errors and retries with asynchronous invocation").
 //!
 //! **The queue.** As AWS's, an accepted event waits in a queue for its function: here one per function, in memory (`queue`), run by at
-//! most [`queue::RUNNING_PER_FUNCTION`] tasks, and no more than its reserved concurrency; no task waits for a process. While the function
-//! cannot take an event the whole queue waits, and one event is tried when that is over: a thousand events do not ask for a missing image
-//! a thousand times. An event that failed waits for its retry apart, and joins the queue again. At most [`QUEUED_EVENTS`] events and
+//! most [`queue::RUNNING_PER_FUNCTION`] tasks, and no more than its reserved concurrency; no task waits for a process. Each qualifier has
+//! a line of its own in it, and they take turns. While the function has no place for an event the whole queue waits, until a place comes
+//! free; while a version cannot be run its line waits, and the others go on. One event is tried when the wait is over: a thousand events do
+//! not ask for a missing image a thousand times. An event that failed waits for its retry apart, and joins the queue again. At most [`QUEUED_EVENTS`] events and
 //! [`QUEUED_BYTES`] of payload wait for a function. Past that, an event is still accepted (`202`, as AWS accepts it) and is dropped, with a
 //! warning in doze-cloud's log and a count in the function's `AsyncEventsDropped` metric (`AWS/Lambda`, as AWS counts its own drops; the
 //! name is from AWS's documentation, see `metrics.rs`), and the `Invoke` is marked dropped in the console's Live record
@@ -112,13 +113,15 @@ impl Inner {
         target: &crate::metrics::Target,
     ) -> std::result::Result<bool, ApiError> {
         let (function, bytes) = (event.function(), event.payload.len());
+        let line = event.line();
+        let line = (function.as_str(), line.as_str());
         // Asked before the event is written: a burst past the bounds is not a burst of writes.
-        if self.queued.full(&function, bytes) {
+        if self.queued.full(line, bytes) {
             self.dropped(&event, target);
             return Ok(false);
         }
         self.keep(&event).await?;
-        match self.queued.admit(&function, event, bytes) {
+        match self.queued.admit(line, event, bytes) {
             Admit::Run(event) => self.run_from(function, event),
             Admit::Queued => {}
             Admit::Dropped(event) => {
@@ -133,9 +136,9 @@ impl Inner {
     /// Queues an event an earlier run accepted, whatever the bounds.
     fn enqueue_kept(self: &Arc<Self>, event: Event) {
         let (function, bytes) = (event.function(), event.payload.len());
-        if let Some(event) = self.queued.admit_kept(&function, event, bytes) {
-            self.run_from(function, event);
-        }
+        let line = event.line();
+        self.queued.admit_kept((&function, &line), event, bytes);
+        self.run_more(&function);
     }
 
     fn run_from(self: &Arc<Self>, function: String, event: Event) {
@@ -157,11 +160,12 @@ impl Inner {
     async fn run_queue(self: Arc<Self>, function: String, mut event: Event) {
         let stop = self.tasks.stopping();
         loop {
+            let line = event.line();
             match self.run_async(&event).await {
                 Ended::Over => self.note_over(&event).await,
                 // Its row stays, for the next start.
                 Ended::Stopped => return,
-                Ended::PutBack(broken) => return self.put_back(function, event, broken),
+                Ended::PutBack(broken) => return self.put_back(&function, event, broken),
                 Ended::Again(attempts, secs) => {
                     event.attempts = attempts;
                     self.again(event, secs);
@@ -170,25 +174,28 @@ impl Inner {
             if stop.is_cancelled() {
                 return;
             }
-            match self.queued.next(&function) {
+            match self.queued.next((&function, &line)) {
                 Some(next) => event = next,
                 None => return,
             }
         }
     }
 
-    /// The event goes back in the line, and the function waits, unless another of its events runs.
-    fn put_back(self: &Arc<Self>, function: String, event: Event, broken: Option<String>) {
-        let bytes = event.payload.len();
-        let Some(wait) = self.queued.put_back(&function, (event, bytes), broken) else {
+    /// The event goes back in its line, which waits (or the whole function does, see `queue`); what need not wait goes on.
+    fn put_back(self: &Arc<Self>, function: &str, event: Event, broken: Option<String>) {
+        let (line, bytes) = (event.line(), event.payload.len());
+        let wait = self
+            .queued
+            .put_back((function, &line), (event, bytes), broken);
+        self.run_more(function);
+        let Some(wait) = wait else {
             return;
         };
-        let me = Arc::clone(self);
+        let (me, function) = (Arc::clone(self), function.to_owned());
         self.tasks.spawn(async move {
-            if waited(wait.secs, &me.tasks.stopping()).await
-                && let Some(event) = me.queued.wake(&function, wait.id)
-            {
-                me.run_queue(function, event).await;
+            if waited(wait.secs, &me.tasks.stopping()).await {
+                me.queued.wake(&function, wait.id);
+                me.run_more(&function);
             }
         });
     }
@@ -213,6 +220,12 @@ impl Inner {
     /// `version` of the function runs, for whomever: its events wait no longer if that is what they wait for.
     pub(crate) fn function_runs(self: &Arc<Self>, function: &str, version: &str) {
         self.queued.runs(function, version);
+        self.run_more(function);
+    }
+
+    /// An invocation of the function, whosever, gave its place back: an event that found none may have it.
+    pub(crate) fn place_freed(self: &Arc<Self>, function: &str) {
+        self.queued.freed(function);
         self.run_more(function);
     }
 
@@ -277,7 +290,7 @@ impl Inner {
         }
         let tried = self.attempt(e, &rs, (&settings, e.attempts)).await;
         if !matches!(tried, Tried::PutBack(_) | Tried::Stopped) {
-            self.queued.placed(&function);
+            self.queued.placed((&function, &e.line()));
             self.run_more(&function);
         }
         let (out, why) = match tried {
@@ -582,9 +595,14 @@ enum Tried {
 }
 
 impl Event {
-    /// The line it waits in.
+    /// The function whose queue it waits in.
     fn function(&self) -> String {
         format!("{}/{}", self.region, self.name)
+    }
+
+    /// Its line there: the qualifier it was sent to.
+    fn line(&self) -> String {
+        self.qualifier.as_deref().unwrap_or("$LATEST").to_owned()
     }
 }
 

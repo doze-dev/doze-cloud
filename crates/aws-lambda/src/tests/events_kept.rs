@@ -246,3 +246,78 @@ async fn a_burst_for_a_reserve_of_one_runs_one_after_the_other() {
     assert!(took < std::time::Duration::from_secs(16), "{took:?}");
     w.stop().await;
 }
+
+/// The reserve is the function's, whichever version its events are for, and they take turns.
+#[tokio::test]
+async fn a_reserve_of_one_is_shared_by_the_events_of_two_versions() {
+    const SHORT: &[u8] = b"import time\ndef handler(event, context):\n    print('RAN', event['n'], context.function_version)\n    time.sleep(0.2)\n    return 1\n";
+    if !have("python3") {
+        return;
+    }
+    let w = World::new();
+    let handler = [("index.py", SHORT, 0o644)];
+    w.create("f", "python3.12", "index.handler", &handler).await;
+    w.ok("PublishVersion", json!({"FunctionName": "f"})).await;
+    w.ok(
+        "PutFunctionConcurrency",
+        json!({"FunctionName": "f", "ReservedConcurrentExecutions": 1}),
+    )
+    .await;
+    let begin = std::time::Instant::now();
+    for n in 0..40 {
+        let payload = base64::encode(json!({ "n": n }).to_string().as_bytes());
+        // Version 1's all come after the other's.
+        let qualifier = if n < 20 { "$LATEST" } else { "1" };
+        w.ok("Invoke", json!({"FunctionName": "f", "Qualifier": qualifier, "InvocationType": "Event", "Payload": payload})).await;
+    }
+    w.eventually("every event ran", || async {
+        logged(&w, "f", "RAN").await.len() == 40
+    })
+    .await;
+    // Eight seconds of work; the rest is for a busy machine.
+    let took = begin.elapsed();
+    assert!(took < std::time::Duration::from_secs(16), "{took:?}");
+    let ran = logged(&w, "f", "RAN").await;
+    let half = ran.iter().take(20).filter(|l| l.contains("$LATEST"));
+    let half = half.count();
+    assert!((7..=15).contains(&half), "they take turns: {ran:?}");
+    w.stop().await;
+}
+
+/// A call that waits for its answer has the only place: the event that found none runs when the call ends, and does not sit its wait out.
+#[tokio::test]
+async fn an_event_runs_when_a_call_gives_its_place_back() {
+    const SLOW: &[u8] = b"import time\ndef handler(event, context):\n    print('RAN', event['n'])\n    time.sleep(8 if event['n'] == 0 else 0)\n    return 1\n";
+    if !have("python3") {
+        return;
+    }
+    let w = World::new();
+    let handler = [("index.py", SLOW, 0o644)];
+    w.create("f", "python3.12", "index.handler", &handler).await;
+    w.ok(
+        "UpdateFunctionConfiguration",
+        json!({"FunctionName": "f", "Timeout": 20}),
+    )
+    .await;
+    w.ok(
+        "PutFunctionConcurrency",
+        json!({"FunctionName": "f", "ReservedConcurrentExecutions": 1}),
+    )
+    .await;
+    let n = json!({"n": 0});
+    let call = w.invoke("f", &n);
+    let event = async {
+        // Tried at 0.5, 1.5, 3.5 and 7.5 seconds: by its wait alone it would be tried next at 15.5.
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        invoke(&w, 1).await;
+    };
+    tokio::join!(call, event);
+    let begin = std::time::Instant::now();
+    w.eventually("the event ran", || async {
+        logged(&w, "f", "RAN 1").await.len() == 1
+    })
+    .await;
+    let took = begin.elapsed();
+    assert!(took < std::time::Duration::from_secs(3), "{took:?}");
+    w.stop().await;
+}

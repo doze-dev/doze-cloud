@@ -473,3 +473,96 @@ async fn a_hundred_events_for_a_missing_image_ask_for_it_once_a_back_off() {
     .await;
     w.stop().await;
 }
+
+/// A function "two" whose version 1 runs (its successes go to the queue whose URL is answered), and whose `$LATEST` has an image that is
+/// missing.
+async fn one_version_runs(e: &Engine, w: &World) -> Value {
+    e.fake.add_image("local/fn:1", e.image());
+    create(w, "two", "local/fn:1", json!({})).await;
+    w.ok("PublishVersion", json!({"FunctionName": "two"})).await;
+    w.ok(
+        "UpdateFunctionCode",
+        json!({"FunctionName": "two", "ImageUri": "local/fn:2"}),
+    )
+    .await;
+    let queue = w
+        .peer("sqs", "CreateQueue", json!({"QueueName": "results"}))
+        .await;
+    let arn = format!("arn:aws:sqs:us-east-1:{ACCOUNT}:results");
+    for qualifier in ["1", "$LATEST"] {
+        w.ok("PutFunctionEventInvokeConfig", json!({"FunctionName": "two", "Qualifier": qualifier, "DestinationConfig": {"OnSuccess": {"Destination": arn}}})).await;
+    }
+    queue["QueueUrl"].clone()
+}
+
+async fn event_for(w: &World, qualifier: &str) {
+    let payload = aws_core::base64::encode(b"{}");
+    w.ok("Invoke", json!({"FunctionName": "two", "Qualifier": qualifier, "InvocationType": "Event", "Payload": payload})).await;
+}
+
+/// How many results the queue holds.
+async fn results(w: &World, queue: &Value) -> u32 {
+    let ask = json!({"QueueUrl": queue, "AttributeNames": ["ApproximateNumberOfMessages"]});
+    let got = w.peer("sqs", "GetQueueAttributes", ask).await;
+    let n = got["Attributes"]["ApproximateNumberOfMessages"].as_str();
+    n.unwrap().parse().unwrap()
+}
+
+fn pulls(e: &Engine) -> usize {
+    let asked = e.fake.requests();
+    asked
+        .iter()
+        .filter(|r| r.contains("/images/create"))
+        .count()
+}
+
+/// Before: an event for the version that runs waited behind the six for the one whose image is missing, 127 seconds.
+#[tokio::test]
+async fn events_for_a_missing_image_do_not_hold_up_another_version() {
+    if !have("curl") || !have("sh") {
+        return;
+    }
+    let e = Engine::start();
+    let w = e.world();
+    let queue = one_version_runs(&e, &w).await;
+    for _ in 0..6 {
+        event_for(&w, "$LATEST").await;
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let begin = std::time::Instant::now();
+    event_for(&w, "1").await;
+    w.eventually("version 1's event ran", || async {
+        results(&w, &queue).await == 1
+    })
+    .await;
+    let took = begin.elapsed();
+    assert!(took < std::time::Duration::from_secs(3), "{took:?}");
+    w.stop().await;
+}
+
+/// A steady flow for the version that runs, while events come for the one whose image is missing: all of the first run as they come, and
+/// they do not end the wait of the second, whose image is asked for once a back-off.
+#[tokio::test]
+async fn a_steady_flow_for_one_version_does_not_wake_the_one_that_cannot_run() {
+    if !have("curl") || !have("sh") {
+        return;
+    }
+    let e = Engine::start();
+    let w = e.world();
+    let queue = one_version_runs(&e, &w).await;
+    for i in 0..60 {
+        if i % 4 == 0 {
+            event_for(&w, "$LATEST").await;
+        }
+        event_for(&w, "1").await;
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    w.eventually("version 1's events ran", || async {
+        results(&w, &queue).await == 60
+    })
+    .await;
+    // At once, and after 1, 2, 4 and 8 seconds; more when the machine is slow.
+    let pulls = pulls(&e);
+    assert!((3..=8).contains(&pulls), "{pulls} pulls");
+    w.stop().await;
+}
