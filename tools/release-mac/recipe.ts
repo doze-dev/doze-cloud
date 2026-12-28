@@ -7,6 +7,8 @@ import type { Recipe } from "./rules";
 
 const MODULE = "doze-module-aws-aarch64-apple-darwin";
 const STANDALONE = "doze-cloud-aarch64-apple-darwin";
+/** What each is signed as: fixed, so that macOS knows a program over its versions. */
+const IDENTIFIERS = { [MODULE]: "dev.doze.cloud.module", [STANDALONE]: "dev.doze.cloud" };
 const TESTS = "the module's tests, acceptance included";
 const SAYS = "both programs run, and say their version";
 const SMOKE = "the standalone program starts, answers the aws CLI, serves its console, and keeps its data";
@@ -20,7 +22,7 @@ export const recipe: Recipe = {
   treeVersion: () => "0.0.0", // the version is the tag's alone
   files: () => [MODULE, STANDALONE],
   checks: [TESTS, SAYS, SMOKE],
-  programs: (dir) => [MODULE, STANDALONE].map((name) => ({ name, bytes: readFileSync(join(dir, name)), newestMacos: "11.0" })),
+  programs: (dir) => [MODULE, STANDALONE].map((name) => ({ name, bytes: readFileSync(join(dir, name)), newestMacos: "11.0", identifier: IDENTIFIERS[name] })),
   env: { RUSTFLAGS: "-D warnings", CARGO_INCREMENTAL: "0", DOZE_ACCEPTANCE: "1" },
   targets: [],
 
@@ -40,6 +42,7 @@ export const recipe: Recipe = {
     // The standalone build, after the module's is copied away: they share target/release-aws/doze-cloud.
     await b.run(["cargo", "build", "--locked", "--profile", "release-aws", "-p", "doze-cloud", "--no-default-features"], version);
     copyFileSync(built, join(b.out, STANDALONE));
+    for (const f of [MODULE, STANDALONE]) b.sign(join(b.out, f), IDENTIFIERS[f]);
     await b.check(SAYS, () => {
       for (const f of [MODULE, STANDALONE]) {
         const said = b.read([join(b.out, f), "--version"]).split("\n")[0];

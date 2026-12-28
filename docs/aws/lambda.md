@@ -53,7 +53,7 @@ The version in the runtime's name is not checked: a `python3.13` function runs o
 Use an image function where the exact version or Linux matters.
 
 A function's process sees your shell's environment, except the variables that start with `AWS_`, plus the function's own
-settings.
+settings. On macOS it does not see your `DYLD_` variables either: put those in the function's settings.
 
 Processes stay warm for 5 minutes (`--lambda-idle-secs`). One version has at most 8, and all functions together 32
 (`--lambda-max-processes`). When all are busy, a call waits up to 10 seconds and is then throttled. A function that runs
