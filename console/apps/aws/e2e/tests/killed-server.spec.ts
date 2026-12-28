@@ -1,7 +1,7 @@
 // The tests' own servers leave nothing on a container engine, one that was killed included: `stop` (e2e/server.ts) starts it once
 // more over its data directory, and what it left goes before the directory does. The engine here is a stand-in on a socket of the
 // test's own, holding one network the server made and one a person made.
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,11 +9,9 @@ import { expect, test } from "./fixtures";
 import { LISTEN_PORT } from "../global-setup";
 import { start } from "../server";
 
-/** The scope label of a server on `dataDir` (crates/doze-cloud/src/wire/engine.rs: FNV-1a of its real path). */
+/** The scope label of the server on `dataDir`, which it keeps there (crates/doze-cloud/src/wire/scope.rs). */
 function scopeOf(dataDir: string): string {
-  let h = 0xcbf29ce484222325n;
-  for (const b of Buffer.from(realpathSync(dataDir))) h = ((h ^ BigInt(b)) * 0x100000001b3n) & 0xffffffffffffffffn;
-  return h.toString(16).padStart(16, "0");
+  return readFileSync(join(dataDir, "containers-scope"), "utf8").split("\n")[0] ?? "";
 }
 
 test("a server that was killed is cleared from its engine when the test stops it", async () => {
