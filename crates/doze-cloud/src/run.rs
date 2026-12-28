@@ -35,10 +35,12 @@ pub(crate) fn main(cfg: &Config, started: Instant) -> i32 {
     let colour = std::io::IsTerminal::is_terminal(&std::io::stderr())
         && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty());
     crate::logging::init(colour);
-    // A flush on macOS is fsync(2), not F_FULLFSYNC, as doze-broker's is: it keeps a write through a crash of doze-cloud or of macOS,
-    // and does not empty the drive's cache for every program on the machine once per durable write.
-    // `--full-fsync` asks for F_FULLFSYNC, so an acknowledged write survives a power cut too (docs/aws/data.md).
-    doze_fs::fs::full_flush(cfg.switch("full-fsync"));
+    // A flush on macOS keeps the order of writes and does not wait for the drive (docs/aws/data.md, "What survives").
+    doze_fs::fs::flush_as(if cfg.switch("full-fsync") {
+        doze_fs::fs::Flush::Full
+    } else {
+        doze_fs::fs::Flush::Ordered
+    });
     raise_open_files();
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
