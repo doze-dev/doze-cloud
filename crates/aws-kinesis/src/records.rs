@@ -132,7 +132,7 @@ impl Core {
         let Some(stream) = self.streams.get(name) else {
             return;
         };
-        let cutoff_ms = now - stream.retention_hours * 3_600_000;
+        let cutoff_ms = aws_core::expiry::by(now) - stream.retention_hours * 3_600_000;
         let cutoff = u128::try_from(cutoff_ms).unwrap_or(0) << SEQ_SHIFT;
         if cutoff == 0 {
             return;

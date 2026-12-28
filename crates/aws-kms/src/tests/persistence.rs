@@ -120,3 +120,25 @@ fn a_call_writes_the_rows_it_changed_and_not_the_others() {
     );
     assert_eq!(r.w.rows_of("DescribeKey", &json!({"KeyId": ids[6]})), 0);
 }
+
+/// A file whose keys are there and whose sealing key is not (a damaged file, a bad copy) does not open. Before: a new sealing key was
+/// made and saved over the gap, and everything the old one sealed was lost for good, without a word.
+#[test]
+fn a_file_that_lost_its_sealing_key_is_not_given_a_new_one() {
+    let dir = temp();
+    let mut r = Run::new(dir.path());
+    r.step("CreateKey", &json!({}));
+    aws_actor::store::clear(&mut r.w.core.meta);
+    if let Some(ack) = r.w.core.flush().unwrap() {
+        ack.wait().unwrap();
+    }
+    if let Some(db) = r.w.core.db.take() {
+        db.close();
+    }
+    let opened = Core::open_in(dir.path(), r.w.clock.clone());
+    let why = opened.expect_err("it opened").to_string();
+    assert!(why.contains("sealing key"), "{why}");
+    let file = dir.path().join("kms.redb");
+    assert!(why.contains(&file.display().to_string()), "{why}");
+    assert!(why.contains("from a copy"), "{why}");
+}

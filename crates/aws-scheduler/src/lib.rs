@@ -20,6 +20,7 @@ mod forced;
 mod groups;
 mod hook;
 mod model;
+mod owed;
 mod page;
 mod plan;
 mod retry;
@@ -65,13 +66,17 @@ pub(crate) struct Shared {
     pub(crate) retrying: std::sync::atomic::AtomicUsize,
     /// What follows the actors' answers (`aws-actor`).
     pub(crate) owner: aws_actor::Owner,
+    /// The actors, told how each invocation went (`owed`); none where a test makes invocations without them.
+    pub(crate) driver: Option<Arc<aws_actor::Driver<Core>>>,
+    /// The invocations this process makes, by execution id.
+    pub(crate) in_hand: aws_actor::InHand,
 }
 
 /// The EventBridge Scheduler service. Nothing runs until the first request, or [`Scheduler::resume`].
 #[derive(Debug)]
 pub struct Scheduler {
     /// One actor per region, and what follows their answers.
-    driver: aws_actor::Driver<Core>,
+    driver: Arc<aws_actor::Driver<Core>>,
     timers: Arc<Deadlines<Core>>,
     shared: Arc<Shared>,
     dir: PathBuf,
@@ -86,8 +91,11 @@ impl Scheduler {
             .ext
             .as_ref()
             .and_then(|e| Arc::clone(e).downcast::<Peers>().ok());
-        let driver =
-            aws_actor::Driver::keyed("scheduler", Arc::clone(&ctx), aws_core::regions::HOME);
+        let driver = Arc::new(aws_actor::Driver::keyed(
+            "scheduler",
+            Arc::clone(&ctx),
+            aws_core::regions::HOME,
+        ));
         let shared = Arc::new(Shared {
             peers,
             clock: Arc::clone(&ctx.clock),
@@ -95,6 +103,8 @@ impl Scheduler {
             sessions: role::Sessions::default(),
             retrying: std::sync::atomic::AtomicUsize::new(0),
             owner: driver.owner().clone(),
+            driver: Some(Arc::clone(&driver)),
+            in_hand: aws_actor::InHand::default(),
         });
         let on_tick = Arc::clone(&shared);
         let timers = Deadlines::new(
@@ -114,7 +124,8 @@ impl Scheduler {
         }
     }
 
-    /// Arms the regions that have Scheduler state on disk, and fires the one-time schedules that came due while the process was down.
+    /// Arms the regions that have Scheduler state on disk, fires the one-time schedules that came due while the process was down, and makes
+    /// the invocations an earlier run did not finish.
     /// Run once when the process starts.
     pub async fn resume(&self) {
         let mut regions = Vec::new();
@@ -130,9 +141,12 @@ impl Scheduler {
                 }
             }
         }
+        let start = self.shared.in_hand.resuming();
         for region in regions {
             // WHY: a region that cannot be opened says so to its first caller.
-            if let Ok((_, fired)) = self.ask(&region, Request::Resume).await {
+            if let Ok((_, mut fired)) = self.ask(&region, Request::Resume).await {
+                // Not what a call to this process fired meanwhile.
+                fired.retain(|i| start.take(&i.execution_id));
                 spawn_all(&self.shared, fired);
             }
         }
@@ -159,13 +173,23 @@ impl Scheduler {
         Ok((answer.reply, std::mem::take(&mut answer.fired)))
     }
 
+    /// [`Self::ask`], and takes the invocations it fired in hand: the caller makes them.
+    async fn ask_to_make(
+        &self,
+        region: &str,
+        req: Request,
+    ) -> Result<(Result<Value, ApiError>, Vec<Invocation>), ApiError> {
+        let (reply, fired) = self.ask(region, req).await?;
+        Ok((reply, taken(&self.shared, fired)))
+    }
+
     /// A call: its invocations start once it is on disk, on a task of the service's (a caller that goes away does not stop them).
     async fn call_inner(&self, call: Call) -> Result<Value, ApiError> {
         let region = call.caller.region.clone();
         let mut answer = self.answer(&region, Request::Call(Box::new(call))).await?;
         let (saved, fired) = (answer.durable.take(), std::mem::take(&mut answer.fired));
         let sh = Arc::clone(&self.shared);
-        let then = (!fired.is_empty()).then_some(async move { spawn_all(&sh, fired) });
+        let then = (!fired.is_empty()).then_some(async move { spawn_all(&sh, taken(&sh, fired)) });
         self.driver.settle(&region, saved, then).await?;
         answer.reply
     }
@@ -177,14 +201,17 @@ impl Scheduler {
     }
 }
 
+/// Takes in hand what this process fired; what the start handed out first is left to it.
+fn taken(sh: &Arc<Shared>, mut fired: Vec<Invocation>) -> Vec<Invocation> {
+    fired.retain(|i| sh.in_hand.take(&i.execution_id));
+    fired
+}
+
 /// Starts each invocation in a task of its own.
 fn spawn_all(sh: &Arc<Shared>, fired: Vec<Invocation>) {
     for inv in fired {
         let sh2 = Arc::clone(sh);
-        sh.tasks.spawn(async move {
-            let first = deliver::attempt(&sh2, &inv, 1).await;
-            retry::carry_on(sh2, inv, 1, first).await;
-        });
+        sh.tasks.spawn(retry::make(sh2, inv));
     }
 }
 
@@ -194,7 +221,8 @@ async fn settle(sh: &Arc<Shared>, mut answer: Answer) -> Option<i64> {
     if !sh.owner.after_tick(answer.durable.take()).await {
         return answer.next_due;
     }
-    spawn_all(sh, std::mem::take(&mut answer.fired));
+    let fired = taken(sh, std::mem::take(&mut answer.fired));
+    spawn_all(sh, fired);
     answer.next_due
 }
 

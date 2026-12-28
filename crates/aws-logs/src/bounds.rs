@@ -1,4 +1,4 @@
-//! What a group keeps: its retention, and the local bounds of [`crate::Settings`] (an age and an event count), applied lazily when
+//! What a group keeps: its retention, or without one the local bounds of [`crate::Settings`] (an age and an event count), applied lazily when
 //! the group is written or read. Nothing ticks.
 
 use crate::core::Core;
@@ -9,16 +9,17 @@ use crate::model::{Event, event_key, stream_key};
 const SWEEP_EVERY_MS: i64 = 60_000;
 
 impl Core {
-    /// Removes the events of `group` older than its retention or the local bound (`--logs-retention-days`), whichever is shorter
+    /// Removes the events of `group` older than its retention, or than the local bound (`--logs-retention-days`) when it has none
     /// (lazily: when the group is written or read, not more than once a minute).
     pub(crate) fn sweep(&mut self, group: &str) {
         let now = self.now_ms();
         let Some(g) = self.groups.get(group) else {
             return;
         };
-        let by_group = g.retention_days.map(|days| now - days * 86_400_000);
-        let local = self.keep_ms.map(|keep| now.saturating_sub(keep));
-        let Some(cutoff) = by_group.into_iter().chain(local).max() else {
+        let expiring = aws_core::expiry::by(now);
+        let by_group = g.retention_days.map(|days| expiring - days * 86_400_000);
+        let local = self.keep_ms.map(|keep| expiring.saturating_sub(keep));
+        let Some(cutoff) = by_group.or(local) else {
             return;
         };
         if self
@@ -92,10 +93,12 @@ impl Core {
     }
 
     /// Holds the group to `--logs-max-events`: past it, the oldest streams' oldest events go until the group is a tenth under the
-    /// cap (so the writes that follow do not each remove some). A local bound, not AWS behaviour. It runs before a write
+    /// cap (so the writes that follow do not each remove some). A local bound, not AWS behaviour, and not for a group whose retention
+    /// was set: that says what to keep. It runs before a write
     /// queues its batch (with the batch counted in), so only events of earlier writes are removed.
     pub(crate) fn cap(&mut self, group: &str) {
-        if self.max_events == 0 {
+        let kept = self.groups.get(group).and_then(|g| g.retention_days);
+        if self.max_events == 0 || kept.is_some() {
             return;
         }
         let keys: Vec<String> = self

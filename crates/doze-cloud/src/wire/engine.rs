@@ -42,18 +42,10 @@ pub(super) fn engine(cfg: &Config) -> Arc<aws_containers::Containers> {
 /// The marker's name, in the data directory (and, before, in Lambda's and ECS's).
 const MARKER: &str = "containers-used";
 
-/// Where the engine is found, and the containers' labels: the instance doze names (`standalone` otherwise), and a scope made
-/// from the data directory, so two servers never remove each other's containers.
+/// Where the engine is found, and the containers' labels: the instance doze names (`standalone` otherwise), and the data
+/// directory's scope, so two servers never remove each other's containers.
 fn settings(cfg: &Config, data: &std::path::Path) -> aws_containers::Settings {
     let instance = cfg.text("containers-instance");
-    let canonical = std::fs::canonicalize(data).unwrap_or_else(|_| data.to_path_buf());
-    // FNV-1a: a stable name for the directory, not a secret.
-    let scope = canonical
-        .to_string_lossy()
-        .bytes()
-        .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
-            (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
-        });
     aws_containers::Settings {
         socket: cfg.text("containers-socket"),
         instance: if instance.trim().is_empty() {
@@ -61,7 +53,7 @@ fn settings(cfg: &Config, data: &std::path::Path) -> aws_containers::Settings {
         } else {
             instance.trim().to_owned()
         },
-        scope: format!("{scope:016x}"),
+        scope: super::scope::of(data),
         handed: handed_of(cfg),
         advertised: cfg.text("advertise"),
         marker: Some(data.join(MARKER)),

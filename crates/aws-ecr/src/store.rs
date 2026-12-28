@@ -4,12 +4,12 @@
 //!
 //! **Garbage collection.** The registry's collector keeps a manifest nothing tags only for its grace period; ECR keeps an untagged
 //! image until it is deleted. So before each collection every manifest ECR still lists is asked after by digest (`HEAD`), which
-//! the registry counts as use and keeps young; then whatever ECR deleted, and the layers only it used, go once their grace (an
+//! the registry counts as use and keeps young; one that did not take (a full disk) ends the collection there; then whatever ECR deleted, and the layers only it used, go once their grace (an
 //! hour, the longest a single push may take between its first layer and its manifest) has passed. A collection runs after a
 //! delete, at most every five minutes, and on `doze-cloud aws data compact`.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use doze_fs::fs::RealFs;
@@ -176,12 +176,20 @@ impl Store {
         };
         let mut freed = 0;
         for (account, reg) in stores {
-            for (_, repo, digest) in live.iter().filter(|(a, _, _)| *a == account) {
+            let repos = self.dir(region).join(&account).join("repos");
+            let mut listed = live.iter().filter(|(a, _, _)| *a == account);
+            if let Some((_, repo, digest)) = listed.find(|(_, repo, digest)| {
                 send(
                     &reg,
                     Method::Head,
                     &format!("/v2/{repo}/manifests/{digest}"),
                 );
+                !young(&repos, repo, digest, self.clock.now_ms())
+            }) {
+                tracing::warn!(
+                    "ecr: the content store of {account} in {region} was not collected: the registry could not note that {repo}@{digest} is in use"
+                );
+                continue;
             }
             match reg.collect_garbage() {
                 Ok(report) => freed += report.bytes_freed,
@@ -192,6 +200,24 @@ impl Store {
         }
         freed
     }
+}
+
+/// Whether a collection made now keeps the manifest: the registry's own file for it (`repos/<sha256 of the name>/manifests/`) says
+/// it was asked after within the grace. The registry does not say when it could not write that, so it is read here; what cannot be
+/// read is taken for old. A manifest the registry does not hold has nothing to keep.
+fn young(repos: &Path, repo: &str, digest: &str, now_ms: i64) -> bool {
+    let file = repos
+        .join(doze_oci::Digest::of(repo.as_bytes()).hex())
+        .join("manifests")
+        .join(digest.replacen(':', ".", 1));
+    let link = match std::fs::read(file) {
+        Ok(link) => link,
+        Err(e) => return e.kind() == std::io::ErrorKind::NotFound,
+    };
+    serde_json::from_slice::<serde_json::Value>(&link)
+        .ok()
+        .and_then(|l| l.get("pushedMs")?.as_i64())
+        .is_some_and(|at| now_ms.saturating_sub(at) < GRACE_MS / 4 * 3)
 }
 
 /// A request with no body, answered and dropped.

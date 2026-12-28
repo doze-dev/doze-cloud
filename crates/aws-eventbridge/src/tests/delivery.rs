@@ -393,3 +393,22 @@ fn an_event_for_a_bus_of_another_region_waits_on_disk_like_any_other() {
         "handed to its region at its turn"
     );
 }
+
+/// Before: the delivery that waited over a weekend was made on Monday, and only its failure asked how old the event was.
+#[test]
+fn an_event_that_grew_too_old_while_it_waited_is_not_delivered() {
+    let mut w = World::new();
+    let mut d = delivery(&mut w, &json!({"MaximumEventAgeInSeconds": 3600}));
+    let dlq = w.queue("dlq", &d.rule_arn.clone());
+    d.spec["DeadLetterConfig"] = json!({"Arn": dlq});
+    w.rt.block_on(w.core.failed(d, passing(), 1, &caller()));
+    assert_eq!(w.core.retries.len(), 1);
+    w.wake_at(super::START + 3 * 86_400_000);
+    assert!(w.core.retries.is_empty());
+    assert!(w.drain("q").is_empty(), "Friday's event on Monday");
+    let got = w.drain("dlq");
+    assert_eq!(
+        got[0]["MessageAttributes"]["EXHAUSTED_RETRY_CONDITION"]["StringValue"],
+        "MaximumEventAge"
+    );
+}

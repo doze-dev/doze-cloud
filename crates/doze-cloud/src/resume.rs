@@ -15,6 +15,7 @@ pub(crate) struct Resumable {
     pub(crate) lambda: Option<Arc<aws_lambda::Lambda>>,
     pub(crate) states: Option<Arc<aws_sfn::Sfn>>,
     pub(crate) logs: Option<Arc<aws_logs::Logs>>,
+    pub(crate) sns: Option<Arc<aws_sns::Sns>>,
     pub(crate) ecs: Option<Arc<aws_ecs::Ecs>>,
     /// What an older build held for a service that keeps it itself now, whether or not the service is served.
     pub(crate) takeover: crate::takeover::Takeover,
@@ -38,6 +39,7 @@ impl Resumable {
                 lambda,
                 states,
                 logs,
+                sns,
                 ecs,
                 takeover: _,
                 engine,
@@ -82,6 +84,12 @@ impl Resumable {
                 // Scheduled Logs Insights queries: the next run is waited for.
                 async {
                     if let Some(s) = logs {
+                        s.resume().await;
+                    }
+                },
+                // Notifications to http endpoints that were not delivered yet.
+                async {
+                    if let Some(s) = sns {
                         s.resume().await;
                     }
                 },

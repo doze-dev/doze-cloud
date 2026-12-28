@@ -30,7 +30,7 @@ const VERSION: u8 = 1;
 pub(crate) struct Core {
     pub(crate) keys: Records<Key>,
     pub(crate) aliases: Records<Alias>,
-    meta: Records<Vec<u8>>,
+    pub(crate) meta: Records<Vec<u8>>,
     /// The sets of the multi-Region keys this region holds, by key id.
     pub(crate) sets: Records<Set>,
     /// What the last call leaves for other regions.
@@ -262,6 +262,13 @@ impl Core {
         let sets = Records::load(SETS, "set", VERSION, &read)?;
         drop(read);
         if meta.get(SEAL_KEY).is_none() {
+            // Made once, saved with the first key. With keys and no sealing key the file is damaged, and a new one would hide it.
+            if keys.iter().next().is_some() {
+                return Err(StoreError::Corrupt(format!(
+                    "KMS has keys and the sealing key they were kept with is missing from {0}, so nothing they sealed can be opened. Stop doze-cloud and put the file back from a copy of the data folder. Without a copy these keys are lost: move the file away, and KMS starts empty",
+                    dir.join(FILE).display()
+                )));
+            }
             let key =
                 aws_seal::new_key().ok_or_else(|| StoreError::Corrupt("no randomness".into()))?;
             meta.insert(SEAL_KEY.to_owned(), key);
@@ -345,7 +352,7 @@ impl Core {
     /// Removes the keys whose deletion window has run out, with what is kept by their id (a multi-Region key's set, the last
     /// use) and the aliases that pointed at them.
     fn sweep(&mut self) {
-        let now = self.now_ms();
+        let now = aws_core::expiry::by(self.now_ms());
         if self.next_purge_ms.is_none_or(|at| at > now) {
             return;
         }

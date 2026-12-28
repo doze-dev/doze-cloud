@@ -45,6 +45,8 @@ pub(crate) struct Started {
     memory: i64,
     json_logs: bool,
     name: String,
+    /// `region/name`, as its place is counted.
+    function: String,
     timeout: Duration,
     start_ms: i64,
     caller: Caller,
@@ -61,6 +63,31 @@ pub(crate) struct RunOut {
     pub(crate) content_type: Option<String>,
     /// The log of the invocation as text, for `LogType: Tail`.
     pub(crate) log: String,
+}
+
+impl RunOut {
+    /// Of an invocation that has said nothing yet.
+    fn begun(id: &str) -> Self {
+        Self {
+            payload: Bytes::new(),
+            error: false,
+            request_id: id.to_owned(),
+            content_type: None,
+            log: String::new(),
+        }
+    }
+}
+
+/// What an invocation that was not started is answered: a function that cannot be launched fails as one that ran does.
+fn refused(why: Refused) -> Result<RunOut, ApiError> {
+    match why {
+        Refused::Reserved => Err(throttled(
+            "ReservedFunctionConcurrentInvocationLimitExceeded",
+        )),
+        Refused::Full => Err(throttled("ConcurrentInvocationLimitExceeded")),
+        Refused::Launch(why) => Ok(launch_failure(&why)),
+        Refused::Unrunnable(why) => Err(not_runnable(&why)),
+    }
 }
 
 impl Inner {
@@ -219,7 +246,7 @@ impl Inner {
     /// Hands the invocation to a process. `Ok(Err(_))` is an invocation that failed before it began (the process could not be
     /// launched), answered like any other function error.
     pub(crate) async fn start(
-        &self,
+        self: &Arc<Self>,
         rs: &Resolved,
         caller: &Caller,
         input: Input,
@@ -259,19 +286,18 @@ impl Inner {
         let metric = crate::metrics::Target::of(rs, caller);
         let function = ask.function.clone();
         let running = match self.rt.begin(ask).await {
-            Ok(r) => self.began(&metric, &function, start_ms, r),
+            Ok(r) => {
+                self.function_runs(&function, &version);
+                self.began(&metric, &function, start_ms, r)
+            }
             Err(why) => {
                 let throttle = matches!(why, Refused::Reserved | Refused::Full);
+                if !throttle {
+                    self.place_freed(&function);
+                }
                 self.count_invocation(&metric, crate::metrics::Outcome::not_started(throttle))
                     .await;
-                return match why {
-                    Refused::Reserved => Err(throttled(
-                        "ReservedFunctionConcurrentInvocationLimitExceeded",
-                    )),
-                    Refused::Full => Err(throttled("ConcurrentInvocationLimitExceeded")),
-                    Refused::Launch(why) => Ok(Err(launch_failure(&why))),
-                    Refused::Unrunnable(why) => Err(not_runnable(&why)),
-                };
+                return refused(why).map(Err);
             }
         };
         Ok(Ok(Started {
@@ -281,6 +307,7 @@ impl Inner {
             memory,
             json_logs,
             name: rs.name.clone(),
+            function,
             timeout,
             start_ms,
             caller: caller.clone(),
@@ -291,7 +318,7 @@ impl Inner {
     /// Waits for the invocation to end, and queues its log and metrics. With `stream`, the response is sent on as it arrives (framed
     /// as an event stream) instead of being kept.
     pub(crate) async fn drive(
-        &self,
+        self: &Arc<Self>,
         started: Started,
         stream: Option<&tokio::sync::mpsc::Sender<std::io::Result<Bytes>>>,
     ) -> RunOut {
@@ -302,19 +329,14 @@ impl Inner {
             memory,
             json_logs,
             name,
+            function,
             timeout,
             start_ms,
             caller,
             metric,
         } = started;
         let id = running.id.clone();
-        let mut out = RunOut {
-            payload: Bytes::new(),
-            error: false,
-            request_id: id.clone(),
-            content_type: None,
-            log: String::new(),
-        };
+        let mut out = RunOut::begun(&id);
         let mut live = Live::new(
             running.tap(),
             &group,
@@ -329,6 +351,7 @@ impl Inner {
         let (healthy, status) = self.with_live_log(&mut live, waited).await;
         let end_ms = self.clock.now_ms();
         let fin = running.finish(healthy, &self.rt).await;
+        self.place_freed(&function);
         let report = Report {
             id: &id,
             version: &version,
@@ -438,8 +461,9 @@ impl Inner {
                 ..RestReply::default()
             }),
             "Event" => {
-                let kept =
-                    self.async_invocation(rs, call.caller.clone(), payload, client_context_of(&r));
+                let kept = self
+                    .async_invocation(rs, call.caller.clone(), payload, client_context_of(&r))
+                    .await?;
                 Ok(RestReply {
                     json: accepted(kept),
                     ..RestReply::default()

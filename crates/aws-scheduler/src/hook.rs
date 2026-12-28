@@ -42,7 +42,7 @@ pub(crate) async fn serve(s: &Scheduler, request: WebRequest) -> WebReply {
         group: decode(group),
         name: decode(name),
     };
-    let (answer, fired) = match s.ask(region, ask).await {
+    let (answer, fired) = match s.ask_to_make(region, ask).await {
         Ok(got) => got,
         Err(e) => return error(&e),
     };

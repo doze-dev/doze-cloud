@@ -24,6 +24,7 @@ mod message;
 mod model;
 mod perms;
 mod platform;
+mod posts;
 mod publish;
 mod sandbox;
 mod sms;
@@ -51,7 +52,10 @@ use crate::core::Core;
 #[derive(Debug)]
 pub struct Sns {
     /// One actor per region (a topic belongs to the region that made it), and what follows their answers.
-    driver: aws_actor::Driver<Core>,
+    driver: Arc<aws_actor::Driver<Core>>,
+    ctx: Arc<Ctx>,
+    /// The POSTs this process makes, by their rows' keys.
+    in_hand: Arc<aws_actor::InHand>,
 }
 
 impl Sns {
@@ -59,16 +63,70 @@ impl Sns {
     #[must_use]
     pub fn new(ctx: Arc<Ctx>) -> Self {
         Self {
-            driver: aws_actor::Driver::keyed("sns", ctx, aws_core::regions::HOME),
+            driver: Arc::new(aws_actor::Driver::keyed(
+                "sns",
+                Arc::clone(&ctx),
+                aws_core::regions::HOME,
+            )),
+            ctx,
+            in_hand: Arc::default(),
         }
     }
 
-    /// Asks the actor of the region the call was signed for, and holds the answer until what it changed is on disk.
+    /// Makes the POSTs to `http` endpoints an earlier run accepted and did not finish.
+    pub async fn resume(&self) {
+        let start = self.in_hand.resuming();
+        for region in self.driver.regions() {
+            match self.driver.ask(&region, crate::core::Ask::Left).await {
+                Ok((_, mut answer)) => {
+                    // Not what a call to this process made meanwhile.
+                    answer.due.retain(|d| start.take(&d.key));
+                    self.way(&region).send(&self.ctx.tasks, answer.due);
+                }
+                Err(e) => tracing::warn!(
+                    region,
+                    "http deliveries left by an earlier run could not be read: {}",
+                    e.message
+                ),
+            }
+        }
+    }
+
+    fn way(&self, region: &str) -> posts::Way {
+        posts::Way {
+            driver: Arc::clone(&self.driver),
+            region: region.to_owned(),
+            peers: self
+                .ctx
+                .ext
+                .as_ref()
+                .and_then(|e| Arc::clone(e).downcast().ok()),
+            clock: Arc::clone(&self.ctx.clock),
+            stop: self.ctx.tasks.stopping(),
+            in_hand: Arc::clone(&self.in_hand),
+        }
+    }
+
+    /// Asks the actor of the region the call was signed for, and holds the answer until what it changed is on disk; then the POSTs
+    /// it made are sent. A call that may make one goes on when its caller hangs up: its POSTs would wait for the next start.
     async fn ask(&self, call: Call) -> Reply {
         let region = call.caller.region.clone();
-        self.driver
-            .reply(&region, crate::core::Ask::Call(Box::new(call)))
-            .await
+        let posts = matches!(
+            Operation::from_index(call.op),
+            Some(Operation::Publish | Operation::PublishBatch | Operation::Subscribe)
+        );
+        let ask = crate::core::Ask::Call(Box::new(call));
+        if !posts {
+            return self.driver.reply(&region, ask).await;
+        }
+        let (way, tasks) = (self.way(&region), self.ctx.tasks.clone());
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.ctx.tasks.spawn(async move {
+            // WHY: the caller may have hung up; the call was made all the same.
+            drop(tx.send(way.call(&tasks, ask).await));
+        });
+        rx.await
+            .unwrap_or_else(|_| Err(aws_wire::ApiError::internal("SNS is stopping")))
     }
 }
 

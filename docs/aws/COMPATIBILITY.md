@@ -139,7 +139,7 @@ Not planned: Datasets, vended-metric configuration, OpenTelemetry enrichment, ma
 
 Differences from AWS, on purpose:
 
-- Events older than 7 days are removed (`--logs-retention-days`, 0 to keep them as AWS does), and a log group keeps at most 100,000 events (`--logs-max-events`). Local logs grow fast; this keeps the disk in check.
+- A log group with no retention of its own keeps 7 days (`--logs-retention-days`, 0 to keep everything as AWS does) and at most 100,000 events (`--logs-max-events`). Local logs grow fast; this keeps the disk in check. A retention you set (`PutRetentionPolicy`) wins over both.
 - Logs Insights runs the Logs Insights query language (CWLI) only: OpenSearch SQL and PPL, the `SOURCE` command and the `pattern`, `diff`, `anomaly`, `filterIndex`, `unnest` and `lookup` commands are refused with a sentence. `pct` is exact (AWS estimates). Queries and their results are kept in memory, the newest 200 queries and at most 1,000,000 result rows: a restart forgets them (AWS keeps results for days).
 - A sort that is not followed only by `limit`, `fields` or `display`, and a stats command, hold at most 1,000,000 rows or groups; past that the query fails and says so.
 - Field indexes change no answer and no cost locally (every event in range is read): policies are checked and kept, `DescribeFieldIndexes` reports when each indexed field was first and last seen, and `estimatedRecordsSkipped` stays 0.

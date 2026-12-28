@@ -307,7 +307,7 @@ impl Core {
             .into_iter()
             .map(|(_, i)| i)
             .collect();
-        for (image, _) in expiring(&rules, &images, now) {
+        for (image, _) in expiring(&rules, &images, aws_core::expiry::by(now)) {
             self.images.remove(&crate::model::image_key(
                 &repo.account,
                 &repo.name,

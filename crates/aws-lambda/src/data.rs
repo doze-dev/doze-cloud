@@ -64,8 +64,7 @@ impl Core {
     /// The code directories nothing points at, with their bytes; those changed within `grace` are left (an operation may be about
     /// to take one: code is unpacked before the actor is asked to keep it).
     pub(crate) fn unused_code(&self, grace: Duration) -> Vec<(PathBuf, u64)> {
-        let keep = self.referenced_code();
-        let Ok(read) = std::fs::read_dir(self.code_dir()) else {
+        let (Ok(keep), Ok(read)) = (self.code_to_keep(), std::fs::read_dir(self.code_dir())) else {
             return Vec::new();
         };
         let now = SystemTime::now();
@@ -149,6 +148,9 @@ impl Core {
         self.durable
             .iter()
             .for_each(|(k, v)| count(encoded(crate::durable::WHAT, k, v)));
+        self.events
+            .iter()
+            .for_each(|(k, v)| count(encoded(crate::async_invoke::kept::WHAT, k, v)));
         let files: Vec<PathBuf> = [Some(self.code_dir()), self.clients_dir()]
             .into_iter()
             .flatten()
@@ -187,6 +189,7 @@ impl Core {
         clear(&mut self.signing);
         clear(&mut self.checkpoints);
         clear(&mut self.durable);
+        clear(&mut self.events);
         self.live.busy.clear();
     }
 }

@@ -244,11 +244,10 @@ impl Core {
     async fn to_topic(&self, event: &Event, arn: &str, config_id: &str) {
         let Some(peers) = &self.peers else { return };
         let body = json!({"TopicArn": arn, "Subject": "Amazon S3 Notification", "Message": event.body(config_id).to_string()});
-        // WHY: the topic may have been deleted since the configuration was put; S3 does not fail the request that caused the event.
-        peers
+        let sent = peers
             .call("s3", &event.caller, "sns", "Publish", &body)
-            .await
-            .ok();
+            .await;
+        event.told(arn, sent);
     }
 
     /// Invokes a function asynchronously with the event record, the bucket's ARN as the source.
@@ -260,11 +259,10 @@ impl Core {
             "Payload": aws_core::base64::encode(event.body(config_id).to_string().as_bytes()),
             "SourceArn": format!("arn:aws:s3:::{}", event.bucket),
         });
-        // WHY: as for a queue, a function that is gone does not fail the request that caused the event.
-        peers
+        let sent = peers
             .call_rest("s3", &event.caller, "lambda", "Invoke", &body)
-            .await
-            .ok();
+            .await;
+        event.told(arn, sent);
     }
 
     async fn to_queue(&self, event: &Event, arn: &str, config_id: &str) {
@@ -279,15 +277,15 @@ impl Core {
                 &json!({"QueueName": name}),
             )
             .await;
-        let Some(url) = asked
-            .ok()
-            .and_then(|v| v.get("QueueUrl").and_then(Value::as_str).map(str::to_owned))
-        else {
+        let asked = match asked {
+            Ok(v) => v,
+            Err(e) => return event.told::<()>(arn, Err(e)),
+        };
+        let Some(url) = asked.get("QueueUrl").and_then(Value::as_str) else {
             return;
         };
         let body = event.body(config_id).to_string();
-        // WHY: the queue may have been deleted since the configuration was put; S3 does not fail the request that caused the event.
-        peers
+        let sent = peers
             .call(
                 "s3",
                 &event.caller,
@@ -295,8 +293,23 @@ impl Core {
                 "SendMessage",
                 &json!({"QueueUrl": url, "MessageBody": body}),
             )
-            .await
-            .ok();
+            .await;
+        event.told(arn, sent);
+    }
+}
+
+impl Event {
+    /// Names in the log a notification that `target` did not take. S3 does not fail the request that caused the event: the target may
+    /// have been deleted since the configuration was put, or could not save what it was sent.
+    pub(crate) fn told<T>(&self, target: &str, sent: Result<T, aws_wire::ApiError>) {
+        if let Err(why) = sent {
+            tracing::warn!(
+                bucket = %self.bucket,
+                key = %self.key,
+                "S3 could not notify {target} of an event, which is lost: {}",
+                why.message
+            );
+        }
     }
 }
 

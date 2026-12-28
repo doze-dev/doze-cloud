@@ -325,3 +325,45 @@ async fn durability_is_chosen_when_a_function_is_made() {
     assert_eq!(missing.code, "ResourceNotFoundException");
     w.stop().await;
 }
+
+/// The start makes again the chained invokes an earlier run had out, not one a call to this process has just made.
+#[tokio::test]
+async fn a_chained_invoke_made_before_the_start_has_resumed_runs_the_child_once() {
+    if !have("python3") {
+        return;
+    }
+    let text = std::str::from_utf8(HANDLER).unwrap();
+    let head = text.split_once("    if \"step1\" not in ops:").unwrap().0;
+    let parent = format!(
+        "{head}{}",
+        r#"
+    if "c" not in ops:
+        checkpoint([{"Id": "c", "Type": "CHAINED_INVOKE", "Action": "START", "Payload": "{}",
+                     "ChainedInvokeOptions": {"FunctionName": "child"}}])
+    if ops["c"]["Status"] == "STARTED":
+        return {"Status": "PENDING"}
+    return {"Status": "SUCCEEDED", "Result": "1"}
+"#
+    );
+    let w = durable_world().await;
+    let child = b"import time\ndef handler(event, context):\n    print('CHILD')\n    time.sleep(2)\n    return 1\n";
+    create(&w, "child", child, false).await;
+    create(&w, "parent", parent.as_bytes(), true).await;
+    let payload = base64::encode(b"{}");
+    let started = w
+        .ok("Invoke", json!({"FunctionName": "parent:$LATEST", "InvocationType": "Event", "Payload": payload}))
+        .await;
+    let arn = started["DurableExecutionArn"].as_str().unwrap().to_owned();
+    w.eventually("the invoke is out", || async {
+        let events = history(&w, &arn).await;
+        events
+            .iter()
+            .any(|e| e["EventType"] == "ChainedInvokeStarted")
+    })
+    .await;
+    w.lambda.resume().await;
+    assert_eq!(ended(&w, &arn).await["Status"], "SUCCEEDED");
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    assert_eq!(super::sources::logged(&w, "child", "CHILD").await.len(), 1);
+    w.stop().await;
+}

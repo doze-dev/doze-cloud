@@ -102,7 +102,10 @@ impl Core {
             resources: &resources,
             time_ms: Some(event.at_ms),
         };
-        // WHY: the request that caused the event has succeeded; EventBridge not running, or refusing the event, is not S3's to report.
-        drop(event_bus::put(peers, Some("s3"), &event.caller, &put).await);
+        let sent = event_bus::put(peers, Some("s3"), &event.caller, &put).await;
+        // WHY: EventBridge that was not started takes nothing by the person's choice; that is not said at every object.
+        if !matches!(&sent, Err(e) if aws_peers::not_running(e).is_some()) {
+            event.told("EventBridge", sent);
+        }
     }
 }

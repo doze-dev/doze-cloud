@@ -82,15 +82,24 @@ impl Inner {
     /// Starts what the durable executions on disk were doing when the process stopped, and their timers. Run once at start: nothing
     /// else would wake a region nobody calls after a restart.
     pub(crate) async fn resume_durable(self: &Arc<Self>) {
+        let start = self.in_hand.resuming();
         for region in self.driver.regions() {
-            if let Ok(done) = self.durable(&region, DurableAsk::Resume).await {
-                self.after(&region, done.wake);
+            if let Ok(mut done) = self.durable(&region, DurableAsk::Resume).await {
+                // Not the invokes a call to this process made meanwhile.
+                done.wake.chained.retain(|c| start.take(&c.hand_key()));
+                self.set_going(&region, done.wake);
             }
         }
     }
 
     /// Arms the region's timer, tells the waiters of what ended, and starts the invocations and chained invokes asked for.
-    pub(crate) fn after(self: &Arc<Self>, region: &str, wake: Wake) {
+    pub(crate) fn after(self: &Arc<Self>, region: &str, mut wake: Wake) {
+        wake.chained.retain(|c| self.in_hand.take(&c.hand_key()));
+        self.set_going(region, wake);
+    }
+
+    /// [`Self::after`], the chained invokes in hand already.
+    fn set_going(self: &Arc<Self>, region: &str, wake: Wake) {
         if let Some(due) = wake.due
             && let Ok(actor) = self.driver.actor(region)
         {
@@ -389,6 +398,7 @@ impl Inner {
                 outcome: outcome.clone(),
             };
             if let Ok(done) = self.durable(region, ask).await {
+                self.in_hand.over(&c.hand_key());
                 self.after(region, done.wake);
                 return;
             }

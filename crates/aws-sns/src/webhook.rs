@@ -7,7 +7,9 @@
 //!
 //! **Off the actor.** Each POST is a task: the publish answers without waiting for the endpoint. A delivery that fails (no answer, a
 //! 429 or a 5xx; AWS does not retry other client errors (memory)) is tried again under the delivery policy (the subscription's
-//! `DeliveryPolicy`, else the topic's effective one: three retries 20 s apart by default), and then dropped with a log line.
+//! `DeliveryPolicy`, else the topic's effective one: three retries 20 s apart by default), for an hour at most (SNS Developer Guide,
+//! "Amazon SNS message delivery retries"), and then dropped with a log line. The POST is on disk before the publish answers, so a
+//! restart goes on with it (`posts`).
 //!
 //! **`https` endpoints** are called over TLS (`aws-webhook`): the certificate must be one the machine trusts, as AWS requires a
 //! certificate from a trusted authority (memory). A local server with a self-signed certificate is refused, and the log names the
@@ -17,18 +19,17 @@
 //! The `SubscribeURL` is `<endpoint>/_aws/sns/confirm?Action=ConfirmSubscription&TopicArn=…&Token=…`: AWS's query on a doze path (an
 //! unsigned request to `/` is S3's), answered by [`crate::Sns`] as a web address.
 
-use std::sync::Arc;
 use std::time::Duration;
 
 use aws_webhook::{Failure as Refused, Request};
 use serde_json::{Value, json};
-use tokio_util::sync::CancellationToken;
 
 use crate::core::Core;
 use crate::dead_letter::{DeadLetter, Failure};
 use crate::deliver::Published;
 use crate::envelope::{self, Context};
 use crate::model::Subscription;
+use crate::posts::{Due, Place, Post, Way};
 
 /// The path the `SubscribeURL` names.
 pub(crate) const CONFIRM_PATH: &str = "/_aws/sns/confirm";
@@ -38,22 +39,8 @@ const ATTEMPT_TIMEOUT: Duration = Duration::from_secs(15);
 /// dropped with a log line. At most `aws_webhook::MAX_UNDER_WAY` of them are being sent at once.
 const MAX_UNDER_WAY: usize = 10_000;
 const MAX_BYTES: usize = 64 * 1024 * 1024;
-/// The bytes of the bodies of the POSTs waiting or under way.
-static BYTES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
-/// One POST to make, and again under a delivery policy.
-struct Post {
-    url: String,
-    headers: Vec<(String, String)>,
-    body: String,
-    /// The waits between attempts: one per retry.
-    retries: Vec<u64>,
-    what: String,
-    stop: CancellationToken,
-    under_way: Arc<std::sync::atomic::AtomicUsize>,
-    /// Where the message goes when delivery finally fails (the subscription's `RedrivePolicy`).
-    dead: Option<DeadLetter>,
-}
+/// The longest a message is retried for, from when it was published.
+const MAX_RETRYING_MS: i64 = 3_600_000;
 
 /// The waits, in seconds, between the attempts the delivery policy allows (`healthyRetryPolicy` or the topic's
 /// `http.defaultHealthyRetryPolicy`): the no-delay retries, the retries at the minimum, the backoff phase (linear from the minimum to
@@ -220,7 +207,7 @@ impl Core {
     ) {
         use std::sync::atomic::Ordering;
         if self.webhooks.load(Ordering::Acquire) >= MAX_UNDER_WAY
-            || BYTES.load(Ordering::Acquire) + body.len() > MAX_BYTES
+            || Place::bytes() + body.len() > MAX_BYTES
         {
             tracing::warn!(subscription = %sub.arn, "SNS has too many http deliveries under way; this {what} was dropped");
             return;
@@ -234,35 +221,80 @@ impl Core {
             "User-Agent".to_owned(),
             "Amazon Simple Notification Service Agent".to_owned(),
         ));
-        self.webhooks.fetch_add(1, Ordering::AcqRel);
-        BYTES.fetch_add(body.len(), Ordering::AcqRel);
-        self.tasks.spawn(send(Post {
-            url: sub.endpoint.clone(),
-            headers,
-            body,
-            retries,
-            what: format!("{what} for {}", sub.arn),
-            stop: self.tasks.stopping(),
-            under_way: Arc::clone(&self.webhooks),
-            dead,
-        }));
+        let key = match aws_seal::random::uuid_v4() {
+            Ok(id) => format!("{:016x}-{id}", self.now_ms()),
+            Err(e) => {
+                tracing::warn!(subscription = %sub.arn, "SNS did not send this {what}: {e}");
+                return;
+            }
+        };
+        let due = Due {
+            key,
+            place: Place::take(&self.webhooks, body.len()),
+            post: Post {
+                url: sub.endpoint.clone(),
+                headers,
+                body,
+                retries,
+                what: format!("{what} for {}", sub.arn),
+                dead,
+                made_ms: self.now_ms(),
+                attempts: 0,
+            },
+        };
+        self.outbox
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(due);
     }
 }
 
-async fn send(mut post: Post) {
-    let failed = attempt(&post).await;
-    if let (Some(why), Some(dead)) = (failed, post.dead.take()) {
-        dead.send(&why).await;
+/// Makes the POST to its end, and takes its row away; when the server stops before that the row stays.
+pub(crate) async fn send(way: Way, due: Due) {
+    let Due { key, post, place } = due;
+    let over = match attempt(&way, &key, &post).await {
+        End::Stopped => false,
+        End::Over => true,
+        End::Failed(why) => match (post.dead.clone(), &way.peers) {
+            // The queue may have been stopping too: the next start tries once more.
+            (Some(dead), Some(peers)) => dead.send(peers, &why).await || !way.stop.is_cancelled(),
+            _ => true,
+        },
+    };
+    if over {
+        way.note(&key, None).await;
     }
-    post.under_way
-        .fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
-    BYTES.fetch_sub(post.body.len(), std::sync::atomic::Ordering::AcqRel);
+    drop(place);
 }
 
-/// Makes the POST and its retries; the failure that ended them, when delivery finally failed. The codes are (memory).
-async fn attempt(post: &Post) -> Option<Failure> {
-    let mut waits = post.retries.iter();
+/// How a POST ended.
+enum End {
+    /// Delivered, or nothing more to do.
+    Over,
+    /// Finally not delivered.
+    Failed(Failure),
+    /// The server is stopping.
+    Stopped,
+}
+
+/// Makes the POST and its retries, from where an earlier run left it. The codes are (memory).
+async fn attempt(way: &Way, key: &str, post: &Post) -> End {
+    let mut attempts = post.attempts;
+    // How long it is *re*tried, from its first try: one never tried is sent, however long doze-cloud was not running. By the clock itself, not
+    // `aws_core::expiry`: this keeps an old message from being sent, and removes no data.
+    let since = if attempts == 0 {
+        way.clock.now_ms()
+    } else {
+        post.made_ms
+    };
+    let old = || way.clock.now_ms().saturating_sub(since) >= MAX_RETRYING_MS;
     loop {
+        if attempts > 0 && old() {
+            // Left by an earlier run, or by a machine that slept.
+            let why = "it is older than the hour SNS tries for";
+            tracing::warn!("SNS {}: not sent to {}: {why}", post.what, post.url);
+            return End::Failed(Failure::new("DeliveryTimedOut", why));
+        }
         let sent = aws_webhook::fetch(&Request {
             headers: &post.headers,
             body: post.body.as_bytes(),
@@ -272,7 +304,8 @@ async fn attempt(post: &Post) -> Option<Failure> {
         })
         .await;
         let why = match sent {
-            Ok(a) if (200..300).contains(&a.status) => return None,
+            Ok(a) if (200..300).contains(&a.status) => return End::Over,
+            _ if way.stop.is_cancelled() => return End::Stopped,
             Ok(a) if a.status == 429 || a.status >= 500 => Failure::new(
                 "EndpointError",
                 format!("{} answered {}", post.url, a.status),
@@ -284,14 +317,14 @@ async fn attempt(post: &Post) -> Option<Failure> {
                     post.url,
                     a.status
                 );
-                return Some(Failure::new(
+                return End::Failed(Failure::new(
                     "EndpointError",
                     format!("{} answered {}", post.url, a.status),
                 ));
             }
             Err(Refused::Unsupported(why)) => {
                 tracing::warn!("SNS {}: {why}", post.what);
-                return None;
+                return End::Over;
             }
             // A refused certificate is said with its fix (it names the flag); it is retried like an endpoint that does not answer.
             Err(Refused::Tls(why)) => {
@@ -300,18 +333,21 @@ async fn attempt(post: &Post) -> Option<Failure> {
             }
             Err(other) => Failure::new("EndpointUnavailable", other.to_string()),
         };
-        let Some(wait) = waits.next() else {
+        let left = post.retries.get(attempts as usize).filter(|_| !old());
+        let Some(wait) = left else {
             tracing::warn!(
                 "SNS {}: {}; the delivery policy's retries are spent",
                 post.what,
                 why.message
             );
-            return Some(why);
+            return End::Failed(why);
         };
+        attempts += 1;
+        way.note(key, Some((attempts, since))).await;
         tracing::debug!("SNS {}: {}; retrying in {wait} s", post.what, why.message);
         tokio::select! {
             () = tokio::time::sleep(Duration::from_secs(*wait)) => {}
-            () = post.stop.cancelled() => return None,
+            () = way.stop.cancelled() => return End::Stopped,
         }
     }
 }

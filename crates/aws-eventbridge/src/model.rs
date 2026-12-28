@@ -190,6 +190,7 @@ pub(crate) struct Who {
     pub(crate) region: String,
     pub(crate) endpoint: aws_actor::Forgotten,
     pub(crate) service: Option<String>,
+    /// Kept by older records and never used: a delivery is made as EventBridge, and nobody's session is written down.
     pub(crate) session_token: Option<String>,
 }
 
@@ -201,7 +202,7 @@ impl From<&Caller> for Who {
             region: c.region.clone(),
             endpoint: aws_actor::Forgotten,
             service: c.service.clone(),
-            session_token: c.session_token.clone(),
+            session_token: None,
         }
     }
 }
@@ -215,7 +216,7 @@ impl Who {
             region: self.region,
             endpoint,
             service: self.service,
-            session_token: self.session_token,
+            session_token: None,
         }
     }
 }

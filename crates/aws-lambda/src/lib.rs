@@ -26,6 +26,7 @@ mod dispatch;
 mod durable;
 mod errors;
 mod eventstream;
+mod flushed;
 mod forced;
 mod functions;
 mod invoke;
@@ -142,6 +143,8 @@ pub(crate) struct Inner {
     /// The durable executions with an invocation running, by region and ARN.
     /// Each is marked when another invocation was asked for while it ran: it is begun when this one has ended.
     pub(crate) invoking: std::sync::Mutex<std::collections::HashMap<String, bool>>,
+    /// The kept events and the chained invokes this process runs.
+    pub(crate) in_hand: aws_actor::InHand,
 }
 
 impl Lambda {
@@ -162,6 +165,7 @@ impl Lambda {
             timers: durable::run::timers(Arc::clone(&ctx), me.clone()),
             waiters: durable::run::Waiters::default(),
             invoking: std::sync::Mutex::default(),
+            in_hand: aws_actor::InHand::default(),
             driver: aws_actor::Driver::keyed("lambda", Arc::clone(&ctx), aws_core::regions::HOME),
             dir: ctx.dir.clone(),
             tasks: ctx.tasks.clone(),
@@ -193,10 +197,11 @@ impl Lambda {
         drop(self.inner.sources.set(sources));
     }
 
-    /// Starts the pollers of the mappings that were enabled when the process last stopped.
+    /// Starts the pollers of the mappings that were enabled when the process last stopped, and what it had accepted and not finished.
     pub async fn resume(&self) {
         poll::resume(&self.inner).await;
         self.inner.resume_durable().await;
+        self.inner.resume_events().await;
     }
 }
 
@@ -252,6 +257,7 @@ impl Inner {
         let r = In::of(&aws_model_lambda::tables::TABLES, &call);
         let staged = self.stage(op, &r).await?;
         let checked = rt::check::checked(op, &call.caller, r.opt("FunctionName"));
+        let changed = async_invoke::changed(op, &r);
         let answer = self
             .ask(
                 &region,
@@ -274,12 +280,25 @@ impl Inner {
         };
         // What the call leaves runs once it is on disk, on a task the caller cannot stop; not after a failed save (`aws-actor`).
         let (me, at) = (Arc::clone(self), region.clone());
+        let changed = changed.filter(|_| reply.is_ok());
         let then = async move {
             if !wake.is_empty() {
                 me.after(&at, wake);
             }
             for name in retire {
                 me.rt.retire(&format!("{at}/{name}"));
+            }
+            if let Some(function) = changed {
+                me.function_changed(&function);
+            }
+            if matches!(
+                op,
+                Operation::UpdateFunctionCode
+                    | Operation::DeleteFunction
+                    | Operation::DeleteLayerVersion
+            ) {
+                // WHY: a sweep that is not made leaves code for the next one.
+                drop(me.ask(&at, Ask::Sweep).await);
             }
             if matches!(
                 op,

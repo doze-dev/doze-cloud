@@ -35,10 +35,12 @@ pub(crate) fn main(cfg: &Config, started: Instant) -> i32 {
     let colour = std::io::IsTerminal::is_terminal(&std::io::stderr())
         && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty());
     crate::logging::init(colour);
-    // A flush on macOS is fsync(2), not F_FULLFSYNC, as doze-broker's is: it keeps a write through a crash of doze-cloud or of macOS,
-    // and does not empty the drive's cache for every program on the machine once per durable write.
-    // `--full-fsync` asks for F_FULLFSYNC, so an acknowledged write survives a power cut too (docs/aws/data.md).
-    doze_fs::fs::full_flush(cfg.switch("full-fsync"));
+    // A flush on macOS keeps the order of writes and does not wait for the drive (docs/aws/data.md, "What survives").
+    doze_fs::fs::flush_as(if cfg.switch("full-fsync") {
+        doze_fs::fs::Flush::Full
+    } else {
+        doze_fs::fs::Flush::Ordered
+    });
     raise_open_files();
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -88,13 +90,7 @@ fn outbound_tls(cfg: &Config) -> Result<(), String> {
 async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     let data = cfg.data_dir();
     let listen = could_start(cfg, &data)?;
-    let _lock = match DataDirLock::take(&data, "doze-cloud") {
-        Ok(lock) => lock,
-        Err(doze_runtime::LockError::Held { .. }) => {
-            return Err(crate::startfail::data_dir_held(&data));
-        }
-        Err(e) => return Err(format!("doze-cloud cannot use its data directory: {e}")),
-    };
+    let _lock = take_data(cfg, &data)?;
     // Taken before anything here starts a process, which must not inherit the channel.
     #[cfg(feature = "module")]
     let health = crate::health::channel();
@@ -160,8 +156,29 @@ async fn run(cfg: &Config, started: Instant) -> Result<(), String> {
     crate::console::stop(console).await;
     running.shutdown().await;
     tasks.shutdown().await;
+    crate::clock::stopped(&data);
     instance::remove(&data);
     Ok(())
+}
+
+/// Takes the data directory, says when the data somebody expects there is somewhere else, and has the clock watched for it.
+fn take_data(cfg: &Config, data: &std::path::Path) -> Result<DataDirLock, String> {
+    #[cfg(unix)]
+    if let Some(said) = crate::other_data::not_mounted(data) {
+        tracing::warn!("{said}");
+    }
+    let lock = match DataDirLock::take(data, "doze-cloud") {
+        Ok(lock) => lock,
+        Err(doze_runtime::LockError::Held { .. }) => {
+            return Err(crate::startfail::data_dir_held(data));
+        }
+        Err(e) => return Err(format!("doze-cloud cannot use its data directory: {e}")),
+    };
+    crate::clock::watch(data);
+    if let Some(said) = crate::other_data::of_regions(data, &cfg.text("region")) {
+        tracing::warn!("{said}");
+    }
+    Ok(lock)
 }
 
 /// Where to listen. Refuses a start that the port or the data directory stops, before anything is made or said: no data directory is left behind by a
@@ -171,6 +188,9 @@ fn could_start(cfg: &Config, data: &std::path::Path) -> Result<std::net::SocketA
         .text("listen")
         .parse()
         .map_err(|e| format!("--listen: {e}"))?;
+    if let Some(disk) = crate::other_data::missing_disk(data) {
+        return Err(crate::startfail::no_disk(data, &disk));
+    }
     if instance::held(data) {
         return Err(crate::startfail::data_dir_held(data));
     }

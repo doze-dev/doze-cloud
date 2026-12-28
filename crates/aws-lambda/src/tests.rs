@@ -24,6 +24,7 @@ use crate::{Config, Lambda};
 
 mod behaviour;
 mod checkpoint;
+mod code_kept;
 mod concurrency;
 #[cfg(unix)]
 mod containers;
@@ -31,6 +32,7 @@ mod data;
 mod dropped;
 mod durable;
 mod durable_js;
+mod events_kept;
 mod forced;
 mod functions;
 mod gateway;

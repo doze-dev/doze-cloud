@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 
 use crate::Ecr;
 
+mod collect;
 mod control;
 mod held_settings;
 mod lifecycle;

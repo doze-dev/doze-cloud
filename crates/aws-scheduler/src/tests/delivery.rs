@@ -186,9 +186,8 @@ fn a_failure_is_dead_lettered_at_once_when_the_retry_room_is_full() {
         message: "slow down".into(),
         retryable: true,
     };
-    // No wait for a retry, by construction rather than a stopwatch: the stop is signalled before the call, so a wait for a retry
-    // would end the call at once with nothing dead-lettered. The message in the dead-letter queue below says it never waited.
-    sh.tasks.stopping().cancel();
+    // No wait for a retry, told without a stopwatch: a second attempt would find no queue `q`, and the dead letter would name that
+    // failure instead of this one.
     w.rt.block_on(crate::retry::carry_on(
         std::sync::Arc::clone(&sh),
         inv,
@@ -207,5 +206,26 @@ fn a_failure_is_dead_lettered_at_once_when_the_retry_room_is_full() {
         sh.retrying.load(Ordering::SeqCst),
         crate::retry::MAX_RETRYING,
         "its place was never taken"
+    );
+}
+
+/// Before: an invocation that had failed on Friday was tried once more on Monday, and only that failure asked how old it was.
+#[test]
+fn an_invocation_that_grew_too_old_while_it_waited_is_not_made() {
+    let mut w = World::new();
+    let (url, queue) = w.queue("q", json!({}));
+    let (dlq_url, dlq) = w.queue("dlq", json!({}));
+    let mut s = schedule("s", "rate(1 hour)", &queue);
+    s["Target"]["DeadLetterConfig"] = json!({"Arn": dlq});
+    let mut inv = fire(&mut w, &s);
+    inv.tries = 1;
+    w.clock.advance(3 * 86_400_000);
+    let sh = w.shared();
+    w.rt.block_on(crate::retry::make(sh, inv));
+    assert!(w.receive(&url).is_empty(), "Friday's invocation on Monday");
+    let got = w.receive(&dlq_url);
+    assert_eq!(
+        got[0]["MessageAttributes"]["EXHAUSTED_RETRY_CONDITION"]["StringValue"],
+        "MaximumEventAgeInSeconds"
     );
 }

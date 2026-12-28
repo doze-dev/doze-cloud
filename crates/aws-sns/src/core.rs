@@ -13,12 +13,13 @@ use aws_wire::input::In;
 use aws_wire::service::{Call, Reply};
 use std::sync::atomic::AtomicUsize;
 
-use doze_runtime::{Clock, Ctx, Tasks};
+use doze_runtime::{Clock, Ctx};
 use doze_store::records::Records;
 use doze_store::{Ack, Db, StoreError};
 use serde_json::Value;
 
 use crate::model::{Application, Endpoint, Sms, Subscription, Topic};
+use crate::posts::{Due, Post};
 
 const FILE: &str = "sns.redb";
 const TOPICS: &str = "topics";
@@ -28,6 +29,8 @@ const ENDPOINTS: &str = "endpoints";
 const SMS: &str = "sms";
 /// Added after the first tables: a file made before opens with it empty.
 const SANDBOX: &str = "sms-sandbox";
+/// Added after them too.
+const POSTS: &str = "posts";
 /// The one record the SMS settings are kept in.
 pub(crate) const SMS_KEY: &str = "sms";
 /// The version of every record here. A change of a record's shape is a new version with a branch that reads the old one.
@@ -49,8 +52,12 @@ pub(crate) struct Core {
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) db: Option<Db>,
     patterns: Patterns,
-    /// Where the POSTs to `http` endpoints run, off the actor.
-    pub(crate) tasks: Tasks,
+    /// The POSTs to `http` endpoints that are not over (`posts`).
+    pub(crate) posts: Records<Post>,
+    /// The POSTs the call under way made: deliveries run side by side, and each may make one.
+    pub(crate) outbox: std::sync::Mutex<Vec<Due>>,
+    /// The same once they are in the write, to be sent when it is on disk.
+    pub(crate) due: Vec<Due>,
     /// How many of those POSTs are waiting or under way.
     pub(crate) webhooks: Arc<AtomicUsize>,
 }
@@ -64,6 +71,13 @@ pub(crate) enum Ask {
     Data(Box<aws_actor::DataCall>),
     /// From `/_doze/sns/DozeSmsSandbox`: the sandbox's numbers with their passwords.
     Sandbox(tokio::sync::oneshot::Sender<Value>),
+    /// How far a POST is: the attempts that failed and when the first was made, or `None` when it is over.
+    Posted {
+        key: String,
+        tried: Option<(u32, i64)>,
+    },
+    /// The POSTs an earlier run left.
+    Left,
 }
 
 /// What the actor answers: the reply, and the commit it must wait for.
@@ -71,6 +85,18 @@ pub(crate) enum Ask {
 pub(crate) struct Answer {
     pub(crate) reply: Reply,
     pub(crate) durable: Option<Ack>,
+    /// The POSTs to make once it is on disk.
+    pub(crate) due: Vec<Due>,
+}
+
+impl Answer {
+    fn of(reply: Reply, durable: Option<Ack>) -> Self {
+        Self {
+            reply,
+            durable,
+            due: Vec::new(),
+        }
+    }
 }
 
 impl aws_actor::Answered for Answer {
@@ -94,9 +120,7 @@ impl doze_runtime::Service for Core {
     type Error = StoreError;
 
     async fn open(ctx: &Ctx, _name: &'static str) -> Result<Self, StoreError> {
-        let mut core = Self::open_in(&ctx.dir, Arc::clone(&ctx.clock), peers_of(ctx))?;
-        core.tasks = ctx.tasks.clone();
-        Ok(core)
+        Self::open_in(&ctx.dir, Arc::clone(&ctx.clock), peers_of(ctx))
     }
 
     async fn handle(&mut self, ask: Ask) -> Answer {
@@ -106,19 +130,27 @@ impl doze_runtime::Service for Core {
                 if reply.send(self.sandbox_view()).is_err() {
                     // WHY: the person stopped waiting; nothing was changed.
                 }
+                return Answer::of(aws_wire::handler::empty(), None);
+            }
+            Ask::Posted { key, tried } => {
+                self.note_post(&key, tried);
+                return match self.flush() {
+                    Ok(ack) => Answer::of(aws_wire::handler::empty(), ack),
+                    Err(e) => Answer::of(Err(not_saved(&e)), None),
+                };
+            }
+            Ask::Left => {
+                let due = self.left();
                 return Answer {
-                    reply: aws_wire::handler::empty(),
-                    durable: None,
+                    due,
+                    ..Answer::of(aws_wire::handler::empty(), None)
                 };
             }
             Ask::Data(asked) => {
                 let aws_actor::DataCall { region, ask, reply } = *asked;
                 // WHY: the person stopped waiting; what was asked was done all the same.
                 drop(reply.send(self.data(&region, ask).await));
-                return Answer {
-                    reply: aws_wire::handler::empty(),
-                    durable: None,
-                };
+                return Answer::of(aws_wire::handler::empty(), None);
             }
         };
         // A `SubscribeURL` is fetched unsigned, and AWS confirms through it without asking who fetched it: the token is the proof.
@@ -129,20 +161,22 @@ impl doze_runtime::Service for Core {
             && peers.mode() != Mode::Off
             && let Err(refusal) = peers.authorize(&call.caller, self.needs(&call)).await
         {
-            return Answer {
-                reply: Err(denied(refusal)),
-                durable: None,
-            };
+            return Answer::of(Err(denied(refusal)), None);
         }
         let mut reply = self.dispatch(&call).await;
         let durable = match self.flush() {
             Ok(ack) => ack,
             Err(e) => {
-                reply = Err(ApiError::internal(format!("could not save: {e}")));
+                self.due.clear();
+                reply = Err(not_saved(&e));
                 None
             }
         };
-        Answer { reply, durable }
+        Answer {
+            reply,
+            durable,
+            due: std::mem::take(&mut self.due),
+        }
     }
 
     async fn close(self) {
@@ -150,6 +184,10 @@ impl doze_runtime::Service for Core {
             db.close();
         }
     }
+}
+
+fn not_saved(e: &StoreError) -> ApiError {
+    ApiError::internal(format!("could not save: {e}"))
 }
 
 /// SNS refuses as 403 `AuthorizationError` (recorded 2026-11-09), with IAM's sentence.
@@ -168,6 +206,7 @@ impl Core {
             tally(&self.endpoints),
             tally(&self.sms),
             tally(&self.sandbox),
+            tally(&self.posts),
         ]
         .iter()
         .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1))
@@ -183,6 +222,7 @@ impl Core {
         clear(&mut self.endpoints);
         clear(&mut self.sms);
         clear(&mut self.sandbox);
+        clear(&mut self.posts);
         self.flush()
     }
 
@@ -200,7 +240,15 @@ impl Core {
         let db = Db::open(
             dir,
             FILE,
-            &[TOPICS, SUBSCRIPTIONS, APPLICATIONS, ENDPOINTS, SMS, SANDBOX],
+            &[
+                TOPICS,
+                SUBSCRIPTIONS,
+                APPLICATIONS,
+                ENDPOINTS,
+                SMS,
+                SANDBOX,
+                POSTS,
+            ],
         )?;
         let read = db.read()?;
         let tables = Tables {
@@ -210,6 +258,7 @@ impl Core {
             endpoints: Records::load(ENDPOINTS, "endpoint", VERSION, &read)?,
             sms: Records::load(SMS, "SMS settings", VERSION, &read)?,
             sandbox: Records::load_or_new(SANDBOX, "SMS sandbox number", VERSION, &read)?,
+            posts: Records::load_or_new(POSTS, "http delivery", VERSION, &read)?,
         };
         drop(read);
         Ok(Self::with(clock, tables, peers, Some(db)))
@@ -223,11 +272,13 @@ impl Core {
             endpoints: t.endpoints,
             sms: t.sms,
             sandbox: t.sandbox,
+            posts: t.posts,
             peers,
             clock,
             db,
             patterns: Patterns::new(&TABLES),
-            tasks: Tasks::new(),
+            outbox: std::sync::Mutex::default(),
+            due: Vec::new(),
             webhooks: Arc::default(),
         }
     }
@@ -238,6 +289,7 @@ impl Core {
 
     /// Sends what the last call changed to the writer; the [`Ack`] resolves when it is on disk.
     pub(crate) fn flush(&mut self) -> Result<Option<Ack>, StoreError> {
+        self.take_due();
         let changes = vec![
             self.topics.stage()?,
             self.subs.stage()?,
@@ -245,6 +297,7 @@ impl Core {
             self.endpoints.stage()?,
             self.sms.stage()?,
             self.sandbox.stage()?,
+            self.posts.stage()?,
         ];
         Ok(self.db.as_ref().and_then(|db| db.submit(changes)))
     }
@@ -339,6 +392,7 @@ struct Tables {
     endpoints: Records<Endpoint>,
     sms: Records<Sms>,
     sandbox: Records<crate::sandbox::Number>,
+    posts: Records<Post>,
 }
 
 impl Tables {
@@ -351,6 +405,7 @@ impl Tables {
             endpoints: Records::new(ENDPOINTS, "endpoint", VERSION),
             sms: Records::new(SMS, "SMS settings", VERSION),
             sandbox: Records::new(SANDBOX, "SMS sandbox number", VERSION),
+            posts: Records::new(POSTS, "http delivery", VERSION),
         }
     }
 }

@@ -151,7 +151,8 @@ test("a row opens a drawer over the page with everything the record has for the 
 test("the drawer opens from the keyboard, and a call the record no longer holds says so", async ({ page, cli }) => {
   expect(cli(["sts", "get-caller-identity"]).code).toBe(0);
   await openLive(page);
-  const button = rows(page).first().getByTestId("open-call");
+  // By its name: a service of its own may have made a newer call.
+  const button = rows(page).filter({ hasText: "GetCallerIdentity" }).first().getByTestId("open-call");
   await button.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("call-sheet")).toBeVisible();

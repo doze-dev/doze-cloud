@@ -158,3 +158,27 @@ fn an_accepted_event_and_a_waiting_retry_outlive_a_stop_and_are_delivered_after_
     assert_eq!(w.wake_at(START + 1000), None);
     assert_eq!(w.drain("q").len(), 1, "the retry is delivered");
 }
+
+/// Before: the accepted event was kept with the session token of the `PutEvents` that brought it.
+#[test]
+fn an_accepted_event_is_kept_without_the_session_it_was_put_with() {
+    let dir = TempDir::new("eventbridge-token");
+    let mut w = World::new();
+    w.core = Core::open_in(
+        dir.path(),
+        w.clock.clone(),
+        Some(w.peers.clone()),
+        Tasks::new(),
+    )
+    .unwrap();
+    w.bus("shop");
+    w.h.session_token = Some("token-of-the-test".into());
+    w.ok("PutEvents", &json!({"Entries": [{"EventBusName": "shop", "Source": "x", "DetailType": "x", "Detail": "{}"}]}));
+    assert_eq!(w.core.pending.len(), 1);
+    w.core.db.take().unwrap().close();
+    let secret = b"token-of-the-test";
+    for entry in std::fs::read_dir(dir.path()).unwrap() {
+        let file = std::fs::read(entry.unwrap().path()).unwrap();
+        assert!(!file.windows(secret.len()).any(|b| b == secret));
+    }
+}

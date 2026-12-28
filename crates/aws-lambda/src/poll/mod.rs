@@ -181,14 +181,21 @@ impl Run {
         );
     }
 
-    pub(crate) async fn position(&self, key: &str) -> Option<String> {
-        match self
-            .inner
-            .ask(&self.region, Ask::Position(format!("{}/{key}", self.uuid)))
-            .await
-        {
-            Ok(Answer::Value(Some(Value::String(s)))) => Some(s),
-            _ => None,
+    /// The position saved for `key`, `Some(None)` when there is none. When it cannot be read it is asked for again until it can: to
+    /// take that for "none" would start a `LATEST` mapping after records it never delivered. `None` when the poller was stopped.
+    pub(crate) async fn position(&self, key: &str) -> Option<Option<String>> {
+        loop {
+            let ask = Ask::Position(format!("{}/{key}", self.uuid));
+            match self.inner.ask(&self.region, ask).await {
+                Ok(Answer::Value(Some(Value::String(s)))) => return Some(Some(s)),
+                Ok(_) => return Some(None),
+                Err(e) => {
+                    tracing::warn!(mapping = %self.uuid, "Lambda could not read where an event source mapping was: {}", e.message);
+                }
+            }
+            if !self.pause(Duration::from_secs(1)).await {
+                return None;
+            }
         }
     }
 

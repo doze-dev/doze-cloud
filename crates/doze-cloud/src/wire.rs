@@ -16,6 +16,7 @@ use crate::resume::Resumable;
 use crate::services::{Off, Svc};
 
 mod engine;
+mod scope;
 
 use self::engine::{containerised, engine};
 
@@ -83,6 +84,7 @@ pub(crate) fn gateway(
     // call, and under trust for a function URL with AWS_IAM.
     gw.credential_source = Some(iam.clone());
     let (cloudwatch, logs) = observability(&ctx, cfg);
+    let sns = Arc::new(aws_sns::Sns::new(ctx("sns")));
     let eventbridge = Arc::new(aws_eventbridge::Eventbridge::new(ctx("eventbridge")));
     let secrets = Arc::new(aws_secrets::Secrets::new(ctx("secretsmanager")));
     let scheduler = Arc::new(aws_scheduler::Scheduler::new(ctx("scheduler")));
@@ -101,7 +103,7 @@ pub(crate) fn gateway(
         ("ssm", Arc::new(aws_ssm::Ssm::new(ctx("ssm")))),
         ("secretsmanager", secrets.clone()),
         ("kms", Arc::new(aws_kms::Kms::new(ctx("kms")))),
-        ("sns", Arc::new(aws_sns::Sns::new(ctx("sns")))),
+        ("sns", sns.clone()),
         ("dynamodb", dynamodb.clone()),
         ("s3", Arc::new(aws_s3::S3::new(ctx("s3")))),
         ("kinesis", kinesis),
@@ -139,6 +141,7 @@ pub(crate) fn gateway(
         lambda: on.keep("lambda", &lambda),
         states: on.keep("stepfunctions", &states),
         logs: on.keep("logs", &logs),
+        sns: on.keep("sns", &sns),
         ecs: on.keep("ecs", &ecs),
         takeover,
         engine,

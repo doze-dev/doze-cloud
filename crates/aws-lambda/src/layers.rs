@@ -195,7 +195,6 @@ impl Core {
         if let Some(l) = self.layers.get_mut(&name) {
             l.versions.retain(|v| i64::from(v.number) != number);
         }
-        self.sweep_code();
         Ok(Out {
             json: json!({}),
             status: Some(204),

@@ -298,7 +298,7 @@ impl Poll {
         // A shard that ends at its first read was still followed if the mapping holds a saved position in it (from before a restart).
         let resumed = next.is_none()
             && !self.lineage.followed.contains(id)
-            && self.run.position(id).await.is_some();
+            && self.run.position(id).await?.is_some();
         self.lineage.read(id, next.is_some(), resumed);
         match next {
             Some(next) => {
@@ -335,7 +335,7 @@ pub(super) async fn shard_iterator(
         return Some(it.clone());
     }
     let mut ask = json!({"StreamARN": arn, "ShardId": shard});
-    let saved = run.position(shard).await;
+    let saved = run.position(shard).await?;
     let resuming = saved.is_some();
     match saved {
         Some(pos) => {

@@ -70,7 +70,7 @@ impl Scheduler {
             group: group.to_owned(),
             name: name.to_owned(),
         };
-        let (answer, mut fired) = self.ask(&caller.region, ask).await?;
+        let (answer, mut fired) = self.ask_to_make(&caller.region, ask).await?;
         let left = match answer {
             Ok(left) => left,
             Err(e) if e.code == NOTHING => return Ok(Step::Nothing(e.message)),

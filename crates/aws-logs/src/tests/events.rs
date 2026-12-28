@@ -395,3 +395,25 @@ fn a_live_tail_outlives_the_actor_that_opened_it() {
     let got = rx.try_recv().expect("the session is handed the event");
     assert_eq!(got[0]["message"], "hello");
 }
+
+/// A retention somebody set is what the group keeps, longer than the local bounds too. Before: the seven days and the 100,000 lines
+/// won, and events a group was told to keep for 30 days went after seven.
+#[test]
+fn a_retention_that_was_set_wins_over_the_local_bounds() {
+    let mut w = world();
+    let old: Vec<String> = (0..12).map(|i| format!("old {i}")).collect();
+    let old: Vec<&str> = old.iter().map(String::as_str).collect();
+    w.put("/g", "app", NOW, &old);
+    w.core.max_events = 10;
+    w.ok(
+        "PutRetentionPolicy",
+        &json!({"logGroupName": "/g", "retentionInDays": 30}),
+    );
+    w.clock.advance(29 * 86_400_000);
+    w.put("/g", "app", NOW + 29 * 86_400_000, &["new"]);
+    let all = w.ok("FilterLogEvents", &json!({"logGroupName": "/g"}));
+    assert_eq!(messages(&all).len(), 13);
+    w.clock.advance(2 * 86_400_000);
+    let all = w.ok("FilterLogEvents", &json!({"logGroupName": "/g"}));
+    assert_eq!(messages(&all), ["new"], "and no longer than it was told");
+}

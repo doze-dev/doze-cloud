@@ -185,7 +185,10 @@ pub(super) async fn dynamodb(run: Run, ddb: Arc<aws_dynamodb::Dynamodb>) {
         .unwrap_or(100)
         .clamp(1, 10_000);
     let stream = "stream";
-    let mut after: u64 = match run.position(stream).await.and_then(|p| p.parse().ok()) {
+    let Some(saved) = run.position(stream).await else {
+        return;
+    };
+    let mut after: u64 = match saved.and_then(|p| p.parse().ok()) {
         Some(p) => p,
         None => start_of(&run, &ddb, &arn).await,
     };
@@ -247,7 +250,7 @@ pub(super) async fn prepare(mut run: Run) -> Run {
     };
     match crate::mappings::Source::of(run.source_arn()) {
         Some(crate::mappings::Source::DynamoDb) => {
-            if run.position("stream").await.is_none() {
+            if run.position("stream").await == Some(None) {
                 start_of(&run, &sources.dynamodb, run.source_arn()).await;
             }
         }

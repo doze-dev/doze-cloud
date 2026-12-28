@@ -25,6 +25,8 @@ mod shown;
 mod stored;
 mod timers;
 
+pub(crate) use answer::lambda_caller;
+
 use std::collections::HashSet;
 
 use aws_core::base64;
@@ -141,6 +143,13 @@ pub(crate) struct Chained {
     pub(crate) function: String,
     pub(crate) payload: String,
     pub(crate) account: String,
+}
+
+impl Chained {
+    /// What it is in hand by (`Inner::in_hand`).
+    pub(crate) fn hand_key(&self) -> String {
+        format!("{}#{}", self.execution, self.op)
+    }
 }
 
 /// What the actor keeps for durable executions beside the records: the executions with an invocation running, and what the call

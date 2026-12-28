@@ -5,7 +5,7 @@
 //! `TARGET_ARN`). A failure the target refused as wrong is not retried.
 //!
 //! The wait between attempts doubles from one second to a minute (ours: AWS says only that it backs off). The waits run in a task off
-//! the actor and a restart loses them (EventBridge keeps its own on disk; the Scheduler does not). At most [`MAX_RETRYING`] invocations wait for another try at once (a
+//! the actor; what is waiting is a row (`owed`), so after a restart it is tried again at once, its attempts and its age counted on. At most [`MAX_RETRYING`] invocations wait for another try at once (a
 //! frequent schedule whose target is broken would otherwise add a waiting task at every firing for a day); past that a failure is
 //! dead-lettered at once, as EventBridge does when its retry room is full.
 
@@ -50,6 +50,27 @@ pub(crate) fn backoff_seconds(tries: u32) -> u64 {
     1_u64 << tries.saturating_sub(1).min(6)
 }
 
+/// Whether the invocation is older than the target takes. By the clock itself, not `aws_core::expiry`: this keeps an old invocation from
+/// being made, and removes no data.
+fn too_old(inv: &Invocation, now_ms: i64) -> bool {
+    let most = inv
+        .target
+        .pointer("/RetryPolicy/MaximumEventAgeInSeconds")
+        .and_then(Value::as_i64)
+        .unwrap_or(DEFAULT_AGE_SECONDS);
+    now_ms - inv.scheduled_ms >= most * 1000
+}
+
+/// What an invocation came to that grew too old while it waited: a failure [`next`] gives up on for its age.
+fn outlived() -> Outcome {
+    Outcome::Failed(Failure {
+        code: "EventTooOld".into(),
+        message: "the invocation grew older than the target takes while it waited for another try"
+            .into(),
+        retryable: true,
+    })
+}
+
 /// What to do after the `tries`-th failed attempt: wait and try again, or give up with an `EXHAUSTED_RETRY_CONDITION`.
 pub(crate) fn next(
     inv: &Invocation,
@@ -63,11 +84,10 @@ pub(crate) fn next(
             .and_then(Value::as_i64)
     };
     let attempts = policy("MaximumRetryAttempts").unwrap_or(DEFAULT_ATTEMPTS);
-    let age_ms = policy("MaximumEventAgeInSeconds").unwrap_or(DEFAULT_AGE_SECONDS) * 1000;
     if !why.retryable {
         return Err(None);
     }
-    if now_ms - inv.scheduled_ms >= age_ms {
+    if too_old(inv, now_ms) {
         return Err(Some("MaximumEventAgeInSeconds"));
     }
     if i64::from(tries.saturating_sub(1)) >= attempts {
@@ -76,48 +96,77 @@ pub(crate) fn next(
     Ok(backoff_seconds(tries))
 }
 
-/// Carries an invocation on after attempt `tries` came to `outcome`: waits and tries again, or dead-letters it.
-pub(crate) async fn carry_on(
-    sh: Arc<Shared>,
-    inv: Invocation,
+/// Makes an invocation, from where an earlier run left it, and carries it on.
+pub(crate) async fn make(sh: Arc<Shared>, inv: Invocation) {
+    // One that was never tried is made however late, as a one-time schedule is that came due while doze-cloud was not running.
+    let (tries, first) = if inv.tries > 0 && too_old(&inv, sh.clock.now_ms()) {
+        (inv.tries, outlived())
+    } else {
+        let tries = inv.tries + 1;
+        (tries, attempt(&sh, &inv, tries).await)
+    };
+    carry_on(sh, inv, tries, first).await;
+}
+
+/// Carries an invocation on after attempt `tries` came to `outcome`: waits and tries again, or dead-letters it. Once it is over its
+/// row goes; when the process is stopping the row stays, and the next start takes it up.
+pub(crate) async fn carry_on(sh: Arc<Shared>, inv: Invocation, tries: u32, outcome: Outcome) {
+    if to_its_end(&sh, &inv, tries, outcome).await {
+        crate::owed::note(&sh, &inv, None).await;
+    }
+}
+
+/// Whether the invocation is over (and not only stopped with the process).
+async fn to_its_end(
+    sh: &Arc<Shared>,
+    inv: &Invocation,
     mut tries: u32,
     mut outcome: Outcome,
-) {
+) -> bool {
     let stopping = sh.tasks.stopping();
     let mut place = None;
     loop {
         let why = match outcome {
-            Outcome::Sent => return,
+            Outcome::Sent => return true,
             Outcome::NotLocal(why) => {
                 tracing::warn!(schedule = %inv.schedule_arn, "EventBridge Scheduler did not deliver: {why}");
-                return;
+                return true;
             }
+            // A target that is being stopped too fails for that alone.
+            Outcome::Failed(_) if stopping.is_cancelled() => return false,
             Outcome::Failed(why) => why,
         };
         let room = place.is_some() || {
             place = Waiting::take(&sh.retrying);
             place.is_some()
         };
-        match next(&inv, &why, tries, sh.clock.now_ms()) {
+        match next(inv, &why, tries, sh.clock.now_ms()) {
             Ok(_) if !room => {
                 tracing::warn!(schedule = %inv.schedule_arn, "EventBridge Scheduler has {MAX_RETRYING} invocations waiting for another try; this one is not retried");
-                dead_letter(&sh, &inv, &why, tries, Some("MaximumRetryAttempts")).await;
-                return;
+                dead_letter(sh, inv, &why, tries, Some("MaximumRetryAttempts")).await;
+                return true;
             }
             Ok(wait) => {
                 tracing::debug!(schedule = %inv.schedule_arn, "invocation failed, will retry: {}", why.message);
+                crate::owed::note(sh, inv, Some(tries)).await;
                 tokio::select! {
                     () = tokio::time::sleep(Duration::from_secs(wait)) => {}
-                    () = stopping.cancelled() => return,
+                    () = stopping.cancelled() => return false,
                 }
             }
             Err(condition) => {
-                dead_letter(&sh, &inv, &why, tries, condition).await;
-                return;
+                dead_letter(sh, inv, &why, tries, condition).await;
+                // The dead-letter queue may have been stopping too: the next start tries once more.
+                return !stopping.is_cancelled();
             }
         }
+        // The machine may have slept through the wait.
+        if too_old(inv, sh.clock.now_ms()) {
+            outcome = outlived();
+            continue;
+        }
         tries += 1;
-        outcome = attempt(&sh, &inv, tries).await;
+        outcome = attempt(sh, inv, tries).await;
     }
 }
 

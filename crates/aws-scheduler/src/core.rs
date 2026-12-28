@@ -16,10 +16,13 @@ use serde_json::Value;
 use crate::errors::not_built;
 use crate::fire::Invocation;
 use crate::model::{Group, Schedule};
+use crate::owed::Owed;
 
 pub(crate) const FILE: &str = "scheduler.redb";
 const GROUPS: &str = "groups";
 const SCHEDULES: &str = "schedules";
+/// Added after the first tables: a file made before opens with it empty.
+const OWED: &str = "owed";
 /// The version of every record here. A change of a record's shape is a new version with a branch that reads the old one.
 const VERSION: u8 = 1;
 
@@ -32,6 +35,11 @@ pub(crate) enum Request {
     /// After a restart: re-plan recurring schedules whose time passed while the process was down (AWS does not replay what it
     /// missed), and fire one-time schedules that are overdue (they would otherwise never fire).
     Resume,
+    /// How far an invocation is (`owed`): the attempts that failed, or `None` when it is over.
+    Owed {
+        id: String,
+        tries: Option<u32>,
+    },
     /// The local hook: fire this schedule now.
     Fire {
         account: Option<String>,
@@ -65,6 +73,8 @@ pub(crate) struct Answer {
 pub(crate) struct Core {
     pub(crate) groups: Records<Group>,
     pub(crate) schedules: Records<Schedule>,
+    /// The invocations not over yet.
+    pub(crate) owed: Records<Owed>,
     pub(crate) db: Option<Db>,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) peers: Option<Arc<Peers>>,
@@ -96,6 +106,10 @@ impl doze_runtime::Service for Core {
             }
             Request::Resume => {
                 self.resume();
+                Ok(Value::Null)
+            }
+            Request::Owed { id, tries } => {
+                self.note_owed(&id, tries);
                 Ok(Value::Null)
             }
             Request::Fire {
@@ -144,8 +158,11 @@ impl Core {
     pub(crate) fn in_memory(clock: Arc<dyn Clock>, peers: Option<Arc<Peers>>) -> Self {
         Self::with(
             clock,
-            Records::new(GROUPS, "schedule group", VERSION),
-            Records::new(SCHEDULES, "schedule", VERSION),
+            (
+                Records::new(GROUPS, "schedule group", VERSION),
+                Records::new(SCHEDULES, "schedule", VERSION),
+                Records::new(OWED, "owed invocation", VERSION),
+            ),
             peers,
             None,
             "us-east-1".to_owned(),
@@ -157,15 +174,15 @@ impl Core {
         clock: Arc<dyn Clock>,
         peers: Option<Arc<Peers>>,
     ) -> Result<Self, StoreError> {
-        let db = Db::open(dir, FILE, &[GROUPS, SCHEDULES])?;
+        let db = Db::open(dir, FILE, &[GROUPS, SCHEDULES, OWED])?;
         let read = db.read()?;
         let groups = Records::load(GROUPS, "schedule group", VERSION, &read)?;
         let schedules = Records::load(SCHEDULES, "schedule", VERSION, &read)?;
+        let owed = Records::load_or_new(OWED, "owed invocation", VERSION, &read)?;
         drop(read);
         Ok(Self::with(
             clock,
-            groups,
-            schedules,
+            (groups, schedules, owed),
             peers,
             Some(db),
             crate::region_of(dir),
@@ -174,8 +191,7 @@ impl Core {
 
     fn with(
         clock: Arc<dyn Clock>,
-        groups: Records<Group>,
-        schedules: Records<Schedule>,
+        (groups, schedules, owed): (Records<Group>, Records<Schedule>, Records<Owed>),
         peers: Option<Arc<Peers>>,
         db: Option<Db>,
         region: String,
@@ -183,6 +199,7 @@ impl Core {
         Self {
             groups,
             schedules,
+            owed,
             db,
             clock,
             peers,
@@ -205,6 +222,7 @@ impl Core {
     pub(crate) fn wipe(&mut self) -> Result<Option<doze_store::Ack>, StoreError> {
         aws_actor::store::clear(&mut self.groups);
         aws_actor::store::clear(&mut self.schedules);
+        aws_actor::store::clear(&mut self.owed);
         self.fired.clear();
         self.flush()
     }
@@ -226,7 +244,11 @@ impl Core {
 
     /// Sends what the last call changed to the writer; the [`Ack`] resolves when it is on disk.
     pub(crate) fn flush(&mut self) -> Result<Option<Ack>, StoreError> {
-        let changes = vec![self.groups.stage()?, self.schedules.stage()?];
+        let changes = vec![
+            self.groups.stage()?,
+            self.schedules.stage()?,
+            self.owed.stage()?,
+        ];
         Ok(self.db.as_ref().and_then(|db| db.submit(changes)))
     }
 

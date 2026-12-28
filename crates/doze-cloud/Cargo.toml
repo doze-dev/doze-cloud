@@ -52,6 +52,8 @@ aws-wire = { path = "../aws-wire" }
 aws-webhook = { path = "../aws-webhook" }
 aws-schema = { path = "../aws-schema" }
 aws-core = { path = "../aws-core" }
+# The random label of a data folder's containers (already linked by the services).
+aws-seal = { path = "../aws-seal" }
 doze-runtime = { workspace = true }
 # `full_flush(false)` at start: a flush on macOS is fsync(2), as doze-broker's. It keeps a write through a crash but not a
 # power cut; DynamoDB's PutItem ran 5 to 8 times faster than with F_FULLFSYNC.
@@ -71,12 +73,18 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 # One thread (weight is a feature), and the signals a stop arrives by.
 tokio = { version = "1", default-features = false, features = ["rt", "signal", "net", "time", "macros"] }
 
+[target.'cfg(unix)'.dependencies]
+# A clock that goes on while the machine sleeps (`clock.rs`); rustix is already in the binary, so this links one more call.
+rustix = { version = "1.1.6", default-features = false, features = ["std", "time"] }
+
 [dev-dependencies]
 # `have`: a test that needs a program (aws, curl, sh) skips without it, and fails under DOZE_REQUIRE_TOOLS=1.
 aws-testkit = { path = "../aws-testkit" }
 doze-module-test = { workspace = true }
 doze-module-proto = { workspace = true, features = ["snapshot"] }
 tempfile = "3"
+# The data folders of released versions are kept gzipped (tests/old_folders.rs); already in the tree.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 # The names front door end to end (tests/names_front_door.rs): the zone's front door in the test, doze-cloud behind it.
 doze-names = { workspace = true }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time"] }

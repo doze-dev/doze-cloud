@@ -241,7 +241,7 @@ pub(crate) const KEYS: &[Key] = &[
         Kind::Count(0),
         "7",
         "DAYS",
-        "Days a log event is kept locally whatever its group's retention (0 keeps them)",
+        "Days a log event is kept in a group with no retention of its own (0 keeps them)",
         SERVICES,
     ),
     key(
@@ -249,7 +249,7 @@ pub(crate) const KEYS: &[Key] = &[
         Kind::Count(0),
         "100000",
         "N",
-        "The most events one log group keeps locally (0 is no cap)",
+        "The most events a log group with no retention of its own keeps (0 is no cap)",
         SERVICES,
     ),
     key(

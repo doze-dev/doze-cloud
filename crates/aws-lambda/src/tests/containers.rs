@@ -375,3 +375,272 @@ async fn an_image_pushed_to_ecr_is_loaded_into_the_engine_and_runs() {
     );
     w.stop().await;
 }
+
+/// An engine that is not running, or an image not built yet, is Lambda's 502, not the function's failure: AWS puts the event back for up
+/// to six hours. Before: it counted as an attempt, and with no retries the event was given up at once.
+#[tokio::test]
+async fn an_event_waits_for_an_image_that_cannot_be_had_yet() {
+    if !have("curl") || !have("sh") {
+        return;
+    }
+    let e = Engine::start();
+    let w = e.world();
+    create(&w, "late", "local/late:1", json!({})).await;
+    let queue = w
+        .peer("sqs", "CreateQueue", json!({"QueueName": "results"}))
+        .await;
+    let arn = format!("arn:aws:sqs:us-east-1:{ACCOUNT}:results");
+    w.ok(
+        "PutFunctionEventInvokeConfig",
+        json!({"FunctionName": "late", "MaximumRetryAttempts": 0,
+            "DestinationConfig": {"OnFailure": {"Destination": arn}, "OnSuccess": {"Destination": arn}}}),
+    )
+    .await;
+    let payload = aws_core::base64::encode(b"{}");
+    w.ok(
+        "Invoke",
+        json!({"FunctionName": "late", "InvocationType": "Event", "Payload": payload}),
+    )
+    .await;
+    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+    e.fake.add_image("local/late:1", e.image());
+    let read = json!({"QueueUrl": queue["QueueUrl"], "WaitTimeSeconds": 15});
+    let got = w.peer("sqs", "ReceiveMessage", read).await;
+    let told: Value = serde_json::from_str(got["Messages"][0]["Body"].as_str().unwrap()).unwrap();
+    assert_eq!(told["requestContext"]["condition"], "Success", "{told}");
+    assert_eq!(told["requestContext"]["approximateInvokeCount"], 1);
+    w.stop().await;
+}
+
+/// Every event of a function whose image is missing waits with the function. Before: each asked for the image by itself, a hundred pulls and
+/// as many warnings a round.
+#[tokio::test]
+async fn a_hundred_events_for_a_missing_image_ask_for_it_once_a_back_off() {
+    if !have("curl") || !have("sh") {
+        return;
+    }
+    let e = Engine::start();
+    let w = e.world();
+    create(&w, "late", "local/late:1", json!({})).await;
+    let queue = w
+        .peer("sqs", "CreateQueue", json!({"QueueName": "results"}))
+        .await;
+    let arn = format!("arn:aws:sqs:us-east-1:{ACCOUNT}:results");
+    w.ok(
+        "PutFunctionEventInvokeConfig",
+        json!({"FunctionName": "late", "DestinationConfig": {"OnSuccess": {"Destination": arn}}}),
+    )
+    .await;
+    for n in 0..100 {
+        let payload = aws_core::base64::encode(json!({"n": n}).to_string().as_bytes());
+        w.ok(
+            "Invoke",
+            json!({"FunctionName": "late", "InvocationType": "Event", "Payload": payload}),
+        )
+        .await;
+    }
+    // Tried at once, 1 second later and 2 more: the next is 4 seconds after that.
+    tokio::time::sleep(std::time::Duration::from_millis(3700)).await;
+    let asked = e.fake.requests();
+    let pulls = asked
+        .iter()
+        .filter(|r| r.contains("/images/create"))
+        .count();
+    // Up to eight had begun before the first was refused.
+    assert!((3..=10).contains(&pulls), "{pulls} pulls: {asked:?}");
+
+    // The image is there, and a call that waits for its answer gets a place: the events do not sit the back-off out.
+    e.fake.add_image("local/late:1", e.image());
+    let begin = std::time::Instant::now();
+    w.invoke("late", &json!({"n": 100})).await;
+    let read = json!({"QueueUrl": queue["QueueUrl"], "WaitTimeSeconds": 10});
+    let got = w.peer("sqs", "ReceiveMessage", read).await;
+    assert!(got["Messages"][0]["Body"].is_string(), "{got}");
+    let took = begin.elapsed();
+    assert!(took < std::time::Duration::from_secs(2), "{took:?}");
+    let count = json!({"QueueUrl": queue["QueueUrl"], "AttributeNames": ["ApproximateNumberOfMessages", "ApproximateNumberOfMessagesNotVisible"]});
+    w.eventually("every event ran", || async {
+        let got = w.peer("sqs", "GetQueueAttributes", count.clone()).await;
+        let n = |name: &str| {
+            got["Attributes"][name]
+                .as_str()
+                .unwrap()
+                .parse::<u32>()
+                .unwrap()
+        };
+        n("ApproximateNumberOfMessages") + n("ApproximateNumberOfMessagesNotVisible") == 100
+    })
+    .await;
+    w.stop().await;
+}
+
+/// A function "two" whose version 1 runs (its successes go to the queue whose URL is answered), and whose `$LATEST` has an image that is
+/// missing.
+async fn one_version_runs(e: &Engine, w: &World) -> Value {
+    e.fake.add_image("local/fn:1", e.image());
+    create(w, "two", "local/fn:1", json!({})).await;
+    w.ok("PublishVersion", json!({"FunctionName": "two"})).await;
+    w.ok(
+        "UpdateFunctionCode",
+        json!({"FunctionName": "two", "ImageUri": "local/fn:2"}),
+    )
+    .await;
+    let queue = w
+        .peer("sqs", "CreateQueue", json!({"QueueName": "results"}))
+        .await;
+    let arn = format!("arn:aws:sqs:us-east-1:{ACCOUNT}:results");
+    for qualifier in ["1", "$LATEST"] {
+        w.ok("PutFunctionEventInvokeConfig", json!({"FunctionName": "two", "Qualifier": qualifier, "DestinationConfig": {"OnSuccess": {"Destination": arn}}})).await;
+    }
+    queue["QueueUrl"].clone()
+}
+
+async fn event_for(w: &World, qualifier: &str) {
+    let payload = aws_core::base64::encode(b"{}");
+    w.ok("Invoke", json!({"FunctionName": "two", "Qualifier": qualifier, "InvocationType": "Event", "Payload": payload})).await;
+}
+
+/// How many results the queue holds.
+async fn results(w: &World, queue: &Value) -> u32 {
+    let ask = json!({"QueueUrl": queue, "AttributeNames": ["ApproximateNumberOfMessages"]});
+    let got = w.peer("sqs", "GetQueueAttributes", ask).await;
+    let n = got["Attributes"]["ApproximateNumberOfMessages"].as_str();
+    n.unwrap().parse().unwrap()
+}
+
+fn pulls(e: &Engine) -> usize {
+    let asked = e.fake.requests();
+    asked
+        .iter()
+        .filter(|r| r.contains("/images/create"))
+        .count()
+}
+
+/// Before: an event for the version that runs waited behind the six for the one whose image is missing, 127 seconds.
+#[tokio::test]
+async fn events_for_a_missing_image_do_not_hold_up_another_version() {
+    if !have("curl") || !have("sh") {
+        return;
+    }
+    let e = Engine::start();
+    let w = e.world();
+    let queue = one_version_runs(&e, &w).await;
+    for _ in 0..6 {
+        event_for(&w, "$LATEST").await;
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let begin = std::time::Instant::now();
+    event_for(&w, "1").await;
+    w.eventually("version 1's event ran", || async {
+        results(&w, &queue).await == 1
+    })
+    .await;
+    let took = begin.elapsed();
+    assert!(took < std::time::Duration::from_secs(3), "{took:?}");
+    w.stop().await;
+}
+
+/// A steady flow for the version that runs, while events come for the one whose image is missing: all of the first run as they come, and
+/// they do not end the wait of the second, whose image is asked for once a back-off.
+#[tokio::test]
+async fn a_steady_flow_for_one_version_does_not_wake_the_one_that_cannot_run() {
+    if !have("curl") || !have("sh") {
+        return;
+    }
+    let e = Engine::start();
+    let w = e.world();
+    let queue = one_version_runs(&e, &w).await;
+    for i in 0..60 {
+        if i % 4 == 0 {
+            event_for(&w, "$LATEST").await;
+        }
+        event_for(&w, "1").await;
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    w.eventually("version 1's events ran", || async {
+        results(&w, &queue).await == 60
+    })
+    .await;
+    // At once, and after 1, 2, 4 and 8 seconds; more when the machine is slow.
+    let pulls = pulls(&e);
+    assert!((3..=8).contains(&pulls), "{pulls} pulls");
+    w.stop().await;
+}
+
+/// A person who has just deployed the image that was missing does not wait for the events that wait for it. Before: up to five minutes.
+#[tokio::test]
+async fn a_change_of_the_code_ends_the_wait_for_an_image() {
+    if !have("curl") || !have("sh") {
+        return;
+    }
+    let e = Engine::start();
+    let w = e.world();
+    let queue = one_version_runs(&e, &w).await;
+    for _ in 0..3 {
+        event_for(&w, "$LATEST").await;
+    }
+    // Tried at once, 1 second later, 2 more and 4 more: the next is 8 seconds after that.
+    tokio::time::sleep(std::time::Duration::from_millis(7500)).await;
+    // A change that is refused changes nothing.
+    let before = pulls(&e);
+    let stale = json!({"FunctionName": "two", "ImageUri": "local/fn:1", "RevisionId": "another"});
+    assert_eq!(w.err("UpdateFunctionCode", stale).await.status, 412);
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    assert_eq!(pulls(&e), before);
+    let begin = std::time::Instant::now();
+    let arn = format!("arn:aws:lambda:us-east-1:{ACCOUNT}:function:two");
+    w.ok(
+        "UpdateFunctionCode",
+        json!({"FunctionName": arn, "ImageUri": "local/fn:1"}),
+    )
+    .await;
+    w.eventually("the events ran", || async {
+        results(&w, &queue).await == 3
+    })
+    .await;
+    let took = begin.elapsed();
+    assert!(took < std::time::Duration::from_secs(4), "{took:?}");
+    w.stop().await;
+}
+
+/// The other changes that may be the repair: each has the events tried again at once.
+#[tokio::test]
+async fn a_change_of_the_configuration_an_alias_or_the_reserve_has_the_events_tried_again() {
+    if !have("curl") || !have("sh") {
+        return;
+    }
+    let e = Engine::start();
+    let w = e.world();
+    one_version_runs(&e, &w).await;
+    let alias = json!({"FunctionName": "two", "Name": "live", "FunctionVersion": "1"});
+    w.ok("CreateAlias", alias.clone()).await;
+    event_for(&w, "$LATEST").await;
+    w.eventually("it was tried three times", || async { pulls(&e) == 3 })
+        .await;
+    for (op, change) in [
+        (
+            "UpdateFunctionConfiguration",
+            json!({"FunctionName": "two", "Timeout": 9}),
+        ),
+        ("UpdateAlias", alias),
+        (
+            "PutFunctionConcurrency",
+            json!({"FunctionName": "two", "ReservedConcurrentExecutions": 2}),
+        ),
+        ("DeleteFunctionConcurrency", json!({"FunctionName": "two"})),
+    ] {
+        // The wait the change before began anew (1 and 2 seconds) is behind it, and the next is one of 4.
+        let before = pulls(&e);
+        let begin = std::time::Instant::now();
+        w.ok(op, change).await;
+        w.eventually(op, || async { pulls(&e) > before }).await;
+        let took = begin.elapsed();
+        assert!(
+            took < std::time::Duration::from_millis(900),
+            "{op}: {took:?}"
+        );
+        w.eventually("it waits again", || async { pulls(&e) == before + 3 })
+            .await;
+    }
+    w.stop().await;
+}

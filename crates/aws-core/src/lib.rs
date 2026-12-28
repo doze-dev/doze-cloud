@@ -6,6 +6,7 @@ pub mod account;
 pub mod agent;
 pub mod arn;
 pub mod base64;
+pub mod expiry;
 pub mod hex;
 pub mod regions;
 pub mod time;

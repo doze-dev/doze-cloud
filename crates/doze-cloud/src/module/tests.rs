@@ -482,3 +482,11 @@ fn a_secret_is_text_and_a_binary_one_is_not_offered() {
     );
     assert_eq!(said("force = true"), ["the argument `value` is required"]);
 }
+
+/// The core kills a process that has not stopped 8 seconds after it was asked, unless its plan says it may take longer. This one has
+/// every service's files to write and its functions and containers to end.
+#[test]
+fn the_server_is_given_a_minute_to_stop() {
+    let p = super::server("local".into(), "p".into(), vec![], "127.0.0.1:1");
+    assert_eq!(p.stop_grace_ms, Some(60_000));
+}

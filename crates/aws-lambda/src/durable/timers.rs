@@ -15,6 +15,7 @@ impl Core {
     /// for quiet does not: their calls are still out, and a second would run the child twice.
     pub(crate) fn durable_tick(&mut self, started: bool) {
         let now = self.now_ms();
+        let expiring = aws_core::expiry::by(now);
         let first = started;
         let keys: Vec<String> = self.durable.iter().map(|(k, _)| k.to_owned()).collect();
         for key in keys {
@@ -24,7 +25,7 @@ impl Core {
             if closed(&e.status) {
                 let expired = e
                     .end_ms
-                    .is_some_and(|end| end + e.retention_days * DAY_MS <= now);
+                    .is_some_and(|end| end + e.retention_days * DAY_MS <= expiring);
                 if expired {
                     self.durable.remove(&key);
                 }
@@ -60,7 +61,9 @@ impl Core {
 
     /// The soonest moment anything of the region's durable executions comes due.
     pub(crate) fn durable_due(&self) -> Option<i64> {
-        self.durable.iter().filter_map(|(_, e)| next_of(e)).min()
+        let now = self.now_ms();
+        let next = |e| next_of(e, now);
+        self.durable.iter().filter_map(|(_, e)| next(e)).min()
     }
 }
 
@@ -128,9 +131,10 @@ fn in_flight_invokes(e: &Execution) -> Vec<super::Chained> {
         .collect()
 }
 
-fn next_of(e: &Execution) -> Option<i64> {
+fn next_of(e: &Execution, now: i64) -> Option<i64> {
     if e.status != RUNNING {
-        return e.end_ms.map(|end| end + e.retention_days * DAY_MS);
+        let gone = |end| aws_core::expiry::look_at(end + e.retention_days * DAY_MS, now);
+        return e.end_ms.map(gone);
     }
     let ops = e
         .ops

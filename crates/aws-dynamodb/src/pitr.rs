@@ -81,7 +81,7 @@ impl Core {
         let bytes = record::encode("recovery log entry", ENTRY_VERSION, &entry)
             .map_err(|e| ApiError::internal(e.to_string()))?;
         self.pending.put(Space::Pitr, key, bytes);
-        self.trim_log(&t.id, now_ms)
+        self.trim_log(&t.id, aws_core::expiry::by(now_ms))
     }
 
     fn trim_log(&mut self, id: &[u8; 16], now_ms: i64) -> Result<(), ApiError> {

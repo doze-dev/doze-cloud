@@ -50,8 +50,10 @@ more than its top speed. That explains several things:
 "Saved" should mean saved, so a change is answered only when it is on disk. One flush per change would be slow, so the
 changes of everybody waiting go in one.
 
-On macOS the flush is `fsync`, not the stronger `F_FULLFSYNC`, which empties the drive's cache for every program on the
-machine. It made DynamoDB's writes several times slower. The price is that a power cut can lose the last ones.
+On macOS the flush is `F_BARRIERFSYNC`: the drive writes what it was given before anything that comes later, and nobody waits
+for that. A plain `fsync` leaves the order to the drive, and a power cut could then damage a database. The stronger
+`F_FULLFSYNC` empties the drive's cache for every program on the machine and made DynamoDB's writes several times slower. The
+price is that a power cut can lose the last ones.
 `--full-fsync` is there for whoever minds.
 
 ## Functions are processes

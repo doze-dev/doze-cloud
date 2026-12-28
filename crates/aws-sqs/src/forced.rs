@@ -66,7 +66,7 @@ impl Core {
     pub(crate) fn release_in_flight(&mut self, name: &str) -> Result<Step, ApiError> {
         let now = self.now_ms();
         let queue = self.queue_named(name).ok_or_else(no_such_queue)?;
-        queue.expire(now, false);
+        queue.expire(aws_core::expiry::by(now), false);
         let held: Vec<(String, String, u32)> = queue
             .messages
             .iter()

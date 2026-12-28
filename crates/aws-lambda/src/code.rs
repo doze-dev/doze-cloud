@@ -1,6 +1,6 @@
 //! Getting a function's (or a layer's) code in, as AWS takes it: an inline archive, an object in the local S3 (read over the peer bus
-//! as the caller), or an image URI (stored, never run). An archive is written whole as `code.zip` and unpacked beside it, in a directory named by a fresh id; the directory is
-//! never changed afterwards, so a published version can share it with `$LATEST`.
+//! as the caller), or an image URI (stored, never run). An archive is written whole as `code.zip` and unpacked beside it, in a directory named by a fresh id (`flushed` gets both to the
+//! disk); the directory is never changed afterwards, so a published version can share it with `$LATEST`.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -83,17 +83,18 @@ async fn unpack(base: &Path, bytes: Vec<u8>) -> Result<Code, ApiError> {
             return Err(invalid("Zipped size must be smaller than 262144000 bytes"));
         }
         let sha256 = base64::encode(&Sha256::digest(&bytes));
-        let made = zipread::extract(&bytes, &dir.join("root"));
-        if made.is_ok() {
-            std::fs::write(dir.join("code.zip"), &bytes).map_err(|_| unzip_error(ZipError::Io))?;
-        } else {
-            drop(std::fs::remove_dir_all(&dir));
+        let made = crate::flushed::begin(&dir, &bytes)
+            .map_err(|_| ZipError::Io)
+            .and_then(|()| zipread::extract(&bytes, &dir.join("root")));
+        if let Err(e) = made {
+            crate::flushed::abandon(&dir);
+            return Err(unzip_error(e));
         }
-        made.map_err(unzip_error)?;
         Ok((sha256, bytes.len() as u64))
     })
     .await
     .map_err(|_| ApiError::internal("unpacking was interrupted"))??;
+    crate::flushed::finish_later(base.join("code").join(&id));
     Ok(Code {
         id,
         local: None,
@@ -156,7 +157,7 @@ async fn fetch(
 /// Where code nothing refers to waits to be deleted: beside `code/`, so nothing that reads `code/` sees it.
 const TRASH: &str = "code-trash";
 
-/// Removes the directories of `code/` that none of `keep` names. Called after anything that drops a reference, from the actor: each
+/// Removes the directories of `code/` that none of `keep` names. Called from the actor once a change that drops a reference is on disk: each
 /// is renamed into `code-trash/` here (one rename, whatever its size), and the trash is emptied by one job on a blocking thread
 /// (a Node package's tree can take a second to delete). A tree changed within `grace` is left for a later sweep: an operation
 /// unpacks its code before the actor is asked to keep it (a `CreateFunction` under way while another call drops a reference).
@@ -180,6 +181,24 @@ pub(crate) fn sweep(base: &Path, keep: &std::collections::BTreeSet<String>, grac
     }
     if std::fs::read_dir(&trash).is_ok_and(|mut d| d.next().is_some()) {
         empty_later(trash);
+    }
+}
+
+/// At a region's start, before the trash is emptied: code in the trash that one of `ids` (the records' own) names is moved back.
+/// A sweep moves only what no saved record names; this is for a file put back from a copy, and for what an earlier version moved
+/// before the change that dropped it was saved.
+pub(crate) fn bring_back(base: &Path, ids: &std::collections::BTreeSet<String>) {
+    let (code, trash) = (base.join("code"), base.join(TRASH));
+    if !trash.is_dir() {
+        return;
+    }
+    for id in ids.iter().filter(|id| !id.is_empty()) {
+        let (from, to) = (trash.join(id), code.join(id));
+        if from.is_dir() && !to.exists() {
+            // WHY: a tree that cannot be moved is left, and emptied: its function says that its code is missing.
+            drop(std::fs::create_dir_all(&code));
+            drop(std::fs::rename(&from, &to));
+        }
     }
 }
 

@@ -30,6 +30,20 @@ pub(crate) fn data_dir_held(dir: &Path) -> String {
     }
 }
 
+/// The data folder is on a disk that is not there.
+pub(crate) fn no_disk(data: &Path, disk: &Path) -> String {
+    format!(
+        "the data folder is {}, and {} is not there: is the disk connected?\n\n  \
+         Nothing was made in its place, and nothing on it is lost. Connect it and start again.\n  \
+         It is no disk:     mkdir {}\n  \
+         Run with another:  {}",
+        data.display(),
+        disk.display(),
+        disk.display(),
+        command("--data-dir <another directory>")
+    )
+}
+
 /// The address is taken: by a doze-cloud (asked over `/_doze/health`), by a program `lsof` can name, or by something.
 pub(crate) fn port_taken(addr: SocketAddr) -> String {
     let other = crate::locate::listening_at(addr);
