@@ -104,25 +104,9 @@ fn is_removable(v: &Version, now: i64) -> bool {
     v.stages.is_empty() && now - v.created_ms >= DEPRECATED_KEPT_MS
 }
 
-/// Refuses a version for which there is no room: 100 versions is a secret's quota (Secrets Manager User Guide, "Quotas"), and the one
-/// who makes more than are removed "will reach the quota for secret versions" (`PutSecretValue`). A secret is one record, written whole
-/// at each change. By the clock itself: this removes nothing, and [`prune`] takes the old ones once the clock is believed.
-pub(crate) fn check_room(secret: &Secret, now: i64) -> Result<(), ApiError> {
-    let staying = |v: &&Version| !is_removable(v, now);
-    if secret.versions.values().filter(staying).count() < MAX_VERSIONS {
-        return Ok(());
-    }
-    // (memory)
-    Err(ApiError::modeled(
-        "LimitExceededException",
-        format!(
-            "You've reached the quota of {MAX_VERSIONS} versions for this secret. A version without a staging label is removed 24 hours after it was created."
-        ),
-    ))
-}
-
 /// Drops the oldest versions with no label past the most a secret keeps, and of those only the ones a day old: Secrets Manager
 /// "removes deprecated versions when there are more than 100" and "doesn't remove versions created less than 24 hours ago".
+/// More than the quota of 100 is not refused: AWS took 400 in ten minutes, and gave back every one of 130 (tried 2026-12-29).
 pub(crate) fn prune(secret: &mut Secret, now: i64) {
     let now = aws_core::expiry::by(now);
     while secret.versions.len() > MAX_VERSIONS {
@@ -172,9 +156,6 @@ impl Core {
                     secret.arn
                 ),
             ));
-        }
-        if !secret.versions.contains_key(&id) {
-            check_room(secret, self.now_ms())?;
         }
         let sealed = self.kms_seal(&call.caller, secret, &id, &value.0).await?;
         Ok(Prepared {

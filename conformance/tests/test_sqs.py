@@ -403,6 +403,36 @@ def test_move_task_default_destination(client, names, cleanup, snapshot, eventua
     snapshot.error("list-upper-limit", lambda: sqs.list_message_move_tasks(SourceArn=dlq_arn, MaxResults=11))
 
 
+def test_move_task_to_a_destination_that_is_not_there(client, names, cleanup, snapshot, eventually):
+    sqs = client("sqs")
+    src, dlq, dlq_arn = dlq_pair(sqs, names, cleanup)
+    dead_letter(sqs, eventually, src, dlq, "poison")
+    absent = dlq_arn.rsplit(":", 1)[0] + ":" + names("absent")
+    snapshot.outcome("start", lambda: sqs.start_message_move_task(SourceArn=dlq_arn, DestinationArn=absent))
+
+
+def test_a_message_that_was_moved_back_is_a_new_one(client, names, cleanup, snapshot, eventually):
+    """Its id and send time decide how long it is kept from here on."""
+    sqs = client("sqs")
+    src, dlq, dlq_arn = dlq_pair(sqs, names, cleanup)
+    dead = next(m for m in dead_letter(sqs, eventually, src, dlq, "poison") if m["Body"] == "poison")
+    sqs.start_message_move_task(SourceArn=dlq_arn)
+
+    def arrived():
+        r = sqs.receive_message(QueueUrl=src, WaitTimeSeconds=1, VisibilityTimeout=0, MessageSystemAttributeNames=["All"])
+        assert r.get("Messages"), "not back yet"
+        return r["Messages"][0]
+
+    back = eventually(arrived, timeout=60)
+    was, now = dead["Attributes"], back["Attributes"]
+    snapshot.match("compared", {
+        "same-id": back["MessageId"] == dead["MessageId"],
+        "same-send-time": now["SentTimestamp"] == was["SentTimestamp"],
+        "receive-count": now["ApproximateReceiveCount"],
+        "attributes": sorted(now),
+    })
+
+
 def test_move_task_missing_queue(client, snapshot):
     sqs = client("sqs")
     arn = "arn:aws:sqs:us-east-1:000000000000:dzc-no-such-queue"
@@ -446,8 +476,11 @@ def test_message_limits(client, names, cleanup, snapshot):
                    opaque=("MessageId",))
     snapshot.error("over-one-mebibyte", lambda: sqs.send_message(QueueUrl=url, MessageBody="x" * (one_mib + 1)))
     snapshot.error("bad-character", lambda: sqs.send_message(QueueUrl=url, MessageBody="a\x01b"))
-    snapshot.error("eleven-attributes", lambda: sqs.send_message(QueueUrl=url, MessageBody="x", MessageAttributes={
-        f"a{i}": {"DataType": "String", "StringValue": "v"} for i in range(11)}))
+    # 100 since 2026-12-21; until then 11 were refused (recorded 2026-11-09).
+    for count in (100, 101):
+        snapshot.outcome(f"{count}-attributes", lambda n=count: sqs.send_message(
+            QueueUrl=url, MessageBody="x", MessageAttributes={
+                f"a{i}": {"DataType": "String", "StringValue": "v"} for i in range(n)}), opaque=("MessageId",))
     snapshot.error("reserved-prefix", lambda: sqs.send_message(QueueUrl=url, MessageBody="x", MessageAttributes={
         "AWS.thing": {"DataType": "String", "StringValue": "v"}}))
     snapshot.error("data-type", lambda: sqs.send_message(QueueUrl=url, MessageBody="x", MessageAttributes={

@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::core::invalid_parameter;
 
-/// The most message attributes one message may carry.
-const MAX_ATTRIBUTES: usize = 10;
+/// The most message attributes one message may carry: 100 since 2026-12-21, 10 before.
+const MAX_ATTRIBUTES: usize = 100;
 
 /// The value of an attribute.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

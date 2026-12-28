@@ -231,12 +231,19 @@ def test_batch_write_and_ttl(client, names, cleanup, snapshot):
 # Read the diff of every recording before keeping it; where AWS contradicts a scenario, it becomes snapshot.outcome with a dated note.
 
 
-def test_point_in_time_recovery_is_a_round_trip(client, names, cleanup, snapshot):
+def test_point_in_time_recovery_is_a_round_trip(client, names, cleanup, snapshot, eventually):
     ddb = client("dynamodb")
     name, _ = table(ddb, names, cleanup)
-    snapshot.match("before", ddb.describe_continuous_backups(TableName=name))
-    on = ddb.update_continuous_backups(
-        TableName=name, PointInTimeRecoverySpecification={"PointInTimeRecoveryEnabled": True, "RecoveryPeriodInDays": 7})
+    # A table this new may still have its backups being set up: they are DISABLED, and a change of them is refused with
+    # ContinuousBackupsUnavailableException, "Please retry later" (recorded 2026-12-29).
+    def ready():
+        r = ddb.describe_continuous_backups(TableName=name)
+        assert r["ContinuousBackupsDescription"]["ContinuousBackupsStatus"] == "ENABLED", "being set up"
+        return r
+
+    snapshot.match("before", eventually(ready, timeout=300))
+    on = paced(lambda: ddb.update_continuous_backups(
+        TableName=name, PointInTimeRecoverySpecification={"PointInTimeRecoveryEnabled": True, "RecoveryPeriodInDays": 7}))
     snapshot.match("enable", on)
     snapshot.match("after", ddb.describe_continuous_backups(TableName=name))
     snapshot.error("absent-table", lambda: ddb.describe_continuous_backups(TableName=names("absent")))
@@ -265,7 +272,7 @@ def test_tags(client, names, cleanup, snapshot, eventually):
 
 
 def paced(fn, timeout=120):
-    """Call fn again while AWS says the table's tags are still being updated."""
+    """Call fn again while AWS says that the table's tags or backups are still being set up."""
     import time
 
     from botocore.exceptions import ClientError
@@ -275,7 +282,8 @@ def paced(fn, timeout=120):
         try:
             return fn()
         except ClientError as e:
-            if e.response["Error"]["Code"] != "LimitExceededException" or time.time() > deadline:
+            wait = ("LimitExceededException", "ContinuousBackupsUnavailableException")
+            if e.response["Error"]["Code"] not in wait or time.time() > deadline:
                 raise
             time.sleep(2)
 
@@ -837,24 +845,32 @@ def test_export_refusals(client, names, cleanup, snapshot):
 
 
 def test_partiql_order_by_and_exists(client, names, cleanup, snapshot):
-    """Not yet recorded: ORDER BY on the sort key, EXISTS as a transaction's condition check, UPSERT refused."""
+    """ORDER BY on the sort key, EXISTS as a transaction's condition check, UPSERT refused."""
     ddb = client("dynamodb")
     name, _ = table(ddb, names, cleanup, sort_key=True)
     q = f'"{name}"'
     for sk in (2, 10, 1):
-        ddb.put_item(TableName=name, Item={"pk": {"S": "a"}, "sk": {"N": str(sk)}})
+        ddb.put_item(TableName=name, Item={"pk": {"S": "a"}, "sk": {"N": str(sk)}, "n": {"N": str(sk)}})
     snapshot.match("ordered", ddb.execute_statement(
         Statement=f"SELECT sk FROM {q} WHERE pk = 'a' ORDER BY sk DESC", ConsistentRead=True))
     snapshot.error("order-by-other-attribute", lambda: ddb.execute_statement(
         Statement=f"SELECT * FROM {q} WHERE pk = 'a' ORDER BY title"))
+    # A WHERE of the key alone is refused (recorded 2026-12-29): EXISTS wants something to check on the item.
+    for label, where in {"the-key-alone": "pk = 'a' AND sk = 1", "no-whole-key": "pk = 'a' AND n = 1"}.items():
+        snapshot.outcome(f"exists-with-{label}", lambda w=where: ddb.execute_transaction(TransactStatements=[
+            {"Statement": f"INSERT INTO {q} VALUE {{'pk': 'z', 'sk': 1}}"},
+            {"Statement": f"EXISTS(SELECT * FROM {q} WHERE {w})"}]))
     snapshot.match("exists-holds", ddb.execute_transaction(TransactStatements=[
-        {"Statement": f"EXISTS(SELECT * FROM {q} WHERE pk = 'a' AND sk = 1)"},
+        {"Statement": f"EXISTS(SELECT * FROM {q} WHERE pk = 'a' AND sk = 1 AND n = 1)"},
         {"Statement": f"INSERT INTO {q} VALUE {{'pk': 'b', 'sk': 1}}"}]))
-    snapshot.error("exists-fails", lambda: ddb.execute_transaction(TransactStatements=[
-        {"Statement": f"EXISTS(SELECT * FROM {q} WHERE pk = 'a' AND sk = 3)"},
-        {"Statement": f"INSERT INTO {q} VALUE {{'pk': 'c', 'sk': 1}}"}]))
-    snapshot.error("exists-outside-a-transaction", lambda: ddb.execute_statement(
-        Statement=f"EXISTS(SELECT * FROM {q} WHERE pk = 'a' AND sk = 1)"))
+    for label, where in {"another-value": "sk = 1 AND n = 7", "no-such-item": "sk = 3 AND n = 3",
+                         "missing-of-no-item": "sk = 3 AND n IS MISSING"}.items():
+        snapshot.outcome(f"exists-{label}", lambda w=where: ddb.execute_transaction(TransactStatements=[
+            {"Statement": f"EXISTS(SELECT * FROM {q} WHERE pk = 'a' AND {w})"},
+            {"Statement": f"INSERT INTO {q} VALUE {{'pk': 'c', 'sk': 1}}"}]))
+    for label, more in {"": " AND n = 1", "-with-the-key-alone": ""}.items():
+        snapshot.outcome(f"exists-outside-a-transaction{label}", lambda m=more: ddb.execute_statement(
+            Statement=f"EXISTS(SELECT * FROM {q} WHERE pk = 'a' AND sk = 1{m})"))
     snapshot.error("upsert", lambda: ddb.execute_statement(Statement=f"UPSERT INTO {q} VALUE {{'pk': 'd', 'sk': 1}}"))
 
 

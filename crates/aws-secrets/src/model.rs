@@ -9,7 +9,7 @@ pub(crate) const CURRENT: &str = "AWSCURRENT";
 pub(crate) const PREVIOUS: &str = "AWSPREVIOUS";
 /// A version with no staging label is kept this long, then dropped.
 pub(crate) const DEPRECATED_KEPT_MS: i64 = DAY_MS;
-/// The most versions a secret keeps (AWS: 100).
+/// The most versions a secret keeps once they are a day old (AWS: 100).
 pub(crate) const MAX_VERSIONS: usize = 100;
 
 /// One version of a secret's value.

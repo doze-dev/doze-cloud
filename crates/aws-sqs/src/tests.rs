@@ -445,3 +445,28 @@ impl Drop for TempDir {
         drop(std::fs::remove_dir_all(&self.0));
     }
 }
+
+/// 100 since 2026-12-21; 10 before.
+#[test]
+fn a_message_carries_a_hundred_attributes() {
+    let mut w = World::new();
+    let made = w.ok(Operation::CreateQueue, &json!({"QueueName": "many"}));
+    let mut send = |n: usize| {
+        let attrs: serde_json::Map<String, Value> = (0..n)
+            .map(|i| {
+                (
+                    format!("a{i}"),
+                    json!({"DataType": "String", "StringValue": "v"}),
+                )
+            })
+            .collect();
+        let ask =
+            json!({"QueueUrl": made["QueueUrl"], "MessageBody": "x", "MessageAttributes": attrs});
+        w.run(Operation::SendMessage, &ask)
+    };
+    assert!(send(100).is_ok());
+    assert_eq!(
+        send(101).unwrap_err().message,
+        "Number of message attributes [101] exceeds the allowed maximum [100]."
+    );
+}

@@ -128,6 +128,11 @@ impl Core {
             items,
             summary,
         })));
+        // The filter is said by `DescribeExport`, not here (recorded 2026-12-29).
+        let mut shown = shown;
+        if let Json::Object(m) = &mut shown {
+            m.remove("FilterSpecification");
+        }
         Ok(json!({ "ExportDescription": shown }))
     }
 
