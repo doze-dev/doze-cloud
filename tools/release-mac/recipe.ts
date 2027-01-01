@@ -16,6 +16,7 @@ const SMOKE = "the standalone program starts, answers the aws CLI, serves its co
 export const recipe: Recipe = {
   repository: "doze-dev/doze-cloud",
   workflow: "modules-release.yml",
+  team: "Z9AK4CUVYU",
   module: "aws",
   version: (tag) => /^module\/aws\/v(\d+\.\d+\.\d+)$/.exec(tag)?.[1],
   tag: (v) => `module/aws/v${v}`,

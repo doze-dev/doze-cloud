@@ -53,12 +53,9 @@ answers, and how closely, is in https://github.com/doze-dev/doze-cloud/blob/main
 
 ## macOS
 
-For Apple silicon, macOS 11 or newer. The program is not notarised. If you downloaded the archive with a browser, macOS
-refuses to open it; clear the quarantine flag once:
-
-    xattr -d com.apple.quarantine ./doze-cloud
-
-An archive fetched with `curl` carries no such flag.
+For Apple silicon, macOS 11 or newer. The program is signed with an Apple Developer ID and notarised by
+Apple. If you downloaded the archive with a browser, macOS asks Apple about it the first time you run it, so be online for
+that.
 
 ## Linux
 
